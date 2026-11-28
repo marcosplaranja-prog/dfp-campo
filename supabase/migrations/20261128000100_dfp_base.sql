@@ -1,6 +1,12 @@
 -- =====================================================================
--- DFP Campo v2 — Migração de segurança, integridade e rastreabilidade
+-- DFP Campo v2.1 — Esquema-base (genérico, sem dados de nenhum município)
 -- Supabase / PostgreSQL 15+
+--
+-- Este arquivo NÃO contém dados de município. Depois dele:
+--   • protótipo/demonstração:  supabase/seed.sql            (município fictício)
+--   • prefeitura real:         supabase/municipios/<id>.sql (município, coordenações, valores)
+--   • banco v1 existente:      supabase/legado/migrar_v1.sql (define dfp.tenant_legado e chama este arquivo)
+-- Mudanças futuras: crie um NOVO arquivo em migrations/ (não edite este depois de aplicado em produção).
 --
 -- O que esta migração faz (idempotente — pode ser executada de novo):
 --   1. Liga cada servidor a um usuário do Supabase Auth (sem senhas no app).
@@ -106,13 +112,55 @@ create table if not exists public.dfp_tenants (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.dfp_tenants alter column uf drop default;
+-- v2.1: configuração por município (nada disso fica no código)
+alter table public.dfp_tenants add column if not exists fuso_horario text not null default 'America/Sao_Paulo';
+alter table public.dfp_tenants add column if not exists numeracao jsonb not null
+  default '{"prefixos": {"AI": "AI", "INT": "INT"}, "digitos": 4, "talao_validade_dias": 45}'::jsonb;
+alter table public.dfp_tenants add column if not exists territorio jsonb not null default '{}'::jsonb;
+alter table public.dfp_tenants add column if not exists legado_v1 boolean not null default false;
+alter table public.dfp_tenants add column if not exists demonstracao boolean not null default false;
 
-insert into public.dfp_tenants (id, nome_municipio, uf, sigla_orgao, dominio_email, identidade, canais, geo_layers)
-values ('niteroi-rj', 'Niterói', 'RJ', 'SMF / FIPO', 'fazenda.niteroi.rj.gov.br',
-  '{"nome_app":"DFP Campo","subtitulo":"SMF / FIPO • Niterói","cor_primaria":"#3d4146","cor_secundaria":"#d9821b"}',
-  '{"endereco_apresentacao":"Rua da Conceição nº 100 (SMF) ou e-mail: atendimento.fipo@fazenda.niteroi.rj.gov.br","email_atendimento":"atendimento.fipo@fazenda.niteroi.rj.gov.br"}',
-  '{"sigeo_wms":"https://sigeo.niteroi.rj.gov.br/"}')
-on conflict (id) do nothing;
+-- Fuso do município (AC, AM, MT, MS, RO, RR e Noronha não usam o horário de Brasília)
+create or replace function app.fuso_valido(p text) returns boolean
+language plpgsql stable set search_path = ''
+as $$ begin
+  perform now() at time zone p;
+  return coalesce(p, '') <> '';
+exception when others then return false;
+end $$;
+
+create or replace function app.fuso(p_tenant text) returns text
+language sql stable security definer set search_path = ''
+as $$ select coalesce((select t.fuso_horario from public.dfp_tenants t where t.id = p_tenant), 'America/Sao_Paulo') $$;
+
+create or replace function app.hoje(p_tenant text) returns date
+language sql stable security definer set search_path = ''
+as $$ select (now() at time zone app.fuso(p_tenant))::date $$;
+
+-- Prefixo oficial da série no município (ex.: AI, INT; outro município pode usar AIF, NOT…)
+create or replace function app.prefixo(p_tenant text, p_serie text) returns text
+language sql stable security definer set search_path = ''
+as $$ select coalesce(upper(nullif(trim((select t.numeracao->'prefixos'->>p_serie from public.dfp_tenants t where t.id = p_tenant)), '')), p_serie) $$;
+
+create or replace function app.digitos(p_tenant text) returns integer
+language sql stable security definer set search_path = ''
+as $$ select least(8, greatest(3, coalesce((select (t.numeracao->>'digitos')::integer from public.dfp_tenants t where t.id = p_tenant), 4))) $$;
+
+-- Banco da v1 (dados sem município): exige que o operador diga a qual município eles pertencem.
+-- Uso: set dfp.tenant_legado = 'niteroi-rj';  (feito por supabase/legado/migrar_v1.sql)
+create or replace function app.tenant_legado() returns text
+language plpgsql volatile set search_path = ''
+as $$
+declare v text := nullif(trim(coalesce(current_setting('dfp.tenant_legado', true), '')), '');
+begin
+  if v is null then
+    raise exception 'DFP: banco da v1 detectado (registros sem município). Rode supabase/legado/migrar_v1.sql — veja docs/IMPLANTACAO.md' using errcode = 'P0001';
+  end if;
+  insert into public.dfp_tenants (id, nome_municipio, uf, legado_v1) values (v, v, 'XX', true)
+  on conflict (id) do update set legado_v1 = true;
+  return v;
+end $$;
 
 create table if not exists public.dfp_coordenacoes (
   tenant_id text not null references public.dfp_tenants(id) on delete cascade,
@@ -122,12 +170,6 @@ create table if not exists public.dfp_coordenacoes (
   primary key (tenant_id, nome)
 );
 
-insert into public.dfp_coordenacoes (tenant_id, nome, ordem)
-select 'niteroi-rj', c.nome, c.ordem from (values
-  ('Direção Geral', 1), ('Inteligência e Atendimento', 2), ('Administrativo', 3), ('Cartório Fiscal', 4),
-  ('Licenciamento', 5), ('Publicidade', 6), ('Permissão de Uso / Solo', 7), ('Noturno e Fim de Semana', 8)
-) as c(nome, ordem)
-on conflict do nothing;
 
 create table if not exists public.dfp_servidores (
   id text primary key check (id ~ '^[A-Za-z0-9_.-]{2,60}$'),
@@ -157,7 +199,7 @@ end $$;
 do $$ begin
   if to_regclass('public.dfp_usuarios') is not null then
     insert into public.dfp_servidores (id, tenant_id, nome, matricula, coord, role, email, seq_ficha)
-    select u.id, 'niteroi-rj', u.nome, coalesce(u.matricula, ''), coalesce(u.coord, ''),
+    select u.id, app.tenant_legado(), u.nome, coalesce(u.matricula, ''), coalesce(u.coord, ''),
            case when u.role in ('fiscal', 'coordenador', 'diretor', 'admin') then u.role else 'fiscal' end,
            lower(trim(u.email)), coalesce(u.seq, 0)
       from public.dfp_usuarios u
@@ -388,13 +430,14 @@ begin
   return next;
 end $$;
 
-create or replace function app.formatar_numero(p_serie text, p_ano integer, p_seq integer)
+drop function if exists app.formatar_numero(text, integer, integer);
+create or replace function app.formatar_numero(p_tenant text, p_serie text, p_ano integer, p_seq integer)
 returns text language plpgsql stable security definer set search_path = ''
 as $$
 declare v_mat text;
 begin
   if p_serie in ('AI', 'INT') then
-    return p_serie || '-' || p_ano::text || '-' || app.zpad(p_seq, 4);
+    return app.prefixo(p_tenant, p_serie) || '-' || p_ano::text || '-' || app.zpad(p_seq, app.digitos(p_tenant));
   elsif p_serie like 'FICHA:%' then
     select regexp_replace(s.matricula, '[^0-9]', '', 'g') into v_mat
       from public.dfp_servidores s where s.id = substr(p_serie, 7);
@@ -416,7 +459,7 @@ begin
   if v_serie = 'FICHA' then
     v_serie := 'FICHA:' || v_me.id; v_ano := 0;
   else
-    v_ano := extract(year from (now() at time zone 'America/Sao_Paulo'))::integer;
+    v_ano := extract(year from app.hoje(v_me.tenant_id))::integer;
   end if;
   select count(*) into v_abertas from public.dfp_numeracao_reservas r
    where r.servidor_id = v_me.id and r.serie = v_serie and r.criada_em > now() - interval '24 hours';
@@ -427,7 +470,7 @@ begin
   insert into public.dfp_numeracao_reservas (tenant_id, serie, ano, inicio, fim, servidor_id, dispositivo_id)
   values (v_me.tenant_id, v_serie, v_ano, v_ini, v_fim, v_me.id, left(p_dispositivo_id, 80))
   returning id into v_id;
-  select jsonb_agg(jsonb_build_object('seq', g, 'numero', app.formatar_numero(v_serie, v_ano, g)) order by g)
+  select jsonb_agg(jsonb_build_object('seq', g, 'numero', app.formatar_numero(v_me.tenant_id, v_serie, v_ano, g)) order by g)
     into v_nums from generate_series(v_ini, v_fim) g;
   perform app.auditar('RESERVAR_TALAO', 'numeracao', v_id::text,
                       jsonb_build_object('serie', v_serie, 'ano', v_ano, 'inicio', v_ini, 'fim', v_fim), v_me.tenant_id);
@@ -448,6 +491,54 @@ begin
   update public.dfp_numeracao_reservas set inutilizada_em = now(), inutilizada_por = v_me.id, motivo_inutilizacao = left(p_motivo, 300)
    where id = p_reserva_id and inutilizada_em is null;
   perform app.auditar('INUTILIZAR_RESERVA', 'numeracao', p_reserva_id::text, jsonb_build_object('motivo', p_motivo), v_me.tenant_id);
+end $$;
+
+-- v2.1: relatório da numeração para a chefia — quantos números de cada faixa foram usados e quais sobraram.
+-- (números que não serão usados precisam ser inutilizados com motivo, para a série oficial não ter "buracos" sem explicação)
+create or replace function public.dfp_relatorio_talao(p_ano integer default null)
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$
+declare v_me public.dfp_servidores := app.exigir_servidor(); v_ano integer;
+begin
+  if v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: relatório restrito à chefia' using errcode = '42501'; end if;
+  v_ano := coalesce(p_ano, extract(year from app.hoje(v_me.tenant_id))::integer);
+  return coalesce((
+    select jsonb_agg(x order by x->>'criada_em') from (
+      select jsonb_build_object(
+        'reserva_id', r.id, 'serie', r.serie, 'ano', r.ano, 'inicio', r.inicio, 'fim', r.fim,
+        'servidor_id', r.servidor_id, 'servidor', s.nome, 'criada_em', r.criada_em,
+        'inutilizada_em', r.inutilizada_em, 'motivo_inutilizacao', r.motivo_inutilizacao,
+        'usados', (select count(*) from public.dfp_documentos d where d.reserva_id = r.id),
+        'nao_usados', (select coalesce(jsonb_agg(app.formatar_numero(r.tenant_id, r.serie, r.ano, g) order by g), '[]'::jsonb)
+                         from generate_series(r.inicio, r.fim) g
+                        where not exists (select 1 from public.dfp_documentos d
+                                           where d.tenant_id = r.tenant_id and d.ano = r.ano and d.seq_num = g
+                                             and app.serie_do_tipo(d.tipo) = r.serie))) as x
+        from public.dfp_numeracao_reservas r
+        join public.dfp_servidores s on s.id = r.servidor_id
+       where r.tenant_id = v_me.tenant_id and r.ano = v_ano and r.serie in ('AI', 'INT')
+         and (v_me.role in ('diretor', 'admin') or s.coord = v_me.coord)) q), '[]'::jsonb);
+end $$;
+
+-- v2.1: inutiliza faixas antigas (padrão: numeracao.talao_validade_dias do município, 45 dias).
+-- Seguro para documentos offline: o modo campo expira em 12 h e a fila sobe no próximo login online.
+create or replace function public.dfp_inutilizar_faixas_vencidas(p_dias integer default null)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_me public.dfp_servidores := app.exigir_servidor(); v_dias integer; v_n integer;
+begin
+  if v_me.role <> 'admin' then raise exception 'DFP: apenas administradores' using errcode = '42501'; end if;
+  select coalesce(p_dias, (t.numeracao->>'talao_validade_dias')::integer, 45) into v_dias from public.dfp_tenants t where t.id = v_me.tenant_id;
+  if v_dias < 7 then raise exception 'DFP: use pelo menos 7 dias (documentos offline ainda podem estar na fila)'; end if;
+  with alvo as (
+    update public.dfp_numeracao_reservas r set inutilizada_em = now(), inutilizada_por = v_me.id,
+           motivo_inutilizacao = format('faixa vencida (mais de %s dias) — números não utilizados', v_dias)
+     where r.tenant_id = v_me.tenant_id and r.inutilizada_em is null and r.serie in ('AI', 'INT')
+       and r.criada_em < now() - make_interval(days => v_dias)
+    returning r.id)
+  select count(*) into v_n from alvo;
+  perform app.auditar('INUTILIZAR_FAIXAS_VENCIDAS', 'numeracao', null, jsonb_build_object('dias', v_dias, 'faixas', v_n), v_me.tenant_id);
+  return jsonb_build_object('status', 'ok', 'faixas_inutilizadas', v_n, 'dias', v_dias);
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -478,7 +569,11 @@ alter table public.dfp_demandas add column if not exists cnpj text default '';
 alter table public.dfp_demandas add column if not exists prazo_limite date;
 alter table public.dfp_demandas add column if not exists validacao_autor_id text;
 alter table public.dfp_demandas add column if not exists validacao_em timestamptz;
-update public.dfp_demandas set tenant_id = 'niteroi-rj' where tenant_id is null;
+do $$ begin
+  if exists (select 1 from public.dfp_demandas where tenant_id is null) then
+    update public.dfp_demandas set tenant_id = app.tenant_legado() where tenant_id is null;
+  end if;
+end $$;
 alter table public.dfp_demandas alter column tenant_id set not null;
 create index if not exists dfp_demandas_tenant_fiscal_idx on public.dfp_demandas (tenant_id, fiscal_id);
 create index if not exists dfp_demandas_tenant_coord_idx on public.dfp_demandas (tenant_id, coordenacao);
@@ -656,13 +751,13 @@ begin
   -- Número definitivo da ficha, se concluída sem número (ou com número provisório offline)
   if v_status = 'Concluída' and v_fiscal is not null and (v_ficha = '' or v_ficha like 'PROV-%') then
     select a.fim into v_fim from app.alocar_numeros(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, 1) a;
-    v_ficha := app.formatar_numero('FICHA:' || v_fiscal, 0, v_fim);
+    v_ficha := app.formatar_numero(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, v_fim);
   end if;
 
   -- Autoria da validação é definida pelo servidor, não pelo aparelho
   if v_me.role <> 'fiscal' and v_valid is distinct from coalesce(v_old.validacao_status, 'Pendente') then
     v_payload := v_payload || jsonb_build_object('validacaoAutor', v_me.nome,
-      'validacaoData', to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'));
+      'validacaoData', to_char(now() at time zone app.fuso(v_me.tenant_id), 'DD/MM/YYYY HH24:MI'));
   end if;
 
   select s.coord into v_coord from public.dfp_servidores s where s.id = v_fiscal;
@@ -783,7 +878,9 @@ do $$ begin
   if exists (select 1 from pg_trigger where tgname = 'dfp_documentos_imutaveis') then
     execute 'alter table public.dfp_documentos disable trigger dfp_documentos_imutaveis';
   end if;
-  update public.dfp_documentos set tenant_id = 'niteroi-rj' where tenant_id is null;
+  if exists (select 1 from public.dfp_documentos where tenant_id is null) then
+    update public.dfp_documentos set tenant_id = app.tenant_legado() where tenant_id is null;
+  end if;
   update public.dfp_documentos set codigo_verificacao = upper(payload->>'codigoVerificacao')
    where codigo_verificacao is null and coalesce(payload->>'codigoVerificacao', '') <> '';
   update public.dfp_documentos set origem = 'LEGADO_V1' where origem = 'ONLINE' and pdf_path is null and coalesce(pdf_url, '') <> '';
@@ -904,7 +1001,7 @@ declare
   v_path text := nullif(trim(coalesce(p_doc->>'pdf_path', '')), '');
   v_hash text := lower(trim(coalesce(p_doc->>'hash_pdf_sha256', '')));
   v_data_fato date := app.data_valida(p_doc->>'data_fato');
-  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_hoje date := app.hoje(v_me.tenant_id);
   v_doc_fiscal text := coalesce(p_doc->>'cnpj', '');
   v_ano integer; v_seq integer; v_reserva uuid; v_erros text[] := '{}'; v_prazo integer;
   v_exist public.dfp_documentos; v_ret public.dfp_documentos; v_owner text;
@@ -948,12 +1045,15 @@ begin
     raise exception 'DFP: %', array_to_string(v_erros, '; ') using errcode = '22023';
   end if;
 
-  -- Número: obrigatoriamente de talão reservado pelo próprio fiscal
-  if v_num !~ '^(AI|INT)-\d{4}-\d{4,6}$' or split_part(v_num, '-', 1) <> v_serie then
+  -- Número: obrigatoriamente de talão reservado pelo próprio fiscal (prefixo e dígitos do município)
+  if v_num !~ '^[A-Z]{1,6}-\d{4}-\d{3,8}$' or split_part(v_num, '-', 1) <> app.prefixo(v_me.tenant_id, v_serie) then
     raise exception 'DFP: número reservado ausente ou incompatível com o tipo' using errcode = '22023';
   end if;
   v_ano := split_part(v_num, '-', 2)::integer;
   v_seq := split_part(v_num, '-', 3)::integer;
+  if v_num <> app.formatar_numero(v_me.tenant_id, v_serie, v_ano, v_seq) then
+    raise exception 'DFP: número reservado fora do padrão do município' using errcode = '22023';
+  end if;
   select r.id into v_reserva from public.dfp_numeracao_reservas r
    where r.tenant_id = v_me.tenant_id and r.serie = v_serie and r.ano = v_ano and r.servidor_id = v_me.id
      and v_seq between r.inicio and r.fim and r.inutilizada_em is null
@@ -1061,31 +1161,43 @@ create table if not exists public.dfp_validacao_tentativas (
   sucesso boolean not null,
   tentado_em timestamptz not null default now()
 );
+alter table public.dfp_validacao_tentativas add column if not exists tenant_id text;
 create index if not exists dfp_validacao_tentativas_idx on public.dfp_validacao_tentativas (numero_doc, tentado_em desc);
 create index if not exists dfp_validacao_tentativas_ip_idx on public.dfp_validacao_tentativas (ip, tentado_em desc);
 
-create or replace function public.dfp_validar_documento(p_numero text, p_codigo text, p_ip text default null)
+-- v2.1: (a) o bloqueio é por NÚMERO + IP — um terceiro não consegue mais "travar" a validação de um documento
+--       alheio errando o código de propósito; (b) a busca é por município (o mesmo número existe em vários);
+--       (c) só a Edge Function (service_role) chama esta função, então o IP não pode ser forjado pelo cliente.
+drop function if exists public.dfp_validar_documento(text, text, text);
+create or replace function public.dfp_validar_documento(p_numero text, p_codigo text, p_ip text default null, p_municipio text default null)
 returns jsonb language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_num text := upper(trim(coalesce(p_numero, '')));
   v_cod text := upper(regexp_replace(coalesce(p_codigo, ''), '[^A-Za-z0-9]', '', 'g'));
   v_ip text := left(coalesce(p_ip, ''), 64);
-  v_falhas integer; v_falhas_ip integer; v_d public.dfp_documentos; v_t public.dfp_tenants; v_novo text;
+  v_mun text := nullif(lower(trim(coalesce(p_municipio, ''))), '');
+  v_falhas integer; v_falhas_ip integer := 0; v_d public.dfp_documentos; v_t public.dfp_tenants; v_novo text;
 begin
-  if v_num !~ '^(AI|INT)-\d{4}-\d{4,6}$' then return jsonb_build_object('status', 'formato_invalido'); end if;
+  if v_num !~ '^[A-Z]{1,6}-\d{4}-\d{3,8}$' then return jsonb_build_object('status', 'formato_invalido'); end if;
   if length(v_cod) < 8 then return jsonb_build_object('status', 'codigo_obrigatorio'); end if;
-  select count(*) into v_falhas from public.dfp_validacao_tentativas t
-   where t.numero_doc = v_num and not t.sucesso and t.tentado_em > now() - interval '1 hour';
   if v_ip <> '' then
+    select count(*) into v_falhas from public.dfp_validacao_tentativas t
+     where t.numero_doc = v_num and t.ip = v_ip and not t.sucesso and t.tentado_em > now() - interval '1 hour';
     select count(*) into v_falhas_ip from public.dfp_validacao_tentativas t
      where t.ip = v_ip and not t.sucesso and t.tentado_em > now() - interval '1 hour';
+    if v_falhas >= 10 or v_falhas_ip >= 30 then return jsonb_build_object('status', 'bloqueado_temporariamente'); end if;
+  else
+    -- sem IP (proxy mal configurado): limite mais alto por número, só como freio
+    select count(*) into v_falhas from public.dfp_validacao_tentativas t
+     where t.numero_doc = v_num and not t.sucesso and t.tentado_em > now() - interval '1 hour';
+    if v_falhas >= 50 then return jsonb_build_object('status', 'bloqueado_temporariamente'); end if;
   end if;
-  if v_falhas >= 10 or coalesce(v_falhas_ip, 0) >= 30 then
-    return jsonb_build_object('status', 'bloqueado_temporariamente');
-  end if;
-  select * into v_d from public.dfp_documentos d where d.numero_doc = v_num and d.codigo_verificacao = v_cod limit 1;
-  insert into public.dfp_validacao_tentativas (numero_doc, ip, sucesso) values (v_num, nullif(v_ip, ''), v_d.id is not null);
+  select * into v_d from public.dfp_documentos d
+   where d.numero_doc = v_num and d.codigo_verificacao = v_cod and (v_mun is null or d.tenant_id = v_mun)
+   limit 1;
+  insert into public.dfp_validacao_tentativas (numero_doc, ip, sucesso, tenant_id)
+  values (v_num, nullif(v_ip, ''), v_d.id is not null, coalesce(v_d.tenant_id, v_mun));
   if random() < 0.02 then delete from public.dfp_validacao_tentativas where tentado_em < now() - interval '3 days'; end if;
   if v_d.id is null then return jsonb_build_object('status', 'nao_confere'); end if;
   select * into v_t from public.dfp_tenants t where t.id = v_d.tenant_id;
@@ -1094,6 +1206,8 @@ begin
   end if;
   return jsonb_build_object(
     'status', 'autentico',
+    'municipio', v_d.tenant_id,
+    'demonstracao', coalesce(v_t.demonstracao, false),
     'tipo', v_d.tipo, 'numero', v_d.numero_doc, 'situacao', v_d.status_doc,
     'emitido_em', v_d.emitido_em, 'data_fato', v_d.data_fato,
     'orgao', coalesce(v_t.sigla_orgao, '') || ' • ' || coalesce(v_t.nome_municipio, ''),
@@ -1182,7 +1296,11 @@ alter table public.dfp_legislacao add column if not exists tenant_id text;
 alter table public.dfp_legislacao add column if not exists vigencia_inicio date;
 alter table public.dfp_legislacao add column if not exists vigencia_fim date;
 alter table public.dfp_legislacao add column if not exists revogado boolean not null default false;
-update public.dfp_legislacao set tenant_id = 'niteroi-rj' where tenant_id is null;
+do $$ begin
+  if exists (select 1 from public.dfp_legislacao where tenant_id is null) then
+    update public.dfp_legislacao set tenant_id = app.tenant_legado() where tenant_id is null;
+  end if;
+end $$;
 alter table public.dfp_legislacao alter column tenant_id set not null;
 
 create or replace function app.legislacao_antes_gravar() returns trigger
@@ -1210,27 +1328,22 @@ create table if not exists public.dfp_tabela_valores (
   primary key (tenant_id, codigo, vigencia_inicio)
 );
 
-insert into public.dfp_tabela_valores (tenant_id, codigo, faixa, vigencia_inicio, vigencia_fim, valor, norma)
-select 'niteroi-rj', v.codigo, v.faixa, v.ini::date, v.fim::date, v.valor, v.norma from (values
-  ('M0', null, '2026-01-01', '2026-12-31', 114.30, 'Res. SMF 16/25'), ('M0', null, '2027-01-01', '2027-12-31', 119.53, 'Res. SMF 20/26'),
-  ('M1', null, '2026-01-01', '2026-12-31', 228.62, 'Res. SMF 16/25'), ('M1', null, '2027-01-01', '2027-12-31', 239.09, 'Res. SMF 20/26'),
-  ('M2', null, '2026-01-01', '2026-12-31', 457.25, 'Res. SMF 16/25'), ('M2', null, '2027-01-01', '2027-12-31', 478.19, 'Res. SMF 20/26'),
-  ('M3', null, '2026-01-01', '2026-12-31', 685.91, 'Res. SMF 16/25'), ('M3', null, '2027-01-01', '2027-12-31', 717.32, 'Res. SMF 20/26'),
-  ('M4', null, '2026-01-01', '2026-12-31', 914.53, 'Res. SMF 16/25'), ('M4', null, '2027-01-01', '2027-12-31', 956.42, 'Res. SMF 20/26'),
-  ('M5', null, '2026-01-01', '2026-12-31', 1143.13, 'Res. SMF 16/25'), ('M5', null, '2027-01-01', '2027-12-31', 1195.49, 'Res. SMF 20/26'),
-  ('M10', null, '2026-01-01', '2026-12-31', 2286.32, 'Res. SMF 16/25'), ('M10', null, '2027-01-01', '2027-12-31', 2391.03, 'Res. SMF 20/26'),
-  ('M20', null, '2026-01-01', '2026-12-31', 4572.67, 'Res. SMF 16/25'), ('M20', null, '2027-01-01', '2027-12-31', 4782.10, 'Res. SMF 20/26'),
-  ('MA10', 'Até 05 dB(A)', '2026-01-01', '2026-12-31', 2286.32, 'Res. SMF 16/25'), ('MA10', 'Até 05 dB(A)', '2027-01-01', '2027-12-31', 2391.03, 'Res. SMF 20/26'),
-  ('MA20', '> 05 a 10 dB(A)', '2026-01-01', '2026-12-31', 4572.67, 'Res. SMF 16/25'), ('MA20', '> 05 a 10 dB(A)', '2027-01-01', '2027-12-31', 4782.10, 'Res. SMF 20/26'),
-  ('MA40', '> 10 a 15 dB(A)', '2026-01-01', '2026-12-31', 9145.34, 'Res. SMF 16/25'), ('MA40', '> 10 a 15 dB(A)', '2027-01-01', '2027-12-31', 9564.20, 'Res. SMF 20/26'),
-  ('MA80', '> 15 a 20 dB(A)', '2026-01-01', '2026-12-31', 18290.68, 'Res. SMF 16/25'), ('MA80', '> 15 a 20 dB(A)', '2027-01-01', '2027-12-31', 19128.40, 'Res. SMF 20/26'),
-  ('MA120', '> 20 a 25 dB(A)', '2026-01-01', '2026-12-31', 27436.02, 'Res. SMF 16/25'), ('MA120', '> 20 a 25 dB(A)', '2027-01-01', '2027-12-31', 28692.60, 'Res. SMF 20/26'),
-  ('MA160', '> 25 a 30 dB(A)', '2026-01-01', '2026-12-31', 36581.36, 'Res. SMF 16/25'), ('MA160', '> 25 a 30 dB(A)', '2027-01-01', '2027-12-31', 38256.80, 'Res. SMF 20/26'),
-  ('MA200', '> 30 a 35 dB(A)', '2026-01-01', '2026-12-31', 45726.70, 'Res. SMF 16/25'), ('MA200', '> 30 a 35 dB(A)', '2027-01-01', '2027-12-31', 47821.00, 'Res. SMF 20/26'),
-  ('MA240', '> 35 a 40 dB(A)', '2026-01-01', '2026-12-31', 54872.04, 'Res. SMF 16/25'), ('MA240', '> 35 a 40 dB(A)', '2027-01-01', '2027-12-31', 57385.20, 'Res. SMF 20/26'),
-  ('MA300', 'Acima de 40 dB(A)', '2026-01-01', '2026-12-31', 68590.05, 'Res. SMF 16/25'), ('MA300', 'Acima de 40 dB(A)', '2027-01-01', '2027-12-31', 71731.50, 'Res. SMF 20/26')
-) as v(codigo, faixa, ini, fim, valor, norma)
-on conflict do nothing;
+
+-- v2.1: valor oficial vigente na data do fato (substitui colunas fixas "2026"/"2027")
+create or replace function public.dfp_valor_vigente(p_codigo text, p_data date default null)
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$
+declare v_me public.dfp_servidores := app.exigir_servidor(); v_data date; r public.dfp_tabela_valores;
+begin
+  v_data := coalesce(p_data, app.hoje(v_me.tenant_id));
+  select * into r from public.dfp_tabela_valores v
+   where v.tenant_id = v_me.tenant_id and upper(v.codigo) = upper(trim(p_codigo))
+     and v.vigencia_inicio <= v_data and (v.vigencia_fim is null or v.vigencia_fim >= v_data)
+   order by v.vigencia_inicio desc limit 1;
+  if r.codigo is null then return jsonb_build_object('status', 'sem_valor', 'codigo', p_codigo, 'data', v_data); end if;
+  return jsonb_build_object('status', 'ok', 'codigo', r.codigo, 'faixa', r.faixa, 'valor', r.valor, 'norma', r.norma,
+                            'vigencia_inicio', r.vigencia_inicio, 'vigencia_fim', r.vigencia_fim, 'data', v_data);
+end $$;
 
 -- ---------------------------------------------------------------------
 -- 11. Integrações: conectores, segredos e fila de saída (outbox)
@@ -1288,6 +1401,25 @@ drop trigger if exists dfp_documentos_eventos on public.dfp_documentos;
 create trigger dfp_documentos_eventos after insert or update on public.dfp_documentos
   for each row execute function app.documentos_enfileirar_eventos();
 
+-- v2.1: reserva atômica de um lote da fila (só service_role). Eventos presos em ENVIANDO
+-- (função interrompida no meio do envio) voltam para PENDENTE após 5 minutos.
+alter table public.dfp_eventos_saida add column if not exists reservado_em timestamptz;
+create or replace function public.dfp_fila_reservar_eventos(p_lote integer default 20)
+returns setof public.dfp_eventos_saida language plpgsql volatile security definer set search_path = ''
+as $$
+begin
+  update public.dfp_eventos_saida e set status = 'PENDENTE', reservado_em = null, atualizado_em = now(),
+         ultimo_erro = coalesce(e.ultimo_erro, 'envio interrompido — reenfileirado')
+   where e.status = 'ENVIANDO' and coalesce(e.reservado_em, e.atualizado_em) < now() - interval '5 minutes';
+  return query
+  update public.dfp_eventos_saida e set status = 'ENVIANDO', reservado_em = now(), atualizado_em = now()
+   where e.id in (select x.id from public.dfp_eventos_saida x
+                   where x.status = 'PENDENTE' and x.proxima_tentativa_em <= now()
+                   order by x.id limit least(greatest(coalesce(p_lote, 20), 1), 100)
+                   for update skip locked)
+  returning e.*;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- 12. Uso de IA (limite por servidor) — gravado só pela Edge Function
 -- ---------------------------------------------------------------------
@@ -1316,7 +1448,9 @@ begin
                                    'role', v.role, 'email', v.email, 'tenant_id', v.tenant_id),
     'tenant', jsonb_build_object('id', t.id, 'nome_municipio', t.nome_municipio, 'uf', t.uf, 'sigla_orgao', t.sigla_orgao,
                                  'dominio_email', t.dominio_email, 'validation_base_url', t.validation_base_url,
-                                 'identidade', t.identidade, 'canais', t.canais, 'geo_layers', t.geo_layers),
+                                 'identidade', t.identidade, 'canais', t.canais, 'geo_layers', t.geo_layers,
+                                 'fuso_horario', t.fuso_horario, 'numeracao', t.numeracao, 'territorio', t.territorio,
+                                 'demonstracao', t.demonstracao),
     'coordenacoes', coalesce((select jsonb_agg(c.nome order by c.ordem, c.nome) from public.dfp_coordenacoes c where c.tenant_id = v.tenant_id), '[]'::jsonb));
 end $$;
 
@@ -1453,7 +1587,23 @@ declare v_me public.dfp_servidores := app.exigir_servidor(); v_url text := nulli
 begin
   if v_me.role <> 'admin' then raise exception 'DFP: apenas administradores' using errcode = '42501'; end if;
   if v_url is not null and v_url !~ '^https://' then raise exception 'DFP: a URL do validador precisa ser HTTPS (domínio oficial)'; end if;
+  if nullif(p->>'fuso_horario', '') is not null and not app.fuso_valido(p->>'fuso_horario') then
+    raise exception 'DFP: fuso horário inválido (use o nome IANA, ex.: America/Manaus)';
+  end if;
+  if jsonb_typeof(p->'numeracao') = 'object' then
+    if coalesce(p->'numeracao'->'prefixos'->>'AI', 'AI') !~ '^[A-Z]{1,6}$' or coalesce(p->'numeracao'->'prefixos'->>'INT', 'INT') !~ '^[A-Z]{1,6}$'
+       or coalesce(p->'numeracao'->'prefixos'->>'AI', 'AI') = coalesce(p->'numeracao'->'prefixos'->>'INT', 'INT') then
+      raise exception 'DFP: prefixos de numeração inválidos (1 a 6 letras maiúsculas, diferentes entre si)';
+    end if;
+    if exists (select 1 from public.dfp_documentos d where d.tenant_id = v_me.tenant_id)
+       and (select t.numeracao->'prefixos' from public.dfp_tenants t where t.id = v_me.tenant_id) is distinct from (p->'numeracao'->'prefixos') then
+      raise exception 'DFP: os prefixos não podem mudar depois que há documentos emitidos';
+    end if;
+  end if;
   update public.dfp_tenants set
+    fuso_horario = coalesce(nullif(p->>'fuso_horario', ''), fuso_horario),
+    numeracao = case when jsonb_typeof(p->'numeracao') = 'object' then numeracao || (p->'numeracao') else numeracao end,
+    territorio = case when jsonb_typeof(p->'territorio') = 'object' then p->'territorio' else territorio end,
     nome_municipio = coalesce(nullif(trim(p->>'nome_municipio'), ''), nome_municipio),
     sigla_orgao = coalesce(nullif(trim(p->>'sigla_orgao'), ''), sigla_orgao),
     validation_base_url = coalesce(v_url, validation_base_url),
@@ -1594,10 +1744,29 @@ drop policy if exists "dfp_despachos_update" on storage.objects;
 drop policy if exists dfp_storage_select on storage.objects;
 drop policy if exists dfp_storage_insert on storage.objects;
 
+-- v2.1: (a) parênteses — antes "A and B or C and D" deixava a chefia de QUALQUER município ler o bucket legado;
+--       (b) leitura segue a mesma regra das fichas: quem enviou, a chefia, ou quem enxerga o documento/demanda (RLS).
+create or replace function app.tenant_legado_v1_atual() returns boolean
+language sql stable security definer set search_path = ''
+as $$ select coalesce((select t.legado_v1 from public.dfp_tenants t where t.id = app.tenant_atual()), false) $$;
+
 create policy dfp_storage_select on storage.objects for select to authenticated using (
-  bucket_id in ('dfp-documentos', 'dfp-evidencias', 'dfp_despachos')
-  and (storage.foldername(name))[1] = (select app.tenant_atual())
-  or bucket_id = 'dfp_despachos' and (select app.eh_chefia()));
+  (
+    bucket_id in ('dfp-documentos', 'dfp-evidencias')
+    and (storage.foldername(name))[1] = (select app.tenant_atual())
+    and (
+      owner_id = (select auth.uid())::text
+      or (select app.eh_chefia())
+      or (bucket_id = 'dfp-documentos' and exists (
+            select 1 from public.dfp_documentos d where d.pdf_path = storage.objects.name or d.pdf_assinado_path = storage.objects.name))
+      or (bucket_id = 'dfp-documentos' and (storage.foldername(name))[2] = 'despachos' and exists (
+            select 1 from public.dfp_demandas dm where dm.id = (storage.foldername(storage.objects.name))[3]))
+      or (bucket_id = 'dfp-evidencias' and exists (
+            select 1 from public.dfp_demandas dm where dm.id = (storage.foldername(storage.objects.name))[2]))
+    )
+  )
+  or (bucket_id = 'dfp_despachos' and (select app.eh_chefia()) and (select app.tenant_legado_v1_atual()))
+);
 create policy dfp_storage_insert on storage.objects for insert to authenticated with check (
   bucket_id in ('dfp-documentos', 'dfp-evidencias')
   and (storage.foldername(name))[1] = (select app.tenant_atual()));
@@ -1634,7 +1803,10 @@ begin
     execute format('grant execute on function %s to authenticated, service_role', r.sig);
   end loop;
 end $$;
-grant execute on function public.dfp_validar_documento(text, text, text) to anon;
+-- Funções chamadas só pelas Edge Functions (service_role): nem anon nem usuários logados
+revoke execute on function public.dfp_validar_documento(text, text, text, text) from authenticated;
+revoke execute on function public.dfp_fila_reservar_eventos(integer) from authenticated;
+revoke execute on function app.tenant_legado() from authenticated;
 
 notify pgrst, 'reload schema';
 

@@ -1,7 +1,6 @@
 -- =====================================================================
--- Testes automatizados de segurança da migração v2 (rodar no banco de TESTE)
---   psql -v ON_ERROR_STOP=1 -f 00_stub_supabase.sql -f 01_schema_v1_legado.sql \
---        -f ../migrations/20261128000100_dfp_v2_seguranca.sql -f 02_testes_seguranca.sql
+-- Testes automatizados de segurança do esquema-base (rodar no banco de TESTE — veja rodar_testes.sh)
+-- Cenário: banco v1 de Niterói migrado (legado/migrar_v1.sql) + municipios/niteroi-rj.sql
 -- Cada bloco levanta exceção se o comportamento esperado não ocorrer.
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -50,9 +49,13 @@ select teste.deve_falhar('select * from public.dfp_usuarios', 'permission denied
 select teste.deve_falhar('select * from public.dfp_auditoria', 'permission denied');
 select teste.deve_falhar($q$select public.dfp_reservar_talao('INTIMAÇÃO', 5)$q$, 'permission denied');
 select teste.deve_falhar($q$select public.dfp_salvar_demanda('{"id":"x"}'::jsonb)$q$, 'permission denied');
+-- v2.1: nem o validador é chamado direto pelo anônimo (só pela Edge Function, que conhece o IP real)
+select teste.deve_falhar($q$select public.dfp_validar_documento('AI-2026-0007', 'ABCDEFGH23', '1.2.3.4', null)$q$, 'permission denied');
+reset role;
+set role service_role;
 do $$ begin
   if public.dfp_validar_documento('AI-2026-0007', '')->>'status' <> 'codigo_obrigatorio' then raise exception 'FALHOU: validador sem código'; end if;
-  raise notice 'ok: anon só acessa o validador, e sem código não valida';
+  raise notice 'ok: anon não acessa nada (nem o validador direto); sem código o validador não valida';
 end $$;
 reset role;
 
@@ -182,20 +185,29 @@ select teste.deve_falhar($q$update public.dfp_documentos set razao_social = 'Out
 select teste.deve_falhar($q$delete from public.dfp_documentos where id = 'docA_0000001'$q$, 'não pode ser excluído');
 select teste.deve_falhar($q$update public.dfp_documentos set status_doc = 'RASCUNHO' where id = 'docA_0000001'$q$, 'transição');
 
--- validador público
-set role anon;
+-- validador público (chamado pela Edge Function como service_role)
+reset role;
+set role service_role;
 do $$
 declare r jsonb; i integer;
 begin
-  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'abcd-efgh-23', '10.0.0.1');
-  if r->>'status' <> 'autentico' or r ? 'endereco' or r->>'documento_contribuinte' not like '12.***%' then raise exception 'FALHOU: validador %', r; end if;
+  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'abcd-efgh-23', '10.0.0.1', 'niteroi-rj');
+  if r->>'status' <> 'autentico' or r ? 'endereco' or r->>'documento_contribuinte' not like '12.***%' or r->>'municipio' <> 'niteroi-rj' then
+    raise exception 'FALHOU: validador %', r; end if;
+  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'ABCDEFGH23', '10.0.0.1', 'outro-municipio');
+  if r->>'status' <> 'nao_confere' then raise exception 'FALHOU: validador ignorou o município %', r; end if;
   r := public.dfp_validar_documento(current_setting('teste.num_int'), 'ZZZZZZZZZZ', '10.0.0.2');
   if r->>'status' <> 'nao_confere' then raise exception 'FALHOU: código errado aceito'; end if;
   for i in 1..10 loop perform public.dfp_validar_documento(current_setting('teste.num_int'), 'ZZZZZZZZ' || i, '10.0.0.3'); end loop;
-  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'ABCDEFGH23', '10.0.0.4');
+  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'ABCDEFGH23', '10.0.0.3');
   if r->>'status' <> 'bloqueado_temporariamente' then raise exception 'FALHOU: limite de tentativas %', r; end if;
-  raise notice 'ok: validador exige código, devolve dados mínimos e bloqueia força bruta';
+  -- v2.1: quem errou de propósito não bloqueia o cidadão que tem o código certo (outro IP)
+  r := public.dfp_validar_documento(current_setting('teste.num_int'), 'ABCDEFGH23', '10.0.0.4');
+  if r->>'status' <> 'autentico' then raise exception 'FALHOU: bloqueio de um IP afetou outro (negação de serviço) %', r; end if;
+  raise notice 'ok: validador exige código, filtra por município, bloqueia força bruta só de quem tenta e não trava o documento para os outros';
 end $$;
+reset role;
+set role anon;
 select teste.deve_falhar('select * from public.dfp_validacao_tentativas', 'permission denied');
 reset role;
 

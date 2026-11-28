@@ -1,0 +1,19 @@
+-- =====================================================================
+-- MIGRAÇÃO DE UM BANCO DA v1 (tabelas dfp_usuarios/dfp_demandas/dfp_documentos sem município)
+-- Diz a qual município os dados antigos pertencem e aplica o esquema-base + o arquivo do município.
+--
+--   psql "$DATABASE_URL" -v municipio=niteroi-rj -f supabase/legado/migrar_v1.sql
+--
+-- Sem psql (SQL Editor do Supabase): gere um arquivo único com
+--   bash scripts/montar-sql.sh legado niteroi-rj   →  build/migrar_v1_niteroi-rj.sql
+-- FAÇA BACKUP ANTES. Banco novo (sem v1) NÃO precisa deste arquivo.
+-- =====================================================================
+\set ON_ERROR_STOP on
+\if :{?municipio}
+\else
+  \echo 'Informe o município: -v municipio=<id>  (ex.: niteroi-rj)'
+  \quit
+\endif
+select set_config('dfp.tenant_legado', :'municipio', false);
+\ir ../migrations/20261128000100_dfp_base.sql
+\ir ../municipios/:municipio.sql
