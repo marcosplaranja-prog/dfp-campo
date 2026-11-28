@@ -153,7 +153,39 @@ Abra o endereço publicado no celular e faça este teste rápido (10 minutos):
 - [ ] Desativar o modo avião. O auto é registrado com o **mesmo** número.
 - [ ] Entrar como `coord.demo@dfp-demo.test` e **validar** a ficha da Ana.
 - [ ] Entrar como `admin.demo@dfp-demo.test` → Administração → **Verificar integridade**. Deve aparecer "Trilha íntegra".
-- [ ] No navegador do computador, "Instalar app": o PWA abre também sem internet.
+- [ ] Instalar no celular (seção **Instalar no celular**, abaixo), fechar, ativar o modo avião e abrir pelo ícone: o app abre sem internet.
+
+---
+
+## Instalar no celular
+
+O DFP Campo é um **PWA**, um aplicativo instalado pelo navegador. Não precisa de Play Store nem de App Store.
+
+**Antes de instalar:** use o endereço **publicado com HTTPS** da Etapa 2 (ex.: `https://dfp-demo.pages.dev`). O endereço `http://127.0.0.1:8080` da Etapa 1 só existe no seu computador: o celular não o enxerga. Pelo IP da rede (`http://192.168…`) o celular abre a página, mas sem HTTPS o navegador não instala o app nem libera câmera e GPS.
+
+**Android (Chrome):**
+1. Abra o endereço no Chrome.
+2. Toque em **⋮** (canto superior direito) → **Instalar app** ou **Adicionar à tela inicial** → **Instalar**.
+3. O ícone "DFP Campo" aparece na tela inicial e o app abre em tela cheia, sem a barra do navegador.
+
+**iPhone (iOS 16.4 ou mais recente):**
+1. Abra o endereço no **Safari**.
+2. Toque em **Compartilhar** (quadrado com seta) → **Adicionar à Tela de Início** → **Adicionar**.
+3. Abra pelo ícone da tela inicial, não pelo Safari. Instalado, ele guarda os dados de forma mais estável.
+
+**Na primeira abertura (com internet):**
+- [ ] Entre com o login.
+- [ ] Permita **câmera**, **localização** e **microfone** quando o app pedir. Se negar sem querer: Android → Configurações → Apps → DFP Campo → Permissões; iPhone → Ajustes → Safari → Câmera/Localização.
+- [ ] Espere a tela inicial carregar. Nesse momento o app guarda no aparelho o próprio app, a base jurídica e o talão de numeração.
+
+**Uso sem sinal (campo):**
+- Funciona se você entrou **com internet** no próprio aparelho nas últimas **12 horas**. O app reabre, emite com o número definitivo do talão e guarda tudo criptografado.
+- Ao voltar o sinal, a fila sobe sozinha. O indicador no topo mostra o que está pendente.
+- Antes de **sair** (logout), sincronize: sair apaga os dados locais do aparelho (proteção LGPD para celular compartilhado).
+
+**Atualizações:** quando você publica uma versão nova, o app no celular se atualiza na próxima vez que for aberto com internet. Se parecer antigo, feche-o por completo e abra de novo.
+
+**Para os testadores:** mande o endereço junto com as instruções acima. O app instalado leva o selo **DEMO** e a faixa de demonstração, então ninguém confunde com um sistema oficial.
 
 ---
 
@@ -216,4 +248,6 @@ Abra o endereço publicado no celular e faça este teste rápido (10 minutos):
 | IA ou envio de e-mail retorna erro de origem | `DFP_ALLOWED_ORIGINS` diferente do endereço do app. Corrija com `npx supabase secrets set ...` |
 | Código do "Primeiro acesso" não chega | limite do e-mail embutido do Supabase. Configure um SMTP (passo 2.3) |
 | O app no celular mostra versão antiga | feche e abra de novo com internet (o Service Worker atualiza na abertura) |
+| Não aparece "Instalar app" no celular | o endereço não é HTTPS, ou você está num navegador dentro de outro app (WhatsApp, Instagram). Abra direto no Chrome (Android) ou no Safari (iPhone) |
+| Câmera ou GPS não funcionam | permissão negada ou página sem HTTPS. Veja "Instalar no celular" |
 | `npx supabase start` falha por porta ocupada | outro programa usa a porta 54321–54324. `npx supabase stop` e feche o outro programa |
