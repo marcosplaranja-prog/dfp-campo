@@ -1,0 +1,11 @@
+# Segredos e dados locais — nunca versionar
+deploy/.env
+deploy/supabase/
+deploy/backups/
+supabase/functions/.env
+supabase/functions/.env.local
+*.CONFIDENCIAL.*
+build/
+supabase/.temp/
+supabase/.branches/
+node_modules/

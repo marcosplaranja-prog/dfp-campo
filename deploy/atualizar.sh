@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Atualiza o DFP Campo depois de trocar os arquivos do pacote (nova versão):
+#   1) bash deploy/backup.sh   2) substitua o pacote (git pull ou novo zip)   3) bash deploy/atualizar.sh
+# Aplica só as migrações NOVAS (registradas em dfp_migracoes_aplicadas), atualiza funções e o app.
+set -euo pipefail
+AQUI="$(cd "$(dirname "$0")" && pwd)"; RAIZ="$(dirname "$AQUI")"
+cd "$AQUI/supabase"
+psql_db() { docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" db psql -v ON_ERROR_STOP=1 -q -U postgres -d postgres "$@"; }
+for f in "$RAIZ"/supabase/migrations/*.sql; do
+  nome="$(basename "$f")"
+  ja=$(docker compose exec -T db psql -U postgres -d postgres -tAc "select count(*) from public.dfp_migracoes_aplicadas where arquivo = '$nome'")
+  if [ "$ja" = "0" ]; then psql_db < "$f"; psql_db -c "insert into public.dfp_migracoes_aplicadas (arquivo) values ('$nome');"; echo "  ✓ aplicada: $nome"; fi
+done
+for f in _shared ler-documento validar-documento despachar-webhooks; do
+  rm -rf "volumes/functions/$f"; cp -a "$RAIZ/supabase/functions/$f" "volumes/functions/$f"
+done
+docker compose build app && docker compose up -d && docker compose restart functions >/dev/null
+psql_db -c "notify pgrst, 'reload schema';"
+echo "ok: atualizado. Os aparelhos recebem a nova versão do app na próxima abertura com internet."

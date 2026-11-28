@@ -1,0 +1,26 @@
+# HTTPS automático (Let's Encrypt) para o app e a API. Ativado com DFP_HTTPS=caddy no deploy/.env.
+{
+	email {$DFP_EMAIL_CERTIFICADO}
+}
+
+{$DFP_DOMINIO_APP} {
+	encode gzip
+	reverse_proxy app:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# API: só as rotas que o app usa. O painel (Studio) NÃO fica exposto na internet —
+# acesse por túnel SSH: ssh -L 8000:localhost:8000 servidor  →  http://localhost:8000
+{$DFP_DOMINIO_API} {
+	encode gzip
+	@api path /auth/v1/* /rest/v1/* /storage/v1/* /functions/v1/*
+	handle @api {
+		reverse_proxy api-gw:8000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		respond "Não encontrado" 404
+	}
+}

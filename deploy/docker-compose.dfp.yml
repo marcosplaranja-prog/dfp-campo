@@ -1,0 +1,73 @@
+# Complemento do docker-compose OFICIAL do Supabase auto-hospedado, com o que é do DFP Campo.
+# Usado pelo instalar.sh (COMPOSE_FILE=docker-compose.yml:../docker-compose.dfp.yml dentro de deploy/supabase).
+# Caminhos relativos a deploy/supabase (diretório do projeto Compose).
+services:
+  auth:
+    environment:
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      GOTRUE_MAILER_OTP_EXP: "3600"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "60"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Seu código de acesso ao DFP Campo"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Seu código de acesso ao DFP Campo"
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: "http://app:8080/templates/codigo-acesso.html"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "http://app:8080/templates/codigo-acesso.html"
+
+  functions:
+    environment:
+      DFP_AMBIENTE: ${DFP_AMBIENTE:-producao}
+      DFP_ALLOWED_ORIGINS: ${DFP_URL_APP}
+      DFP_IA_PROVEDOR: ${DFP_IA_PROVEDOR:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      DFP_EMAIL_PROVEDOR: ${DFP_EMAIL_PROVEDOR:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      DFP_EMAIL_FROM: ${DFP_EMAIL_FROM:-}
+      DFP_EMAIL_SANDBOX_PARA: ${DFP_EMAIL_SANDBOX_PARA:-}
+      DFP_CRON_SECRET: ${DFP_CRON_SECRET}
+      DFP_IP_CABECALHO: ${DFP_IP_CABECALHO:-x-real-ip}
+
+  # Aplicativo (PWA) servido por nginx, com config.js gerado a partir destas variáveis
+  app:
+    container_name: dfp-app
+    build:
+      context: ../..
+      dockerfile: deploy/app/Dockerfile
+    image: dfp-campo-app:2.1.0
+    restart: unless-stopped
+    ports:
+      - "${DFP_PORTA_APP:-8080}:8080"
+    environment:
+      DFP_URL_API: ${DFP_URL_API}
+      DFP_CHAVE_PUBLICA: ${ANON_KEY}
+      DFP_AMBIENTE: ${DFP_AMBIENTE:-producao}
+      DFP_MUNICIPIO: ${DFP_MUNICIPIO}
+      DFP_DOMINIO_EMAIL: ${DFP_DOMINIO_EMAIL:-}
+      DFP_URL_APP: ${DFP_URL_APP}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/config.js || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # HTTPS automático (opcional): docker compose --profile https up -d
+  proxy-https:
+    container_name: dfp-proxy
+    image: caddy:2.8-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DFP_DOMINIO_APP: ${DFP_DOMINIO_APP}
+      DFP_DOMINIO_API: ${DFP_DOMINIO_API}
+      DFP_EMAIL_CERTIFICADO: ${DFP_EMAIL_CERTIFICADO}
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+      - dfp-caddy-dados:/data
+    depends_on:
+      - app
+
+volumes:
+  dfp-caddy-dados:
