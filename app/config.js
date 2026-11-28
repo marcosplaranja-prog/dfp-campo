@@ -1,18 +1,24 @@
-/* Configuração por ambiente do DFP Campo v2.
- * Publique UM config.js por ambiente (produção e homologação usam projetos Supabase DIFERENTES).
+/* Configuração por publicação do DFP Campo.
+ * ESTE ARQUIVO aponta para o PROTÓTIPO LOCAL (supabase start). Para outros ambientes:
+ *   - demonstração na nuvem / homologação / produção: copie config.exemplo.js, ou
+ *   - servidor próprio (Docker): o config.js é GERADO a partir do .env (deploy/app/gerar-config.sh).
  * A chave "publishable/anon" é pública por definição: a segurança está nas políticas RLS do banco.
- * Nunca coloque aqui a service_role key, a chave do Gemini ou a do provedor de e-mail.
+ * Nunca coloque aqui a service_role/secret key, a chave de IA ou a do provedor de e-mail.
  */
 window.DFP_CONFIG = {
-  supabaseUrl: 'https://SEU-PROJETO.supabase.co',
-  supabaseAnonKey: 'sb_publishable_SUA_CHAVE_PUBLICA',
-  ambiente: 'producao',                       // 'producao' | 'homologacao'
-  tenantPadrao: 'niteroi-rj',
-  dominioEmail: 'fazenda.niteroi.rj.gov.br',
-  validacaoBaseUrl: 'https://dfp.niteroi.rj.gov.br/', // domínio oficial impresso no QR Code
-  versao: '2.0.0',
-  // Opcional: hospedar as bibliotecas no próprio domínio (recomendado) e/ou fixar SRI.
-  // Gere com: node scripts/gerar-sri.mjs
+  supabaseUrl: 'http://127.0.0.1:54321',
+  // chave anon PADRÃO do Supabase local (igual em todas as instalações do Supabase CLI; não é segredo)
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0',
+  ambiente: 'demonstracao',          // 'producao' | 'homologacao' | 'demonstracao'
+  tenantPadrao: 'demo',
+  dominioEmail: '',                  // vazio = aceita qualquer domínio (o banco ainda exige cadastro prévio)
+  validacaoBaseUrl: '',              // vazio = usa o endereço desta página
+  baseJuridicaUrl: 'data/base-juridica.json',
+  municipio: {                       // identidade exibida antes do login (depois vale o cadastro do banco)
+    nome_municipio: 'Município de Demonstração',
+    identidade: { nome_app: 'DFP Campo', subtitulo: 'DEMONSTRAÇÃO • dados fictícios', nome_departamento: 'Departamento de Fiscalização de Posturas' }
+  },
+  versao: '2.1.0',
   libs: {},
   sri: {}
 };

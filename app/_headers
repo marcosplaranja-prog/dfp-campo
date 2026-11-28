@@ -1,6 +1,8 @@
 # Cabeçalhos de segurança (formato Cloudflare Pages / Netlify). Em nginx/Apache, ver docs/IMPLANTACAO.md.
 # A CSP começa em modo "Report-Only" para não quebrar nada; após 1-2 semanas sem violações, troque para
-# "Content-Security-Policy". Ajuste SEU-PROJETO.supabase.co.
+# "Content-Security-Policy". Ajuste SEU-PROJETO.supabase.co (ou a URL da API do servidor próprio).
+# v2.1: as bibliotecas vêm de /vendor (mesmo domínio). Terceiros restantes: planilhas (SheetJS) e OCR (Tesseract), sob demanda;
+# mapa (ArcGIS), CNPJ (BrasilAPI) e Google Maps embutido.
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
@@ -8,7 +10,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' https://SEU-PROJETO.supabase.co https://cdn.jsdelivr.net https://unpkg.com https://cdn.sheetjs.com https://brasilapi.com.br https://geocode.arcgis.com https://server.arcgisonline.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.sheetjs.com https://cdn.jsdelivr.net blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' https://SEU-PROJETO.supabase.co https://cdn.jsdelivr.net https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://brasilapi.com.br https://geocode.arcgis.com https://server.arcgisonline.com; frame-src https://www.google.com https://maps.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 /sw.js
   Cache-Control: no-cache

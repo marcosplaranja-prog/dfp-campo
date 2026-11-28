@@ -62,7 +62,7 @@ def literal(v, tipo):
     return f'{q(str(v))}::{tipo}'
 
 
-def rpc(fn, args, sub):
+def rpc(fn, args, sub, role=None):
     if fn not in FUNCS:
         return None, {'code': 'PGRST202', 'message': f'Could not find the function public.{fn}'}
     f = FUNCS[fn]
@@ -74,7 +74,7 @@ def rpc(fn, args, sub):
         partes.append(f'{k} => {literal(v, tipos[nomes.index(k)])}')
     chamada = f"public.{fn}({', '.join(partes)})"
     sql = f'select {chamada}' if f['ret'] == 'void' else f'select coalesce(to_jsonb({chamada}), \'null\'::jsonb)'
-    out, err = run_sql(sql, sub, 'authenticated' if sub else 'anon')
+    out, err = run_sql(sql, sub, role or ('authenticated' if sub else 'anon'))
     CHAMADAS.append({'rpc': fn, 'args': args, 'erro': err})
     if err:
         return None, err
@@ -230,7 +230,9 @@ class H(BaseHTTPRequestHandler):
                 SENHAS[body['email'].lower()] = body['password']
                 return self._json(200, {})
             if p == '/functions/v1/validar-documento':
-                data, err = rpc('dfp_validar_documento', {'p_numero': body.get('numero'), 'p_codigo': body.get('codigo'), 'p_ip': '127.0.0.1'}, None)
+                # como a Edge Function real: chama como service_role (o anônimo não acessa a função)
+                data, err = rpc('dfp_validar_documento', {'p_numero': body.get('numero'), 'p_codigo': body.get('codigo'), 'p_ip': '127.0.0.1',
+                                                          'p_municipio': body.get('municipio') or None}, None, 'service_role')
                 return self._json(200, data if not err else {'status': 'erro', 'err': err})
             if p.startswith('/functions/v1/'):
                 return self._json(503, {'ok': False, 'error': 'IA indisponível no ambiente de teste'})

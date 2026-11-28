@@ -37,7 +37,7 @@ def sql(q):
 
 def preparar_banco():
     subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
-    for f in [f'{SUPA}/tests/00_stub_supabase.sql', f'{SUPA}/migrations/20261128000100_dfp_v2_seguranca.sql']:
+    for f in [f'{SUPA}/tests/00_stub_supabase.sql', f'{SUPA}/migrations/20261128000100_dfp_base.sql', f'{SUPA}/municipios/niteroi-rj.sql']:
         subprocess.run(PSQL + ['-d', DB, '-f', f], check=True, capture_output=True)
     sql("""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
       ('u_admin','niteroi-rj','ADMIN E2E','1.111.111-1','Inteligência e Atendimento','admin','admin.e2e@fazenda.niteroi.rj.gov.br'),
@@ -72,9 +72,9 @@ def rotas(ctx, bridge_url):
         url = route.request.url
         if url.endswith('/config.js'):
             return route.fulfill(status=200, content_type='application/javascript', body=cfg)
-        if 'supabase-js' in url:
+        if 'supabase-js' in url or url.endswith('/vendor/supabase.js'):
             return route.fulfill(status=200, content_type='application/javascript', body=fake)
-        if 'pdfjs-dist' in url:
+        if 'pdfjs-dist' in url or '/vendor/pdfjs/' in url:
             nome = url.rsplit('/', 1)[-1]
             return route.fulfill(status=200, content_type='application/javascript', path=f'{NPM}/pdfjs-dist/build/{nome}')
         if 'pdf-lib' in url:

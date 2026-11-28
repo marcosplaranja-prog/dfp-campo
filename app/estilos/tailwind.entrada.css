@@ -1,0 +1,4 @@
+/* Entrada do Tailwind (compilado para app/vendor/tailwind.css por scripts/compilar-css.sh). */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
