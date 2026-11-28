@@ -1,0 +1,80 @@
+/* Cliente Supabase SIMULADO para testes E2E: mesma API usada pelo app, apontando para bridge.py. */
+(function () {
+  function createClient(url, key, opts) {
+    const storageKey = (opts && opts.auth && opts.auth.storageKey) || 'sb-auth';
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) {}
+    const listeners = [];
+    const emit = (ev, s) => listeners.forEach((cb) => { try { cb(ev, s); } catch (e) {} });
+    async function call(path, body) {
+      const res = await fetch(url + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, sub: session && session.user ? session.user.id : null })
+      });
+      return res.json();
+    }
+    function setSession(s) {
+      session = s;
+      if (s) localStorage.setItem(storageKey, JSON.stringify(s)); else localStorage.removeItem(storageKey);
+    }
+    const auth = {
+      async getSession() { return { data: { session }, error: null }; },
+      onAuthStateChange(cb) { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
+      async signInWithPassword({ email, password }) {
+        const r = await call('/auth/password', { email, password });
+        if (r.error) return { data: { session: null }, error: r.error };
+        setSession(r.session); emit('SIGNED_IN', r.session);
+        return { data: { session: r.session, user: r.session.user }, error: null };
+      },
+      async signInWithOtp({ email }) { const r = await call('/auth/otp', { email }); return { data: {}, error: r.error || null }; },
+      async verifyOtp({ email, token }) {
+        const r = await call('/auth/verify', { email, token });
+        if (r.error) return { data: {}, error: r.error };
+        setSession(r.session); emit('SIGNED_IN', r.session);
+        return { data: { session: r.session }, error: null };
+      },
+      async updateUser({ password }) { const r = await call('/auth/update', { password }); return { data: {}, error: r.error || null }; },
+      async signOut() { setSession(null); emit('SIGNED_OUT', null); return { error: null }; }
+    };
+    async function rpc(fn, args) {
+      const r = await call('/rpc/' + fn, { args: args || {} });
+      return { data: r.data === undefined ? null : r.data, error: r.error || null };
+    }
+    function from(table) {
+      const q = { table, op: 'select', columns: '*', filters: [], order: null, range: null, limit: null, values: null, head: false, returning: false };
+      const b = {
+        select(cols, o) { q.columns = (cols || '*').replace(/\s+/g, ''); q.returning = true; if (o && o.head) q.head = true; return b; },
+        insert(v) { q.op = 'insert'; q.values = v; return b; },
+        update(v) { q.op = 'update'; q.values = v; return b; },
+        upsert(v) { q.op = 'upsert'; q.values = v; return b; },
+        delete() { q.op = 'delete'; return b; },
+        eq(c, v) { q.filters.push([c, '=', v]); return b; },
+        neq(c, v) { q.filters.push([c, '<>', v]); return b; },
+        gte(c, v) { q.filters.push([c, '>=', v]); return b; },
+        lte(c, v) { q.filters.push([c, '<=', v]); return b; },
+        ilike(c, v) { q.filters.push([c, 'ilike', v]); return b; },
+        order(c, o) { q.order = [c, !(o && o.ascending === false)]; return b; },
+        range(a, z) { q.range = [a, z]; return b; },
+        limit(n) { q.limit = n; return b; },
+        maybeSingle() { q.single = 'maybe'; return b; },
+        single() { q.single = 'one'; return b; },
+        then(res, rej) {
+          return call('/table', { q }).then((r) => ({ data: r.data === undefined ? null : r.data, error: r.error || null, count: r.count })).then(res, rej);
+        }
+      };
+      return b;
+    }
+    const storage = {
+      from(bucket) {
+        return {
+          async upload(path) { const r = await call('/storage/upload', { bucket, path }); return { data: r.data || null, error: r.error || null }; },
+          async createSignedUrl(path) { return { data: { signedUrl: url + '/storage/teste/' + encodeURIComponent(path) }, error: null }; },
+          async download() { return { data: null, error: { message: 'não implementado no teste' } }; },
+          getPublicUrl() { return { data: { publicUrl: '' } }; }
+        };
+      }
+    };
+    return { auth, rpc, from, storage };
+  }
+  window.supabase = { createClient };
+})();

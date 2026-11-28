@@ -1,0 +1,96 @@
+// Utilitários compartilhados das Edge Functions do DFP Campo v2.
+// Segredos ficam SOMENTE em variáveis de ambiente das funções (supabase secrets set ...).
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+
+export const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+export const AMBIENTE = (Deno.env.get("DFP_AMBIENTE") ?? "producao").toLowerCase();
+
+/** Cliente com privilégio de serviço — nunca sai do servidor. */
+export function clienteServico(): SupabaseClient {
+  return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/** CORS restrito às origens oficiais configuradas (DFP_ALLOWED_ORIGINS="https://dfp.niteroi.rj.gov.br,https://..."). */
+export function cabecalhosCors(req: Request): Record<string, string> {
+  const permitidas = (Deno.env.get("DFP_ALLOWED_ORIGINS") ?? "")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  const origem = req.headers.get("origin") ?? "";
+  const liberada = permitidas.length === 0 ? "" : (permitidas.includes(origem) ? origem : permitidas[0]);
+  return {
+    "Access-Control-Allow-Origin": liberada,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+  };
+}
+
+export function origemPermitida(req: Request): boolean {
+  const permitidas = (Deno.env.get("DFP_ALLOWED_ORIGINS") ?? "")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  const origem = req.headers.get("origin");
+  if (!origem) return true; // chamadas servidor-a-servidor
+  return permitidas.length === 0 || permitidas.includes(origem);
+}
+
+export function json(req: Request, status: number, corpo: unknown): Response {
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: { ...cabecalhosCors(req), "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+export interface Servidor {
+  id: string;
+  tenant_id: string;
+  nome: string;
+  matricula: string;
+  coord: string;
+  role: "fiscal" | "coordenador" | "diretor" | "admin";
+  email: string;
+}
+
+/** Valida o JWT do USUÁRIO (não aceita a chave pública) e devolve o servidor ativo vinculado. */
+export async function exigirServidor(req: Request, admin: SupabaseClient): Promise<{ servidor: Servidor; authId: string }> {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token || token.startsWith("sb_publishable_")) throw new ErroHttp(401, "Sessão de usuário obrigatória.");
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user) throw new ErroHttp(401, "Sessão inválida ou expirada.");
+  const { data: s, error: e2 } = await admin
+    .from("dfp_servidores")
+    .select("id, tenant_id, nome, matricula, coord, role, email")
+    .eq("auth_user_id", data.user.id)
+    .eq("ativo", true)
+    .maybeSingle();
+  if (e2 || !s) throw new ErroHttp(403, "Usuário sem servidor ativo vinculado.");
+  return { servidor: s as Servidor, authId: data.user.id };
+}
+
+export class ErroHttp extends Error {
+  constructor(public status: number, mensagem: string) {
+    super(mensagem);
+  }
+}
+
+export async function sha256Hex(dados: Uint8Array | string): Promise<string> {
+  const bytes = typeof dados === "string" ? new TextEncoder().encode(dados) : dados;
+  const dig = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function hmacSha256Hex(segredo: string, mensagem: string): Promise<string> {
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(mensagem));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function base64DeBytes(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}

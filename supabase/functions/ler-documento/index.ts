@@ -1,0 +1,290 @@
+// Edge Function "ler-documento" — gateway único de IA e de envio de e-mail oficial do DFP Campo v2.
+// Segurança: exige sessão de USUÁRIO (JWT), servidor ativo, lista fechada de ações,
+// limite de uso por hora, tamanho máximo de entrada e registro de cada uso.
+// Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY, GEMINI_MODEL (opcional),
+//            RESEND_API_KEY, DFP_EMAIL_FROM, DFP_ALLOWED_ORIGINS, DFP_AMBIENTE, DFP_EMAIL_SANDBOX_PARA (opcional)
+import {
+  AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, type Servidor,
+} from "../_shared/comum.ts";
+import { gerarJson, S, type Esquema } from "../_shared/gemini.ts";
+
+const MAX_BYTES = 14 * 1024 * 1024;
+const ACOES_CHEFIA = new Set(["revisar_chefia", "analise_gerencial"]);
+const ACOES = new Set([
+  "ler_doc", "audio_ficha", "legenda_foto", "despacho", "revisar_chefia", "analise_gerencial",
+  "consulta_legislacao", "consultar_multa", "enviar_email_doc",
+]);
+
+// ------------------------------------------------------------------ esquemas de saída
+const ESQ_LER_DOC = S.obj({
+  numero: S.str("Número do documento fiscal lido, exatamente como impresso; vazio se ilegível"),
+  data: S.str("Data do documento no formato AAAA-MM-DD, se houver"),
+  relato: S.str("Resumo fiel do relato/exigência escrito no documento"),
+  prazo_dias: S.int("Prazo em dias corridos, se houver"),
+  valor: S.str("Valor monetário da multa, se houver (ex.: 457,25)"),
+  confianca: S.enumStr(["alta", "media", "baixa"]),
+}, ["numero", "confianca"]);
+
+const SIMNAO = S.enumStr(["Sim", "Não", ""]);
+const ESQ_AUDIO = S.obj({
+  transcricao: S.str("Transcrição fiel do áudio"),
+  razaoSocial: S.str(), endereco: S.str(), bairro: S.str(),
+  alvara: SIMNAO, letreiro: SIMNAO, modulos: SIMNAO, faixa: SIMNAO, pta: SIMNAO,
+  irregularidades: S.str("Irregularidades constatadas, em texto corrido"),
+  notificado: S.bool(), notificadoNum: S.str(),
+  intimado: S.bool(), intimadoNum: S.str(), prazo_dias: S.int(),
+  autuado: S.bool(), autuadoNum: S.str(), autuadoValor: S.str(),
+}, ["transcricao"]);
+
+const ESQ_LEGENDA = S.obj({ legenda: S.str("Legenda objetiva e factual da foto, até 160 caracteres") }, ["legenda"]);
+const ESQ_DESPACHO = S.obj({ despacho: S.str("Texto do despacho circunstanciado no padrão SEI") }, ["despacho"]);
+const ESQ_REVISAO = S.obj({
+  status_sugerido: S.enumStr(["Validar", "Solicitar ajuste", "Revisar"]),
+  pontos_atencao: S.arr(S.str()),
+  parecer_sugerido: S.str(),
+}, ["status_sugerido", "pontos_atencao"]);
+const ESQ_GERENCIAL = S.obj({
+  resumo_executivo: S.str(), alertas: S.arr(S.str()), sugestoes_oficio: S.arr(S.str()),
+}, ["resumo_executivo"]);
+const ESQ_SANCAO = S.obj({ infracao: S.str(), lei: S.str(), artigo: S.str(), referencia: S.str(), valor_2026: S.str(), valor_2027: S.str() });
+const ESQ_LEGAL = S.obj({
+  resumo: S.str("Resposta objetiva à pergunta ou ao caso"),
+  tipo_documento: S.enumStr(["INTIMAÇÃO", "AUTO DE INFRAÇÃO", "NENHUM"]),
+  motivo_enquadramento: S.str("Por que este documento, considerando a situação informada"),
+  base_legal: S.str(),
+  dispositivos: S.arr(S.obj({ lei: S.str(), artigo: S.str(), resumo: S.str() })),
+  comparativo: S.str(),
+  intimacao: S.obj({
+    exigencia: S.str(), base_legal: S.str(), prazo_dias: S.int(), local_apresentacao: S.str(),
+    marcar: S.obj({ alvara: S.bool(), publicidade: S.bool(), ocupacao_solo: S.bool(), pta: S.bool(), outras: S.bool() }),
+  }),
+  auto_infracao: S.obj({ relato: S.str(), infringencia: S.str(), sancao: S.str(), multa_imposta: S.str() }),
+  sancoes: S.arr(ESQ_SANCAO),
+  referencia_multa: S.str(), valor_2026: S.str(), valor_2027: S.str(),
+  orientacao_campo: S.str(),
+  fundamentacao_suficiente: S.bool("false se os trechos fornecidos não sustentam o enquadramento"),
+}, ["resumo", "tipo_documento", "fundamentacao_suficiente"]);
+
+// ------------------------------------------------------------------ helpers
+function texto(v: unknown, max = 4000): string {
+  return String(v ?? "").slice(0, max);
+}
+
+function exigirBase64(v: unknown, nome: string): string {
+  const s = String(v ?? "");
+  if (!s || !/^[A-Za-z0-9+/=\s]+$/.test(s.slice(0, 2000))) throw new ErroHttp(400, `${nome} ausente ou inválido.`);
+  return s.replace(/\s+/g, "");
+}
+
+function mimePermitido(m: unknown, permitidos: string[]): string {
+  const s = String(m ?? "").toLowerCase();
+  if (!permitidos.some((p) => s.startsWith(p))) throw new ErroHttp(415, "Tipo de arquivo não permitido.");
+  return s;
+}
+
+function contextoLegal(p: Record<string, unknown>): string {
+  return JSON.stringify({
+    situacao_vistoria: texto(p.situacaoVistoria, 60) || "1ª Vistoria",
+    flagrante_risco: p.flagranteRisco === true,
+    leis_selecionadas: Array.isArray(p.leis) ? p.leis.slice(0, 12).map((x) => texto(x, 160)) : [],
+    catalogo_infracoes: Array.isArray(p.catalogo) ? p.catalogo.slice(0, 8) : [],
+    trechos_legais: Array.isArray(p.trechos) ? p.trechos.slice(0, 10).map((t: Record<string, unknown>) => ({
+      lei: texto(t.lei, 160), art: texto(t.art, 40), secao: texto(t.secao, 160), texto: texto(t.texto, 1200),
+    })) : [],
+    tabela_valores_referencia: p.valoresRef ?? {},
+  });
+}
+
+async function limiteDeUso(admin: ReturnType<typeof clienteServico>, s: Servidor, acao: string) {
+  const { data: t } = await admin.from("dfp_tenants").select("limites").eq("id", s.tenant_id).maybeSingle();
+  const lim = (t?.limites ?? {}) as Record<string, number>;
+  const max = acao === "enviar_email_doc" ? (lim.emails_por_hora ?? 30) : (lim.ia_por_hora ?? 60);
+  const desde = new Date(Date.now() - 3600_000).toISOString();
+  let q = admin.from("dfp_ia_uso").select("id", { count: "exact", head: true }).eq("servidor_id", s.id).gte("ocorrido_em", desde);
+  q = acao === "enviar_email_doc" ? q.eq("acao", acao) : q.neq("acao", "enviar_email_doc");
+  const { count } = await q;
+  if ((count ?? 0) >= max) throw new ErroHttp(429, "Limite de uso por hora atingido. Tente mais tarde.");
+}
+
+// ------------------------------------------------------------------ ações de IA
+async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor): Promise<unknown> {
+  switch (acao) {
+    case "ler_doc": {
+      const mime = mimePermitido(p.mimeType, ["image/", "application/pdf"]);
+      return gerarJson({
+        sistema: "Extraia dados de um documento fiscal municipal (notificação, intimação ou auto de infração), inclusive manuscrito. Transcreva números exatamente; se não tiver certeza, deixe vazio e use confianca baixa.",
+        texto: `Tipo esperado: ${texto(p.docType, 30) || "intimacao"}. Extraia os campos.`,
+        esquema: ESQ_LER_DOC,
+        binarios: [{ mimeType: mime, base64: exigirBase64(p.imageBase64, "Arquivo") }],
+      });
+    }
+    case "audio_ficha": {
+      const mime = mimePermitido(p.mimeType, ["audio/"]);
+      return gerarJson({
+        sistema: "Transcreva o relato falado por um fiscal em campo e preencha somente os campos claramente ditos. Campos não mencionados ficam vazios (não deduza).",
+        texto: "Preencha a ficha de vistoria a partir do áudio.",
+        esquema: ESQ_AUDIO,
+        binarios: [{ mimeType: mime, base64: exigirBase64(p.audioBase64, "Áudio") }],
+      });
+    }
+    case "legenda_foto": {
+      const mime = mimePermitido(p.mimeType, ["image/"]);
+      return gerarJson({
+        sistema: "Descreva de forma objetiva e factual o que a foto mostra, para instruir processo administrativo. Não identifique pessoas; não faça juízo de culpa.",
+        texto: `Contexto da diligência: ${texto(p.contexto, 300)}`,
+        esquema: ESQ_LEGENDA,
+        binarios: [{ mimeType: mime, base64: exigirBase64(p.imageBase64, "Imagem") }],
+        temperatura: 0.3,
+      });
+    }
+    case "despacho":
+      return gerarJson({
+        sistema: "Redija despacho circunstanciado no padrão SEI, impessoal, na primeira pessoa do fiscal, sem acrescentar fatos que não estejam nos dados. Mantenha números de documentos exatamente como informados.",
+        texto: `Rascunho: ${texto(p.rascunho, 6000)}\n\nDados da ficha (JSON): ${JSON.stringify(p.ficha ?? {}).slice(0, 6000)}\nFiscal: ${s.nome}`,
+        esquema: ESQ_DESPACHO,
+        temperatura: 0.3,
+      });
+    case "revisar_chefia":
+      return gerarJson({
+        sistema: "Faça pré-revisão de coerência de uma ficha de vistoria para a chefia: lacunas, contradições (ex.: irregularidade sem medida), prazos, ausência de fotos. Não decida pela chefia.",
+        texto: `Ficha (JSON): ${JSON.stringify(p.ficha ?? {}).slice(0, 8000)}`,
+        esquema: ESQ_REVISAO,
+      });
+    case "analise_gerencial":
+      return gerarJson({
+        sistema: "Produza análise gerencial curta a partir de estatísticas agregadas. Sugira ações de ofício por território e gargalos. Não recomende metas por número de autos lavrados; foque em regularização e prazos.",
+        texto: `Estatísticas agregadas (JSON): ${JSON.stringify(p.stats ?? {}).slice(0, 8000)}`,
+        esquema: ESQ_GERENCIAL,
+        temperatura: 0.4,
+      });
+    case "consulta_legislacao":
+      return gerarJson({
+        sistema: "Responda à consulta jurídica do fiscal com base exclusiva nos trechos fornecidos. Em 1ª vistoria sem flagrante de risco, a regra é intimar antes de autuar, salvo se os trechos disserem o contrário.",
+        texto: `Pergunta: ${texto(p.pergunta, 1500)}\nContexto: ${contextoLegal(p)}`,
+        esquema: ESQ_LEGAL,
+      });
+    case "consultar_multa":
+      return gerarJson({
+        sistema: "Enquadre a infração descrita: dispositivo violado, dispositivo da sanção, referência e valor da tabela vigente fornecida. Considere a situação (1ª vistoria x retorno/reincidência) e o flagrante exatamente como informados; não presuma reincidência.",
+        texto: `Infração/relato: ${texto(p.infracao, 2500)}\nContexto: ${contextoLegal(p)}`,
+        esquema: ESQ_LEGAL,
+      });
+  }
+  throw new ErroHttp(400, "Ação não suportada.");
+}
+
+// ------------------------------------------------------------------ e-mail oficial
+async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s: Servidor, p: Record<string, unknown>) {
+  const docId = texto(p.documento_id, 80);
+  const para = texto(p.para, 160).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) throw new ErroHttp(400, "E-mail do destinatário inválido.");
+
+  const { data: doc } = await admin.from("dfp_documentos")
+    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path")
+    .eq("id", docId).eq("tenant_id", s.tenant_id).maybeSingle();
+  if (!doc) throw new ErroHttp(404, "Documento não encontrado.");
+  if (doc.fiscal_id !== s.id && s.role === "fiscal") throw new ErroHttp(403, "Sem permissão para enviar este documento.");
+  if (["CANCELADO", "RETIFICADO"].includes(doc.status_doc)) throw new ErroHttp(409, "Documento cancelado/retificado não pode ser enviado.");
+  const caminho = doc.pdf_assinado_path || doc.pdf_path;
+  if (!caminho) throw new ErroHttp(409, "PDF oficial ainda não sincronizado.");
+
+  const { data: tenant } = await admin.from("dfp_tenants").select("nome_municipio, sigla_orgao, validation_base_url, canais").eq("id", s.tenant_id).maybeSingle();
+  const { data: arquivo, error: eArq } = await admin.storage.from("dfp-documentos").download(caminho);
+  if (eArq || !arquivo) throw new ErroHttp(500, "Não foi possível ler o PDF oficial.");
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+
+  const base = tenant?.validation_base_url || "";
+  const linkValidacao = base ? `${base.replace(/\/?$/, "/")}?validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}` : "";
+  const orgao = `${tenant?.sigla_orgao ?? ""} — ${tenant?.nome_municipio ?? ""}`.trim();
+  const assunto = `${doc.tipo} Nº ${doc.numero_doc} — ${orgao}`;
+  const corpo = [
+    `Prezado(a) responsável por ${doc.razao_social || "estabelecimento"},`,
+    "",
+    `Segue, em anexo, o documento oficial ${doc.tipo} Nº ${doc.numero_doc}, emitido pela fiscalização municipal (${orgao}).`,
+    linkValidacao ? `Confira a autenticidade em: ${linkValidacao}` : `Código verificador: ${doc.codigo_verificacao}`,
+    "",
+    (tenant?.canais as Record<string, string> | null)?.endereco_apresentacao
+      ? `Atendimento e apresentação de documentos: ${(tenant?.canais as Record<string, string>).endereco_apresentacao}` : "",
+    "",
+    "Esta é uma mensagem automática; não responda a este endereço.",
+  ].filter((l) => l !== undefined).join("\n");
+
+  const destinoReal = AMBIENTE === "producao" ? para : (Deno.env.get("DFP_EMAIL_SANDBOX_PARA") ?? "");
+  let status = "ENVIADO";
+  let protocolo = "";
+  if (!destinoReal) {
+    status = "SANDBOX";
+    protocolo = "bloqueado-fora-de-producao";
+  } else {
+    const chave = Deno.env.get("RESEND_API_KEY") ?? "";
+    const remetente = Deno.env.get("DFP_EMAIL_FROM") ?? "";
+    if (!chave || !remetente) throw new ErroHttp(503, "Envio de e-mail não configurado (RESEND_API_KEY / DFP_EMAIL_FROM).");
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${chave}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: remetente, to: [destinoReal], subject: assunto, text: corpo,
+        attachments: [{ filename: `${doc.numero_doc}.pdf`, content: base64DeBytes(bytes) }],
+      }),
+    });
+    const resp = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      status = "FALHA";
+      protocolo = `HTTP ${r.status}`;
+    } else {
+      protocolo = String((resp as Record<string, unknown>).id ?? "ok");
+    }
+  }
+
+  const { data: com } = await admin.from("dfp_comunicacoes").insert({
+    tenant_id: s.tenant_id, documento_id: doc.id, numero_doc: doc.numero_doc, canal: "EMAIL",
+    destinatario: para, status, protocolo_provedor: protocolo, servidor_id: s.id,
+    detalhes: { ambiente: AMBIENTE, assunto, arquivo: caminho },
+  }).select("id, hash_comprovante_sha256").single();
+  if (status === "ENVIADO" && ["EMITIDO", "ASSINADO"].includes(doc.status_doc)) {
+    await admin.from("dfp_documentos").update({ status_doc: "ENVIADO" }).eq("id", doc.id);
+  }
+  if (status === "FALHA") throw new ErroHttp(502, "O provedor de e-mail recusou o envio. Use o compartilhamento manual.");
+  return { sent: status === "ENVIADO", sandbox: status === "SANDBOX", id: protocolo, comunicacao: com };
+}
+
+// ------------------------------------------------------------------ servidor HTTP
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cabecalhosCors(req) });
+  if (req.method !== "POST") return json(req, 405, { ok: false, error: "Método não permitido." });
+  if (!origemPermitida(req)) return json(req, 403, { ok: false, error: "Origem não autorizada." });
+
+  const tamanho = Number(req.headers.get("content-length") ?? "0");
+  if (tamanho > MAX_BYTES) return json(req, 413, { ok: false, error: "Arquivo muito grande (máx. 14 MB)." });
+
+  const admin = clienteServico();
+  let acao = "";
+  let servidor: Servidor | null = null;
+  try {
+    const bruto = await req.text();
+    if (bruto.length > MAX_BYTES * 1.4) throw new ErroHttp(413, "Arquivo muito grande.");
+    const p = JSON.parse(bruto || "{}") as Record<string, unknown>;
+    acao = texto(p.action, 40);
+    if (!ACOES.has(acao)) throw new ErroHttp(400, "Ação não permitida.");
+
+    const ctx = await exigirServidor(req, admin);
+    servidor = ctx.servidor;
+    if (ACOES_CHEFIA.has(acao) && servidor.role === "fiscal") throw new ErroHttp(403, "Ação restrita à chefia.");
+    await limiteDeUso(admin, servidor, acao);
+
+    const data = acao === "enviar_email_doc"
+      ? await enviarEmailDocumento(admin, servidor, p)
+      : await executarIa(acao, p, servidor);
+
+    await admin.from("dfp_ia_uso").insert({ tenant_id: servidor.tenant_id, servidor_id: servidor.id, acao, bytes_entrada: bruto.length, sucesso: true });
+    return json(req, 200, { ok: true, data, aviso: acao === "enviar_email_doc" ? undefined : "Sugestão gerada por IA — revise antes de usar." });
+  } catch (e) {
+    const status = e instanceof ErroHttp ? e.status : 500;
+    const mensagem = e instanceof ErroHttp ? e.message : "Erro interno.";
+    if (servidor) {
+      await admin.from("dfp_ia_uso").insert({ tenant_id: servidor.tenant_id, servidor_id: servidor.id, acao: acao || "desconhecida", sucesso: false }).then(() => {}, () => {});
+    }
+    if (!(e instanceof ErroHttp)) console.error("ler-documento:", e);
+    return json(req, status, { ok: false, error: mensagem });
+  }
+});

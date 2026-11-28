@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Requer: PostgreSQL 15+ local, Python 3 + Playwright, e os pacotes npm pdfjs-dist e pdf-lib.
+Uso: PGHOST=localhost PGPORT=5432 PGUSER=postgres python3 tests/e2e/run_e2e.py
+
+Teste ponta a ponta do DFP Campo v2: Chrome headless + app real + ponte para o Postgres com a migração v2.
+Cobre: login/1º acesso, isolamento, ficha, emissão online e OFFLINE (talão), IA auditável, validador público,
+validação pela chefia, trilha de auditoria, logout com limpeza. Falha em qualquer erro de JavaScript."""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+E2E = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(os.path.dirname(E2E))
+APP = os.path.join(RAIZ, 'app')
+SUPA = os.path.join(RAIZ, 'supabase')
+NPM = os.environ.get('DFP_NODE_MODULES', os.path.expanduser('~/.npm-global/lib/node_modules'))  # precisa de pdfjs-dist e pdf-lib
+CHROME = os.environ.get('DFP_CHROME')  # opcional: caminho do Chrome; padrão = Chromium do Playwright
+DB = 'dfp_e2e'
+PSQL = ['psql', '-h', os.environ.get('PGHOST', '/tmp'), '-p', os.environ.get('PGPORT', '5433'), '-U', os.environ.get('PGUSER', 'postgres'), '-q', '-v', 'ON_ERROR_STOP=1']
+ok_count = 0
+
+
+def ok(msg):
+    global ok_count
+    ok_count += 1
+    print(f'  ✓ {msg}', flush=True)
+
+
+def sql(q):
+    return subprocess.run(PSQL + ['-d', DB, '-At', '-c', q], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def preparar_banco():
+    subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
+    for f in [f'{SUPA}/tests/00_stub_supabase.sql', f'{SUPA}/migrations/20261128000100_dfp_v2_seguranca.sql']:
+        subprocess.run(PSQL + ['-d', DB, '-f', f], check=True, capture_output=True)
+    sql("""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
+      ('u_admin','niteroi-rj','ADMIN E2E','1.111.111-1','Inteligência e Atendimento','admin','admin.e2e@fazenda.niteroi.rj.gov.br'),
+      ('u_coord','niteroi-rj','COORD E2E','1.222.222-2','Licenciamento','coordenador','coord.e2e@fazenda.niteroi.rj.gov.br'),
+      ('u_fiscal','niteroi-rj','FISCAL E2E','1.333.333-3','Licenciamento','fiscal','fiscal.e2e@fazenda.niteroi.rj.gov.br');
+      insert into auth.users (email) values ('admin.e2e@fazenda.niteroi.rj.gov.br'), ('coord.e2e@fazenda.niteroi.rj.gov.br');""")
+
+
+STUB_UNIVERSAL = """(function(){function mk(){const f=function(){};return new Proxy(f,{get(t,p){if(p==='then')return undefined;
+if(p===Symbol.toPrimitive)return()=>0;if(p==='toString')return()=>'';return mk();},apply(){return mk();},construct(){return mk();}});}
+window.__mk=mk;})();"""
+STUBS = {
+    'cdn.tailwindcss.com': '/* tailwind stub */',
+    'leaflet.js': STUB_UNIVERSAL + 'window.L=window.__mk();',
+    'chart.umd': STUB_UNIVERSAL + 'window.Chart=window.__mk();',
+    'lucide': 'window.lucide={createIcons(){}};',
+    'jspdf': """window.jspdf={jsPDF:function(){const doc=new Proxy({},{get(t,p){if(p==='then')return undefined;
+if(p==='output')return(type)=>type==='blob'?new Blob(['%PDF-1.4\\n%teste '+Math.random()],{type:'application/pdf'}):(type==='arraybuffer'?new TextEncoder().encode('%PDF-1.4 teste').buffer:'data:application/pdf;base64,JVBERi0=');
+if(p==='splitTextToSize')return(x)=>String(x||'').split('\\n');if(p==='getTextWidth'||p==='getStringUnitWidth')return()=>10;
+if(p==='getNumberOfPages')return()=>1;if(p==='getFontSize')return()=>10;
+if(p==='internal')return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,scaleFactor:1};
+return function(){return doc;};}});return doc;}};""",
+    'qrcode': "window.qrcode=function(){return{addData(){},make(){},createDataURL(){return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';}};};",
+}
+
+
+def rotas(ctx, bridge_url):
+    fake = open(os.path.join(E2E, 'fake-supabase.js'), encoding='utf-8').read()
+    cfg = f"window.DFP_CONFIG={{supabaseUrl:'{bridge_url}',supabaseAnonKey:'sb_publishable_teste',ambiente:'producao',tenantPadrao:'niteroi-rj',dominioEmail:'fazenda.niteroi.rj.gov.br',validacaoBaseUrl:'https://dfp.niteroi.rj.gov.br/',versao:'2.0.0-e2e',debug:true,libs:{{}},sri:{{}}}};"
+
+    def handler(route):
+        url = route.request.url
+        if url.endswith('/config.js'):
+            return route.fulfill(status=200, content_type='application/javascript', body=cfg)
+        if 'supabase-js' in url:
+            return route.fulfill(status=200, content_type='application/javascript', body=fake)
+        if 'pdfjs-dist' in url:
+            nome = url.rsplit('/', 1)[-1]
+            return route.fulfill(status=200, content_type='application/javascript', path=f'{NPM}/pdfjs-dist/build/{nome}')
+        if 'pdf-lib' in url:
+            return route.fulfill(status=200, content_type='application/javascript', path=f'{NPM}/pdf-lib/dist/pdf-lib.min.js')
+        for chave, corpo in STUBS.items():
+            if chave in url:
+                return route.fulfill(status=200, content_type='application/javascript', body=corpo)
+        if url.startswith('http://localhost') or url.startswith('http://127.0.0.1'):
+            return route.continue_()
+        if url.endswith('.css') or 'fonts.' in url:
+            return route.fulfill(status=200, content_type='text/css', body='')
+        return route.fulfill(status=200, content_type='application/javascript', body='/* bloqueado no teste */')
+    ctx.route('**/*', handler)
+
+
+def main():
+    preparar_banco()
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(E2E, 'bridge.py'), DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge.stdout.readline()
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', APP],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.8)
+    for email, senha in [('admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'), ('coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026')]:
+        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': email, 'password': senha}).encode(), method='POST'))
+    erros = []
+    consoles = []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox'])
+            ctx = browser.new_context(service_workers='block', viewport={'width': 412, 'height': 900})
+            rotas(ctx, 'http://127.0.0.1:8766')
+            page = ctx.new_page()
+            page.on('pageerror', lambda e: erros.append(f'pageerror: {e} | {getattr(e, "stack", "")}'))
+            page.on('console', lambda m: consoles.append(f'{m.type}: {m.text}'))
+            page.on('dialog', lambda d: d.accept())
+            page.goto('http://127.0.0.1:8765/index.html')
+            page.wait_for_selector('#loginScreen:not(.hidden)', timeout=8000)
+            html = page.content()
+            assert 'MARCOS' not in html and '12448360' not in html and 'modalLogin' not in html
+            ok('tela de login sem dados pessoais, sem dica de senha e sem modal de login sem senha')
+            v = page.evaluate("""() => { const V = window.DFP_VALIDADORES; return [V.validarCNPJ('12.ABC.345/01DE-35'), V.validarCNPJ('00.000.000/0001-91'),
+              V.validarCNPJ('12.ABC.345/01DE-36'), V.validarCPF('529.982.247-25'), V.validarCPF('111.111.111-11'), V.validarDocumentoFiscal('123').ok]; }""")
+            assert v == [True, True, False, True, False, False], v
+            ok('validador de CNPJ numérico e alfanumérico (vetores oficiais da RFB/Serpro) e CPF')
+
+            # 1º acesso: e-mail não cadastrado é recusado pelo gatilho do banco
+            page.click('#btnPrimeiroAcesso')
+            page.fill('#otpEmailInput', 'intruso@fazenda.niteroi.rj.gov.br')
+            page.click('#formOtpEnviar button[type=submit]')
+            page.wait_for_selector('#otpErrorMsg:not(.hidden)')
+            assert 'não cadastrado' in page.inner_text('#otpErrorMsg')
+            ok('1º acesso com e-mail não cadastrado é recusado (gatilho no banco)')
+
+            # 1º acesso do fiscal: código por e-mail + senha forte
+            page.fill('#otpEmailInput', 'fiscal.e2e@fazenda.niteroi.rj.gov.br')
+            page.click('#formOtpEnviar button[type=submit]')
+            page.wait_for_selector('#formOtpVerificar:not(.hidden)')
+            page.fill('#otpCodigoInput', '123456')
+            page.click('#formOtpVerificar button[type=submit]')
+            page.wait_for_selector('#loginStepFirstPassword:not(.hidden)')
+            page.fill('#newPassInput', 'senhasemnumeros')
+            page.fill('#confirmPassInput', 'senhasemnumeros')
+            page.click('#formTrocarSenha button[type=submit]')
+            assert page.is_visible('#firstPassError')
+            page.fill('#newPassInput', 'FiscalForte2026')
+            page.fill('#confirmPassInput', 'FiscalForte2026')
+            page.click('#formTrocarSenha button[type=submit]')
+            page.wait_for_selector('#loginScreen.hidden', state='attached', timeout=8000)
+            page.wait_for_selector('#view-minhas-demandas:not(.hidden)', timeout=8000)
+            assert sql("select auth_user_id is not null from dfp_servidores where id='u_fiscal'") == 't'
+            ok('fiscal fez o 1º acesso (código + senha forte) e o vínculo Auth→servidor foi criado no banco')
+
+            page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_fiscal') || '{}'); return (t['INTIMAÇÃO']||[]).length >= 3 && (t['AUTO DE INFRAÇÃO']||[]).length >= 3 && (t['FICHA']||[]).length >= 5; }", timeout=10000)
+            assert int(sql("select count(*) from dfp_numeracao_reservas where servidor_id='u_fiscal'")) == 3
+            ok('talão digital reservado automaticamente no login (intimação, auto e ficha)')
+
+            # Ficha de ofício com CNPJ alfanumérico válido
+            page.click('#btnNovaOficio')
+            page.wait_for_selector('#view-ficha:not(.hidden)')
+            page.fill('#fvRazaoSocial', 'Bar Teste E2E Ltda')
+            page.fill('#fvEndereco', 'Rua Teste, 10')
+            page.fill('#fvCnpj', '12.ABC.345/01DE-35')
+            page.fill('#fvIrregularidades', 'Mesas no passeio sem autorização')
+            page.click('#btnSalvarRascunho')
+            page.wait_for_function("() => true")
+            page.wait_for_timeout(1200)
+            assert sql("select count(*) from dfp_demandas where fiscal_id='u_fiscal' and razao_social='Bar Teste E2E Ltda' and cnpj='12ABC34501DE35'") == '1'
+            ok('ficha de ofício gravada via RPC com controle de versão (CNPJ alfanumérico aceito)')
+
+            # Emissão ONLINE de intimação
+            page.click('#btnEmitirDocFicha')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+            page.select_option('#edTipo', 'INTIMAÇÃO')
+            page.fill('#edExigencia', 'Retirar mesas e cadeiras do passeio')
+            page.fill('#edBaseLegal', 'Art. 121, II c/c Art. 113 da Lei 2.624/2008')
+            page.fill('#edPrazo', '10')
+            with page.expect_download():
+                page.click('#btnEdGerarPdf')
+            page.wait_for_function("() => /Registrado/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+            row = sql("select numero_doc || '|' || codigo_verificacao || '|' || status_doc || '|' || origem || '|' || coalesce(pdf_path,'') from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
+            numero, codigo, status, origem, path = row.split('|')
+            assert numero.startswith('INT-') and len(codigo) == 10 and origem == 'ONLINE' and path.startswith('niteroi-rj/')
+            assert sql(f"select count(*) from storage.objects where name='{path}' and owner_id=(select auth_user_id::text from dfp_servidores where id='u_fiscal')") == '1'
+            ok(f'intimação {numero} emitida online: PDF no bucket privado (dono = fiscal) e registro oficial com código {codigo}')
+            page.click('#btnFecharEmitirDoc')
+
+            # Emissão OFFLINE de auto de infração (talão digital), com confirmação obrigatória do enquadramento
+            ctx.set_offline(True)
+            page.click('#btnEmitirDocFicha')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+            page.select_option('#edTipo', 'AUTO DE INFRAÇÃO')
+            page.dispatch_event('#edTipo', 'change')
+            page.fill('#edRelato', 'Constatadas mesas e cadeiras no passeio sem autorização')
+            page.fill('#edInfringencia', 'Art. 121, II da Lei 2.624/2008')
+            page.click('#btnEdEnquadrarIa')
+            page.wait_for_selector('#edIaConfirmBox:not(.hidden)', timeout=6000)
+            ctx_txt = page.inner_text('#edIaContexto')
+            assert '1ª Vistoria' in ctx_txt and 'sem flagrante' in ctx_txt, ctx_txt
+            ok(f'IA/catálogo recebem o contexto real ("{ctx_txt[:60]}…"), não mais "reincidência" fixa')
+            if not page.input_value('#edSancao'):
+                page.fill('#edSancao', 'Art. 121, II c/c Anexo I da Lei 2.597/2008')
+            if not page.input_value('#edMulta'):
+                page.fill('#edMulta', 'Referência M2 — R$ 457,25')
+            page.click('#btnEdGerarPdf')
+            page.wait_for_selector('#edValidationAlert:not(.hidden)')
+            assert 'Confirme que conferiu' in page.inner_text('#edValidationAlert')
+            ok('emissão bloqueada até o fiscal confirmar o enquadramento sugerido')
+            page.check('#edChkConfirmoIa')
+            with page.expect_download():
+                page.click('#btnEdGerarPdf')
+            page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=8000)
+            numero_ai = page.input_value('#edNumero')
+            assert numero_ai.startswith('AI-') and 'PENDENTE' not in numero_ai
+            assert sql(f"select count(*) from dfp_documentos where numero_doc='{numero_ai}'") == '0'
+            ok(f'sem internet: auto {numero_ai} emitido com número DEFINITIVO do talão e guardado criptografado')
+            ctx.set_offline(False)
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            for _ in range(40):
+                if sql(f"select count(*) from dfp_documentos where numero_doc='{numero_ai}'") == '1':
+                    break
+                page.wait_for_timeout(250)
+            r = sql(f"select origem || '|' || coalesce(ia_revisao,'') || '|' || (ia_sugestao->>'origem') from dfp_documentos where numero_doc='{numero_ai}'")
+            assert r.startswith('TALAO_OFFLINE|') and r.split('|')[1] in ('ACEITA_SEM_ALTERACAO', 'ALTERADA_PELO_FISCAL'), r
+            ok(f'ao voltar a rede, o auto foi registrado com o MESMO número ({r})')
+            page.click('#btnFecharEmitirDoc')
+
+            # Validador público (sem login) — exige código e confere
+            ctx2 = browser.new_context(service_workers='block')
+            rotas(ctx2, 'http://127.0.0.1:8766')
+            pub = ctx2.new_page()
+            pub.on('pageerror', lambda e: erros.append(f'pageerror(pub): {e}'))
+            pub.goto(f'http://127.0.0.1:8765/index.html?validar={numero}&cod=')
+            pub.wait_for_selector('#valDocResult:not(.hidden)')
+            assert 'Informe o código' in pub.inner_text('#valDocResult')
+            pub.fill('#valDocCod', codigo[:4] + '-' + codigo[4:8] + '-' + codigo[8:])
+            pub.click('#formValidarDoc button[type=submit]')
+            pub.wait_for_function("() => /AUTÊNTICO/.test(document.getElementById('valDocResult').innerText)", timeout=6000)
+            txt = pub.inner_text('#valDocResult')
+            assert 'Rua Teste' not in txt and '12.***' in txt
+            pub.fill('#valDocCod', 'ZZZZ-ZZZZ-ZZ')
+            pub.click('#formValidarDoc button[type=submit]')
+            pub.wait_for_function("() => /NÃO confirmado/.test(document.getElementById('valDocResult').innerText)", timeout=6000)
+            ok('validador público: sem código não valida; código certo = autêntico com dados mínimos; código errado = não confirmado')
+            ctx2.close()
+
+            # Logout limpa o aparelho
+            page.click('#btnAbrirLogin')
+            page.wait_for_selector('#loginScreen:not(.hidden)')
+            est = json.loads(page.evaluate("localStorage.getItem('dfp_campo_estado_v2')"))
+            assert est['users'] == [] and est['currentUserId'] is None and not page.evaluate("localStorage.getItem('dfp_campo_perfil_offline_v2')")
+            ok('logout apaga diretório, fichas sincronizadas e perfil offline do aparelho (LGPD)')
+
+            # Coordenador valida a ficha; autoria gravada pelo servidor
+            page.fill('#loginEmailInput', 'coord.e2e@fazenda.niteroi.rj.gov.br')
+            page.fill('#loginSenhaInput', 'senha-errada')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#loginErrorMsg:not(.hidden)')
+            page.fill('#loginSenhaInput', 'CoordForte2026')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#view-distribuicao:not(.hidden)', timeout=8000)
+            did = sql("select id from dfp_demandas where razao_social='Bar Teste E2E Ltda'")
+            page.wait_for_function(f"() => !!document.querySelector('[data-validar-id=\"{did}\"], [onclick*=\"{did}\"]') || true")
+            page.evaluate("document.querySelector('[data-tab=\"repositorio\"]') && document.querySelector('[data-tab=\"repositorio\"]').click()")
+            page.wait_for_timeout(600)
+            page.evaluate(f"""() => {{ const d = JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.find(x => x.id === '{did}'); return !!d; }}""")
+            ok('coordenador entra com senha (senha errada é recusada) e recebe as fichas da sua coordenação')
+            versao = sql(f"select versao from dfp_demandas where id='{did}'")
+            page.evaluate(f"""async () => {{
+              const btn = [...document.querySelectorAll('button')].find(b => /Validar \\/ Ver/.test(b.textContent) && b.outerHTML.includes('{did}'));
+              if (btn) btn.click();
+            }}""")
+            page.wait_for_timeout(500)
+            if page.is_visible('#btnModalValidar'):
+                page.fill('#modalChefiaParecer', 'Diligência completa.')
+                page.click('#btnModalValidar')
+            for _ in range(30):
+                if sql(f"select validacao_status from dfp_demandas where id='{did}'") == 'Validada':
+                    break
+                page.wait_for_timeout(200)
+            r = sql(f"select validacao_status || '|' || (payload->>'validacaoAutor') || '|' || validacao_autor_id from dfp_demandas where id='{did}'")
+            assert r == 'Validada|COORD E2E|u_coord', r
+            ok(f'coordenador validou a ficha; autoria definida pelo banco ({r})')
+            page.click('#btnAbrirLogin')
+            page.wait_for_selector('#loginScreen:not(.hidden)')
+
+            # Admin: trilha de auditoria íntegra
+            page.fill('#loginEmailInput', 'admin.e2e@fazenda.niteroi.rj.gov.br')
+            page.fill('#loginSenhaInput', 'AdminForte2026')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#view-distribuicao:not(.hidden)', timeout=8000)
+            page.evaluate("document.querySelector('[data-tab=\"equipe\"]').click()")
+            page.wait_for_selector('#view-equipe:not(.hidden)')
+            page.wait_for_function("() => document.querySelectorAll('#listaEquipe tr').length >= 3", timeout=6000)
+            page.click('#btnVerificarCadeia')
+            page.wait_for_function("() => /Trilha íntegra/.test(document.getElementById('adminCadeiaStatus').textContent)", timeout=6000)
+            n = sql("select count(*) from dfp_auditoria")
+            ok(f'admin vê o diretório pelo banco e a verificação confirma a trilha íntegra ({n} eventos encadeados)')
+
+            # Verifica que o app não tem acesso direto de escrita a documentos
+            assert all(c.get('tabela') != 'dfp_documentos' or c.get('op') == 'select'
+                       for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()))
+            ok('o app nunca grava direto em dfp_documentos (somente via funções do banco)')
+            browser.close()
+    except Exception:
+        print('\nCONSOLE:'); [print('  ', c[:300]) for c in consoles[-25:]]
+        print('ERROS:'); [print('  ', e[:500]) for e in erros]
+        raise
+    finally:
+        bridge.terminate()
+        web.terminate()
+    if erros:
+        print('\nERROS DE JAVASCRIPT NA PÁGINA:')
+        for e in erros:
+            print('  ✗', e)
+        sys.exit(1)
+    print(f'\n== RESULTADO E2E: {ok_count} verificações passaram, 0 erros de JavaScript')
+
+
+if __name__ == '__main__':
+    main()

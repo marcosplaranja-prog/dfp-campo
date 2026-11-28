@@ -1,0 +1,9 @@
+# Trecho de configuração das Edge Functions do DFP Campo v2 (mesclar ao supabase/config.toml do projeto).
+[functions.ler-documento]
+verify_jwt = true
+
+[functions.validar-documento]
+verify_jwt = false   # pública: valida nº + código; não expõe nada sem o código
+
+[functions.despachar-webhooks]
+verify_jwt = false   # protegida pelo cabeçalho x-dfp-cron-secret
