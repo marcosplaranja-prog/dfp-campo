@@ -1,12 +1,13 @@
 // Edge Function "ler-documento" — gateway único de IA e de envio de e-mail oficial do DFP Campo v2.
 // Segurança: exige sessão de USUÁRIO (JWT), servidor ativo, lista fechada de ações,
 // limite de uso por hora, tamanho máximo de entrada e registro de cada uso.
-// Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY, GEMINI_MODEL (opcional),
-//            RESEND_API_KEY, DFP_EMAIL_FROM, DFP_ALLOWED_ORIGINS, DFP_AMBIENTE, DFP_EMAIL_SANDBOX_PARA (opcional)
+// Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DFP_AMBIENTE, DFP_ALLOWED_ORIGINS,
+//            DFP_IA_PROVEDOR (gemini|simulado), GEMINI_API_KEY, GEMINI_MODEL (opcional),
+//            DFP_EMAIL_PROVEDOR (resend|simulado), RESEND_API_KEY, DFP_EMAIL_FROM, DFP_EMAIL_SANDBOX_PARA (opcional)
 import {
   AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, type Servidor,
 } from "../_shared/comum.ts";
-import { gerarJson, S, type Esquema } from "../_shared/gemini.ts";
+import { gerarJson as gerarJsonIa, S, type Esquema } from "../_shared/gemini.ts";
 
 const MAX_BYTES = 14 * 1024 * 1024;
 const ACOES_CHEFIA = new Set(["revisar_chefia", "analise_gerencial"]);
@@ -46,7 +47,10 @@ const ESQ_REVISAO = S.obj({
 const ESQ_GERENCIAL = S.obj({
   resumo_executivo: S.str(), alertas: S.arr(S.str()), sugestoes_oficio: S.arr(S.str()),
 }, ["resumo_executivo"]);
-const ESQ_SANCAO = S.obj({ infracao: S.str(), lei: S.str(), artigo: S.str(), referencia: S.str(), valor_2026: S.str(), valor_2027: S.str() });
+// v2.1: o valor vem da tabela vigente na DATA DO FATO (nada de colunas fixas por ano)
+const ESQ_SANCAO = S.obj({ infracao: S.str(), lei: S.str(), artigo: S.str(), referencia: S.str(),
+  valor_vigente: S.str("Valor da tabela vigente na data do fato (ex.: 457,25); vazio se a tabela não cobrir a data"),
+  vigencia_aplicada: S.str("Norma/vigência usada (ex.: Res. SMF 16/25 — 2026)") });
 const ESQ_LEGAL = S.obj({
   resumo: S.str("Resposta objetiva à pergunta ou ao caso"),
   tipo_documento: S.enumStr(["INTIMAÇÃO", "AUTO DE INFRAÇÃO", "NENHUM"]),
@@ -60,7 +64,9 @@ const ESQ_LEGAL = S.obj({
   }),
   auto_infracao: S.obj({ relato: S.str(), infringencia: S.str(), sancao: S.str(), multa_imposta: S.str() }),
   sancoes: S.arr(ESQ_SANCAO),
-  referencia_multa: S.str(), valor_2026: S.str(), valor_2027: S.str(),
+  referencia_multa: S.str(),
+  valor_vigente: S.str("Valor da tabela vigente na data do fato; vazio se a tabela não cobrir a data"),
+  vigencia_aplicada: S.str("Norma/vigência usada para o valor"),
   orientacao_campo: S.str(),
   fundamentacao_suficiente: S.bool("false se os trechos fornecidos não sustentam o enquadramento"),
 }, ["resumo", "tipo_documento", "fundamentacao_suficiente"]);
@@ -91,6 +97,8 @@ function contextoLegal(p: Record<string, unknown>): string {
     trechos_legais: Array.isArray(p.trechos) ? p.trechos.slice(0, 10).map((t: Record<string, unknown>) => ({
       lei: texto(t.lei, 160), art: texto(t.art, 40), secao: texto(t.secao, 160), texto: texto(t.texto, 1200),
     })) : [],
+    data_do_fato: texto(p.dataFato, 10) || new Date().toISOString().slice(0, 10),
+    vigencias_da_tabela: Array.isArray(p.vigencias) ? p.vigencias.slice(0, 20) : [],
     tabela_valores_referencia: p.valoresRef ?? {},
   });
 }
@@ -108,6 +116,7 @@ async function limiteDeUso(admin: ReturnType<typeof clienteServico>, s: Servidor
 
 // ------------------------------------------------------------------ ações de IA
 async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor): Promise<unknown> {
+  const gerarJson = (o: Parameters<typeof gerarJsonIa>[0]) => gerarJsonIa({ ...o, acao });
   switch (acao) {
     case "ler_doc": {
       const mime = mimePermitido(p.mimeType, ["image/", "application/pdf"]);
@@ -165,7 +174,7 @@ async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor)
       });
     case "consultar_multa":
       return gerarJson({
-        sistema: "Enquadre a infração descrita: dispositivo violado, dispositivo da sanção, referência e valor da tabela vigente fornecida. Considere a situação (1ª vistoria x retorno/reincidência) e o flagrante exatamente como informados; não presuma reincidência.",
+        sistema: "Enquadre a infração descrita: dispositivo violado, dispositivo da sanção, referência e o valor da tabela cuja vigência cobre a data do fato informada. Considere a situação (1ª vistoria x retorno/reincidência) e o flagrante exatamente como informados; não presuma reincidência.",
         texto: `Infração/relato: ${texto(p.infracao, 2500)}\nContexto: ${contextoLegal(p)}`,
         esquema: ESQ_LEGAL,
       });
@@ -194,7 +203,7 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
 
   const base = tenant?.validation_base_url || "";
-  const linkValidacao = base ? `${base.replace(/\/?$/, "/")}?validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}` : "";
+  const linkValidacao = base ? `${base.replace(/\/?$/, "/")}?validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}&m=${encodeURIComponent(doc.tenant_id)}` : "";
   const orgao = `${tenant?.sigla_orgao ?? ""} — ${tenant?.nome_municipio ?? ""}`.trim();
   const assunto = `${doc.tipo} Nº ${doc.numero_doc} — ${orgao}`;
   const corpo = [
@@ -210,9 +219,15 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   ].filter((l) => l !== undefined).join("\n");
 
   const destinoReal = AMBIENTE === "producao" ? para : (Deno.env.get("DFP_EMAIL_SANDBOX_PARA") ?? "");
+  const provedor = (Deno.env.get("DFP_EMAIL_PROVEDOR") ?? (Deno.env.get("RESEND_API_KEY") ? "resend" : "simulado")).toLowerCase();
+  if (provedor === "simulado" && AMBIENTE === "producao") throw new ErroHttp(503, "Envio de e-mail não configurado em produção (RESEND_API_KEY).");
   let status = "ENVIADO";
   let protocolo = "";
-  if (!destinoReal) {
+  if (provedor === "simulado") {
+    // Protótipo: nada é enviado; o e-mail completo fica registrado na comunicação (comprovante com hash)
+    status = "SANDBOX";
+    protocolo = "simulado-nao-enviado";
+  } else if (!destinoReal) {
     status = "SANDBOX";
     protocolo = "bloqueado-fora-de-producao";
   } else {
@@ -239,7 +254,7 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   const { data: com } = await admin.from("dfp_comunicacoes").insert({
     tenant_id: s.tenant_id, documento_id: doc.id, numero_doc: doc.numero_doc, canal: "EMAIL",
     destinatario: para, status, protocolo_provedor: protocolo, servidor_id: s.id,
-    detalhes: { ambiente: AMBIENTE, assunto, arquivo: caminho },
+    detalhes: { ambiente: AMBIENTE, provedor, assunto, arquivo: caminho, ...(provedor === "simulado" ? { corpo } : {}) },
   }).select("id, hash_comprovante_sha256").single();
   if (status === "ENVIADO" && ["EMITIDO", "ASSINADO"].includes(doc.status_doc)) {
     await admin.from("dfp_documentos").update({ status_doc: "ENVIADO" }).eq("id", doc.id);

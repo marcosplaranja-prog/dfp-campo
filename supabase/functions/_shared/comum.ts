@@ -94,3 +94,25 @@ export function base64DeBytes(bytes: Uint8Array): string {
   }
   return btoa(bin);
 }
+
+/** IP do cidadão, lido do cabeçalho que o SEU proxy preenche (o cliente não consegue forjá-lo ali).
+ *  DFP_IP_CABECALHO permite escolher: "cf-connecting-ip" (Cloudflare), "x-real-ip" (nginx/Kong), etc.
+ *  Em x-forwarded-for, usa o primeiro valor (padrão do Supabase hospedado). */
+export function ipCliente(req: Request): string {
+  const escolhido = (Deno.env.get("DFP_IP_CABECALHO") ?? "").trim().toLowerCase();
+  const candidatos = escolhido ? [escolhido] : ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"];
+  for (const h of candidatos) {
+    const v = (req.headers.get(h) ?? "").split(",")[0].trim();
+    if (v) return v.slice(0, 64);
+  }
+  return "";
+}
+
+/** Comparação de segredos em tempo constante (não revela, pelo tempo de resposta, quantos caracteres acertou). */
+export function iguaisTempoConstante(a: string, b: string): boolean {
+  const ea = new TextEncoder().encode(a);
+  const eb = new TextEncoder().encode(b);
+  let dif = ea.length ^ eb.length;
+  for (let i = 0; i < Math.max(ea.length, eb.length); i++) dif |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
+  return dif === 0;
+}

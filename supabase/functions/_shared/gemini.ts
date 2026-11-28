@@ -1,5 +1,8 @@
-// Cliente mínimo da API Gemini com saída estruturada (JSON Schema) e tempo limite.
-import { ErroHttp } from "./comum.ts";
+// Gateway de IA com saída estruturada (JSON Schema) e tempo limite.
+// Provedor escolhido por DFP_IA_PROVEDOR: "gemini" (padrão quando há GEMINI_API_KEY) ou "simulado"
+// (protótipo: respostas de exemplo, nada sai do servidor). "simulado" é recusado em produção.
+import { AMBIENTE, ErroHttp } from "./comum.ts";
+import { simularJson } from "./ia_simulada.ts";
 
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const MODELO = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
@@ -20,7 +23,14 @@ Regras obrigatórias:
 - Não invente números de documentos, nomes, datas ou valores.
 - Sua resposta é uma SUGESTÃO para revisão humana; o enquadramento final é do fiscal responsável.`;
 
+export function provedorIa(): "gemini" | "simulado" {
+  const p = (Deno.env.get("DFP_IA_PROVEDOR") ?? "").toLowerCase().trim();
+  if (p === "simulado" || p === "gemini") return p;
+  return GEMINI_KEY ? "gemini" : "simulado";
+}
+
 export async function gerarJson<T = Record<string, unknown>>(opts: {
+  acao?: string;
   sistema: string;
   texto: string;
   esquema: Esquema;
@@ -28,6 +38,10 @@ export async function gerarJson<T = Record<string, unknown>>(opts: {
   temperatura?: number;
   timeoutMs?: number;
 }): Promise<T> {
+  if (provedorIa() === "simulado") {
+    if (AMBIENTE === "producao") throw new ErroHttp(503, "IA não configurada (GEMINI_API_KEY). A IA simulada não é permitida em produção.");
+    return simularJson(opts.acao ?? "", opts.esquema, opts.texto) as T;
+  }
   if (!GEMINI_KEY) throw new ErroHttp(503, "IA não configurada (GEMINI_API_KEY).");
   const partes: unknown[] = [{ text: opts.texto }];
   for (const b of opts.binarios ?? []) partes.push({ inlineData: { mimeType: b.mimeType, data: b.base64 } });
