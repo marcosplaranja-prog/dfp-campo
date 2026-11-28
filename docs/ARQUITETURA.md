@@ -1,4 +1,4 @@
-# Arquitetura e modelo de segurança — DFP Campo v2
+# Arquitetura e modelo de segurança — DFP Campo v2.1
 
 ## Princípio
 
@@ -10,6 +10,25 @@
 
 O app cuida da experiência de uso e do trabalho offline.
 
+**v2.1 — portável entre prefeituras:** o código não conhece nenhum município. Tudo o que é local é **dado**:
+
+- cadastro do município (`dfp_tenants`): nomes, brasão, fuso, prefixos da numeração, bairros e canais;
+- tabela de valores por vigência;
+- base jurídica (`app/municipios/<id>/base-juridica.json`).
+
+A mesma versão roda:
+
+- no Supabase gerenciado;
+- no **servidor próprio** da prefeitura (kit `deploy/` sobre o Supabase auto-hospedado oficial);
+- no computador do desenvolvedor, com o **município de demonstração** e IA/e-mail **simulados**.
+
+| Camada | Arquivo | Conteúdo |
+|---|---|---|
+| Esquema-base | `supabase/migrations/20261128000100_dfp_base.sql` | tabelas, RLS, funções, gatilhos, buckets — genérico |
+| Município | `supabase/municipios/<id>.sql` | dados públicos do órgão |
+| Demonstração | `supabase/seed.sql` | município fictício, logins de teste |
+| Legado v1 | `supabase/legado/migrar_v1.sql` | migração de um banco v1 (informa o município dos dados antigos) |
+
 ```mermaid
 flowchart LR
   subgraph Aparelho do fiscal (PWA)
@@ -20,8 +39,8 @@ flowchart LR
   UI -- JWT do usuário --> AUTH[Supabase Auth]
   UI -- RPC / select (RLS) --> PG[(Postgres<br/>RLS + gatilhos + funções)]
   UI -- upload gravação única --> ST[(Storage privado<br/>dfp-documentos / dfp-evidencias)]
-  UI -- JWT --> LD[Edge: ler-documento<br/>IA + e-mail oficial]
-  CID[Cidadão / QR Code] --> VD[Edge: validar-documento<br/>público, nº + código]
+  UI -- JWT --> LD[Edge: ler-documento<br/>IA + e-mail oficial<br/>gemini ou simulado]
+  CID[Cidadão / QR Code] --> VD[Edge: validar-documento<br/>público, nº + código + município]
   LD --> GEM[Gemini API]
   LD --> RES[Provedor de e-mail]
   PG -- outbox --> WH[Edge: despachar-webhooks<br/>HMAC + reenvio] --> EXT[SEI / BIC / sistemas]
@@ -45,6 +64,14 @@ flowchart LR
 | Auditoria escrita pelo cliente | Gatilhos no banco registram as mudanças; identidade e horário vêm do servidor; hash SHA-256 encadeado; verificação sob demanda | §4, §13 |
 | Segredo HMAC no navegador | Segredo em tabela sem acesso pelo app; assinatura e reenvio no servidor | §11, `despachar-webhooks` |
 | Município (tenant) escolhido pelo aparelho | Município vem do cadastro do servidor, na RLS | `app.tenant_atual()` |
+| (v2.0) Terceiro "travava" a validação de um documento errando o código 10× | Bloqueio por **número + IP**; o IP vem da Edge Function (o anônimo não chama a função do banco direto) | `dfp_validar_documento` |
+| (v2.0) Validador sem município: o mesmo número existe em várias prefeituras | QR Code leva `&m=<município>`; busca e tentativas por município | `dfp_validar_documento`, app |
+| (v2.0) Política do storage `A and B or C and D`: chefia de qualquer município lia o bucket legado; fiscal lia PDFs/fotos de fichas alheias | Parênteses + leitura igual à RLS das fichas (dono, chefia ou quem enxerga o documento/demanda); bucket legado só para o município da v1 | §15 da migração |
+| (v2.0) Evento de webhook preso em `ENVIANDO` se a função caísse | Reserva atômica (`FOR UPDATE SKIP LOCKED`), devolução automática após 5 min, orçamento de tempo por execução | `dfp_fila_reservar_eventos`, `despachar-webhooks` |
+| (v2.0) Fuso, prefixos e valores "2026/2027" fixos no código | Fuso e numeração por município; valor da vigência na data do fato | `app.hoje()`, `app.prefixo()`, `dfp_valor_vigente` |
+| (v2.0) Salvar o município pelo painel apagava brasão/nomes | Mescla com o cadastro atual | `formTenantConfig` |
+| Faixas de talão nunca usadas deixavam "buracos" sem explicação | Relatório de números não usados + inutilização motivada de faixas vencidas | `dfp_relatorio_talao`, `dfp_inutilizar_faixas_vencidas` |
+| Bibliotecas de CDN de terceiros em tempo de execução | Bibliotecas em `app/vendor/` e CSS Tailwind compilado; nenhum terceiro para abrir o app | `index.html`, `scripts/compilar-css.sh` |
 | IA com "reincidência" fixa | Contexto real (tipo da ação, histórico, flagrante explícito) + confirmação obrigatória; sugestão e revisão gravadas no documento | `IaEnquadramento`, `ia_sugestao` |
 | Fotos no `localStorage` (5 MB) e não enviadas | IndexedDB local + upload para bucket privado por hash (deduplicado e verificável) | `EvidenceStore` |
 | Dados locais sobrescritos pela nuvem ao abrir | Envia primeiro o que está pendente, depois mescla; conflito de versão resolvido pelo usuário | `syncDemandasFromCloud` |
@@ -68,7 +95,7 @@ flowchart LR
 
 | Tabela | Conteúdo | Acesso pelo app |
 |---|---|---|
-| `dfp_tenants`, `dfp_coordenacoes` | Município e estrutura | leitura do próprio município |
+| `dfp_tenants`, `dfp_coordenacoes` | Município (identidade, fuso, numeração, território, canais) e estrutura | leitura do próprio município; escrita só admin via RPC |
 | `dfp_servidores` | Diretório (sem senha), vínculo `auth_user_id` | leitura; escrita só admin via RPC |
 | `dfp_demandas` | Fichas/demandas, com `versao` | RLS por papel; gravação via `dfp_salvar_demanda` |
 | `dfp_documentos` | Intimações e autos (imutáveis) | leitura por RLS; escrita só via RPC |
@@ -80,7 +107,7 @@ flowchart LR
 
 ## Limites conhecidos e próximos passos técnicos
 
-- **Monólito:** o `index.html` caiu de 1,3 MB para ~700 KB porque a base jurídica foi para `data/`. O próximo passo é modularizar com Vite e compilar o Tailwind no build, já que o CDN Play não é recomendado para produção.
+- **Monólito:** o `index.html` (~600 KB, ~10 mil linhas) ainda concentra a interface. O Tailwind já é compilado (v2.1). O próximo passo é modularizar com Vite e cobrir os módulos com testes unitários.
 - **jsPDF 2.5.1:** mantido por compatibilidade. Atualizar para 3.x exige um teste visual dos PDFs.
 - **Assinatura:** a assinatura no canvas continua sendo simples. A integração com a API de assinatura do Gov.br (avançada/qualificada) depende do credenciamento do município.
 - **Hash do PDF:** é calculado no aparelho e gravado uma única vez. Para uma prova mais forte, a Edge Function pode recalcular o hash ao receber o arquivo e aplicar carimbo do tempo ICP-Brasil.

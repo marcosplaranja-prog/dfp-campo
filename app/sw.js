@@ -10,7 +10,7 @@ const SHELL_FILES = ['./', './index.html', './config.js', './manifest.webmanifes
   // v2.1: bibliotecas hospedadas no próprio domínio (necessárias para abrir sem sinal)
   './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/chart.umd.js', './vendor/lucide.min.js',
   './vendor/jspdf.umd.min.js', './vendor/qrcode.js', './vendor/supabase.js'];
-const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com', 'cdn.tailwindcss.com', 'cdn.sheetjs.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const CDN_HOSTS = ['cdn.sheetjs.com', 'cdn.jsdelivr.net', 'tessdata.projectnaptha.com']; // só bibliotecas sob demanda (planilha, OCR)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));

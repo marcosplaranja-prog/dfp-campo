@@ -1,40 +1,71 @@
-# DFP Campo v2 — Fiscalização de Posturas (SMF / FIPO Niterói)
+# DFP Campo v2.1 — Fiscalização de Posturas
 
-Sistema de fiscalização em campo e gestão, agora com segurança de nível de produção. A segurança e as regras jurídicas ficam no **banco** (Supabase/Postgres com RLS), não no navegador.
+Sistema de fiscalização em campo e gestão (PWA + Supabase/PostgreSQL). A segurança e as regras jurídicas ficam no **banco** (RLS, funções e gatilhos), não no navegador.
+
+**Pronto para qualquer prefeitura:** o código não tem município embutido. Nomes oficiais, brasão, fuso, numeração, bairros, valores e legislação são **dados** do município. O mesmo pacote roda:
+
+- **no seu computador**, como protótipo: município de demonstração, dados fictícios, IA e e-mail simulados;
+- **no Supabase gerenciado** (região São Paulo);
+- **no servidor próprio da prefeitura** (Docker, kit `deploy/`).
 
 ```
-app/                      PWA (publicar no domínio oficial)
-  index.html              aplicativo
-  config.js               configuração POR AMBIENTE (URL + chave pública)
-  sw.js, manifest.webmanifest, icons/   app instalável e offline
-  data/base-juridica.json normas, catálogo de infrações e tabela de valores
-  _headers                cabeçalhos de segurança / CSP
+app/                         PWA (publicar no domínio oficial)
+  index.html                 aplicativo
+  config.js                  configuração da publicação (o do pacote aponta para o protótipo local)
+  config.exemplo.js          modelo para homologação/produção
+  vendor/                    bibliotecas e CSS compilado (o app não depende de CDN)
+  data/base-juridica.json    base jurídica de exemplo (Niterói): normas, catálogo, valores, regras de exigência
+  municipios/<id>/           brasão (e base jurídica própria) de cada município
+  sw.js, manifest, icons/    app instalável e offline
 supabase/
-  migrations/…_dfp_v2_seguranca.sql   migração (idempotente; migra a v1)
-  functions/              ler-documento · validar-documento · despachar-webhooks
-  seed/…CONFIDENCIAL.sql  carga inicial do diretório (dados pessoais — não publicar)
-  sql/agendar_webhooks.sql
-  tests/                  ambiente simulado + 40 testes de segurança
-tests/e2e/                testes ponta a ponta (Chrome headless + Postgres)
-scripts/                  SRI e hospedagem local das bibliotecas
-docs/                     implantação, arquitetura, checklist jurídico/LGPD
+  migrations/…_dfp_base.sql  esquema-base genérico (idempotente)
+  municipios/<id>.sql        dados públicos de cada município (+ _modelo.sql)
+  seed.sql                   município de DEMONSTRAÇÃO (dados fictícios) — só protótipo
+  legado/migrar_v1.sql       migração de um banco da v1
+  functions/                 ler-documento (IA + e-mail) · validar-documento · despachar-webhooks
+  config.toml, templates/    Supabase local (supabase start) e e-mail do código de acesso
+  tests/                     74 verificações do banco em 3 cenários de instalação
+deploy/                      kit de instalação em servidor próprio (Docker): instalar, 1º admin, backup, atualizar
+scripts/                     montar SQL para o SQL Editor, compilar CSS, atualizar bibliotecas, SRI
+tests/e2e/                   testes ponta a ponta (Chrome headless) e do PWA offline
+docs/                        guias (abaixo)
 ```
 
-## Começar
+## Por onde começar
 
-1. Leia `docs/IMPLANTACAO.md` e siga a ordem: banco → Auth → Edge Functions → app.
-2. Leve `docs/CHECKLIST-JURIDICO-LGPD.md` à Procuradoria e ao Encarregado de Dados.
-3. Para entender o modelo de segurança, veja `docs/ARQUITETURA.md`. Para a lista de mudanças, `CHANGELOG.md`.
+| Você quer… | Leia |
+|---|---|
+| **Rodar, publicar e testar o protótipo** (sem a prefeitura) | `docs/PASSO-A-PASSO-PROTOTIPO.md` |
+| Implantar numa prefeitura (TI) | `docs/IMPLANTACAO.md` |
+| Hospedar no datacenter da prefeitura | `docs/INSTALACAO-SERVIDOR-PROPRIO.md` |
+| Preparar outra prefeitura | `docs/NOVO-MUNICIPIO.md` |
+| Entender o modelo de segurança | `docs/ARQUITETURA.md` |
+| Procuradoria e Encarregado de Dados | `docs/CHECKLIST-JURIDICO-LGPD.md` |
+
+Protótipo local em 3 comandos (Docker e Node.js instalados):
+
+```bash
+npx supabase start                                                  # banco + login + arquivos + dados fictícios
+npx supabase functions serve --env-file supabase/functions/.env.demo # IA e e-mail simulados
+npx serve app -l 8080                                               # http://127.0.0.1:8080  (fiscal.ana@dfp-demo.test / Demo-DFP-2026)
+```
 
 ## Testes
 
 ```bash
-# Segurança do banco (Postgres 15+ local; NUNCA no projeto real)
+# Banco (PostgreSQL 15+ LOCAL; nunca no projeto real): instalação nova, v1 sem município, v1 migrada + segurança
 PGHOST=localhost PGPORT=5432 PGUSER=postgres supabase/tests/rodar_testes.sh
 
-# Ponta a ponta (requer Python + Playwright e os pacotes npm pdfjs-dist e pdf-lib)
+# Ponta a ponta (Python + Playwright e os pacotes npm pdfjs-dist e pdf-lib; DFP_NODE_MODULES aponta para eles)
 PGHOST=localhost PGPORT=5432 python3 tests/e2e/run_e2e.py
 python3 tests/e2e/run_sw.py
 ```
 
-Resultado na entrega: **40/40** testes de segurança, **17/17** testes ponta a ponta sem erro de JavaScript e PWA reabrindo offline.
+Resultado na entrega da v2.1: **74/74** verificações do banco, **17/17** ponta a ponta sem erro de JavaScript e PWA reabrindo offline. Também foram testados:
+
+- contra o **Supabase local real** (`supabase start`): login, RLS, talão, emissão, validador, IA e e-mail simulados;
+- na **instalação de servidor próprio** (`deploy/instalar.sh`, duas execuções): login, RLS, app no navegador, 1º admin, backup e restauração.
+
+## Dados pessoais
+
+Nenhum dado pessoal vem no pacote. A carga inicial de servidores de uma prefeitura é um arquivo **confidencial** à parte. Ele roda depois de `municipios/<id>.sql`, nunca vai para o repositório (`.gitignore`: `*.CONFIDENCIAL.*`) e nunca é publicado.
