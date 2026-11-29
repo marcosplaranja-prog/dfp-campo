@@ -3,6 +3,7 @@
 #   bash scripts/montar-sql.sh instalar <municipio>   → build/instalar_<municipio>.sql   (banco novo)
 #   bash scripts/montar-sql.sh legado   <municipio>   → build/migrar_v1_<municipio>.sql  (banco da v1)
 #   bash scripts/montar-sql.sh demo                   → build/demo.sql                   (protótipo, dados fictícios)
+#   bash scripts/montar-sql.sh demo-nuvem             → build/3-instalar-v2.1-demo.sql   (demo na nuvem, senhas aleatórias)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 modo="${1:-}"; mun="${2:-}"
@@ -20,6 +21,11 @@ case "$modo" in
   demo)
     out=build/demo.sql
     { echo "-- Gerado por scripts/montar-sql.sh — SOMENTE para projeto de demonstração."; cat "$base"; echo; cat supabase/seed.sql; } > "$out" ;;
-  *) sed -n '2,6p' "$0"; exit 1 ;;
+  demo-nuvem)
+    out=build/3-instalar-v2.1-demo.sql
+    { echo "-- 3) INSTALA A v2.1 + MUNICÍPIO DE DEMONSTRAÇÃO e troca as senhas por aleatórias. Gerado por scripts/montar-sql.sh."
+      echo "--    O resultado mostrado no fim = os logins e as senhas novas (aparecem só aqui; guarde em local seguro)."
+      cat "$base"; echo; cat supabase/seed.sql; echo; cat supabase/nuvem/senhas-aleatorias-demo.sql; } > "$out" ;;
+  *) sed -n '2,7p' "$0"; exit 1 ;;
 esac
 echo "ok: $out"
