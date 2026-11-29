@@ -6,13 +6,19 @@
 //            DFP_EMAIL_PROVEDOR (resend|simulado), RESEND_API_KEY, DFP_EMAIL_FROM, DFP_EMAIL_SANDBOX_PARA (opcional),
 //            RESEND_WEBHOOK_SECRET (aviso de entrega; ver função email-eventos)
 import {
-  AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, sha256Hex, type Servidor,
+  AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirModulo, exigirServidor, json, origemPermitida, sha256Hex,
+  type Servidor,
 } from "../_shared/comum.ts";
 import { gerarJson as gerarJsonIa, S, type Esquema } from "../_shared/gemini.ts";
 import { emailValido, novoTokenConfirmacao, semControle } from "../_shared/email_seguro.ts";
 
 const MAX_BYTES = 14 * 1024 * 1024;
 const ACOES_CHEFIA = new Set(["revisar_chefia", "analise_gerencial"]);
+// Fase 1 (SaaS): módulo exigido por ação (o banco decide pelo plano/personalização do município)
+const MODULO_DA_ACAO: Record<string, string> = {
+  consulta_legislacao: "ia_enquadramento", consultar_multa: "ia_enquadramento",
+  revisar_chefia: "painel_gestor", analise_gerencial: "painel_gestor",
+};
 const ACOES = new Set([
   "ler_doc", "audio_ficha", "legenda_foto", "despacho", "revisar_chefia", "analise_gerencial",
   "consulta_legislacao", "consultar_multa", "enviar_email_doc",
@@ -335,6 +341,8 @@ Deno.serve(async (req: Request) => {
     const ctx = await exigirServidor(req, admin);
     servidor = ctx.servidor;
     if (ACOES_CHEFIA.has(acao) && servidor.role === "fiscal") throw new ErroHttp(403, "Ação restrita à chefia.");
+    await exigirModulo(admin, servidor.tenant_id, "campo_core");
+    if (MODULO_DA_ACAO[acao]) await exigirModulo(admin, servidor.tenant_id, MODULO_DA_ACAO[acao]);
     await limiteDeUso(admin, servidor, acao);
 
     const data = acao === "enviar_email_doc"

@@ -4,6 +4,7 @@
 #   bash scripts/montar-sql.sh legado   <municipio>   → build/migrar_v1_<municipio>.sql  (banco da v1)
 #   bash scripts/montar-sql.sh demo                   → build/demo.sql                   (protótipo, dados fictícios)
 #   bash scripts/montar-sql.sh demo-nuvem             → build/3-instalar-v2.1-demo.sql   (demo na nuvem, senhas aleatórias)
+#   bash scripts/montar-sql.sh leis     <municipio>   → build/leis_<municipio>.sql       (base jurídica do pacote → Central de Legislação)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 modo="${1:-}"; mun="${2:-}"
@@ -26,6 +27,9 @@ case "$modo" in
     { echo "-- 3) INSTALA A v2.1 + MUNICÍPIO DE DEMONSTRAÇÃO e troca as senhas por aleatórias. Gerado por scripts/montar-sql.sh."
       echo "--    O resultado mostrado no fim = os logins e as senhas novas (aparecem só aqui; guarde em local seguro)."
       for m in "${base_files[@]}"; do cat "$m"; echo; done; echo; cat supabase/seed.sql; echo; cat supabase/nuvem/senhas-aleatorias-demo.sql; } > "$out" ;;
-  *) sed -n '2,7p' "$0"; exit 1 ;;
+  leis)
+    [[ -n "$mun" && -f "app/municipios/$mun/base-juridica.json" ]] || { echo "sem pacote: app/municipios/$mun/base-juridica.json"; exit 1; }
+    out="build/leis_$mun.sql"; python3 scripts/importar-base-juridica.py --municipio "$mun" --saida "$out" >/dev/null ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
 esac
 echo "ok: $out"

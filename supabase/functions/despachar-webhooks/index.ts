@@ -22,11 +22,23 @@ Deno.serve(async (req: Request) => {
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
 
   let enviados = 0, falhas = 0, adiados = 0;
+  const moduloPorTenant = new Map<string, boolean>();
   for (const ev of (eventos ?? []) as Record<string, unknown>[]) {
     const agora = () => new Date().toISOString();
     if (Date.now() - inicio > ORCAMENTO_MS) {
       await admin.from("dfp_eventos_saida").update({ status: "PENDENTE", reservado_em: null, atualizado_em: agora() }).eq("id", ev.id);
       adiados++;
+      continue;
+    }
+    // Fase 1 (SaaS): só despacha para município com o módulo API e Webhooks ativo (fail-closed)
+    const slug = String(ev.tenant_id ?? "");
+    if (!moduloPorTenant.has(slug)) {
+      const { data: tem } = await admin.rpc("dfp_srv_tem_modulo", { p_slug: slug, p_feature: "api_webhooks" });
+      moduloPorTenant.set(slug, tem === true);
+    }
+    if (!moduloPorTenant.get(slug)) {
+      await admin.from("dfp_eventos_saida").update({ status: "DEAD_LETTER", ultimo_erro: "módulo API e Webhooks inativo no município", atualizado_em: agora() }).eq("id", ev.id);
+      falhas++;
       continue;
     }
     const { data: con } = await admin.from("dfp_conectores").select("endpoint_url, metodo, ativo").eq("id", ev.conector_id).maybeSingle();

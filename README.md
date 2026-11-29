@@ -14,7 +14,7 @@ app/                         PWA (publicar no domínio oficial)
   config.js                  configuração da publicação (o do pacote aponta para o protótipo local)
   config.exemplo.js          modelo para homologação/produção
   vendor/                    bibliotecas e CSS compilado (o app não depende de CDN)
-  data/base-juridica.json    base jurídica de exemplo (Niterói): normas, catálogo, valores, regras de exigência
+  municipios/<id>/           pacote de cada município: brasão e base-juridica.json (o de Niterói é o exemplo completo)
   municipios/<id>/           brasão (e base jurídica própria) de cada município
   sw.js, manifest, icons/    app instalável e offline
 supabase/

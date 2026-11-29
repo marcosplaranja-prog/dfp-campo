@@ -1,4 +1,4 @@
-# Arquitetura e modelo de segurança — DFP Campo v2.1
+# Arquitetura e modelo de segurança — DFP Campo v2.4 (SaaS — Fase 1)
 
 ## Princípio
 
@@ -114,3 +114,24 @@ flowchart LR
 - **Hash do PDF:** é calculado no aparelho e gravado uma única vez. Para uma prova mais forte, a Edge Function pode recalcular o hash ao receber o arquivo e aplicar carimbo do tempo ICP-Brasil.
 - **IA:** os prompts e esquemas da Edge Function seguem o contrato do app, mas precisam de avaliação com casos reais antes do uso amplo. Recomendo um conjunto de ~50 casos de referência revisados pela chefia.
 - **Antes de produção:** fazer testes de carga e um pentest externo.
+
+## SaaS multi-município (Fase 1)
+
+Duas camadas ligadas 1:1 pelo identificador do município:
+
+| Camada | Tabela | Papel |
+|---|---|---|
+| Operacional | `dfp_tenants` (id texto, ex. `niteroi-rj`) | identidade, numeração, fuso, canais, território — já usada por todas as tabelas de campo |
+| Comercial | `tenants` (uuid, `slug` = `dfp_tenants.id`) | plano, situação (`trial/active/suspended/canceled`), avaliação, IBGE, `settings` (preferências de tela, pacote da base jurídica) |
+
+- Todo município novo em `dfp_tenants` ganha o tenant comercial por gatilho (Essencial, avaliação de 30 dias, Posturas ativa); demonstração nasce no Personalizado com tudo.
+- **Catálogo:** `plans`, `features` (core/gestão/enterprise/add-on), `plan_features`; personalização por município em `tenant_feature_overrides` (justificativa obrigatória, validade opcional, autor e data pelo banco).
+- **Precedência fail-closed** (`app.modulo_efetivo`): situação do tenant → personalização vigente → matriz do plano → desligado. Funções públicas: `is_platform_admin()`, `get_my_tenant_id()`, `get_my_role()`, `is_sandbox_user()`, `is_tenant_active()`, `tenant_has_feature()` (só o próprio município, salvo plataforma), `current_tenant_has_feature()`, `get_my_entitlements()`; `dfp_srv_tem_modulo()` só para as Edge Functions.
+- **Bloqueio em 3 lugares:** (1) `app.exigir_servidor()` — toda RPC de campo recusa município sem contrato ativo ou sem `campo_core`; (2) políticas RLS **restritivas** por módulo nas tabelas operacionais (`campo_core`, `api_webhooks`); (3) Edge Functions conferem o módulo por ação (`ler-documento`, `verificar-assinatura`, `despachar-webhooks`, `leis-ia`). O app só esconde o que não foi contratado.
+- **Administração da plataforma:** `platform_admins` sem política alguma (só SQL Editor/service_role). Tabelas comerciais: leitura e escrita só por `is_platform_admin()`; o usuário comum recebe apenas os próprios direitos por `get_my_entitlements()`.
+- **Usuários:** `tenant_users` é sincronizada por gatilho a partir de `dfp_servidores` (admin → `admin_municipio`); `is_sandbox` nasce falso (Fase 2).
+- **Trilha comercial** `feature_audit_log`: só acrescenta (gatilho bloqueia UPDATE/DELETE), hash SHA-256 encadeado; registra plano, situação, personalizações e fiscalizações.
+- **Multi-fiscalizações:** `fiscalizacao_tipos` (posturas padrão; obras, meio ambiente, vigilância sanitária disponíveis; tributos *a desenvolver*) e `tenant_fiscalizacoes` (≥ 1 ativa; > 1 ativa exige `multi_fiscalizacoes`; tipo *a desenvolver* só desativado).
+- **Legislação versionada:** `tenant_leis` (geral do município ou específica da fiscalização; `upload_manual` ou `busca_automatica`; `pendente_revisao → ativa → revogada`; hash único por município) e `tenant_lei_dispositivos` (artigo, seção, fiscalizações relacionadas, admite intimação prévia, prazo, penalidade, palavras-chave, `tsvector` português com índice GIN). Arquivos no bucket privado `dfp-leis/<municipio>/…`. Fiscal só lê o que foi aprovado.
+- **`leis-ia`:** `classificar` (divide em artigos; Claude com saída estruturada quando há IA contratada, senão classificador por palavras-chave, explicável e sem custo) e `buscar` (ferramenta de busca na web do Claude → organização em JSON → só entram normas cuja URL veio de uma fonte realmente consultada → sem duplicadas → fila). Limites por município e por hora.
+- **Zero dado municipal no código:** canais de denúncia, exemplo do nº do processo e o pacote da base jurídica vêm de `tenants.settings`; a base jurídica de Niterói mora em `app/municipios/niteroi-rj/` e pode ser importada para as tabelas normativas (`scripts/importar-base-juridica.py`).

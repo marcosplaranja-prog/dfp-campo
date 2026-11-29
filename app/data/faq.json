@@ -1,5 +1,5 @@
 {
- "versao": "2.3.0",
+ "versao": "2.4.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -452,6 +452,47 @@
    ],
    "p": "Como troco as sugestões de pesquisa da aba Leis?",
    "r": "Administração → <strong>Leis</strong> → <strong>Sugestões de pesquisa</strong>: uma por linha, até 8 consultas e 8 infrações. Elas aparecem com um toque abaixo da busca da aba Leis, só para o seu município."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como cadastro uma lei nova do município?",
+   "r": "Administração → <strong>Leis</strong> → <strong>Central de Legislação</strong>. Abra a área certa (<em>Leis gerais do município</em> ou a da fiscalização), informe título, número e ano, escolha o PDF com texto e toque em <strong>Enviar para aprovação</strong>. Os artigos são separados e classificados; nada vale para a equipe até você aprovar na <strong>Fila de aprovação</strong>."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "O que é a fila de aprovação de leis?",
+   "r": "Tudo o que chega à Central de Legislação (PDF enviado ou norma achada pela busca automática) fica <em>Pendente</em>. Confira e toque em <strong>Aprovar lei e N artigo(s)</strong> (um toque) ou <strong>Rejeitar</strong>. Artigo mal classificado: <strong>Excluir</strong> só ele. Lei aprovada pode ser <strong>Revogada</strong> depois, sem perder o histórico."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como funciona a busca automática de leis?",
+   "r": "Na área da fiscalização, toque em <strong>Buscar leis oficiais automaticamente (IA)</strong>. A IA procura nas fontes oficiais pelo nome do município, UF, código IBGE e fiscalização, descarta as já cadastradas e coloca o resto na fila. Só entram normas com endereço de uma fonte realmente consultada. Exige o módulo IA de Enquadramento."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin",
+    "chefia"
+   ],
+   "p": "Por que uma aba ou botão sumiu?",
+   "r": "O app mostra só o que o plano do município inclui (veja o plano logo abaixo dos assuntos da Administração). Estatísticas dependem do Painel do Gestor; Empresas, do Dossiê; IA de enquadramento e conectores têm módulos próprios. Para incluir, a administração do município fala com a administração da plataforma."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "A tela de login diz que o município está suspenso. E agora?",
+   "r": "O contrato do município está suspenso, cancelado ou a avaliação terminou. Os dados continuam guardados, mas ninguém do município opera até a regularização. Fale com a administração do município."
   }
  ]
 }

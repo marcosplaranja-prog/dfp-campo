@@ -28,7 +28,7 @@ HOST="$(printf '%s' "$URL" | sed -E 's#^https://##; s#/.*$##')"
 OUT="build/publicar/$NOME"; rm -rf "$OUT"; mkdir -p "$OUT"
 cp -a app/. "$OUT/"; rm -rf "$OUT/estilos" "$OUT/config.exemplo.js"
 BRASAO=""; [ -f "app/municipios/$MUN/brasao.png" ] && BRASAO="municipios/$MUN/brasao.png"
-BASE="data/base-juridica.json"; [ -f "app/municipios/$MUN/base-juridica.json" ] && BASE="municipios/$MUN/base-juridica.json"
+BASE=""; [ -f "app/municipios/$MUN/base-juridica.json" ] && BASE="municipios/$MUN/base-juridica.json"   # sem pacote: vale o cadastro do município (tenants.settings)
 VERSAO="$(sed -nE "s/^const VERSAO = 'dfp-campo-v([0-9.]+)';/\1/p" app/sw.js)"
 cat > "$OUT/config.js" <<CFG
 /* Gerado por scripts/preparar-publicacao.sh em $(date -u +%FT%TZ) — publicação "$NOME". */

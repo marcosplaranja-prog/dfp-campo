@@ -228,7 +228,10 @@ Os valores vêm da tabela vigente na **data do fato**: um fato de 2026 usa a tab
 ## 11. Administração (engrenagem)
 
 ### Como a Administração está organizada
-Cinco assuntos, um por vez, no topo da tela: **Equipe**, **Município**, **Leis**, **Segurança** e **Integrações**. O app lembra o último assunto aberto. Um anel amarelo no botão **Leis** indica norma alterada a revisar.
+Um assunto por vez, no topo da tela: **Equipe**, **Município**, **Leis**, **Segurança** e **Integrações** (e **Plataforma**, só para a administração da plataforma). O app lembra o último assunto aberto. Um anel amarelo no botão **Leis** indica norma alterada a revisar. Logo abaixo dos assuntos aparecem o **plano** do município (com o selo *SEM COBRANÇA* quando for o caso), a situação do contrato e as fiscalizações ativas.
+
+### Plano e módulos do município
+O que aparece no app depende do plano contratado pelo município: **Essencial** (campo: demandas, vistoria, documentos, offline, validador), **Gestão** (mais painel do gestor e estatísticas, dossiê e reincidência, ciência e revistoria, IA de enquadramento), **Enterprise** (mais portal de autorregularização, contencioso, roteirização, várias fiscalizações e API/webhooks) ou **Personalizado (Sem Cobrança)**, em que cada módulo é liberado individualmente. Módulo não contratado some da tela e o servidor também recusa. Município suspenso ou com a avaliação vencida não opera: a tela de login avisa e é preciso falar com a administração.
 
 ### Equipe: servidores e coordenações
 Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em **Incluir**. O servidor ativa o acesso com o código enviado ao e-mail (aparece *Aguardando 1º acesso* até lá). Na lista, troque coordenação e perfil ou toque em **Desativar** para tirar o acesso (o histórico continua). Coordenações podem ser criadas, renomeadas e removidas.
@@ -236,8 +239,12 @@ Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e p
 ### Município: parâmetros
 Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de atendimento (vira o "responder para" dos e-mails), **endereço e horário de atendimento**, **protocolo digital**, **prazos legais** (defesa da intimação, pagamento e recurso do auto), **URL oficial do validador** (vai no QR Code e nos e-mails), **endereço do chat de suporte**, fuso horário, bairros e camada de mapa (SIGeo/WMS). Os prefixos de numeração travam depois do primeiro documento.
 
-### Leis: base jurídica, sugestões e atualizações
-- **Base jurídica:** envie o PDF de uma norma, confira os artigos reconhecidos e publique com a data de vigência.
+### Leis: Central de Legislação, sugestões e atualizações
+- **Central de Legislação:** há uma área permanente **Leis gerais do município** (valem para todas as fiscalizações) e uma área para cada fiscalização cadastrada (Posturas, Obras, Meio Ambiente…), que aparece sozinha quando a fiscalização é adicionada.
+  - **Enviar para aprovação:** informe título, número e ano, escolha o PDF (com texto, não escaneado) e toque no botão. O texto é lido no aparelho, o arquivo original é guardado na pasta do município e os artigos são separados e classificados (fiscalização, se admite intimação prévia, prazo e penalidade).
+  - **Buscar leis oficiais automaticamente (IA):** a IA procura as normas do município nas fontes oficiais (nome, UF, código IBGE e fiscalização), descarta as que já estão cadastradas e põe o resto na fila. Exige o módulo IA de Enquadramento.
+  - **Fila de aprovação:** tudo o que chega fica *Pendente* e a equipe não vê. Confira a lei e os artigos classificados e toque em **Aprovar lei e N artigo(s)** (um toque) ou **Rejeitar**. Artigo errado: **Excluir** só aquele. Lei aprovada pode ser **Revogada** (o histórico fica).
+  - **Normas em uso no app:** lista o que a equipe consulta na aba Leis (base do município + leis aprovadas na Central).
 - **Sugestões de pesquisa:** até 8 consultas e 8 infrações, uma por linha, que aparecem com um toque na aba Leis.
 - **Atualizações a revisar:** cadastre a página oficial de cada norma e toque em **Monitorar**. O servidor confere todo dia; se o texto mudar, aparece *Mudou — revisar*. Abra a fonte, publique a nova versão e toque em **Já revisei**. Nada muda sozinho.
 
@@ -245,7 +252,15 @@ Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de aten
 **Verificar integridade** confere a trilha de auditoria encadeada por resumos (hash): qualquer alteração quebra a corrente e aparece. Abaixo ficam os últimos eventos e as **comunicações oficiais** com a situação de entrega de cada e-mail.
 
 ### Integrações
-Conexão com a nuvem, ambiente (produção, homologação, demonstração) e conectores (webhooks assinados com HMAC) para SEI e outros sistemas.
+Conexão com a nuvem, ambiente (produção, homologação, demonstração) e conectores (webhooks assinados com HMAC) para SEI e outros sistemas. Os conectores só aparecem com o módulo **API e Webhooks**.
+
+### Plataforma (administração da plataforma)
+Exclusivo de quem administra a plataforma (cadastro feito pela TI direto no banco). Mostra todos os municípios em cartões: plano, situação (avaliação, ativo, suspenso, cancelado), selo **SEM COBRANÇA**, usuários ativos × limite do plano, fiscalizações e itens de lei a aprovar. Toque num município para:
+- **Contrato:** trocar plano e situação, data final da avaliação e código IBGE.
+- **Módulos:** cada módulo mostra a origem — *Plano* (vem do plano) ou *Personalizado* (só para este município). Para ligar ou desligar, toque no botão, escreva a **justificativa** (obrigatória) e, se quiser, a validade. **Voltar ao plano** remove a personalização.
+- **Fiscalizações:** adicionar, ativar/desativar, nome exibido e secretaria. Todo município começa com Posturas; mais de uma ativa exige o módulo Multi-Fiscalizações; Tributos aparece como *A desenvolver* (pode ser preparada, desativada).
+- **Trilha comercial:** cada mudança de plano, situação, módulo e fiscalização com data, autor e justificativa (não pode ser apagada).
+- **Abrir a Central de Legislação deste município:** prepara as leis na implantação.
 
 ### Modo Teste
 O botão **Modo Teste** no topo mostra o app como um fiscal, com numeração de teste (TESTE-001), sem gravar nada no banco nem nas estatísticas. Emissão oficial fica desabilitada. **Limpar Testes** apaga o que foi feito no modo teste.
@@ -278,6 +293,12 @@ Saia e entre de novo. Isso acontece depois de muito tempo sem uso ou sem interne
 
 ### "Usuário sem servidor ativo vinculado" ou acesso negado
 O seu cadastro está desativado ou não foi concluído. Fale com a administração do município.
+
+### "Município suspenso ou avaliação terminou"
+O contrato do município está suspenso, cancelado ou o período de avaliação acabou. Nada se perde, mas ninguém do município opera até a regularização: fale com a administração do município.
+
+### "Recurso não incluído no plano do município"
+O módulo (IA de enquadramento, painel do gestor, conectores…) não faz parte do plano. A administração do município pode pedir a inclusão à administração da plataforma.
 
 ### A IA não respondeu
 Tente de novo em alguns segundos. Se persistir, preencha manualmente: nada depende da IA. *IA não configurada* significa que a chave da IA não foi cadastrada no servidor (tarefa da TI). Respostas marcadas **[SIMULADO]** são do ambiente de demonstração.

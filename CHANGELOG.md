@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.4.0 — 2026-12-01 · SaaS Fase 1: planos, módulos, multi-fiscalizações e Central de Legislação
+
+### Comercial (multi-município)
+- Camada comercial `tenants` (uuid) ligada 1:1 a `dfp_tenants`; planos **Essencial**, **Gestão**, **Enterprise** e **Personalizado (Sem Cobrança)**; 12 módulos (10 de plano + 2 add-ons); personalização por município com justificativa, validade e autor.
+- Precedência *fail-closed* (situação → personalização vigente → plano → desligado) aplicada no banco (RPCs de campo, políticas RLS restritivas por módulo) e nas Edge Functions; o app só mostra o que o município contratou.
+- Município suspenso, cancelado ou com avaliação vencida não opera (aviso claro no login).
+- **Niterói** no Personalizado (Sem Cobrança) com todos os módulos, definido no arquivo do município (não no código).
+- Trilha comercial imutável (`feature_audit_log`, hash encadeado).
+
+### Painel da Plataforma (novo assunto na Administração, só para `platform_admins`)
+- Cartões de municípios com plano, situação, selo **SEM COBRANÇA**, usuários × limite e itens de lei a aprovar; contrato (plano, situação, avaliação, IBGE); matriz de módulos com origem *Plano/Personalizado*; fiscalizações; trilha.
+
+### Multi-fiscalizações
+- Posturas (padrão), Obras, Meio Ambiente, Vigilância Sanitária e Tributos (*a desenvolver*); mais de uma ativa exige o módulo Multi-Fiscalizações.
+
+### Central de Legislação
+- Área permanente de leis gerais + uma área por fiscalização (aberta sozinha); envio de PDF (texto lido no aparelho, arquivo guardado em `dfp-leis/<município>/`) e **busca automática por IA** nas fontes oficiais (`leis-ia`, sem duplicadas, só URLs realmente consultadas); classificação de cada artigo (fiscalização, intimação prévia, prazo, penalidade); **fila de aprovação com um toque**; leis aprovadas entram na consulta da equipe (também offline).
+- `scripts/importar-base-juridica.py` / `montar-sql.sh leis <id>`: leva o pacote do município para as tabelas normativas.
+
+### Zero dado municipal no código
+- Base jurídica de Niterói movida para `app/municipios/niteroi-rj/`; canais de denúncia e exemplo do nº do processo vêm do cadastro (`tenants.settings`); exemplos e comentários neutros; categoria "Som / FIPO" removida.
+
+### Testes
+- Banco: nova bateria `06_testes_saas_fase1.sql` (42 verificações) + importação das leis; e2e: 7 verificações novas (Central, fila, Plataforma, módulos, fiscalizações, aba por plano); `deno test tests/leis/`.
+
 ## 2.3.0 — 2026-11-30 · Assinaturas conferidas, e-mail com aviso de entrega, ficha mais direta
 
 ### Assinatura digital

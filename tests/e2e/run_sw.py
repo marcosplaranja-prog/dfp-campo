@@ -26,15 +26,22 @@ try:
         chaves = page.evaluate("caches.keys()")
         n = page.evaluate("(async () => { const c = await caches.open((await caches.keys()).find(k => k.endsWith('-shell'))); return (await c.keys()).map(r => r.url.split('/').pop()); })()")
         assert any(k.endswith('-shell') for k in chaves), chaves
-        assert {'index.html', 'config.js', 'base-juridica.json', 'manifest.webmanifest'} <= set(n), n
-        print('  ✓ Service Worker instalado; app shell e base jurídica em cache:', ', '.join(sorted(set(n))))
+        assert {'index.html', 'config.js', 'faq.json', 'manifest.webmanifest'} <= set(n), n
+        print('  ✓ Service Worker instalado; app shell em cache:', ', '.join(sorted(set(n))))
+        # base jurídica do município (pacote municipios/<id>/): entra no cache no 1º uso e abre sem rede
+        assert page.evaluate("fetch('municipios/niteroi-rj/base-juridica.json').then(r => r.ok)")
+        page.wait_for_timeout(500)
+        n = page.evaluate("(async () => { const c = await caches.open((await caches.keys()).find(k => k.endsWith('-shell'))); return (await c.keys()).map(r => r.url.split('/').pop()); })()")
+        assert 'base-juridica.json' in n, n
+        print('  ✓ base jurídica do pacote do município guardada no aparelho no 1º uso')
         page.reload()
         page.wait_for_timeout(500)
         ctx.set_offline(True)
         page.reload()
         page.wait_for_selector('#loginScreen', state='attached', timeout=5000)
         assert 'DFP Campo' in page.title()
-        print('  ✓ sem rede, a página recarrega a partir do cache (abre em campo sem sinal)')
+        assert page.evaluate("fetch('municipios/niteroi-rj/base-juridica.json').then(r => r.json()).then(j => j.legal_docs.length)") == 5
+        print('  ✓ sem rede, a página e a base jurídica do município abrem a partir do cache (campo sem sinal)')
         b.close()
 finally:
     web.terminate()

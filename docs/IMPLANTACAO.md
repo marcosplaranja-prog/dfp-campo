@@ -96,7 +96,7 @@ Para outra prefeitura, siga `docs/NOVO-MUNICIPIO.md`.
 ## 4. Edge Functions
 
 ```bash
-npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento
+npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento leis-ia
 npx supabase secrets set \
   DFP_AMBIENTE=producao DFP_ALLOWED_ORIGINS="https://dfp.niteroi.rj.gov.br" \
   DFP_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ANTHROPIC_MODEL=claude-opus-5-5 \
@@ -207,3 +207,18 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 - Base do chatbot de um município: `python3 scripts/gerar-base-chatbot.py --municipio <id> [--base <base-juridica.json do município>]` → `build/chatbot/<id>.json` (manual + catálogo de infrações com os artigos citados + valores por vigência + índice das normas). Carregue no chatbot como base de perguntas e respostas (no MyChatBot: base de conhecimento FAQ) e gere de novo quando o manual ou a legislação mudar (o monitor de leis avisa).
 - No app: Administração → Município → **Endereço do chat de suporte** (https). O botão **Falar com o suporte** (Ajuda) abre o chat do município do usuário em outra aba; antes do login vale o `suporteChatUrl` do `config.js` (`preparar-publicacao.sh --suporte https://…`). O app não envia nenhum dado ao chat e o chatbot não acessa o sistema.
 - O chatbot é um serviço de terceiro: oriente a não enviar senhas, códigos ou dados de contribuintes (as instruções do assistente já recusam) e registre o serviço no inventário LGPD do município.
+
+## v2.4 — SaaS, Fase 1 (planos, módulos, multi-fiscalizações e Central de Legislação)
+
+1. **Banco:** aplique `supabase/migrations/20261201000100_saas_fase1.sql` (depois das anteriores) e rode de novo o arquivo do município (`supabase/municipios/<id>.sql`): ele preenche IBGE e preferências de tela e, no caso de Niterói, o plano **Personalizado (Sem Cobrança)** com todos os módulos. Município sem essa parte nasce no **Essencial em avaliação de 30 dias**.
+2. **Administrador da plataforma** (quem vê o assunto *Plataforma*): só pelo SQL Editor, com o id do usuário no Auth:
+   ```sql
+   insert into public.platform_admins (user_id) select id from auth.users where email = 'pessoa@exemplo.gov.br';
+   ```
+   (para tirar: `delete from public.platform_admins where user_id = …`). Não há tela para isso, de propósito.
+3. **Edge Function nova:** `npx supabase functions deploy leis-ia` (`verify_jwt = true`). Usa `ANTHROPIC_API_KEY` (busca na web e classificação); sem chave, a classificação usa o classificador por palavras-chave e a busca automática fica indisponível (em demonstração gera um item *[SIMULAÇÃO]* para testar a fila). Opcional: `LEIS_IA_MAX_BUSCAS` (padrão 6 pesquisas por busca).
+4. **Leis do pacote do município → tabelas normativas** (opcional, recomendado): `bash scripts/montar-sql.sh leis <id>` → `build/leis_<id>.sql` → SQL Editor. Idempotente. As normas entram em vigor (já conferidas); leis novas seguem pela Central, sempre pela fila de aprovação.
+5. **Publicação do app:** a base jurídica saiu do núcleo do app e mora no pacote do município (`app/municipios/<id>/base-juridica.json`), indicada em `tenants.settings.base_juridica_url` (ou no `config.js`). `preparar-publicacao.sh` já faz isso.
+6. **Conferência rápida:** `select slug, plan_id, status, trial_ends_at from public.tenants;` e, logado como usuário do município, `select public.get_my_entitlements();`.
+7. **O que muda para quem usa:** módulos fora do plano somem da tela e são recusados pelo servidor; município suspenso/cancelado/avaliação vencida não opera (mensagem na tela de login). Tudo o que muda no comercial fica em `feature_audit_log` (não apagável).
+

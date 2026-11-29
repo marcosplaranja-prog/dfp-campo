@@ -323,7 +323,7 @@ def main():
             assert page.is_visible('#listaEquipe') and not page.is_visible('#btnVerificarCadeia')
             page.click('[data-admin-ir="seguranca"]')
             assert page.is_visible('#btnVerificarCadeia') and not page.is_visible('#listaEquipe')
-            ok('menu admin em 5 assuntos: só o assunto escolhido aparece (Equipe ↔ Segurança)')
+            ok('menu admin por assunto: só o assunto escolhido aparece (Equipe ↔ Segurança)')
             assert page.evaluate("() => document.body.classList.contains('lgpd-masked')") and page.query_selector('#btnToggleLgpdMask') is None
             assert page.query_selector('#btnSincronizarSP') is None
             ok('LGPD sempre ativo (sem botão de desligar) e sem botão de sincronizar (sincronização automática)')
@@ -351,6 +351,112 @@ def main():
             page.wait_for_function("() => /Trilha íntegra/.test(document.getElementById('adminCadeiaStatus').textContent)", timeout=6000)
             n = sql("select count(*) from dfp_auditoria")
             ok(f'admin vê o diretório pelo banco e a verificação confirma a trilha íntegra ({n} eventos encadeados)')
+
+            # ---------------- FASE 1 (SaaS): direitos, Central de Legislação, Painel da Plataforma, módulos por plano
+            assert not page.is_visible('#btnAdminPlataforma')
+            assert 'SEM COBRANÇA' in page.inner_text('#adminPlanoInfo'), page.inner_text('#adminPlanoInfo')
+            antes = page.evaluate("() => document.getElementById('centralLeisAreas').dataset.render || '0'")
+            page.click('[data-admin-ir="leis"]')
+            page.wait_for_function(f"() => (document.getElementById('centralLeisAreas').dataset.render || '0') !== '{antes}' && document.querySelectorAll('#centralLeisAreas details').length >= 2", timeout=8000)
+            areas = page.inner_text('#centralLeisAreas')
+            assert 'Leis gerais do município' in areas and 'Fiscalização de Posturas' in areas, areas
+            ok('admin municipal: sem Painel da Plataforma; plano Sem Cobrança visível; Central com área geral + uma por fiscalização')
+            import tempfile
+            lei_txt = os.path.join(tempfile.mkdtemp(), 'lei-teste.txt')
+            open(lei_txt, 'w', encoding='utf-8').write('LEI Nº 7777/2025\nArt. 1º É proibido ocupar a calçada com mesas sem licença.\n'
+                                                       'Art. 2º O infrator será intimado a regularizar no prazo de 10 dias.\nArt. 3º Esta lei entra em vigor na data da publicação.\n')
+            f0 = '#centralLeisAreas form[data-lei-form=""]'
+            page.fill(f'{f0} input[name="titulo"]', 'Lei 7.777/2025 — Ocupação de calçadas (teste)')
+            page.fill(f'{f0} input[name="numero"]', '7777')
+            page.fill(f'{f0} input[name="ano"]', '2025')
+            page.set_input_files(f'{f0} input[name="arquivo"]', lei_txt)
+            page.click(f'{f0} button[type="submit"]')
+            try:
+                page.wait_for_selector('#centralLeisFila [data-fila-aprovar]', timeout=10000)
+            except Exception:
+                print('STATUS:', page.inner_text(f'{f0} [data-lei-status]'))
+                print([c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('erro')][-5:])
+                raise
+            r = sql("select status_validacao || '|' || origem || '|' || (select count(*) from tenant_lei_dispositivos d where d.lei_id = l.id and d.status_validacao = 'pendente_revisao') "
+                    "|| '|' || (select count(*) from storage.objects o where o.bucket_id = 'dfp-leis' and o.name = l.arquivo_url) from tenant_leis l where numero_lei = '7777'")
+            assert r == 'pendente_revisao|upload_manual|3|1', r
+            ok(f'lei enviada vai para a FILA (pendente), com o arquivo guardado na pasta do município e os artigos separados ({r})')
+            page.click('#centralLeisFila [data-fila-aprovar]')
+            for _ in range(30):
+                if sql("select status_validacao from tenant_leis where numero_lei = '7777'") == 'ativa':
+                    break
+                page.wait_for_timeout(200)
+            r = sql("select l.status_validacao || '|' || count(d.*) filter (where d.status_validacao = 'ativo') || '|' || (l.aprovado_por is not null) "
+                    "from tenant_leis l join tenant_lei_dispositivos d on d.lei_id = l.id where l.numero_lei = '7777' group by l.id")
+            assert r == 'ativa|3|true', r
+            try:
+                page.wait_for_function("() => /Ocupação de calçadas/.test(document.getElementById('listaLeisAdmin').textContent)", timeout=8000)
+            except Exception:
+                print('LISTA:', page.evaluate("() => document.getElementById('listaLeisAdmin').textContent.slice(0, 300)"))
+                print([c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('tabela') in ('tenant_leis', 'tenant_lei_dispositivos', 'dfp_legislacao')][-6:])
+                raise
+            ok(f'aprovação em 1 toque: lei e artigos em vigor ({r}) e já na consulta da equipe ("Normas em uso")')
+
+            uid_admin = sql("select auth_user_id from dfp_servidores where id = 'u_admin'")
+            sql(f"insert into platform_admins (user_id) values ('{uid_admin}'); insert into dfp_tenants (id, nome_municipio, uf, sigla_orgao) values ('manaus-am', 'Manaus', 'AM', 'SEMEF')")
+            page.evaluate("() => Direitos.carregar()")
+            page.wait_for_selector('#btnAdminPlataforma:visible', timeout=6000)
+            page.click('#btnAdminPlataforma')
+            page.wait_for_function("() => document.querySelectorAll('#platMunicipios [data-plat-mun]').length >= 2", timeout=8000)
+            cards = page.inner_text('#platMunicipios')
+            assert 'SEM COBRANÇA' in cards and 'Manaus' in cards and 'Avaliação' in cards, cards
+            page.click('#platMunicipios [data-plat-mun]:has-text("Manaus")')
+            page.wait_for_selector('#platDetalhe:not(.hidden) #platModulos [data-plat-toggle]', timeout=8000)
+            page.select_option('#platPlano', 'gestao')
+            page.select_option('#platStatus', 'active')
+            page.click('#formPlatContrato button[type="submit"]')
+            for _ in range(30):
+                if sql("select plan_id || '|' || status from tenants where slug = 'manaus-am'") == 'gestao|active':
+                    break
+                page.wait_for_timeout(200)
+            assert sql("select count(*) from feature_audit_log where alvo = 'manaus-am' and evento = 'PLANO_ALTERADO' and depois->>'plan_id' = 'gestao'") == '1'
+            ok('Painel da Plataforma: municípios com Sem Cobrança destacado; troca de plano/situação gravada e auditada')
+            page.wait_for_selector('#platModulos [data-plat-toggle="contencioso"]', timeout=6000)
+            page.click('#platModulos [data-plat-toggle="contencioso"]')
+            page.fill('#platModulos form[data-plat-just="contencioso"] input[name="motivo"]', 'Piloto do contencioso por 30 dias')
+            page.click('#platModulos form[data-plat-just="contencioso"] button[type="submit"]')
+            page.wait_for_function("() => /Personalizado/.test((document.querySelector('[data-plat-mod=\"contencioso\"]') || {}).innerText || '')", timeout=6000)
+            r = sql("select o.enabled || '|' || o.reason from tenant_feature_overrides o join tenants t on t.id = o.tenant_id where t.slug = 'manaus-am' and o.feature_key = 'contencioso'")
+            assert r == 'true|Piloto do contencioso por 30 dias', r
+            page.wait_for_function("() => /Módulo personalizado/.test(document.getElementById('platTrilha').innerText)", timeout=6000)
+            ok('módulo ligado só para o município (origem Personalizado), com justificativa na trilha comercial')
+            page.click('#platFiscalizacoes [data-fisc-add="obras"]')
+            page.wait_for_timeout(800)
+            assert sql("select count(*) from tenant_fiscalizacoes f join tenants t on t.id = f.tenant_id where t.slug = 'manaus-am' and f.tipo_key = 'obras'") == '0'
+            page.click('#platModulos [data-plat-toggle="multi_fiscalizacoes"]')
+            page.fill('#platModulos form[data-plat-just="multi_fiscalizacoes"] input[name="motivo"]', 'Contratado: obras e posturas')
+            page.click('#platModulos form[data-plat-just="multi_fiscalizacoes"] button[type="submit"]')
+            page.wait_for_function("() => /Personalizado/.test((document.querySelector('[data-plat-mod=\"multi_fiscalizacoes\"]') || {}).innerText || '')", timeout=6000)
+            page.click('#platFiscalizacoes [data-fisc-add="obras"]')
+            for _ in range(30):
+                if sql("select count(*) from tenant_fiscalizacoes f join tenants t on t.id = f.tenant_id where t.slug = 'manaus-am' and f.tipo_key = 'obras' and f.ativo") == '1':
+                    break
+                page.wait_for_timeout(200)
+            else:
+                raise AssertionError('obras não ativada')
+            antes = page.evaluate("() => document.getElementById('centralLeisAreas').dataset.render || '0'")
+            page.click('#btnPlatLeis')
+            page.wait_for_function(f"() => document.getElementById('centralLeisAreas').dataset.render !== '{antes}'", timeout=8000)
+            page.wait_for_function("() => /Manaus/.test(document.getElementById('centralLeisAlvo').innerText) && /Fiscalização de Obras/.test(document.getElementById('centralLeisAreas').innerText)", timeout=8000)
+            ok('2ª fiscalização só com Multi-Fiscalizações; ao cadastrar Obras, a área dela abre sozinha na Central de Legislação')
+
+            # módulo desligado = aba some (coordenador sem o Painel do Gestor não vê Estatísticas)
+            sql("insert into tenant_feature_overrides (tenant_id, feature_key, enabled, reason) select id, 'painel_gestor', false, 'teste e2e' from tenants where slug = 'niteroi-rj' "
+                "on conflict (tenant_id, feature_key) do update set enabled = false")
+            page.click('#btnAbrirLogin')
+            page.wait_for_selector('#loginScreen:not(.hidden)')
+            page.fill('#loginEmailInput', 'coord.e2e@fazenda.niteroi.rj.gov.br')
+            page.fill('#loginSenhaInput', 'CoordForte2026')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#view-distribuicao:not(.hidden)', timeout=8000)
+            page.wait_for_selector('[data-tab="contribuintes"]', state='attached', timeout=6000)
+            assert page.query_selector('[data-tab="estatisticas"]') is None
+            ok('plano manda na tela: sem o Painel do Gestor a aba Estatísticas some (o banco também recusa a IA gerencial)')
 
             # Verifica que o app não tem acesso direto de escrita a documentos
             assert all(c.get('tabela') != 'dfp_documentos' or c.get('op') == 'select'

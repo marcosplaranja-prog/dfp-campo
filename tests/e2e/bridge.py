@@ -46,7 +46,9 @@ def carregar_funcoes():
     out, err = run_sql("""select coalesce(jsonb_object_agg(p.proname, jsonb_build_object(
         'nomes', p.proargnames, 'tipos', (select jsonb_agg(format_type(t, null) order by o) from unnest(p.proargtypes) with ordinality u(t, o)),
         'ret', format_type(p.prorettype, null))), '{}')
-      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'dfp\\_%'""", role=None)
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'dfp\\_%' or p.proname in
+        ('get_my_entitlements', 'plataforma_municipios', 'plataforma_modulos', 'is_platform_admin', 'get_my_tenant_id', 'get_my_role',
+         'is_sandbox_user', 'is_tenant_active', 'tenant_has_feature', 'current_tenant_has_feature'))""", role=None)
     if err:
         raise SystemExit(err)
     FUNCS.update(json.loads(out))
@@ -81,12 +83,18 @@ def rpc(fn, args, sub, role=None):
     return (None if f['ret'] == 'void' else json.loads(out)), None
 
 
-def where(filters):
+def where(filters, pre=''):
     conds = []
     for col, op, val in filters or []:
-        if not IDENT.match(col) or op not in ('=', '<>', '>=', '<=', 'ilike'):
+        if not IDENT.match(col) or op not in ('=', '<>', '>=', '<=', 'ilike', 'in', 'is'):
             raise ValueError('filtro inválido')
-        conds.append(f'{col} {op} {q(val)}' if not isinstance(val, bool) else f'{col} {op} {"true" if val else "false"}')
+        if op == 'in':
+            conds.append(f"{pre}{col} in ({', '.join(q(v) for v in val) or 'null'})")
+            continue
+        if op == 'is':
+            conds.append(f"{pre}{col} is {'null' if val is None else ('true' if val else 'false')}")
+            continue
+        conds.append(f'{pre}{col} {op} {q(val)}' if not isinstance(val, bool) else f'{pre}{col} {op} {"true" if val else "false"}')
     return (' where ' + ' and '.join(conds)) if conds else ''
 
 
@@ -121,14 +129,18 @@ def table(qd, sub):
         sel = ', '.join(f'r.{k}' for k in keys)
         conflito = ''
         if op == 'upsert':
-            conflito = ' on conflict (id) do update set ' + ', '.join(f'{k} = excluded.{k}' for k in keys if k != 'id')
+            alvo = [c.strip() for c in (qd.get('onConflict') or 'id').split(',')]
+            if not all(IDENT.match(c) for c in alvo):
+                return None, {'message': 'onConflict inválido'}
+            conflito = (f" on conflict ({', '.join(alvo)}) do update set "
+                        + ', '.join(f'{k} = excluded.{k}' for k in keys if k not in alvo))
         sql = (f"with i as (insert into public.{t} ({', '.join(keys)}) select {sel} from jsonb_populate_recordset(null::public.{t}, "
                f"{q(json.dumps(rows, ensure_ascii=False))}::jsonb) r{conflito}{' returning *' if ret else ''}) "
                + ("select coalesce(jsonb_agg(to_jsonb(i)), '[]'::jsonb) from i" if ret else "select '[]'::jsonb"))
     elif op == 'update':
         keys = [k for k in qd['values'].keys() if IDENT.match(k)]
         sets = ', '.join(f'{k} = r.{k}' for k in keys)
-        w = where(qd.get('filters')).replace(' where ', ' and ', 1) if qd.get('filters') else ''
+        w = where(qd.get('filters'), 'tt.').replace(' where ', ' and ', 1) if qd.get('filters') else ''  # tt.: evita ambiguidade com r
         sql = (f"with u as (update public.{t} as tt set {sets} from jsonb_populate_record(null::public.{t}, "
                f"{q(json.dumps(qd['values'], ensure_ascii=False))}::jsonb) r where true{w} returning tt.*) "
                "select coalesce(jsonb_agg(to_jsonb(u)), '[]'::jsonb) from u")

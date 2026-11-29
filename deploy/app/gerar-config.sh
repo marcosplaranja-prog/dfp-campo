@@ -7,7 +7,7 @@ URL_APP="${DFP_URL_APP:-}"
 [ -n "$URL_APP" ] && URL_APP="${URL_APP%/}/"
 BRASAO=""
 [ -f "/usr/share/nginx/html/municipios/${DFP_MUNICIPIO}/brasao.png" ] && BRASAO="municipios/${DFP_MUNICIPIO}/brasao.png"
-BASE="data/base-juridica.json"
+BASE=""   # sem pacote do município: vale o cadastro (tenants.settings.base_juridica_url)
 [ -f "/usr/share/nginx/html/municipios/${DFP_MUNICIPIO}/base-juridica.json" ] && BASE="municipios/${DFP_MUNICIPIO}/base-juridica.json"
 cat > /usr/share/nginx/html/config.js <<CFG
 /* GERADO no start do contêiner (deploy/app/gerar-config.sh) — não edite aqui; edite deploy/.env */
@@ -22,7 +22,7 @@ window.DFP_CONFIG = {
   municipio: { identidade: { brasao_url: '$(esc "$BRASAO")' } },
   suporteChatUrl: '$(esc "${DFP_SUPORTE_CHAT_URL:-}")',
   iaAudio: $( [ "${DFP_IA_AUDIO:-nao}" = sim ] && echo true || echo false ),
-  versao: '2.3.0',
+  versao: '2.4.0',
   libs: {},
   sri: {}
 };

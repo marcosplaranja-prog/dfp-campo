@@ -317,16 +317,11 @@
         <form id="formNovaDemanda" class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Canal de Denúncia *</label>
-            <select id="ndCanal" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-              <option value="Processo">Processo</option>
-              <option value="Colab">Colab</option>
-              <option value="Fisc. de Ofício">Fisc. de Ofício</option>
-              <option value="Outros">Outros</option>
-            </select>
+            <select id="ndCanal" required data-canais="select" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Nº Processo / Chamado Colab / Ref. *</label>
-            <input id="ndReferencia" type="text" required placeholder="Ex.: SEI-180/004512/2026 ou Colab #88412" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do processo / chamado / referência *</label>
+            <input id="ndReferencia" type="text" required data-placeholder-processo placeholder="Nº do processo ou do chamado" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Ação *</label>
@@ -395,13 +390,7 @@
           <select id="distFilterFiscal" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <option value="">Todos os Fiscais</option>
           </select>
-          <select id="distFilterCanal" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-            <option value="">Todos os Canais</option>
-            <option value="Processo">Processo</option>
-            <option value="Colab">Colab</option>
-            <option value="Fisc. de Ofício">Fisc. de Ofício</option>
-            <option value="Outros">Outros</option>
-          </select>
+          <select id="distFilterCanal" data-canais="filtro" class="rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="">Todos os Canais</option></select>
         </div>
 
         <div id="distLista" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -564,20 +553,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <span class="block text-xs font-semibold text-slate-700 mb-2">Canal de Denúncia *</span>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
-                  <input type="radio" name="fvCanal" value="Processo" class="accent-[#3d4146]" required /> Processo
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
-                  <input type="radio" name="fvCanal" value="Colab" class="accent-[#3d4146]" /> Colab
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
-                  <input type="radio" name="fvCanal" value="Fisc. de Ofício" class="accent-[#3d4146]" /> Fisc. de Ofício
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
-                  <input type="radio" name="fvCanal" value="Outros" class="accent-[#3d4146]" /> Outros
-                </label>
-              </div>
+              <div id="fvCanaisGrupo" data-canais="radio" class="grid grid-cols-2 gap-2"></div>
             </div>
             <div>
               <span class="block text-xs font-semibold text-slate-700 mb-2">Tipo de Ação *</span>
@@ -590,8 +566,8 @@
                 </label>
               </div>
               <div class="mt-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do Processo / Chamado Colab / Referência</label>
-                <input id="fvReferencia" type="text" placeholder="Ex.: SEI-180/000123/2026 ou Colab #12345" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do processo / chamado / referência</label>
+                <input id="fvReferencia" type="text" data-placeholder-processo placeholder="Nº do processo ou do chamado" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               </div>
             </div>
           </div>
@@ -1131,13 +1107,7 @@
           <select id="statsFilterCoord" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
             <option value="">Todas Coordenações</option>
           </select>
-          <select id="statsFilterCanal" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
-            <option value="">Todos os Canais</option>
-            <option value="Processo">Processo</option>
-            <option value="Colab">Colab</option>
-            <option value="Fisc. de Ofício">Fisc. de Ofício</option>
-            <option value="Outros">Outros</option>
-          </select>
+          <select id="statsFilterCanal" data-canais="filtro" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium"><option value="">Todos os Canais</option></select>
         </div>
       </div>
 
@@ -1213,13 +1183,65 @@
           <p class="text-sm text-slate-600">Escolha um assunto. Dúvidas: botão <strong>Ajuda</strong> no topo → Perguntas frequentes.</p>
         </div>
       </div>
-      <nav id="adminGrupos" class="grid grid-cols-5 gap-1.5 bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm sticky top-2 z-20" aria-label="Assuntos da administração">
+      <nav id="adminGrupos" class="grid grid-flow-col auto-cols-fr gap-1.5 bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm sticky top-2 z-20" aria-label="Assuntos da administração">
         <button type="button" data-admin-ir="equipe" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="users" class="w-5 h-5"></i>Equipe</button>
         <button type="button" data-admin-ir="municipio" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="landmark" class="w-5 h-5"></i>Município</button>
         <button type="button" data-admin-ir="leis" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="scale" class="w-5 h-5"></i>Leis</button>
         <button type="button" data-admin-ir="seguranca" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="shield-check" class="w-5 h-5"></i>Segurança</button>
         <button type="button" data-admin-ir="integracoes" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="plug" class="w-5 h-5"></i>Integrações</button>
+        <button type="button" id="btnAdminPlataforma" data-admin-ir="plataforma" class="admin-grupo-btn hidden flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="building-2" class="w-5 h-5"></i>Plataforma</button>
       </nav>
+      <div id="adminPlanoInfo" class="hidden flex flex-wrap items-center gap-2 text-xs"></div>
+
+      <!-- PLATAFORMA (SaaS): municípios, contratos, módulos e fiscalizações — exclusivo de platform_admins -->
+      <div data-admin-grupo="plataforma" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="building-2" class="w-5 h-5 text-indigo-600"></i> Painel da Plataforma — municípios e contratos</h3>
+            <p class="text-xs text-slate-500">Toque num município para ver contrato, módulos e fiscalizações. Toda mudança vai para a trilha comercial (autor, data e justificativa).</p>
+          </div>
+          <span id="platResumo" class="text-[11px] font-bold text-slate-500"></span>
+        </div>
+        <div id="platMunicipios" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"><p class="text-slate-500">Carregando…</p></div>
+      </div>
+      <div data-admin-grupo="plataforma" id="platDetalhe" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="file-signature" class="w-5 h-5 text-indigo-600"></i> Contrato de <span id="platTitulo"></span></h3>
+            <span id="platSemCobranca" class="hidden px-2.5 py-1 rounded-full bg-violet-600 text-white text-[11px] font-extrabold">SEM COBRANÇA</span>
+          </div>
+          <form id="formPlatContrato" class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end text-xs">
+            <label class="col-span-2 sm:col-span-1 font-bold text-slate-700">Plano
+              <select id="platPlano" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal"></select></label>
+            <label class="font-bold text-slate-700">Situação
+              <select id="platStatus" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal">
+                <option value="trial">Em avaliação</option><option value="active">Ativo</option><option value="suspended">Suspenso</option><option value="canceled">Cancelado</option>
+              </select></label>
+            <label class="font-bold text-slate-700">Avaliação até
+              <input id="platTrial" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+            <label class="font-bold text-slate-700">Código IBGE
+              <input id="platIbge" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" placeholder="7 dígitos" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+            <button type="submit" class="col-span-2 sm:col-span-4 min-h-[44px] dfp-navy text-white rounded-xl font-extrabold">Salvar contrato</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="toggle-right" class="w-5 h-5 text-indigo-600"></i> Módulos</h3>
+          <p class="text-xs text-slate-500"><strong>Plano</strong> = vem do plano contratado. <strong>Personalizado</strong> = liberado ou bloqueado só para este município (justificativa obrigatória, validade opcional).</p>
+          <div id="platModulos" class="divide-y divide-slate-100 text-xs"></div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="layers" class="w-5 h-5 text-indigo-600"></i> Fiscalizações</h3>
+          <p class="text-xs text-slate-500">Todo município começa com Posturas. Mais de uma fiscalização ativa exige o módulo Multi-Fiscalizações. Cada fiscalização cadastrada ganha a sua área na Central de Legislação.</p>
+          <div id="platFiscalizacoes" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-indigo-600"></i> Trilha comercial</h3>
+            <button type="button" id="btnPlatLeis" class="min-h-[44px] px-3 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-xs font-extrabold">Abrir a Central de Legislação deste município</button>
+          </div>
+          <div id="platTrilha" class="space-y-1 text-[11px]"></div>
+        </div>
+      </div>
 
       <!-- Configuração Supabase Card -->
       <div data-admin-grupo="integracoes" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
@@ -1346,7 +1368,7 @@
       </div>
 
       <!-- Conectores Abertos (API / Webhooks HMAC) & Separação de Ambientes (Blocos C & D) -->
-      <div data-admin-grupo="integracoes" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="integracoes" data-modulo="api_webhooks" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1431,48 +1453,25 @@
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
               <i data-lucide="book-open-check" class="w-5 h-5 text-amber-600"></i>
-              Base Jurídica — Legislação & Upload de PDFs de Atualização
+              Central de Legislação
             </h3>
-            <p class="text-xs text-slate-500">As 5 normas consolidadas já estão embarcadas no app. Envie PDFs de leis novas, decretos ou resoluções de valores (SMF/SMARHS) para atualizar a consulta da equipe.</p>
+            <p class="text-xs text-slate-500">Leis gerais valem para todas as fiscalizações; cada fiscalização do município tem a sua área. Tudo o que entra (envio de PDF ou busca automática) passa pela <strong>fila de aprovação</strong> antes de valer para a equipe.</p>
           </div>
-          <span id="badgeCountLeisAdmin" class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-extrabold">5 normas ativas</span>
+          <span id="centralLeisResumo" class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-extrabold"></span>
         </div>
-
-        <form id="formUploadLeiPdf" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-          <div class="md:col-span-4">
-            <label for="legisUpTitulo" class="block text-[11px] font-bold text-slate-700 mb-1">Título da Norma / Atualização *</label>
-            <input id="legisUpTitulo" type="text" required placeholder="Ex.: Resolução SMF 20/2026 ou Lei 4.100/2026" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+        <div id="centralLeisAlvo" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-950"></div>
+        <div id="centralLeisFilaBox" class="hidden rounded-xl border-2 border-amber-300 bg-amber-50/60 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-extrabold text-amber-950 flex items-center gap-1.5"><i data-lucide="inbox" class="w-4 h-4"></i> Fila de aprovação</h4>
+            <span id="centralLeisFilaCont" class="text-[11px] font-bold text-amber-900"></span>
           </div>
-          <div class="md:col-span-2">
-            <label for="legisUpCat" class="block text-[11px] font-bold text-slate-700 mb-1">Categoria</label>
-            <select id="legisUpCat" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs bg-white">
-              <option value="Posturas">Posturas</option>
-              <option value="Som / FIPO">Som / FIPO</option>
-              <option value="Ambiental">Ambiental</option>
-              <option value="Urbanística">Urbanística</option>
-              <option value="Tributário">Tributário</option>
-              <option value="Multas / Resolução">Multas / Resolução</option>
-              <option value="Outros">Outros</option>
-            </select>
-          </div>
-          <div class="md:col-span-2">
-            <label for="legisUpAno" class="block text-[11px] font-bold text-slate-700 mb-1">Versão / Vigência Início</label>
-            <input id="legisUpAno" type="date" value=" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
-          </div>
-          <div class="md:col-span-4">
-            <label for="legisUpFile" class="block text-[11px] font-bold text-slate-700 mb-1">Arquivo PDF ou TXT da Norma *</label>
-            <input id="legisUpFile" type="file" accept="application/pdf,.pdf,.txt,text/plain" required class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-bold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200" />
-          </div>
-          <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span id="legisUpStatus" class="text-[11px] text-slate-500">O PDF é lido no navegador, indexado por artigos e sincronizado no Supabase para toda a equipe.</span>
-            <button id="btnUploadLeiPdf" type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-xs">
-              <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-300"></i>
-              <span>Processar PDF e Salvar na Base</span>
-            </button>
-          </div>
-        </form>
-
-        <div id="listaLeisAdmin" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+          <div id="centralLeisFila" class="space-y-2 text-xs"></div>
+        </div>
+        <div id="centralLeisAreas" class="space-y-2 text-xs"><p class="text-slate-500">Disponível com internet.</p></div>
+        <details class="rounded-xl border border-slate-200">
+          <summary class="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 px-3 text-xs font-bold text-slate-700">Normas em uso no app <span id="badgeCountLeisAdmin" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-extrabold"></span></summary>
+          <div id="listaLeisAdmin" class="grid grid-cols-1 md:grid-cols-2 gap-2 p-3"></div>
+        </details>
       </div>
 
       <!-- Sugestões de pesquisa da aba Leis (por município) -->
@@ -1838,7 +1837,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-700 mb-1">Processo / Referência</label>
-            <input id="edProcesso" type="text" placeholder="Ex.: SEI-180/000123/2026" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+            <input id="edProcesso" type="text" data-placeholder-processo placeholder="Nº do processo" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           </div>
           <div>
             <label for="edDataFato" class="block text-[11px] font-bold text-slate-700 mb-1">Data do Fato (Vigência Normativa) *</label>
@@ -2141,9 +2140,9 @@
         tenantPadrao: '',
         dominioEmail: '',
         validacaoBaseUrl: '',
-        baseJuridicaUrl: 'data/base-juridica.json',
+        baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.3.0',
+        versao: '2.4.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2267,6 +2266,117 @@
       function cloudReady() {
         return !!(sbClient && cloudSessionOk && navigator.onLine);
       }
+
+      // =====================================================================
+      // FASE 1 (SaaS) — DIREITOS DE ACESSO DO MUNICÍPIO (planos, módulos, fiscalizações, preferências de tela)
+      // O banco é quem decide (get_my_entitlements, fail-closed). O app só esconde o que não foi contratado
+      // e guarda a última leitura para o modo campo offline. Banco antigo (sem a Fase 1) = tudo liberado.
+      // =====================================================================
+      const Direitos = (() => {
+        const CHAVE = 'dfp_direitos_v1';
+        let d = null;
+        try { d = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch (e) {}
+        async function carregar() {
+          if (!sbClient || !navigator.onLine) { aplicar(); return d; }
+          try {
+            const { data, error } = await sbClient.rpc('get_my_entitlements');
+            if (error) {
+              if (/get_my_entitlements|PGRST202|does not exist|não existe/i.test(`${error.code || ''} ${error.message || ''}`)) d = { legado: true };
+            } else if (data && typeof data === 'object') {
+              d = data;
+            }
+            try { localStorage.setItem(CHAVE, JSON.stringify(d)); } catch (e) {}
+          } catch (e) { /* sem rede: fica a última leitura */ }
+          aplicar();
+          return d;
+        }
+        function limpar() { d = null; try { localStorage.removeItem(CHAVE); } catch (e) {} aplicar(); }
+        function legado() { return !!(d && d.legado); }
+        // sem leitura nenhuma (1º acesso sem rede): só o núcleo de campo
+        function tem(modulo) {
+          if (legado()) return true;
+          if (!d || !d.features) return modulo === 'campo_core';
+          return !!(d.features[modulo] && d.features[modulo].enabled);
+        }
+        function plataforma() { return !!(d && d.is_platform_admin); }
+        function tenant() { return (d && d.tenant) || null; }
+        function papel() { return (d && d.role) || ''; }
+        function config(chave, padrao) {
+          const v = ((tenant() || {}).settings || {})[chave];
+          return (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) ? padrao : v;
+        }
+        function fiscalizacoes() { return (d && Array.isArray(d.fiscalizacoes)) ? d.fiscalizacoes : []; }
+        function aplicar() {
+          document.querySelectorAll('[data-modulo]').forEach((el) => el.classList.toggle('hidden', !tem(el.dataset.modulo)));
+          const btn = document.getElementById('btnAdminPlataforma');
+          if (btn) { btn.classList.toggle('hidden', !plataforma()); btn.classList.toggle('flex', plataforma()); }
+          const info = document.getElementById('adminPlanoInfo');
+          const t = tenant();
+          if (info) {
+            info.classList.toggle('hidden', !t);
+            if (t) {
+              const fim = t.trial_ends_at ? new Date(t.trial_ends_at) : null;
+              const dias = fim ? Math.ceil((fim - Date.now()) / 86400000) : null;
+              const situacao = !t.ativo ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white font-extrabold">CONTRATO INATIVO</span>'
+                : t.status === 'trial' ? `<span class="px-2 py-0.5 rounded-full ${dias !== null && dias <= 7 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-800'} font-extrabold">Avaliação${dias !== null ? ` — ${dias} dia(s)` : ''}</span>` : '';
+              info.innerHTML = `<span class="font-bold text-slate-600">Plano:</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#3d4146] text-white font-extrabold">${escapeHtml(t.plan_name || t.plan_id || '')}</span>
+                ${t.is_billable === false ? '<span class="px-2 py-0.5 rounded-full bg-violet-600 text-white font-extrabold">SEM COBRANÇA</span>' : ''}
+                ${situacao}
+                <span class="text-slate-500">${fiscalizacoes().map((f) => escapeHtml(f.nome)).join(' • ')}</span>`;
+            }
+          }
+          try { ConfigTela.aplicar(); } catch (e) {}
+        }
+        return { carregar, limpar, tem, plataforma, tenant, papel, config, fiscalizacoes, aplicar, legado };
+      })();
+      window.Direitos = Direitos;
+
+      // Preferências de tela do município (tenants.settings): canais de denúncia e exemplo do nº do processo.
+      // Nada de nomes de órgãos, sistemas ou exemplos de um município específico no código.
+      const ConfigTela = (() => {
+        const CANAIS_PADRAO = ['Processo', 'Ouvidoria', 'Fisc. de Ofício', 'Outros'];
+        function canais() {
+          const c = Direitos.config('canais_denuncia', CANAIS_PADRAO);
+          return (Array.isArray(c) ? c : CANAIS_PADRAO).map((x) => String(x).slice(0, 40)).filter(Boolean).slice(0, 6);
+        }
+        function placeholderProcesso() { return String(Direitos.config('processo_placeholder', 'Nº do processo ou do chamado')).slice(0, 80); }
+        function garantirCanal(valor) {
+          const g = document.getElementById('fvCanaisGrupo');
+          if (!g || !valor || g.querySelector(`input[value="${CSS.escape(valor)}"]`)) return;
+          g.insertAdjacentHTML('beforeend', radio(valor));
+        }
+        function radio(c, obrig) {
+          return `<label class="flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+            <input type="radio" name="fvCanal" value="${escapeHtml(c)}" class="accent-[#3d4146]" ${obrig ? 'required' : ''} /> ${escapeHtml(c)}</label>`;
+        }
+        function aplicar() {
+          const lista = canais();
+          document.querySelectorAll('[data-canais="select"]').forEach((el) => {
+            const v = el.value;
+            el.innerHTML = lista.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            if (v && lista.includes(v)) el.value = v;
+          });
+          document.querySelectorAll('[data-canais="filtro"]').forEach((el) => {
+            const v = el.value;
+            el.innerHTML = '<option value="">Todos os Canais</option>' + lista.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            el.value = lista.includes(v) ? v : '';
+          });
+          const g = document.getElementById('fvCanaisGrupo');
+          if (g) {
+            const marcado = getRadioValue('fvCanal');
+            g.innerHTML = lista.map((c, i) => radio(c, i === 0)).join('');
+            if (marcado) { garantirCanal(marcado); setRadioValue('fvCanal', marcado); }
+          }
+          document.querySelectorAll('[data-placeholder-processo]').forEach((el) => { el.placeholder = placeholderProcesso(); });
+        }
+        return { canais, aplicar, garantirCanal, placeholderProcesso };
+      })();
+
+      // Fase 1: módulo exigido por ação de IA (o servidor confere de novo; aqui só evita a chamada inútil)
+      const MODULO_DA_ACAO_IA = { consulta_legislacao: 'ia_enquadramento', consultar_multa: 'ia_enquadramento', revisar_chefia: 'painel_gestor', analise_gerencial: 'painel_gestor' };
+      // Fase 1: módulo exigido por aba
+      const MODULO_DA_ABA = { estatisticas: 'painel_gestor', contribuintes: 'dossie_reincidencia' };
 
       async function refreshCloudSession() {
         if (!sbClient || !navigator.onLine) return false;
@@ -2677,6 +2787,7 @@
       }
 
       function populateSelects() {
+        try { ConfigTela.aplicar(); } catch (e) {}
         const me = getCurrentUser();
         const bairrosHtml = BAIRROS_MUNICIPIO.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
         ['ndBairro', 'fvBairro'].forEach(id => {
@@ -2816,6 +2927,7 @@
           ];
         }
 
+        tabs = tabs.filter(t => !MODULO_DA_ABA[t.id] || Direitos.tem(MODULO_DA_ABA[t.id]));
         if (!tabs.some(t => t.id === state.currentTab) && state.currentTab !== 'ficha') {
           state.currentTab = tabs[0].id;
         }
@@ -3243,7 +3355,8 @@
         document.getElementById('fvHorario').value = d.horario || nowTimeHM();
         document.getElementById('fvStatus').value = d.status || 'Em atendimento';
 
-        setRadioValue('fvCanal', d.canal || 'Processo');
+        ConfigTela.garantirCanal(d.canal);
+        setRadioValue('fvCanal', d.canal || ConfigTela.canais()[0]);
         setRadioValue('fvTipoAcao', d.tipoAcao || '1ª Diligência');
         document.getElementById('fvReferencia').value = d.referencia || '';
 
@@ -3513,7 +3626,7 @@
 
         d.data = document.getElementById('fvData').value || todayISO();
         d.horario = document.getElementById('fvHorario').value || nowTimeHM();
-        d.canal = getRadioValue('fvCanal') || 'Processo';
+        d.canal = getRadioValue('fvCanal') || ConfigTela.canais()[0];
         d.tipoAcao = getRadioValue('fvTipoAcao') || '1ª Diligência';
         d.referencia = document.getElementById('fvReferencia').value.trim();
         d.razaoSocial = document.getElementById('fvRazaoSocial').value.trim();
@@ -3767,15 +3880,24 @@
         doc.text('Canal de Denúncia:', margin, y);
         doc.text('Tipo de Ação:', 125, y);
         y += 5;
-        drawCheck(margin, y, d.canal === 'Processo', 'Processo');
-        drawCheck(margin + 26, y, d.canal === 'Colab', 'Colab');
-        drawCheck(margin + 48, y, d.canal === 'Fisc. de Ofício', 'Fisc. de Ofício');
-        drawCheck(margin + 80, y, d.canal === 'Outros', 'Outros');
         drawCheck(125, y, d.tipoAcao === '1ª Diligência', '1ª Diligência');
         drawCheck(158, y, d.tipoAcao === 'Retorno', 'Retorno');
+        {
+          // canais do município (cadastro), quebrando linha antes da coluna "Tipo de Ação"
+          const canaisPdf = ConfigTela.canais();
+          if (d.canal && !canaisPdf.includes(d.canal)) canaisPdf.push(d.canal);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+          let cx = margin;
+          canaisPdf.forEach((c) => {
+            const w = 6.5 + c.length * 1.65;
+            if (cx > margin && cx + w > 122) { cx = margin; y += 5; }
+            drawCheck(cx, y, d.canal === c, c);
+            cx += w;
+          });
+        }
         y += 6.5;
         doc.setFont('helvetica', 'bold');
-        doc.text('Nº do Processo / Chamado Colab / Referência:', margin, y);
+        doc.text('Nº do Processo / Chamado / Referência:', margin, y);
         doc.setFont('helvetica', 'normal');
         doc.text(d.referencia || '—', margin + 68, y);
         y += 7;
@@ -4409,13 +4531,13 @@
           options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } } }
         });
 
-        const canais = ['Processo', 'Colab', 'Fisc. de Ofício', 'Outros'];
+        const canais = [...new Set([...ConfigTela.canais(), ...list.map(d => d.canal).filter(Boolean)])];
         destroyChart('canais');
         chartInstances.canais = new Chart(document.getElementById('chartCanais'), {
           type: 'doughnut',
           data: {
             labels: canais,
-            datasets: [{ data: canais.map(c => list.filter(d => d.canal === c).length), backgroundColor: ['#3d4146', '#f59e0b', '#10b981', '#64748b'] }]
+            datasets: [{ data: canais.map(c => list.filter(d => d.canal === c).length), backgroundColor: canais.map((_, i) => ['#3d4146', '#f59e0b', '#10b981', '#64748b', '#6366f1', '#e11d48', '#0ea5e9'][i % 7]) }]
           },
           options: { responsive: true, maintainAspectRatio: false }
         });
@@ -4950,12 +5072,12 @@
       async function downloadModeloXlsx() {
         try { await loadLib('xlsx'); } catch (err) { showToast(err.message, 'error'); return; }
         const sample = [{
-          Referencia_SEI: 'SEI-180/005100/2026',
+          Referencia_SEI: 'PROC-000123/2026',
           Canal: 'Processo',
           Razao_Social: 'Empresa Exemplo Ltda',
           CNPJ: '00.000.000/0001-00',
           Inscricao_Municipal: '123.456-7',
-          Endereco: 'Rua da Conceição, 100',
+          Endereco: 'Rua Exemplo, 100',
           Bairro: 'Centro',
           Fiscal_Email: 'nome.sobrenome@' + (TenantCore.getActiveConfig().dominio_email || 'prefeitura.gov.br'),
           Status: 'Cadastrada',
@@ -5158,11 +5280,15 @@
           cloudSessionOk = false;
           try { await sbClient.auth.signOut(); } catch (e) {}
           showLoginScreen(session.user && session.user.email);
-          showLoginError('loginErrorMsg', /acesso negado|sem servidor/i.test(String(err && err.message))
-            ? 'Seu acesso não está vinculado a um servidor ativo. Procure a administração.' : traduzErroAuth(err));
+          const em = String(err && err.message);
+          showLoginError('loginErrorMsg', /sem contrato ativo/i.test(em)
+            ? 'O acesso do seu município está suspenso ou o período de avaliação terminou. Procure a administração do município.'
+            : /acesso negado|sem servidor/i.test(em) ? 'Seu acesso não está vinculado a um servidor ativo. Procure a administração.' : traduzErroAuth(err));
           return false;
         }
         applyPerfil(perfil);
+        await Direitos.carregar();
+        await loadBaseJuridica();
         await saveOfflineProfile(perfil, senhaDigitada);
         await syncUsersFromCloud();
         state.currentUserId = perfil.servidor.id;
@@ -5191,6 +5317,8 @@
         }
         cloudSessionOk = false;
         applyPerfil(o.perfil);
+        Direitos.aplicar();
+        await loadBaseJuridica();
         state.currentUserId = o.perfil.servidor.id;
         hideLoginScreen();
         loginAsUser(o.perfil.servidor.id);
@@ -5323,6 +5451,7 @@
         cloudSessionOk = false;
         currentProfile = null;
         adminTestMode = false;
+        Direitos.limpar();
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
         // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu)
         const pendIds = new Set(getOfflineQueue());
@@ -5650,7 +5779,7 @@
         const fiscal = getUserById(d ? d.fiscalId : getCurrentUser().id);
         const dataBr = formatDateBR(document.getElementById('fvData').value || todayISO());
         const hora = document.getElementById('fvHorario').value || nowTimeHM();
-        const canal = getRadioValue('fvCanal') || 'Processo';
+        const canal = getRadioValue('fvCanal') || ConfigTela.canais()[0];
         const tipoAcao = getRadioValue('fvTipoAcao') || '1ª Diligência';
         const ref = document.getElementById('fvReferencia').value.trim() || 'Fiscalização de Ofício';
         const razao = document.getElementById('fvRazaoSocial').value.trim() || '[Razão Social]';
@@ -5845,7 +5974,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         if (!docType) return null;
 
-        // 1. Extrair Número do Documento (vários formatos oficiais de Niterói / e-Cidade / talão)
+        // 1. Extrair Número do Documento (vários formatos oficiais: e-Cidade, talão, sistemas municipais)
         const numPatterns = [
           /(?:Auto\s+de\s+Infra[çc][ãa]o|Intima[çc][ãa]o|Notifica[çc][ãa]o|Termo)\s*(?:de\s+\w+\s*)?(?:n[º°o\.]*|n[úu]mero|num\.?)?\s*[:\-]?\s*([A-Z0-9]{0,5}[\-\/]?\d{2,8}(?:[\/\-]\d{2,4})?)/i,
           /(?:N[º°]|N[úu]mero|Num\.?)\s*[:\-]?\s*([A-Z]{0,4}[\-\/]?\d{2,8}(?:[\/\-]\d{2,4})?)/i,
@@ -5970,6 +6099,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       }
 
       async function callGeminiEdge(payload) {
+        const moduloIa = MODULO_DA_ACAO_IA[payload && payload.action];
+        if (moduloIa && !Direitos.tem(moduloIa)) return { ok: false, error: 'recurso não incluído no plano do município' };
         try {
           const { res, erro } = await chamarFuncaoLogada('ler-documento', payload);
           if (!res) return { ok: false, error: erro };
@@ -6245,7 +6376,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const text = String(raw || '').replace(/\r/g, '\n');
         const out = { referencia: '', razaoSocial: '', endereco: '', bairro: '', obsCoord: '' };
 
-        // 1. Número de Processo SEI / Niterói (ex.: SEI-180/004512/2026, 080/001234/2026, 9900012345/2026, 00000.000000/2026-00)
+        // 1. Número de processo (SEI e formatos municipais: 000/000000/0000, 0000000000/0000, 00000.000000/0000-00)
         const procMatch = text.match(/\b(?:SEI[- ]?)?\d{2,6}[\/.]\d{3,8}\/\d{4}(?:-\d{2})?\b|\b\d{5}\.\d{6}\/\d{4}-\d{2}\b/i);
         if (procMatch) out.referencia = procMatch[0].trim();
 
@@ -6258,7 +6389,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           || text.match(/\b((?:Rua|Av\.?|Avenida|Alameda|Estrada|Travessa|Pra[çc]a|Rodovia)\s+[^\n,]{3,80}(?:,\s*(?:n[º°]?\s*)?\d+[^\n]*)?)/i);
         if (endMatch) out.endereco = endMatch[1].trim();
 
-        // 4. Bairro de Niterói detectado no texto
+        // 4. Bairro do município detectado no texto
         const normText = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         for (const b of BAIRROS_MUNICIPIO) {
           if (b === 'Outro') continue;
@@ -6335,7 +6466,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('btnCopiarBookmarkletAdmin').addEventListener('click', copyBookmarkletAction);
 
       document.getElementById('btnCopiarTeamsFlow')?.addEventListener('click', () => {
-        const msg = `🔔 *Nova Demanda de Fiscalização Atribuída (DFP Campo)*\n\n• **Processo / Ref.:** @{triggerOutputs()?['body/ReferenciaSEI']}\n• **Estabelecimento:** @{triggerOutputs()?['body/RazaoSocial']}\n• **Local:** @{triggerOutputs()?['body/Endereco']}\n• **Prioridade:** @{triggerOutputs()?['body/Prioridade']}\n• **Orientação da Coordenação:** @{triggerOutputs()?['body/ObsCoord']}\n\n👉 Abrir diretamente no celular:\nhttps://SEU_TENANT.sharepoint.com/sites/FIPO/SiteAssets/DFP_Campo.aspx#demanda=@{triggerOutputs()?['body/Title']}`;
+        const msg = `🔔 *Nova Demanda de Fiscalização Atribuída (DFP Campo)*\n\n• **Processo / Ref.:** @{triggerOutputs()?['body/ReferenciaSEI']}\n• **Estabelecimento:** @{triggerOutputs()?['body/RazaoSocial']}\n• **Local:** @{triggerOutputs()?['body/Endereco']}\n• **Prioridade:** @{triggerOutputs()?['body/Prioridade']}\n• **Orientação da Coordenação:** @{triggerOutputs()?['body/ObsCoord']}\n\n👉 Abrir diretamente no celular:\nhttps://SEU_TENANT.sharepoint.com/sites/SEU_SITE/SiteAssets/DFP_Campo.aspx#demanda=@{triggerOutputs()?['body/Title']}`;
         copyTextFallback(msg);
         showToast('Modelo de mensagem para o Power Automate (Teams) copiado!', 'success');
       });
@@ -7149,21 +7280,39 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       // MÓDULO LEGISLAÇÃO & MULTAS (IA) + BASE JURÍDICA ADMIN (PDF UPLOAD)
       // =====================================================================
       const LEGIS_STORAGE_KEY = 'dfp_campo_legis_custom_v1';
-      // Base jurídica: carregada de data/base-juridica.json (fica em cache no aparelho pelo Service Worker).
+      // Base jurídica: pacote do MUNICÍPIO (municipios/<id>/base-juridica.json), indicado no cadastro comercial
+      // (tenants.settings.base_juridica_url) ou no config.js da publicação; fica em cache pelo Service Worker.
+      // As leis aprovadas na Central de Legislação (banco) somam-se a ela. Nada de legislação embutida no app.
       let REF_VALUES = { M: {}, MA_SONORA: [] }; // nome histórico: valores por chave de vigência (base jurídica)
       let PENALTY_CATALOG_DEFAULT = [];
       let LEGAL_DOCS_DEFAULT = [];
       // Rótulos da tabela de valores (vêm da base jurídica do município: "rotulos_valores")
       let ROTULOS_VALORES = { titulo_m: 'Multas', titulo_ma: 'Multas Ambientais — Poluição Sonora', nota_m: '', nota_ma: '', complemento_sancao_m: '' };
       let BASE_VIGENCIAS = []; // vigências da tabela de valores (base jurídica do município)
+      let baseJuridicaCarregada = null;
+      function urlBaseJuridica() {
+        const u = String(Direitos.config('base_juridica_url', '') || DFP_CONFIG.baseJuridicaUrl || '');
+        // só arquivo da própria publicação (caminho relativo, sem subir pastas)
+        return /^[a-z0-9_-]+(\/[a-z0-9_.-]+)*\.json$/i.test(u) && !u.includes('..') ? u : '';
+      }
       async function loadBaseJuridica() {
+        const url = urlBaseJuridica();
+        if (url === baseJuridicaCarregada) return;
+        if (!url) {
+          baseJuridicaCarregada = '';
+          LEGAL_DOCS_DEFAULT = []; PENALTY_CATALOG_DEFAULT = []; REF_VALUES = { M: {}, MA_SONORA: [] };
+          try { renderRefTables(); } catch (e) {}
+          return;
+        }
         try {
-          const res = await fetch(DFP_CONFIG.baseJuridicaUrl || 'data/base-juridica.json', { cache: 'no-cache' });
+          const res = await fetch(url, { cache: 'no-cache' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const b = await res.json();
-          if (Array.isArray(b.legal_docs)) LEGAL_DOCS_DEFAULT = b.legal_docs;
-          if (Array.isArray(b.penalty_catalog)) PENALTY_CATALOG_DEFAULT = b.penalty_catalog;
-          if (b.ref_values) REF_VALUES = b.ref_values;
+          baseJuridicaCarregada = url;
+          LEGAL_DOCS_DEFAULT = Array.isArray(b.legal_docs) ? b.legal_docs : [];
+          LEGAL_DOCS_DEFAULT.forEach(d => selectedLawIds.add(d.id));
+          PENALTY_CATALOG_DEFAULT = Array.isArray(b.penalty_catalog) ? b.penalty_catalog : [];
+          REF_VALUES = b.ref_values || { M: {}, MA_SONORA: [] };
           if (Array.isArray(b.vigencias) && b.vigencias.length) BASE_VIGENCIAS = b.vigencias;
           if (b.rotulos_valores && typeof b.rotulos_valores === 'object') ROTULOS_VALORES = { ...ROTULOS_VALORES, ...b.rotulos_valores };
           if (b.regras_exigencia && typeof b.regras_exigencia === 'object') REGRAS_EXIGENCIA = { ...REGRAS_EXIGENCIA, ...b.regras_exigencia };
@@ -7543,7 +7692,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (aiBox && aiContent) {
           aiBox.classList.remove('hidden');
           if (aiTitle) aiTitle.textContent = legisMode === 'consulta' ? 'Parecer & Comparativo Jurídico (IA)' : 'Enquadramento & Cálculo de Sanções (IA)';
-          aiContent.innerHTML = '<div class="flex items-center gap-2 text-amber-800 font-semibold"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Consultando Gemini com os artigos reais da legislação municipal...</span></div>';
+          aiContent.innerHTML = '<div class="flex items-center gap-2 text-amber-800 font-semibold"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Consultando a IA com os artigos reais da legislação municipal...</span></div>';
           lucide.createIcons();
         }
         if (btnSub) btnSub.disabled = true;
@@ -7771,12 +7920,39 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return fullText;
       }
 
+      async function leisDaCentral() {
+        if (Direitos.legado() || !Direitos.tenant()) return [];
+        const { data: leis, error } = await sbClient.from('tenant_leis').select('id,titulo,numero_lei,ano,fiscalizacao_tipo_key,escopo')
+          .eq('status_validacao', 'ativa').order('titulo');
+        if (error || !Array.isArray(leis)) return [];
+        const nomes = new Map(Direitos.fiscalizacoes().map(f => [f.tipo_key, f.nome]));
+        // a mesma norma já vem no pacote do município (importada para o banco): não duplica na consulta
+        const doPacote = new Set(LEGAL_DOCS_DEFAULT.map(d => normStr(d.title)));
+        const docs = [];
+        for (const l of leis.filter(x => !doPacote.has(normStr(x.titulo)))) {
+          const arts = [];
+          for (let a = 0; a < 20000; a += 1000) {
+            const { data: ds } = await sbClient.from('tenant_lei_dispositivos').select('rotulo,secao,texto,ordem')
+              .eq('lei_id', l.id).eq('status_validacao', 'ativo').order('ordem').range(a, a + 999);
+            (ds || []).forEach(x => arts.push({ a: String(x.rotulo || '').replace(/^Art\.?\s*/i, ''), s: x.secao || '', t: x.texto || '' }));
+            if (!ds || ds.length < 1000) break;
+          }
+          if (!arts.length) continue;
+          docs.push({ id: 'tl_' + l.id, title: l.titulo, short: l.titulo.slice(0, 24), central: true, builtin: false,
+            categoria: l.fiscalizacao_tipo_key ? (nomes.get(l.fiscalizacao_tipo_key) || l.fiscalizacao_tipo_key) : 'Geral do município',
+            year: String(l.ano || ''), articles: arts });
+        }
+        return docs;
+      }
+
       async function syncLegislacaoFromSupabase() {
         if (!cloudReady()) return;
         try {
           const { data, error } = await sbClient.from('dfp_legislacao').select('*').order('updated_at', { ascending: false });
+          let central = [];
+          try { central = await leisDaCentral(); } catch (e) {}
           if (!error && Array.isArray(data)) {
-            customLegalDocs = data.map(r => ({
+            customLegalDocs = central.concat(data.map(r => ({
               id: r.id,
               title: r.titulo,
               short: r.categoria || r.titulo.slice(0, 22),
@@ -7784,7 +7960,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               year: r.ano || String(new Date().getFullYear()),
               builtin: false,
               articles: Array.isArray(r.articles) ? r.articles : []
-            }));
+            })));
             localStorage.setItem(LEGIS_STORAGE_KEY, JSON.stringify(customLegalDocs));
             customLegalDocs.forEach(d => selectedLawIds.add(d.id));
             if (state.currentTab === 'legislacao') renderLegislacaoView();
@@ -7804,12 +7980,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${d.builtin ? 'bg-slate-50 border-slate-200' : 'bg-emerald-50/60 border-emerald-200'}">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${d.builtin ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'}">${d.builtin ? 'Embarcada' : 'PDF Admin'}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${d.builtin ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'}">${d.builtin ? 'Base do município' : d.central ? 'Central (aprovada)' : 'PDF Admin'}</span>
                 <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(d.title)}</span>
               </div>
               <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(d.short || d.categoria || '')} · ${escapeHtml(d.year || '')} · ${(d.articles || []).length} dispositivos</div>
             </div>
-            ${d.builtin ? '' : `<button type="button" data-del-law="${d.id}" class="btn-del-law px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Excluir</button>`}
+            ${d.builtin || d.central ? '' : `<button type="button" data-del-law="${d.id}" class="btn-del-law px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Excluir</button>`}
           </div>
         `).join('');
 
@@ -9855,6 +10031,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const CHAVE = 'dfp_admin_grupo';
         function ir(g) {
           g = g || localStorage.getItem(CHAVE) || 'equipe';
+          if (g === 'plataforma' && !Direitos.plataforma()) g = 'equipe';
           document.querySelectorAll('[data-admin-grupo]').forEach((el) => el.classList.toggle('hidden', el.dataset.adminGrupo !== g));
           document.querySelectorAll('[data-admin-ir]').forEach((b) => {
             const ativo = b.dataset.adminIr === g;
@@ -9862,8 +10039,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             b.classList.toggle('text-slate-600', !ativo); b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
           });
           try { localStorage.setItem(CHAVE, g); } catch (e) {}
+          if (g === 'plataforma') setTimeout(() => { try { Plataforma.carregar(); } catch (e) {} }, 0);
           if (g === 'leis') setTimeout(() => {
             try { MonitorLeis.carregar(); } catch (e) {}
+            try { CentralLeis.carregar(); } catch (e) {}
             const sug = TenantCore.getActiveConfig().sugestoes_legislacao || {};
             const c = document.getElementById('sugLeisConsulta'), m = document.getElementById('sugLeisMultas');
             if (c && !c.dataset.carregado) { c.value = (sug.consulta || []).join('\n'); c.dataset.carregado = '1'; }
@@ -9928,6 +10107,481 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (error) { showToast(error.message.includes('duplicate') ? 'Esta fonte já está cadastrada.' : 'Erro ao cadastrar: ' + error.message, 'error'); return; }
           document.getElementById('formMonLei').reset(); showToast('Fonte cadastrada. A primeira leitura sai no próximo ciclo.', 'success'); carregar();
         });
+        return { carregar };
+      })();
+
+      // =====================================================================
+      // FASE 1 (SaaS) — PAINEL DA PLATAFORMA (só platform_admins; o banco recusa qualquer outro usuário)
+      // Municípios, plano (com destaque Sem Cobrança), situação/avaliação, matriz de módulos com origem
+      // (Plano × Personalizado), validade e justificativa auditada, fiscalizações e trilha comercial.
+      // =====================================================================
+      const Plataforma = (() => {
+        let municipios = [];
+        let planos = [];
+        let tipos = [];
+        let alvo = null;           // município selecionado (linha de plataforma_municipios)
+        const ORIGEM = {
+          plano: ['Plano', 'bg-slate-200 text-slate-800'], personalizado: ['Personalizado', 'bg-violet-100 text-violet-900 border border-violet-300'],
+          fora_do_plano: ['Fora do plano', 'bg-slate-100 text-slate-500'], tenant_inativo: ['Contrato inativo', 'bg-rose-100 text-rose-800'],
+          inexistente: ['—', 'bg-slate-100 text-slate-500']
+        };
+        const CAT = { core: 'Essencial', gestao: 'Gestão', enterprise: 'Enterprise', addon: 'Add-on' };
+        const STATUS = { trial: ['Avaliação', 'bg-amber-100 text-amber-900'], active: ['Ativo', 'bg-emerald-100 text-emerald-800'],
+          suspended: ['Suspenso', 'bg-rose-100 text-rose-800'], canceled: ['Cancelado', 'bg-slate-300 text-slate-800'] };
+        const erroTxt = (e) => String((e && e.message) || e || '').replace(/^DFP:\s*/, '');
+
+        async function carregar() {
+          const box = document.getElementById('platMunicipios');
+          if (!box || !Direitos.plataforma()) return;
+          if (!cloudReady()) { box.innerHTML = '<p class="text-slate-500">Disponível com internet.</p>'; return; }
+          const [m, p, t] = await Promise.all([
+            sbClient.rpc('plataforma_municipios'),
+            sbClient.from('plans').select('id,name,is_billable,max_active_users,is_active').order('name'),
+            sbClient.from('fiscalizacao_tipos').select('key,nome,status,ordem,is_default').order('ordem')
+          ]);
+          if (m.error) { box.innerHTML = `<p class="text-rose-700">${escapeHtml(erroTxt(m.error))}</p>`; return; }
+          municipios = m.data || []; planos = p.data || []; tipos = t.data || [];
+          const pend = municipios.reduce((a, x) => a + Number(x.leis_pendentes || 0), 0);
+          const resumo = document.getElementById('platResumo');
+          if (resumo) resumo.textContent = `${municipios.length} município(s) • ${municipios.filter((x) => !x.is_billable).length} sem cobrança • ${pend} item(ns) de lei a aprovar`;
+          box.innerHTML = municipios.map((x) => {
+            const st = STATUS[x.status] || [x.status, ''];
+            const lotado = x.max_active_users && Number(x.usuarios_ativos) > Number(x.max_active_users);
+            return `<button type="button" data-plat-mun="${escapeHtml(x.id)}" class="text-left min-h-[44px] rounded-xl border ${alvo && alvo.id === x.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-slate-200'} ${x.is_billable ? 'bg-white' : 'bg-violet-50/70'} p-3 hover:bg-slate-50 space-y-1">
+              <div class="flex items-center justify-between gap-2"><span class="font-extrabold text-slate-900 truncate">${escapeHtml(x.name)}${x.uf ? ' / ' + escapeHtml(x.uf) : ''}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st[1]}">${escapeHtml(st[0])}</span></div>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="px-2 py-0.5 rounded-full bg-[#3d4146] text-white text-[10px] font-extrabold">${escapeHtml(x.plan_name)}</span>
+                ${x.is_billable ? '' : '<span class="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-extrabold">SEM COBRANÇA</span>'}
+                ${x.ativo ? '' : '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">BLOQUEADO</span>'}
+              </div>
+              <div class="text-[11px] ${lotado ? 'text-rose-700 font-bold' : 'text-slate-500'}">${Number(x.usuarios_ativos)} usuário(s)${x.max_active_users ? ' de ' + x.max_active_users : ''} • ${Number(x.fiscalizacoes_ativas)} fiscalização(ões)${Number(x.leis_pendentes) ? ` • <span class="text-amber-800 font-bold">${Number(x.leis_pendentes)} a aprovar</span>` : ''}</div>
+            </button>`;
+          }).join('') || '<p class="text-slate-500">Nenhum município cadastrado.</p>';
+          box.querySelectorAll('[data-plat-mun]').forEach((b) => b.addEventListener('click', () => selecionar(b.dataset.platMun)));
+          if (alvo) { const a = municipios.find((x) => x.id === alvo.id); if (a) { alvo = a; await detalhar(); } }
+        }
+
+        async function selecionar(id) {
+          alvo = municipios.find((x) => x.id === id) || null;
+          document.querySelectorAll('[data-plat-mun]').forEach((b) => {
+            const sel = b.dataset.platMun === id;
+            b.classList.toggle('border-indigo-500', sel); b.classList.toggle('ring-2', sel); b.classList.toggle('ring-indigo-200', sel);
+          });
+          await detalhar();
+          document.getElementById('platDetalhe')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        async function detalhar() {
+          const det = document.getElementById('platDetalhe');
+          if (!det || !alvo) return;
+          det.classList.remove('hidden');
+          document.getElementById('platTitulo').textContent = `${alvo.name}${alvo.uf ? ' / ' + alvo.uf : ''}`;
+          document.getElementById('platSemCobranca').classList.toggle('hidden', !!alvo.is_billable);
+          const sel = document.getElementById('platPlano');
+          sel.innerHTML = planos.filter((p) => p.is_active || p.id === alvo.plan_id).map((p) =>
+            `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.is_billable ? '' : ' — SEM COBRANÇA'}${p.max_active_users ? ` (até ${p.max_active_users} usuários)` : ''}</option>`).join('');
+          sel.value = alvo.plan_id;
+          document.getElementById('platStatus').value = alvo.status;
+          document.getElementById('platTrial').value = alvo.trial_ends_at ? String(alvo.trial_ends_at).slice(0, 10) : '';
+          document.getElementById('platIbge').value = alvo.ibge_code || '';
+          await Promise.all([modulos(), fiscalizacoes(), trilha()]);
+          lucide.createIcons();
+        }
+
+        async function modulos() {
+          const box = document.getElementById('platModulos');
+          const { data, error } = await sbClient.rpc('plataforma_modulos', { p_tenant: alvo.id });
+          if (error) { box.innerHTML = `<p class="text-rose-700 py-2">${escapeHtml(erroTxt(error))}</p>`; return; }
+          box.innerHTML = (data || []).map((m) => {
+            const ef = m.efetivo || {};
+            const o = ORIGEM[ef.origem] || [ef.origem, ''];
+            const val = m.override && m.override.expires_at ? ` até ${new Date(m.override.expires_at).toLocaleDateString('pt-BR')}` : '';
+            return `<div class="py-2.5" data-plat-mod="${escapeHtml(m.key)}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-900">${escapeHtml(m.nome)} <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-slate-100 text-slate-600">${CAT[m.categoria] || m.categoria}</span></div>
+                  <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${o[1]}">${escapeHtml(o[0])}${escapeHtml(val)}</span>
+                    ${m.no_plano ? '<span class="text-[10px] text-slate-500">incluído no plano</span>' : '<span class="text-[10px] text-slate-400">não incluído no plano</span>'}
+                    ${m.override && m.override.reason ? `<span class="text-[10px] text-slate-500 truncate" title="${escapeHtml(m.override.reason)}">“${escapeHtml(m.override.reason.slice(0, 60))}”</span>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${m.override ? `<button type="button" data-plat-voltar="${escapeHtml(m.key)}" class="min-h-[44px] px-2.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold" title="Remove a personalização: vale o plano">Voltar ao plano</button>` : ''}
+                  <button type="button" role="switch" aria-checked="${ef.enabled ? 'true' : 'false'}" data-plat-toggle="${escapeHtml(m.key)}" data-ligar="${ef.enabled ? '0' : '1'}"
+                    class="min-h-[44px] min-w-[64px] rounded-full font-extrabold text-[11px] ${ef.enabled ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">${ef.enabled ? 'LIGADO' : 'DESLIGADO'}</button>
+                </div>
+              </div>
+              <form data-plat-just="${escapeHtml(m.key)}" class="hidden mt-2 grid grid-cols-1 sm:grid-cols-6 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                <input name="motivo" required minlength="5" maxlength="300" placeholder="Justificativa (obrigatória)" class="sm:col-span-3 min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                <input name="ate" type="date" title="Validade (opcional)" class="sm:col-span-1 min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                <button type="submit" class="sm:col-span-1 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Confirmar</button>
+                <button type="button" data-plat-cancelar class="sm:col-span-1 min-h-[44px] rounded-lg bg-white border border-slate-300 font-bold">Cancelar</button>
+              </form>
+            </div>`;
+          }).join('');
+          box.querySelectorAll('[data-plat-toggle]').forEach((b) => b.addEventListener('click', () => {
+            box.querySelectorAll('form[data-plat-just]').forEach((f) => f.classList.add('hidden'));
+            const f = box.querySelector(`form[data-plat-just="${CSS.escape(b.dataset.platToggle)}"]`);
+            f.dataset.ligar = b.dataset.ligar;
+            f.querySelector('[type="submit"]').textContent = b.dataset.ligar === '1' ? 'Ligar' : 'Desligar';
+            f.classList.remove('hidden'); f.querySelector('input[name="motivo"]').focus();
+          }));
+          box.querySelectorAll('[data-plat-cancelar]').forEach((b) => b.addEventListener('click', () => b.closest('form').classList.add('hidden')));
+          box.querySelectorAll('form[data-plat-just]').forEach((f) => f.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const motivo = f.motivo.value.trim();
+            const ate = f.ate.value ? new Date(f.ate.value + 'T23:59:59').toISOString() : null;
+            const { error: e } = await sbClient.from('tenant_feature_overrides').upsert({
+              tenant_id: alvo.id, feature_key: f.dataset.platJust, enabled: f.dataset.ligar === '1', reason: motivo, expires_at: ate
+            }, { onConflict: 'tenant_id,feature_key' });
+            if (e) { showToast('Não foi possível alterar: ' + erroTxt(e), 'error'); return; }
+            showToast('Módulo atualizado e registrado na trilha.', 'success');
+            await Promise.all([modulos(), trilha()]);
+          }));
+          box.querySelectorAll('[data-plat-voltar]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Remover a personalização? O módulo volta a seguir o plano.')) return;
+            const { error: e } = await sbClient.from('tenant_feature_overrides').delete().eq('tenant_id', alvo.id).eq('feature_key', b.dataset.platVoltar);
+            if (e) { showToast('Não foi possível: ' + erroTxt(e), 'error'); return; }
+            await Promise.all([modulos(), trilha()]);
+          }));
+        }
+
+        async function fiscalizacoes() {
+          const box = document.getElementById('platFiscalizacoes');
+          const { data, error } = await sbClient.from('tenant_fiscalizacoes').select('id,tipo_key,nome_exibicao,secretaria_vinculada,ativo').eq('tenant_id', alvo.id);
+          if (error) { box.innerHTML = `<p class="text-rose-700">${escapeHtml(erroTxt(error))}</p>`; return; }
+          const atuais = new Map((data || []).map((x) => [x.tipo_key, x]));
+          box.innerHTML = tipos.map((t) => {
+            const f = atuais.get(t.key);
+            const aDesenv = t.status === 'a_desenvolver';
+            const chip = !f ? ['Não cadastrada', 'bg-slate-100 text-slate-600'] : f.ativo ? ['Ativa', 'bg-emerald-100 text-emerald-800'] : ['Desativada', 'bg-slate-200 text-slate-700'];
+            return `<div class="rounded-xl border ${f && f.ativo ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'} p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-slate-900">${escapeHtml(f ? f.nome_exibicao : t.nome)}</span>
+                <span class="flex gap-1">${aDesenv ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-200 text-amber-950">A desenvolver</span>' : ''}
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${chip[1]}">${chip[0]}</span></span>
+              </div>
+              ${f ? `<div class="grid grid-cols-2 gap-1.5">
+                  <input data-fisc-nome="${escapeHtml(f.id)}" value="${escapeHtml(f.nome_exibicao)}" aria-label="Nome exibido" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <input data-fisc-sec="${escapeHtml(f.id)}" value="${escapeHtml(f.secretaria_vinculada || '')}" placeholder="Secretaria vinculada" aria-label="Secretaria vinculada" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                </div>` : ''}
+              <div class="flex justify-end">
+                ${!f ? `<button type="button" data-fisc-add="${escapeHtml(t.key)}" data-ativa="${aDesenv ? '0' : '1'}" class="min-h-[44px] px-3 rounded-lg dfp-navy text-white font-extrabold">${aDesenv ? 'Preparar (desativada)' : 'Adicionar'}</button>`
+                  : aDesenv ? '<span class="text-[11px] text-slate-500">Estrutura pronta: a legislação já pode ser carregada.</span>'
+                  : `<button type="button" data-fisc-ativo="${escapeHtml(f.id)}" data-ligar="${f.ativo ? '0' : '1'}" class="min-h-[44px] px-3 rounded-lg ${f.ativo ? 'bg-white border border-slate-300' : 'bg-emerald-600 text-white'} font-extrabold">${f.ativo ? 'Desativar' : 'Ativar'}</button>`}
+              </div>
+            </div>`;
+          }).join('');
+          box.querySelectorAll('[data-fisc-add]').forEach((b) => b.addEventListener('click', async () => {
+            const { error: e } = await sbClient.from('tenant_fiscalizacoes').insert({ tenant_id: alvo.id, tipo_key: b.dataset.fiscAdd, nome_exibicao: '', ativo: b.dataset.ativa === '1' });
+            if (e) { showToast(erroTxt(e), 'error'); return; }
+            showToast('Fiscalização adicionada. A área dela já aparece na Central de Legislação.', 'success');
+            await Promise.all([fiscalizacoes(), trilha()]);
+          }));
+          box.querySelectorAll('[data-fisc-ativo]').forEach((b) => b.addEventListener('click', async () => {
+            const { error: e } = await sbClient.from('tenant_fiscalizacoes').update({ ativo: b.dataset.ligar === '1' }).eq('id', b.dataset.fiscAtivo);
+            if (e) { showToast(erroTxt(e), 'error'); return; }
+            await Promise.all([fiscalizacoes(), trilha()]);
+          }));
+          const salvarCampo = async (id, campo, valor) => {
+            const { error: e } = await sbClient.from('tenant_fiscalizacoes').update({ [campo]: valor.trim().slice(0, 120) }).eq('id', id);
+            if (e) showToast(erroTxt(e), 'error'); else trilha();
+          };
+          box.querySelectorAll('[data-fisc-nome]').forEach((i) => i.addEventListener('change', () => salvarCampo(i.dataset.fiscNome, 'nome_exibicao', i.value)));
+          box.querySelectorAll('[data-fisc-sec]').forEach((i) => i.addEventListener('change', () => salvarCampo(i.dataset.fiscSec, 'secretaria_vinculada', i.value)));
+        }
+
+        const EVENTO = { TENANT_CRIADO: 'Município criado', PLANO_ALTERADO: 'Plano alterado', STATUS_ALTERADO: 'Situação alterada',
+          MODULO_PERSONALIZADO: 'Módulo personalizado', MODULO_PERSONALIZADO_ALTERADO: 'Personalização alterada',
+          MODULO_PERSONALIZACAO_REMOVIDA: 'Voltou ao plano', FISCALIZACAO_ADICIONADA: 'Fiscalização adicionada',
+          FISCALIZACAO_ATIVADA: 'Fiscalização ativada', FISCALIZACAO_DESATIVADA: 'Fiscalização desativada',
+          FISCALIZACAO_ALTERADA: 'Fiscalização alterada', FISCALIZACAO_REMOVIDA: 'Fiscalização removida' };
+        async function trilha() {
+          const box = document.getElementById('platTrilha');
+          const { data, error } = await sbClient.from('feature_audit_log').select('evento,alvo,antes,depois,motivo,ocorrido_em')
+            .eq('tenant_id', alvo.id).order('ocorrido_em', { ascending: false }).limit(15);
+          if (error) { box.innerHTML = `<p class="text-rose-700">${escapeHtml(erroTxt(error))}</p>`; return; }
+          const resumo = (j) => j ? Object.entries(j).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k}: ${typeof v === 'boolean' ? (v ? 'sim' : 'não') : String(v).slice(0, 25)}`).join(', ') : '';
+          box.innerHTML = (data || []).map((x) => `<div class="flex flex-wrap gap-x-2 border-b border-slate-100 py-1">
+              <span class="text-slate-500">${new Date(x.ocorrido_em).toLocaleString('pt-BR')}</span>
+              <span class="font-bold text-slate-800">${escapeHtml(EVENTO[x.evento] || x.evento)}</span>
+              <span class="text-slate-700">${escapeHtml(x.alvo || '')}</span>
+              <span class="text-slate-500">${escapeHtml(resumo(x.antes))}${x.antes ? ' → ' : ''}${escapeHtml(resumo(x.depois))}</span>
+              ${x.motivo ? `<span class="text-violet-800">“${escapeHtml(x.motivo)}”</span>` : ''}</div>`).join('') || '<p class="text-slate-500">Sem eventos.</p>';
+        }
+
+        document.getElementById('formPlatContrato')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          if (!alvo) return;
+          const ibge = document.getElementById('platIbge').value.trim();
+          if (ibge && !/^\d{7}$/.test(ibge)) { showToast('Código IBGE tem 7 dígitos.', 'warning'); return; }
+          const trial = document.getElementById('platTrial').value;
+          const valores = { plan_id: document.getElementById('platPlano').value, status: document.getElementById('platStatus').value,
+            trial_ends_at: trial ? new Date(trial + 'T23:59:59').toISOString() : null, ibge_code: ibge || null };
+          const { error } = await sbClient.from('tenants').update(valores).eq('id', alvo.id);
+          if (error) { showToast('Não foi possível salvar: ' + erroTxt(error), 'error'); return; }
+          showToast('Contrato salvo e registrado na trilha comercial.', 'success');
+          await carregar();
+          if (Direitos.tenant() && Direitos.tenant().id === alvo.id) Direitos.carregar();
+        });
+        document.getElementById('btnPlatLeis')?.addEventListener('click', () => { AdminGrupos.ir('leis'); });
+
+        function alvoAtual() { return alvo; }
+        return { carregar, alvoAtual };
+      })();
+
+      // =====================================================================
+      // FASE 1 (SaaS) — CENTRAL DE LEGISLAÇÃO (admin do município ou da plataforma)
+      // Área permanente de leis gerais + uma área por fiscalização (aberta automaticamente quando a
+      // fiscalização é cadastrada). Dupla entrada: envio de PDF (texto extraído no aparelho) e busca
+      // automática por IA (Edge Function leis-ia). Tudo nasce "pendente de revisão"; aprovação em 1 toque.
+      // =====================================================================
+      const CentralLeis = (() => {
+        let ctx = null; // { tenantId, slug, nome, plataforma }
+        const ORIG = { upload_manual: 'Envio manual', busca_automatica: 'Busca automática' };
+        const erroTxt = (e) => String((e && e.message) || e || '').replace(/^DFP:\s*/, '');
+        const FISC_ROT = { posturas: 'Posturas', obras: 'Obras', meio_ambiente: 'Meio ambiente', vigilancia_sanitaria: 'Vig. sanitária', tributos: 'Tributos' };
+
+        function contexto() {
+          const a = Direitos.plataforma() ? Plataforma.alvoAtual() : null;
+          const t = Direitos.tenant();
+          if (a) return { tenantId: a.id, slug: a.slug, nome: `${a.name}${a.uf ? ' / ' + a.uf : ''}`, plataforma: true };
+          if (t && (Direitos.papel() === 'admin_municipio' || Direitos.plataforma())) return { tenantId: t.id, slug: t.slug, nome: t.name, plataforma: Direitos.plataforma() };
+          return null;
+        }
+
+        async function carregar() {
+          const areas = document.getElementById('centralLeisAreas');
+          if (!areas) return;
+          ctx = contexto();
+          if (!ctx || Direitos.legado()) { areas.innerHTML = '<p class="text-slate-500">A Central de Legislação fica disponível depois da atualização do banco (Fase 1).</p>'; return; }
+          if (!cloudReady()) { areas.innerHTML = '<p class="text-slate-500">Disponível com internet.</p>'; return; }
+          const alvoBox = document.getElementById('centralLeisAlvo');
+          if (alvoBox) { alvoBox.classList.toggle('hidden', !ctx.plataforma); alvoBox.innerHTML = `Administração da plataforma — município: <strong>${escapeHtml(ctx.nome)}</strong>`; }
+          const [fz, tp, ls] = await Promise.all([
+            sbClient.from('tenant_fiscalizacoes').select('tipo_key,nome_exibicao,ativo').eq('tenant_id', ctx.tenantId),
+            sbClient.from('fiscalizacao_tipos').select('key,ordem,status').order('ordem'),
+            sbClient.from('tenant_leis').select('id,escopo,fiscalizacao_tipo_key,titulo,numero_lei,ano,origem,status_validacao,arquivo_url,ementa,created_at')
+              .eq('tenant_id', ctx.tenantId).order('created_at', { ascending: false })
+          ]);
+          if (ls.error) { areas.innerHTML = `<p class="text-rose-700">${escapeHtml(erroTxt(ls.error))}</p>`; return; }
+          const ordem = new Map((tp.data || []).map((t) => [t.key, t]));
+          const fisc = (fz.data || []).sort((a, b) => (ordem.get(a.tipo_key)?.ordem || 99) - (ordem.get(b.tipo_key)?.ordem || 99));
+          const leis = ls.data || [];
+          const lista = [{ key: '', nome: 'Leis gerais do município', sub: 'Valem para todas as fiscalizações (código tributário, processo administrativo, normas gerais).' },
+            ...fisc.map((f) => ({ key: f.tipo_key, nome: f.nome_exibicao, sub: f.ativo ? '' : (ordem.get(f.tipo_key)?.status === 'a_desenvolver' ? 'A desenvolver — legislação já pode ser preparada' : 'Fiscalização desativada'), inativa: !f.ativo }))];
+          const ativas = leis.filter((l) => l.status_validacao === 'ativa').length;
+          const res = document.getElementById('centralLeisResumo');
+          if (res) res.textContent = `${ativas} lei(s) em vigor • ${leis.filter((l) => l.status_validacao === 'pendente_revisao').length} pendente(s)`;
+          areas.innerHTML = lista.map((a, i) => {
+            const minhas = leis.filter((l) => (a.key ? l.fiscalizacao_tipo_key === a.key : l.escopo === 'geral_municipio'));
+            const nAt = minhas.filter((l) => l.status_validacao === 'ativa').length;
+            const nPen = minhas.filter((l) => l.status_validacao === 'pendente_revisao').length;
+            return `<details class="rounded-xl border ${a.inativa ? 'border-dashed border-slate-300' : 'border-slate-200'}" ${i === 0 ? 'open' : ''} data-area="${escapeHtml(a.key)}">
+              <summary class="cursor-pointer min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <span class="font-extrabold text-slate-900">${escapeHtml(a.nome)}${a.sub ? ` <span class="font-normal text-[11px] text-slate-500">— ${escapeHtml(a.sub)}</span>` : ''}</span>
+                <span class="flex gap-1"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${nAt} em vigor</span>
+                ${nPen ? `<span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-extrabold">${nPen} pendente(s)</span>` : ''}</span>
+              </summary>
+              <div class="px-3 pb-3 space-y-2">
+                <form data-lei-form="${escapeHtml(a.key)}" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                  <input name="titulo" required minlength="3" maxlength="300" placeholder="Título (ex.: Lei nº 1.234/2020 — Código de ${escapeHtml(a.key ? a.nome.replace(/^Fiscaliza[çc][ãa]o de /i, '') : 'Posturas')})" class="col-span-2 sm:col-span-3 min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white" />
+                  <input name="numero" maxlength="30" placeholder="Nº" class="min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white" />
+                  <input name="ano" type="number" min="1800" max="2200" placeholder="Ano" class="min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white" />
+                  <input name="vigencia" type="date" title="Início da vigência (opcional)" class="col-span-2 sm:col-span-1 min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white" />
+                  <input name="arquivo" type="file" required accept="application/pdf,.pdf,.txt,text/plain" class="col-span-2 sm:col-span-4 min-h-[44px] rounded-lg border border-slate-300 px-2 py-2 bg-white text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:font-bold file:bg-amber-100 file:text-amber-900" />
+                  <button type="submit" class="col-span-2 min-h-[44px] dfp-navy text-white rounded-xl font-extrabold">Enviar para aprovação</button>
+                  <p data-lei-status class="col-span-2 sm:col-span-6 text-[11px] text-slate-500">O texto do PDF é lido no aparelho, dividido em artigos e classificado. Nada vale para a equipe antes da aprovação.</p>
+                </form>
+                <button type="button" data-lei-buscar="${escapeHtml(a.key)}" class="w-full min-h-[44px] rounded-xl bg-white border-2 border-dashed border-indigo-300 text-indigo-900 font-extrabold flex items-center justify-center gap-1.5"><i data-lucide="search" class="w-4 h-4"></i> Buscar leis oficiais automaticamente (IA)</button>
+                <div class="space-y-1">${minhas.map(itemLei).join('') || '<p class="text-[11px] text-slate-500">Nenhuma lei nesta área ainda.</p>'}</div>
+              </div>
+            </details>`;
+          }).join('');
+          areas.dataset.render = String(Number(areas.dataset.render || 0) + 1);
+          areas.querySelectorAll('form[data-lei-form]').forEach((f) => f.addEventListener('submit', (ev) => { ev.preventDefault(); enviar(f); }));
+          areas.querySelectorAll('[data-lei-buscar]').forEach((b) => b.addEventListener('click', () => buscar(b)));
+          ligarAcoes(areas);
+          await fila();
+          lucide.createIcons();
+        }
+
+        const CHIP = { ativa: ['Em vigor', 'bg-emerald-100 text-emerald-800'], pendente_revisao: ['Pendente', 'bg-amber-200 text-amber-950'], revogada: ['Revogada', 'bg-slate-200 text-slate-600'] };
+        function itemLei(l) {
+          const c = CHIP[l.status_validacao] || [l.status_validacao, ''];
+          return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5">
+            <div class="min-w-0"><span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${c[1]}">${c[0]}</span>
+              <span class="font-bold text-slate-800">${escapeHtml(l.titulo)}</span>
+              <span class="text-[10px] text-slate-500">${escapeHtml(ORIG[l.origem] || l.origem)}${l.ano ? ' • ' + l.ano : ''}</span></div>
+            <div class="flex gap-1">
+              ${/^https:\/\//.test(l.arquivo_url || '') ? `<a href="${escapeHtml(l.arquivo_url)}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] px-2 flex items-center rounded-lg bg-slate-100 font-bold">Fonte</a>` : ''}
+              ${l.status_validacao === 'ativa' ? `<button type="button" data-lei-revogar="${escapeHtml(l.id)}" class="min-h-[36px] px-2 rounded-lg bg-white border border-slate-300 font-bold">Revogar</button>` : ''}
+            </div></div>`;
+        }
+
+        async function fila() {
+          const box = document.getElementById('centralLeisFila');
+          const wrap = document.getElementById('centralLeisFilaBox');
+          if (!box || !ctx) return;
+          const [pl, pd] = await Promise.all([
+            sbClient.from('tenant_leis').select('id,titulo,origem,arquivo_url,ementa,escopo,fiscalizacao_tipo_key,created_at')
+              .eq('tenant_id', ctx.tenantId).eq('status_validacao', 'pendente_revisao').order('created_at', { ascending: false }),
+            sbClient.from('tenant_lei_dispositivos').select('id,lei_id,rotulo,texto,fiscalizacoes_relacionadas,admite_intimacao_previa,prazo_padrao_dias,penalidade_base,classificado_por,ordem')
+              .eq('tenant_id', ctx.tenantId).eq('status_validacao', 'pendente_revisao').order('ordem').limit(800)
+          ]);
+          const leisPend = pl.data || [];
+          const disp = pd.data || [];
+          const leiIds = [...new Set(disp.map((x) => x.lei_id).filter((id) => !leisPend.some((l) => l.id === id)))];
+          let leisComDisp = [];
+          if (leiIds.length) {
+            const r = await sbClient.from('tenant_leis').select('id,titulo,origem,arquivo_url,ementa,status_validacao').in('id', leiIds);
+            leisComDisp = r.data || [];
+          }
+          const todas = [...leisPend, ...leisComDisp];
+          wrap.classList.toggle('hidden', !todas.length);
+          document.getElementById('centralLeisFilaCont').textContent = todas.length ? `${leisPend.length} lei(s) e ${disp.length} artigo(s) aguardando` : '';
+          box.innerHTML = todas.map((l) => {
+            const ds = disp.filter((x) => x.lei_id === l.id);
+            const pend = l.status_validacao ? l.status_validacao === 'pendente_revisao' : true;
+            return `<div class="rounded-xl bg-white border border-amber-200 p-2.5 space-y-2" data-fila-lei="${escapeHtml(l.id)}">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-slate-900">${escapeHtml(l.titulo)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(ORIG[l.origem] || l.origem || '')}${l.fiscalizacao_tipo_key ? ' • ' + escapeHtml(FISC_ROT[l.fiscalizacao_tipo_key] || l.fiscalizacao_tipo_key) : ' • Geral'}${pend ? '' : ' • lei já em vigor'} • ${ds.length} artigo(s) a revisar</div>
+                  ${l.ementa ? `<div class="text-[11px] text-slate-600">${escapeHtml(String(l.ementa).slice(0, 220))}</div>` : ''}
+                  ${/^https:\/\//.test(l.arquivo_url || '') ? `<a class="text-[11px] text-indigo-700 underline break-all" href="${escapeHtml(l.arquivo_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.arquivo_url)}</a>` : ''}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-fila-aprovar="${escapeHtml(l.id)}" class="min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white font-extrabold">${pend ? (ds.length ? `Aprovar lei e ${ds.length} artigo(s)` : 'Aprovar') : `Aprovar ${ds.length} artigo(s)`}</button>
+                  ${pend ? `<button type="button" data-fila-rejeitar="${escapeHtml(l.id)}" class="min-h-[44px] px-3 rounded-xl bg-white border border-rose-300 text-rose-700 font-bold">Rejeitar</button>` : ''}
+                </div>
+              </div>
+              ${ds.length ? `<details><summary class="cursor-pointer min-h-[36px] text-[11px] font-bold text-slate-700">Ver artigos classificados</summary>
+                <div class="mt-1 space-y-1 max-h-80 overflow-y-auto">${ds.slice(0, 60).map((x) => `<div class="flex items-start justify-between gap-2 border-t border-slate-100 pt-1">
+                  <div class="min-w-0"><strong>${escapeHtml(x.rotulo)}</strong> <span class="text-slate-600">${escapeHtml(String(x.texto).slice(0, 160))}${String(x.texto).length > 160 ? '…' : ''}</span>
+                    <div class="flex flex-wrap gap-1 mt-0.5">${(x.fiscalizacoes_relacionadas || []).map((k) => `<span class="px-1.5 rounded bg-indigo-50 text-indigo-900 text-[10px] font-bold">${escapeHtml(FISC_ROT[k] || k)}</span>`).join('')}
+                    ${x.admite_intimacao_previa === true ? '<span class="px-1.5 rounded bg-emerald-50 text-emerald-800 text-[10px] font-bold">intimação prévia</span>' : x.admite_intimacao_previa === false ? '<span class="px-1.5 rounded bg-rose-50 text-rose-800 text-[10px] font-bold">autuação imediata</span>' : ''}
+                    ${x.prazo_padrao_dias ? `<span class="px-1.5 rounded bg-slate-100 text-[10px] font-bold">${x.prazo_padrao_dias} dias</span>` : ''}
+                    ${x.penalidade_base ? `<span class="px-1.5 rounded bg-amber-50 text-amber-900 text-[10px] font-bold">${escapeHtml(x.penalidade_base)}</span>` : ''}
+                    <span class="px-1.5 rounded bg-slate-50 text-slate-500 text-[10px]">${x.classificado_por === 'ia' ? 'IA' : x.classificado_por === 'heuristica' ? 'automática' : 'sem classificação'}</span></div></div>
+                  <button type="button" data-disp-rejeitar="${escapeHtml(x.id)}" class="shrink-0 min-h-[36px] px-2 rounded-lg bg-white border border-slate-300 text-[10px] font-bold" title="Não usar este artigo">Excluir</button></div>`).join('')}
+                  ${ds.length > 60 ? `<p class="text-[11px] text-slate-500">… e mais ${ds.length - 60} artigo(s).</p>` : ''}</div></details>` : ''}
+            </div>`;
+          }).join('');
+          box.querySelectorAll('[data-fila-aprovar]').forEach((b) => b.addEventListener('click', () => aprovar(b, b.dataset.filaAprovar)));
+          box.querySelectorAll('[data-fila-rejeitar]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Rejeitar e apagar esta lei da fila?')) return;
+            const { error } = await sbClient.from('tenant_leis').delete().eq('id', b.dataset.filaRejeitar);
+            if (error) { showToast(erroTxt(error), 'error'); return; }
+            carregar();
+          }));
+          box.querySelectorAll('[data-disp-rejeitar]').forEach((b) => b.addEventListener('click', async () => {
+            const { error } = await sbClient.from('tenant_lei_dispositivos').update({ status_validacao: 'rejeitado' }).eq('id', b.dataset.dispRejeitar);
+            if (error) { showToast(erroTxt(error), 'error'); return; }
+            b.closest('div.flex').remove();
+          }));
+        }
+
+        async function aprovar(btn, leiId) {
+          btn.disabled = true;
+          const d = await sbClient.from('tenant_lei_dispositivos').update({ status_validacao: 'ativo' }).eq('lei_id', leiId).eq('status_validacao', 'pendente_revisao');
+          const l = d.error ? d : await sbClient.from('tenant_leis').update({ status_validacao: 'ativa' }).eq('id', leiId).eq('status_validacao', 'pendente_revisao');
+          if (d.error || l.error) { showToast('Não foi possível aprovar: ' + erroTxt(d.error || l.error), 'error'); btn.disabled = false; return; }
+          showToast('Aprovado. A equipe passa a consultar na aba Leis.', 'success');
+          await carregar();
+          syncLegislacaoFromSupabase();
+        }
+
+        function ligarAcoes(raiz) {
+          raiz.querySelectorAll('[data-lei-revogar]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Revogar esta lei? Ela deixa de aparecer para a equipe (o histórico é mantido).')) return;
+            const { error } = await sbClient.from('tenant_leis').update({ status_validacao: 'revogada', vigencia_fim: todayISO() }).eq('id', b.dataset.leiRevogar);
+            if (error) { showToast(erroTxt(error), 'error'); return; }
+            await carregar(); syncLegislacaoFromSupabase();
+          }));
+        }
+
+        async function enviar(f) {
+          const st = f.querySelector('[data-lei-status]');
+          const btn = f.querySelector('[type="submit"]');
+          const arquivo = f.arquivo.files && f.arquivo.files[0];
+          if (!arquivo) return;
+          if (arquivo.size > 50 * 1024 * 1024) { showToast('Arquivo acima de 50 MB.', 'warning'); return; }
+          const area = f.dataset.leiForm;
+          btn.disabled = true;
+          const msg = (t) => { if (st) st.textContent = t; };
+          try {
+            msg('Lendo o texto do arquivo…');
+            const texto = await extractPdfTextInBrowser(arquivo);
+            if (!texto || texto.trim().length < 40) throw new Error('Não encontrei texto pesquisável (PDF escaneado como imagem?). Envie a versão com texto.');
+            const hash = (await DocumentIntegrityEngine.sha256Buffer(await arquivo.arrayBuffer())).toLowerCase();
+            const ehPdf = !/\.txt$/i.test(arquivo.name) && arquivo.type !== 'text/plain';
+            const caminho = `${ctx.slug}/leis/${hash}.${ehPdf ? 'pdf' : 'txt'}`;
+            msg('Guardando o arquivo original…');
+            const up = await sbClient.storage.from('dfp-leis').upload(caminho, arquivo, { contentType: ehPdf ? 'application/pdf' : 'text/plain', upsert: false });
+            if (up.error && !/exist|duplicate|409/i.test(`${up.error.message} ${up.error.statusCode || ''}`)) throw new Error('Envio do arquivo: ' + erroTxt(up.error));
+            const ano = Number(f.ano.value) || null;
+            const nova = {
+              tenant_id: ctx.tenantId, escopo: area ? 'especifica_fiscalizacao' : 'geral_municipio', fiscalizacao_tipo_key: area || null,
+              titulo: f.titulo.value.trim(), numero_lei: f.numero.value.trim() || null, ano, vigencia_inicio: f.vigencia.value || null,
+              arquivo_url: caminho, texto_extraido: texto.slice(0, 3000000), origem: 'upload_manual', status_validacao: 'pendente_revisao', sha256_hash: hash
+            };
+            const ins = await sbClient.from('tenant_leis').insert(nova).select('id').single();
+            if (ins.error) throw new Error(/duplicate|tenant_leis_hash_uq/i.test(ins.error.message) ? 'Este mesmo arquivo já foi enviado.' : /numero_uq/i.test(ins.error.message) ? 'Já existe lei com este número e ano nesta área.' : erroTxt(ins.error));
+            await classificar(ins.data.id, texto, area, msg);
+            f.reset();
+            await carregar();
+          } catch (e) {
+            msg('Erro: ' + (e.message || e)); showToast(e.message || String(e), 'error');
+          } finally { btn.disabled = false; }
+        }
+
+        // classificação no servidor (IA quando contratada, senão heurística); sem servidor: só divide em artigos
+        async function classificar(leiId, texto, area, msg) {
+          for (let volta = 0; volta < 40; volta++) {
+            msg(volta ? 'Classificando artigos… (continua)' : 'Classificando artigos…');
+            const { res } = await chamarFuncaoLogada('leis-ia', { action: 'classificar', tenant_id: ctx.tenantId, lei_id: leiId });
+            const j = res ? await res.json().catch(() => null) : null;
+            if (!res || !res.ok || !j || !j.ok) {
+              if (volta === 0) return dividirLocal(leiId, texto, area, msg, (j && j.error) || 'serviço indisponível');
+              msg(`Parte dos artigos ficou para depois (${(j && j.error) || 'sem resposta'}). Reenvie para continuar.`); return;
+            }
+            if (!j.data.restantes) { msg(`${j.data.total_artigos} artigo(s) prontos para revisão${j.data.por_ia ? ` (${j.data.por_ia} classificados por IA)` : ''}.`); return; }
+          }
+        }
+        async function dividirLocal(leiId, texto, area, msg, motivo) {
+          const arts = splitTextIntoArticlesClient(texto).slice(0, 3000);
+          const vistos = new Set();
+          const linhas = arts.map((a, i) => {
+            let rot = /^Item /.test(a.a) ? a.a : `Art. ${a.a}`;
+            if (vistos.has(rot)) rot = `${rot} (${i + 1})`;
+            vistos.add(rot);
+            return { lei_id: leiId, tenant_id: ctx.tenantId, tipo: 'artigo', rotulo: rot, secao: a.s || '', texto: a.t, ordem: i + 1,
+              fiscalizacoes_relacionadas: area ? [area] : [], status_validacao: 'pendente_revisao', classificado_por: 'manual' };
+          });
+          for (let i = 0; i < linhas.length; i += 200) {
+            const { error } = await sbClient.from('tenant_lei_dispositivos').insert(linhas.slice(i, i + 200));
+            if (error) { msg('Não foi possível gravar os artigos: ' + erroTxt(error)); return; }
+          }
+          msg(`${linhas.length} artigo(s) separados no aparelho (classificação automática indisponível: ${motivo}).`);
+        }
+
+        async function buscar(b) {
+          const area = b.dataset.leiBuscar;
+          b.disabled = true;
+          const txt = b.innerHTML;
+          b.textContent = 'Pesquisando fontes oficiais… (pode levar 1–2 min)';
+          try {
+            const { res, erro } = await chamarFuncaoLogada('leis-ia', { action: 'buscar', tenant_id: ctx.tenantId, fiscalizacao_tipo_key: area });
+            const j = res ? await res.json().catch(() => null) : null;
+            if (!res || !res.ok || !j || !j.ok) { showToast('Busca automática indisponível: ' + ((j && j.error) || erro || 'sem resposta'), 'warning'); return; }
+            const r = j.data;
+            showToast(r.inseridas ? `${r.inseridas} norma(s) nova(s) na fila de aprovação${r.duplicadas ? ` (${r.duplicadas} já cadastrada(s))` : ''}.` : `Nenhuma norma nova encontrada${r.duplicadas ? ` (${r.duplicadas} já cadastrada(s))` : ''}.`, r.inseridas ? 'success' : 'info');
+            await carregar();
+          } finally { b.disabled = false; b.innerHTML = txt; lucide.createIcons(); }
+        }
         return { carregar };
       })();
 

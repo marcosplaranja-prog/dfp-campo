@@ -52,7 +52,7 @@ PNG horizontal, fundo branco ou transparente, cerca de 520×160 px, menos de 100
 
 ## 4. Base jurídica do município (JSON)
 
-O app carrega um único JSON, que também fica guardado no aparelho para uso offline. O de Niterói está em `app/data/base-juridica.json` e serve de exemplo completo. Estrutura:
+O app carrega um único JSON, que também fica guardado no aparelho para uso offline. O de Niterói está em `app/municipios/niteroi-rj/base-juridica.json` e serve de exemplo completo. Estrutura:
 
 ```jsonc
 {

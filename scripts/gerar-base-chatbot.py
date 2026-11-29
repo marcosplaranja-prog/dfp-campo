@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera a base de conhecimento do chatbot de suporte (MyChatBot ou outro) para UM município.
-   python3 scripts/gerar-base-chatbot.py --municipio niteroi-rj [--base app/data/base-juridica.json]
+   python3 scripts/gerar-base-chatbot.py --municipio niteroi-rj [--base app/municipios/niteroi-rj/base-juridica.json]
 Saída: build/chatbot/<municipio>.json  →  lista de {id, question, answer}
   man_*  seções do docs/MANUAL-COMPLETO.md (como usar o app)
   inf_*  catálogo de infrações do município: norma, artigo, referência, medida, valores por vigência e
@@ -102,8 +102,9 @@ def gerar(municipio: str, base_path: pathlib.Path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--municipio", required=True)
-    ap.add_argument("--base", default=str(RAIZ / "app/data/base-juridica.json"))
+    ap.add_argument("--base", default="")
     a = ap.parse_args()
+    a.base = a.base or str(RAIZ / "app/municipios" / a.municipio / "base-juridica.json")
     itens = gerar(a.municipio, pathlib.Path(a.base))
     out = RAIZ / "build/chatbot" / f"{a.municipio}.json"
     out.parent.mkdir(parents=True, exist_ok=True)

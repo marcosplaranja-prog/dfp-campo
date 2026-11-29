@@ -13,14 +13,14 @@ window.DFP_CONFIG = {
   tenantPadrao: 'demo',
   dominioEmail: '',                  // vazio = aceita qualquer domínio (o banco ainda exige cadastro prévio)
   validacaoBaseUrl: '',              // vazio = usa o endereço desta página
-  baseJuridicaUrl: 'data/base-juridica.json',
+  baseJuridicaUrl: '',               // vazio = vale o cadastro do município (tenants.settings.base_juridica_url)
   municipio: {                       // identidade exibida antes do login (depois vale o cadastro do banco)
     nome_municipio: 'Município de Demonstração',
     identidade: { nome_app: 'DFP Campo', subtitulo: 'DEMONSTRAÇÃO • dados fictícios', nome_departamento: 'Departamento de Fiscalização de Posturas' }
   },
   suporteChatUrl: '',
   iaAudio: false,
-  versao: '2.3.0',
+  versao: '2.4.0',
   libs: {},
   sri: {}
 };

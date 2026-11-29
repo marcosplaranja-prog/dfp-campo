@@ -8,7 +8,7 @@ window.DFP_CONFIG = {
   tenantPadrao: 'niteroi-rj',                         // id do município em supabase/municipios/<id>.sql
   dominioEmail: 'fazenda.niteroi.rj.gov.br',          // e-mail institucional aceito no login
   validacaoBaseUrl: 'https://dfp.niteroi.rj.gov.br/', // domínio oficial impresso no QR Code
-  baseJuridicaUrl: 'data/base-juridica.json',         // base jurídica do município (normas, catálogo, valores)
+  baseJuridicaUrl: '',   // opcional: 'municipios/<id>/base-juridica.json'; vazio = vale o cadastro do município
   municipio: {
     nome_municipio: 'Niterói',
     identidade: {
@@ -19,7 +19,7 @@ window.DFP_CONFIG = {
   },
   suporteChatUrl: '',                                // página do chatbot de suporte (aparece na tela de login); cada município pode ter a sua em Administração → Município
   iaAudio: false,                                    // true só se o servidor tiver GEMINI_API_KEY (ditado que preenche a ficha)
-  versao: '2.3.0',
+  versao: '2.4.0',
   libs: {},
   sri: {}
 };

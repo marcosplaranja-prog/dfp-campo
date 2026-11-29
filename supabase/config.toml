@@ -447,3 +447,6 @@ verify_jwt = false   # autenticada pela assinatura do aviso do provedor (RESEND_
 
 [functions.confirmar-recebimento]
 verify_jwt = false   # pública: o token de 256 bits do e-mail é a credencial (uso único)
+
+[functions.leis-ia]
+verify_jwt = true    # Central de Legislação: só admin do município ou da plataforma; tudo entra pendente de revisão

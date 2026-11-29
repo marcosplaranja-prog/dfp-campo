@@ -144,4 +144,15 @@ on conflict (id) do nothing;
 update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Quando cabe auto de infração sem intimação prévia?", "Regras para mesas e cadeiras no passeio", "Letreiro ou publicidade sem licença: o que exigir?", "Obra ou ocupação do passeio sem licença"], "multas": ["mesas e cadeiras no passeio sem autorização", "funcionamento sem alvará", "letreiro sem licença", "som acima do limite permitido", "mercadorias expostas no passeio"]}'::jsonb
  where id = 'demo' and sugestoes_legislacao = '{}'::jsonb;
 
+-- Fase 1 (SaaS): a demonstração nasce no plano Personalizado (Sem Cobrança) com todos os módulos (gatilho do banco).
+-- Preferências de tela e base jurídica de EXEMPLO (normas públicas do pacote de Niterói, só para demonstrar).
+do $$ begin
+  if to_regclass('public.tenants') is null then return; end if;
+  update public.tenants set settings = jsonb_build_object(
+           'canais_denuncia', jsonb_build_array('Processo', 'Colab', 'Fisc. de Ofício', 'Outros'),
+           'processo_placeholder', 'Ex.: 000123/2026',
+           'base_juridica_url', 'municipios/niteroi-rj/base-juridica.json') || settings
+   where slug = 'demo';
+end $$;
+
 commit;

@@ -78,4 +78,28 @@ on conflict (tenant_id, codigo, vigencia_inicio) do nothing;
 update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Comparar poluição sonora: Posturas x Decreto 14.367 x Ambiental", "Quando cabe autuação imediata sem intimação (Art. 482)?", "Regras de mesas, cadeiras e faixa amarela no passeio", "Obra sem licença e passeio danificado (Posturas x Urbanística)"], "multas": ["módulos irregulares no passeio", "música ao vivo acima do limite dB", "funcionamento sem alvará", "empachamento de calçada / mercadorias", "ar-condicionado pingando"]}'::jsonb
  where id = 'niteroi-rj' and sugestoes_legislacao = '{}'::jsonb;
 
+-- Camada comercial (SaaS, Fase 1): Niterói = plano Personalizado (Sem Cobrança) com TODOS os módulos liberados.
+-- Na reexecução só preenche o que faltar: mudanças feitas no Painel da Plataforma prevalecem.
+do $$
+declare v_t uuid;
+begin
+  if to_regclass('public.tenants') is null then return; end if;   -- banco ainda sem a Fase 1
+  select id into v_t from public.tenants where slug = 'niteroi-rj';
+  if v_t is null then return; end if;
+  update public.tenants set ibge_code = coalesce(ibge_code, '3303302'),
+         plan_id = 'personalizado_cortesia', status = 'active', trial_ends_at = null
+   where id = v_t and plan_id = 'essencial' and status = 'trial';       -- só na primeira carga
+  update public.tenants set settings = jsonb_build_object(
+           'canais_denuncia', jsonb_build_array('Processo', 'Colab', 'Fisc. de Ofício', 'Outros'),
+           'processo_placeholder', 'Ex.: SEI-180/000123/2026 ou Colab #12345',
+           'base_juridica_url', 'municipios/niteroi-rj/base-juridica.json') || settings
+   where id = v_t;
+  insert into public.tenant_feature_overrides (tenant_id, feature_key, enabled, reason)
+  select v_t, f.key, true, 'Município parceiro: plano personalizado sem cobrança com todos os módulos'
+    from public.features f
+  on conflict (tenant_id, feature_key) do nothing;
+  update public.tenant_fiscalizacoes set secretaria_vinculada = 'SMF / FIPO'
+   where tenant_id = v_t and tipo_key = 'posturas' and secretaria_vinculada = '';
+end $$;
+
 commit;

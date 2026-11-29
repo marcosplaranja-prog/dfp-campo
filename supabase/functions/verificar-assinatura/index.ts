@@ -6,7 +6,9 @@
 //   - só então registra a versão assinada (gravação única). Se recusar, apaga o arquivo enviado e explica o motivo.
 // Variáveis: DFP_RAIZES_CONFIANCA_PEM (opcional), DFP_ASSINATURA_EXIGIR_CADEIA (sim|nao; padrão: sim em produção),
 //            DFP_ASSINATURA_EXIGIR_ORIGINAL (sim|nao; padrão sim: o PDF assinado tem de conter, byte a byte, o PDF emitido).
-import { AMBIENTE, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, sha256Hex } from "../_shared/comum.ts";
+import {
+  AMBIENTE, cabecalhosCors, clienteServico, ErroHttp, exigirModulo, exigirServidor, json, origemPermitida, sha256Hex,
+} from "../_shared/comum.ts";
 import { verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
 import { RAIZES_CONFIANCA } from "../_shared/raizes_confianca.ts";
 
@@ -42,6 +44,7 @@ Deno.serve(async (req: Request) => {
     const docId = String(p.documento_id ?? "").slice(0, 80);
     caminho = String(p.path ?? "").slice(0, 300);
     const { servidor, authId } = await exigirServidor(req, admin);
+    await exigirModulo(admin, servidor.tenant_id, "campo_core");
     if (!docId || !caminho.startsWith(`${servidor.tenant_id}/`) || caminho.includes("..")) throw new ErroHttp(400, "Documento ou caminho inválido.");
 
     const { data: doc } = await admin.from("dfp_documentos")

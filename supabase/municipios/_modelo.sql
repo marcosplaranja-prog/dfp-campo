@@ -65,4 +65,14 @@ on conflict (tenant_id, codigo, vigencia_inicio) do nothing;
 -- update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Pergunta frequente 1"], "multas": ["infração frequente 1"]}'::jsonb
 --  where id = 'meu-municipio-uf' and sugestoes_legislacao = '{}'::jsonb;
 
+-- Camada comercial (SaaS): o município nasce no plano Essencial, em avaliação por 30 dias, com Posturas ativa.
+-- Plano, módulos e fiscalizações são definidos depois no Painel da Plataforma. Aqui só os dados públicos:
+-- código IBGE (7 dígitos) e preferências de tela: canais de denúncia (até 6), exemplo do nº do processo e
+-- o pacote da base jurídica do município (app/municipios/<id>/base-juridica.json), se houver.
+-- update public.tenants set ibge_code = '0000000',
+--        settings = '{"canais_denuncia": ["Processo", "Ouvidoria", "Fisc. de Ofício", "Outros"],
+--                     "processo_placeholder": "Ex.: 1234/2026",
+--                     "base_juridica_url": "municipios/meu-municipio-uf/base-juridica.json"}'::jsonb || settings
+--  where slug = 'meu-municipio-uf';
+
 commit;

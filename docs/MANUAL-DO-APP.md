@@ -86,6 +86,9 @@ Sim. Toque em **A+** no topo. Toque de novo para voltar ao tamanho normal.
 **Como falo com o suporte?** _(para: todos)_  
 Toque em **Ajuda** → **Falar com o suporte** (ou, antes de entrar, em **Dúvidas? Falar com o suporte** na tela de login). Abre o atendente do seu município em outra aba: ele explica o uso do app e consulta a legislação municipal. Nunca envie senha, código de acesso ou dados de contribuintes no chat. Bloqueios de acesso e cadastro são resolvidos pela administração.
 
+**A tela de login diz que o município está suspenso. E agora?** _(para: todos)_  
+O contrato do município está suspenso, cancelado ou a avaliação terminou. Os dados continuam guardados, mas ninguém do município opera até a regularização. Fale com a administração do município.
+
 ### Vistoria em campo
 
 **Como começo uma vistoria?** _(para: fiscal, admin)_  
@@ -215,6 +218,18 @@ Administração → **Segurança** → **Verificar integridade**. Cada registro 
 **Como troco as sugestões de pesquisa da aba Leis?** _(para: admin)_  
 Administração → **Leis** → **Sugestões de pesquisa**: uma por linha, até 8 consultas e 8 infrações. Elas aparecem com um toque abaixo da busca da aba Leis, só para o seu município.
 
+**Como cadastro uma lei nova do município?** _(para: admin)_  
+Administração → **Leis** → **Central de Legislação**. Abra a área certa (Leis gerais do município ou a da fiscalização), informe título, número e ano, escolha o PDF com texto e toque em **Enviar para aprovação**. Os artigos são separados e classificados; nada vale para a equipe até você aprovar na **Fila de aprovação**.
+
+**O que é a fila de aprovação de leis?** _(para: admin)_  
+Tudo o que chega à Central de Legislação (PDF enviado ou norma achada pela busca automática) fica Pendente. Confira e toque em **Aprovar lei e N artigo(s)** (um toque) ou **Rejeitar**. Artigo mal classificado: **Excluir** só ele. Lei aprovada pode ser **Revogada** depois, sem perder o histórico.
+
+**Como funciona a busca automática de leis?** _(para: admin)_  
+Na área da fiscalização, toque em **Buscar leis oficiais automaticamente (IA)**. A IA procura nas fontes oficiais pelo nome do município, UF, código IBGE e fiscalização, descarta as já cadastradas e coloca o resto na fila. Só entram normas com endereço de uma fonte realmente consultada. Exige o módulo IA de Enquadramento.
+
+**Por que uma aba ou botão sumiu?** _(para: admin, chefia)_  
+O app mostra só o que o plano do município inclui (veja o plano logo abaixo dos assuntos da Administração). Estatísticas dependem do Painel do Gestor; Empresas, do Dossiê; IA de enquadramento e conectores têm módulos próprios. Para incluir, a administração do município fala com a administração da plataforma.
+
 ### Privacidade e segurança
 
 **Por que alguns dados aparecem borrados?** _(para: todos)_  
@@ -226,4 +241,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.3.0 — gerada de app/data/faq.json._
+_FAQ versão 2.4.0 — gerada de app/data/faq.json._

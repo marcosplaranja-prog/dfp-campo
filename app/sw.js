@@ -1,12 +1,12 @@
 /* DFP Campo v2 — Service Worker
- * - App shell e base jurídica em cache: o app abre e funciona sem sinal depois do 1º acesso.
+ * - App shell em cache; a base jurídica do município (municipios/<id>/…) entra no cache no 1º uso: o app abre e funciona sem sinal.
  * - Bibliotecas de CDN em cache (stale-while-revalidate).
  * - NUNCA guarda em cache chamadas ao Supabase (dados, autenticação, storage, Edge Functions).
  */
-const VERSAO = 'dfp-campo-v2.3.0';
+const VERSAO = 'dfp-campo-v2.4.0';
 const SHELL = `${VERSAO}-shell`;
 const RUNTIME = `${VERSAO}-runtime`;
-const SHELL_FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './data/base-juridica.json', './data/faq.json', './icons/icon-192.png', './icons/icon-512.png',
+const SHELL_FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './data/faq.json', './icons/icon-192.png', './icons/icon-512.png',
   // v2.1: bibliotecas hospedadas no próprio domínio (necessárias para abrir sem sinal)
   './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/chart.umd.js', './vendor/lucide.min.js',
   './vendor/jspdf.umd.min.js', './vendor/qrcode.js', './vendor/supabase.js'];

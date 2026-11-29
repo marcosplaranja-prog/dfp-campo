@@ -78,6 +78,16 @@ export async function exigirServidor(req: Request, admin: SupabaseClient): Promi
   return { servidor: s as Servidor, authId: data.user.id };
 }
 
+/** Fase 1 (SaaS): o município precisa estar com contrato ativo e com o módulo liberado (fail-closed).
+ *  Consulta a mesma regra do banco (status → personalização vigente → plano → desligado). */
+export async function exigirModulo(admin: SupabaseClient, tenantSlug: string, modulo: string): Promise<void> {
+  const { data, error } = await admin.rpc("dfp_srv_tem_modulo", { p_slug: tenantSlug, p_feature: modulo });
+  if (error) throw new ErroHttp(503, "Não foi possível conferir o contrato do município. Tente novamente.");
+  if (data !== true) {
+    throw new ErroHttp(403, "Recurso não incluído no plano do município (ou contrato inativo). Fale com a administração da plataforma.");
+  }
+}
+
 export class ErroHttp extends Error {
   constructor(public status: number, mensagem: string) {
     super(mensagem);
