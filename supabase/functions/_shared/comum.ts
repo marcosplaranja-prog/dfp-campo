@@ -3,7 +3,16 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+// Chave de serviço: prefere a chave secreta NOVA (sb_secret_…), que continua valendo depois que as chaves
+// legadas (anon/service_role JWT) são desativadas no painel; a legada fica como reserva.
+function chaveServico(): string {
+  try {
+    const novas = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
+    if (novas.default) return novas.default;
+  } catch { /* variável ausente ou fora do formato: usa a legada */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+const SERVICE_ROLE_KEY = chaveServico();
 export const AMBIENTE = (Deno.env.get("DFP_AMBIENTE") ?? "producao").toLowerCase();
 
 /** Cliente com privilégio de serviço — nunca sai do servidor. */
