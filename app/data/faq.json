@@ -1,0 +1,457 @@
+{
+ "versao": "2.3.0",
+ "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
+ "categorias": [
+  {
+   "id": "inicio",
+   "titulo": "Primeiros passos",
+   "icone": "rocket"
+  },
+  {
+   "id": "campo",
+   "titulo": "Vistoria em campo",
+   "icone": "file-edit"
+  },
+  {
+   "id": "documentos",
+   "titulo": "Intimação, auto e envio",
+   "icone": "file-check"
+  },
+  {
+   "id": "ia",
+   "titulo": "IA e legislação",
+   "icone": "sparkles"
+  },
+  {
+   "id": "offline",
+   "titulo": "Sem internet e sincronização",
+   "icone": "wifi-off"
+  },
+  {
+   "id": "chefia",
+   "titulo": "Coordenação e direção",
+   "icone": "folder-check"
+  },
+  {
+   "id": "admin",
+   "titulo": "Administração",
+   "icone": "settings"
+  },
+  {
+   "id": "lgpd",
+   "titulo": "Privacidade e segurança",
+   "icone": "shield-check"
+  }
+ ],
+ "perguntas": [
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como entro no app pela primeira vez?",
+   "r": "Digite seu e-mail institucional e toque em <strong>Enviar código</strong>. Abra o e-mail, copie o código de 6 dígitos e cole no app. Só entra quem foi cadastrado pela administração; e-mails de fora da lista são recusados."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como instalo o app no celular?",
+   "r": "Abra o endereço do app no navegador. No Android (Chrome): menu ⋮ → <strong>Instalar app</strong>. No iPhone (Safari): botão Compartilhar → <strong>Adicionar à Tela de Início</strong>. Depois disso ele abre em tela cheia e funciona sem internet."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como atualizo o app?",
+   "r": "Não precisa fazer nada: quando há versão nova, o app baixa sozinho e avisa <strong>Nova versão do DFP Campo disponível</strong>. Feche o app por completo e abra de novo (com internet) para aplicar."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "A letra está pequena no sol. Dá para aumentar?",
+   "r": "Sim. Toque em <strong>A+</strong> no topo. Toque de novo para voltar ao tamanho normal."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Quais são as abas e para que servem?",
+   "r": "<strong>Fiscal:</strong> Demandas (o que a coordenação mandou para você) e Vistoria (a ficha). <strong>Chefia:</strong> Distribuição, Validar, Dados (estatísticas), Empresas e Leis. <strong>Admin:</strong> as mesmas, mais <strong>Administração</strong> (engrenagem)."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como falo com o suporte?",
+   "r": "Toque em <strong>Ajuda</strong> → <strong>Falar com o suporte</strong> (ou, antes de entrar, em <strong>Dúvidas? Falar com o suporte</strong> na tela de login). Abre o atendente do seu município em outra aba: ele explica o uso do app e consulta a legislação municipal. Nunca envie senha, código de acesso ou dados de contribuintes no chat. Bloqueios de acesso e cadastro são resolvidos pela administração."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como começo uma vistoria?",
+   "r": "Na aba <strong>Demandas</strong>, toque em <strong>Iniciar Vistoria</strong> na demanda. Para algo que você encontrou na rua, toque em <strong>Nova Fisc. de Ofício</strong>. A ficha já abre com os dados da demanda."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como ando rápido pela ficha?",
+   "r": "Use a barra no topo da ficha: cada número leva direto a uma seção, na ordem do trabalho em campo — <strong>1 Origem · 2 Local · 3 Licenças · 4 Irregularidades · 5 Fotos · 6 Medidas · 7 Despacho</strong> — e <strong>Finalizar ✓</strong> leva à assinatura e ao botão de gerar o PDF. Toque no título de uma seção para recolhê-la."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "O mapa não achou o endereço. O que faço?",
+   "r": "Confira o nome da rua e escolha o bairro na lista. Se ainda assim errar, permita a localização do celular: o app usa o GPS do aparelho na vistoria (aparece “GPS OK” na lista). O ponto vai para o PDF."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como anexo fotos e documentos?",
+   "r": "Na seção <strong>5. Fotos</strong>, logo depois das irregularidades: <strong>Tirar Foto</strong> (câmera) ou <strong>Galeria</strong>. As fotos são reduzidas automaticamente. <strong>Legendar fotos</strong> usa a IA quando há internet; sem ela, aplica as legendas padrão com os números das medidas."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Posso ditar a ficha em vez de digitar?",
+   "r": "Sim: use o botão <strong>Falar</strong> das seções de irregularidades e despacho, ou o microfone do teclado do celular em qualquer campo. O ditado que preenche a ficha inteira sozinho só aparece quando a prefeitura habilita esse recurso."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como gero o despacho para o SEI?",
+   "r": "Na seção <strong>7. Despacho</strong>, toque em <strong>Gerar Despacho Automático</strong>: o texto sai com os dados da ficha. Revise e toque em <strong>Copiar p/ SEI</strong> para colar no processo."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como finalizo e envio a ficha?",
+   "r": "Em <strong>Finalizar</strong>: assine na tela (opcional) e toque em <strong>Gerar Despacho (PDF Completo)</strong>. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Logo abaixo aparece <strong>Enviar pelo WhatsApp / compartilhar</strong>."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Quando é intimação e quando é auto de infração?",
+   "r": "Em regra, na 1ª vistoria sem risco imediato, <strong>intima-se</strong> (dá prazo para regularizar). O <strong>auto de infração</strong> vem no retorno, se a exigência não foi cumprida, ou de imediato quando a lei permite (risco, reincidência). Na dúvida, use a aba <strong>Leis</strong> → Consultar com IA, que responde com base nos artigos cadastrados."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "O que a intimação precisa ter?",
+   "r": "Identificação do intimado (razão social, CNPJ/CPF, endereço), o fato constatado, o que deve ser feito (exigência), a base legal, o prazo em dias, onde e como apresentar, a consequência se não cumprir, o direito de defesa e a ciência (assinatura, recusa ou envio). O modelo do app já traz todos esses campos e não deixa emitir sem os obrigatórios."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "De onde vem o número oficial do documento?",
+   "r": "Do <strong>talão digital</strong>: ao entrar online, o app reserva uma faixa de números só sua. Assim você emite com número oficial mesmo sem internet, e não há número repetido entre fiscais."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "O contribuinte recusou-se a assinar. E agora?",
+   "r": "Marque <strong>Recusou-se a assinar</strong> na ciência. O documento continua válido; o app registra data, hora e local da recusa. Se possível, envie também por WhatsApp ou e-mail para comprovar a entrega."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como envio o documento ao contribuinte?",
+   "r": "Depois de emitir: <strong>2. Enviar E-mail Direto</strong> (enviado pelo servidor, com aviso de entrega e link de confirmação de recebimento), <strong>2. Enviar WhatsApp</strong> (anexa o PDF) ou entrega em mãos. Todo envio fica registrado na trilha de auditoria."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como o contribuinte confere se o documento é verdadeiro?",
+   "r": "Pelo QR Code impresso no documento, ou digitando o número e o código verificador na página de validação. Se for autêntico, ele pode baixar a via oficial em PDF."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Errei um documento já emitido. Posso apagar?",
+   "r": "Não: documento emitido não se apaga. Use <strong>Ato retificador</strong> (corrige e mantém a ligação com o original) ou peça o <strong>cancelamento</strong> com motivo. As duas ações ficam na auditoria."
+  },
+  {
+   "cat": "ia",
+   "perfis": [
+    "todos"
+   ],
+   "p": "A IA decide por mim?",
+   "r": "Não. A IA só <strong>sugere</strong> com base nos artigos e tabelas cadastrados. Você confere e marca <strong>Conferi e assumo o enquadramento</strong>; a sugestão e as suas alterações ficam registradas."
+  },
+  {
+   "cat": "ia",
+   "perfis": [
+    "todos"
+   ],
+   "p": "A IA deu erro ou não respondeu. O que faço?",
+   "r": "Tente de novo em alguns segundos. Se persistir, preencha manualmente: nada depende da IA para funcionar. Respostas marcadas <strong>[SIMULADO]</strong> indicam ambiente de demonstração sem IA real."
+  },
+  {
+   "cat": "ia",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como consulto uma multa ou um artigo?",
+   "r": "Aba <strong>Leis</strong>: escolha <strong>Consultar com IA</strong> (perguntas e comparações) ou <strong>Buscar Multa &amp; Sanções</strong> (descreva a infração). Os botões de sugestão abaixo da busca fazem a pesquisa com um toque. O valor mostrado é o da tabela vigente na data do fato."
+  },
+  {
+   "cat": "ia",
+   "perfis": [
+    "todos"
+   ],
+   "p": "A IA consegue ler um documento fotografado?",
+   "r": "Sim: ao anexar a foto ou o PDF de uma notificação, intimação ou auto, o app lê o documento e preenche número, data, prazo e valor; confira sempre, principalmente em documentos manuscritos."
+  },
+  {
+   "cat": "ia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Como saber se a lei mudou?",
+   "r": "Em <strong>Administração → Leis</strong>, o aviso <strong>Atualizações a revisar</strong> mostra normas novas ou alteradas encontradas na fonte oficial. Nada muda sozinho: o admin abre, confere e publica a nova versão com data de vigência."
+  },
+  {
+   "cat": "offline",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Funciona sem internet?",
+   "r": "Sim. A ficha, o talão digital, a emissão e o PDF funcionam offline. O que você faz fica guardado com criptografia no aparelho e sobe sozinho quando a internet voltar."
+  },
+  {
+   "cat": "offline",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Preciso apertar algum botão para sincronizar?",
+   "r": "Não. O app sincroniza em segundo plano: ao abrir, ao voltar para ele, quando a internet retorna e a cada dois minutos. O selo no topo mostra <strong>Online</strong> ou <strong>Pendente (n)</strong>; tocar nele mostra o que falta subir."
+  },
+  {
+   "cat": "offline",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Apareceu “Entre online p/ sincronizar”. O que significa?",
+   "r": "Sua sessão expirou enquanto estava sem internet. Conecte-se e entre de novo com o código do e-mail; as pendências sobem logo em seguida. Nada se perde."
+  },
+  {
+   "cat": "offline",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Posso usar o app num aparelho compartilhado?",
+   "r": "Pode, mas sempre toque em <strong>Sair</strong> ao terminar: o app apaga o que estiver guardado no aparelho (menos o que ainda não subiu, que fica criptografado até você entrar de novo)."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Como distribuo demandas para os fiscais?",
+   "r": "Aba <strong>Distribuição</strong> → <strong>Nova Demanda</strong>. Você também pode colar o texto do SEI (<strong>Importar da Aba SEI</strong>) ou carregar uma planilha (<strong>Importar XLSX</strong>). O fiscal recebe na aba dele automaticamente."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Como valido uma vistoria?",
+   "r": "Aba <strong>Validar</strong> → <strong>Validar / Ver</strong>. Escolha <strong>Validar</strong> ou <strong>Solicitar ajuste</strong> com parecer. A pré-revisão por IA aponta lacunas e contradições, mas a decisão é da chefia."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Onde vejo números da equipe e do território?",
+   "r": "Aba <strong>Dados</strong>: concluídos x validados por fiscal, bairros mais atendidos, origem das demandas, medidas aplicadas e mapa das diligências. A <strong>Análise com IA</strong> sugere ações de ofício."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Como vejo o histórico de uma empresa?",
+   "r": "Aba <strong>Empresas</strong>: busque por nome, CNPJ ou inscrição e filtre por bairro, medida e período. Aparecem todas as notificações, intimações e autos, com número e data; dá para exportar em XLSX."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Onde fica cada coisa na Administração (engrenagem)?",
+   "r": "São 5 assuntos no topo da tela: <strong>Equipe</strong> (servidores e coordenações), <strong>Município</strong> (nome, brasão, endereço de atendimento, numeração, validador), <strong>Leis</strong> (base jurídica e atualizações), <strong>Segurança</strong> (auditoria e comunicações) e <strong>Integrações</strong> (conexão com a nuvem e webhooks). O app lembra o último assunto aberto."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como cadastro um servidor novo?",
+   "r": "Administração → <strong>Equipe</strong> → preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em <strong>Incluir</strong>. O próprio servidor ativa o acesso com o código enviado ao e-mail."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como tiro o acesso de quem saiu da equipe?",
+   "r": "Administração → <strong>Equipe</strong> → no servidor, toque em <strong>Desativar</strong>. O histórico dele continua guardado; só o acesso é bloqueado."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como atualizo a legislação?",
+   "r": "Administração → <strong>Leis</strong>: envie o PDF da norma, confira os artigos reconhecidos e publique informando a data de vigência. Valores de multa ficam por vigência: os documentos antigos continuam com o valor da época."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Para que serve o Modo Teste?",
+   "r": "Para ver o app como um fiscal, com numeração de teste (TESTE-001) e sem gravar nada no banco nem nas estatísticas. Ligue e desligue pelo botão no topo."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como confiro se a auditoria não foi adulterada?",
+   "r": "Administração → <strong>Segurança</strong> → <strong>Verificar integridade</strong>. Cada registro carrega o resumo (hash) do anterior; qualquer alteração quebra a corrente e aparece na verificação."
+  },
+  {
+   "cat": "lgpd",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Por que alguns dados aparecem borrados?",
+   "r": "A proteção LGPD fica <strong>sempre ligada</strong>: e-mails, CPF/CNPJ e nomes em listas aparecem mascarados. Toque no dado para vê-lo por 8 segundos; cada visualização fica registrada na auditoria. Relatórios exportados também saem mascarados."
+  },
+  {
+   "cat": "lgpd",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Quem vê os dados que eu registro?",
+   "r": "Você, a sua chefia e a administração do seu município. Fiscais não veem fichas de outros fiscais, e um município nunca vê dados de outro. As regras ficam no banco de dados, não só na tela."
+  },
+  {
+   "cat": "lgpd",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Perdi o celular. O que faço?",
+   "r": "Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Onde emito a intimação ou o auto durante a vistoria?",
+   "r": "Na seção <strong>6. Medidas</strong>, botão <strong>Emitir Intimação / Auto</strong>. Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação)."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?",
+   "r": "Depois de emitir: baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> na tela de emissão. O <strong>servidor</strong> confere: se a assinatura é íntegra, se o arquivo não foi mexido depois de assinado, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se algo não conferir, o arquivo é recusado e o motivo aparece na tela."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como alguém confere a assinatura digital de um documento?",
+   "r": "No validador (QR Code ou número + código), aparece <strong>Assinatura digital VÁLIDA</strong> com o nome de quem assinou e a data. Para conferir o próprio arquivo recebido, selecione o PDF na verificação de integridade: o resumo SHA-256 é calculado no aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada registrada."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Como sei se o e-mail chegou e se o contribuinte recebeu?",
+   "r": "Depois de enviar, a tela mostra a <strong>Situação do envio</strong>: aceito pelo provedor → <strong>entregue</strong> (ou <strong>devolvido</strong>, se o endereço não existe) → <strong>recebimento confirmado</strong>, quando o contribuinte toca no link de confirmação do e-mail. Tudo fica gravado com data e hora, sem poder ser alterado, e também aparece no validador público."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Por que o e-mail foi bloqueado?",
+   "r": "Por segurança: um único destinatário válido por envio; no máximo 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 h; e o PDF precisa conferir com o hash registrado. Se o e-mail voltar como <strong>devolvido</strong>, confira o endereço ou use WhatsApp/entrega em mãos."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "Como troco as sugestões de pesquisa da aba Leis?",
+   "r": "Administração → <strong>Leis</strong> → <strong>Sugestões de pesquisa</strong>: uma por linha, até 8 consultas e 8 infrações. Elas aparecem com um toque abaixo da busca da aba Leis, só para o seu município."
+  }
+ ]
+}

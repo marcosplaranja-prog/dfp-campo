@@ -29,7 +29,7 @@
     :focus-visible { outline: 3px solid #d9821b !important; outline-offset: 2px !important; }
     .sr-skip-link { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #1e293b; color: #fff; padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 12px; }
     .sr-skip-link:focus { left: 12px; }
-    body.lgpd-masked .lgpd-sensitive { filter: blur(4px); user-select: none; }
+    body.lgpd-masked .lgpd-sensitive:not(.lgpd-revelado):not(:focus) { filter: blur(4px); user-select: none; cursor: pointer; }
     .dfp-navy { background-color: #3d4146; }
     .dfp-navy-text { color: #3d4146; }
     .dfp-gold { background-color: #c86d11; }
@@ -122,6 +122,7 @@
         </form>
 
         <button id="btnPrimeiroAcesso" type="button" class="w-full py-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-extrabold text-[#a8580c]">Primeiro acesso ou esqueci minha senha</button>
+        <a id="lnkSuporteLogin" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-full py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-extrabold text-emerald-800 text-center">Dúvidas? Falar com o suporte</a>
         <p class="text-[10px] text-slate-400 text-center">Acesso exclusivo de servidores cadastrados pela administração da fiscalização.</p>
         <button id="btnAbrirValidadorPublico" type="button" class="w-full py-2.5 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
           <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700"></i>
@@ -217,14 +218,13 @@
           </div>
 
           <!-- Botão A+ (Texto Maior para leitura sob o sol) -->
-          <button id="btnToggleLgpdMask" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] font-bold transition active:scale-95 flex items-center justify-center gap-1" title="Modo Privacidade LGPD (mascarar/exibir dados pessoais)">
-            <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
-            <span id="lblLgpdMask" class="hidden lg:inline">LGPD</span>
-          </button>
+          <span class="hidden sm:inline-flex px-2 py-1 rounded-xl bg-emerald-600/80 border border-emerald-300/40 text-white text-[10px] font-bold items-center gap-1" title="Proteção LGPD sempre ativa: dados pessoais aparecem mascarados; toque neles para ver por alguns segundos (fica registrado).">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> LGPD
+          </span>
           <button id="btnToggleFontSize" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition active:scale-95 flex items-center justify-center" title="Aumentar ou restaurar tamanho da letra">A+</button>
 
           <!-- Botão Pequeno de Instruções / Ajuda -->
-          <button id="btnAbrirAjuda" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1" title="Instruções de uso">
+          <button id="btnAbrirAjuda" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1" title="Ajuda e perguntas frequentes">
             <i data-lucide="help-circle" class="w-4 h-4"></i>
             <span class="hidden md:inline">Ajuda</span>
           </button>
@@ -264,10 +264,6 @@
           <p id="distSubtitulo" class="text-sm text-slate-600">Sinalize demandas para cada fiscal e acompanhe o andamento em tempo real.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btnSincronizarSP" type="button" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm items-center gap-1.5">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span>Sincronizar Nuvem</span>
-          </button>
           <label class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition">
             <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-700"></i>
             <span>Importar XLSX</span>
@@ -511,17 +507,18 @@
           <a href="#sec-local" data-pill-sec="2" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">2. Local</a>
           <a href="#sec-licenca" data-pill-sec="3" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">3. Licenças</a>
           <a href="#sec-irreg" data-pill-sec="4" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">4. Irreg.</a>
-          <a href="#sec-medidas" data-pill-sec="5" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">5. Medidas</a>
-          <a href="#sec-despacho" data-pill-sec="6" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">6. Despacho</a>
-          <a href="#sec-anexos" data-pill-sec="7" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">7. Fotos</a>
+          <a href="#sec-anexos" data-pill-sec="5" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">5. Fotos</a>
+          <a href="#sec-medidas" data-pill-sec="6" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">6. Medidas</a>
+          <a href="#sec-despacho" data-pill-sec="7" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">7. Despacho</a>
+          <a href="#sec-finalizar" class="shrink-0 px-2.5 py-1.5 rounded-full bg-[#3d4146] text-white text-[11px] font-bold shadow-2xs">Finalizar ✓</a>
         </div>
       </div>
 
       <form id="formFichaVistoria" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-6">
         <input type="hidden" id="fichaDemandaId" />
 
-        <!-- Preenchimento Inteligente da Ficha por Áudio (IA Gemini) -->
-        <div class="rounded-2xl bg-gradient-to-r from-[#3d4146] to-[#52575e] text-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
+        <!-- Preenchimento Inteligente da Ficha por Áudio (IA; só quando a prefeitura habilita o ditado por IA) -->
+        <div id="blocoAudioFicha" class="hidden rounded-2xl bg-gradient-to-r from-[#3d4146] to-[#52575e] text-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
           <div class="flex items-start gap-2.5 min-w-0">
             <div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
               <i data-lucide="mic" class="w-5 h-5 text-amber-300"></i>
@@ -548,7 +545,11 @@
             <input id="fvHorario" type="time" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Status da Demanda</label>
+            <label for="fvFiscalNomeMat" class="block text-xs font-semibold text-slate-700 mb-1">Fiscal responsável</label>
+            <input id="fvFiscalNomeMat" type="text" required readonly tabindex="-1" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-slate-100 font-medium text-slate-700" />
+          </div>
+          <div class="hidden">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Situação (automática)</label>
             <select id="fvStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold">
               <option value="Cadastrada">Cadastrada</option>
               <option value="Em atendimento">Em atendimento</option>
@@ -633,6 +634,10 @@
             <div>
               <label for="fvEmail" class="block text-xs font-semibold text-slate-700 mb-1">E-mail do Contribuinte</label>
               <input id="fvEmail" type="email" placeholder="contato@empresa.com.br" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div class="md:col-span-2">
+              <label for="fvRecebedor" class="block text-xs font-semibold text-slate-700 mb-1">Quem acompanhou a vistoria (opcional)</label>
+              <input id="fvRecebedor" type="text" placeholder="Nome e função (ex.: Maria, gerente)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
             </div>
           </div>
 
@@ -744,9 +749,51 @@
           <textarea id="fvIrregularidades" rows="4" placeholder="Toque nas frases acima, use o botão Falar ou descreva objetivamente as irregularidades constatadas..." class="w-full rounded-xl border border-slate-300 p-3 text-sm"></textarea>
         </div>
 
+        <!-- 7. FOTOS DA DILIGÊNCIA -->
+        <div class="space-y-4">
+          <div id="sec-anexos" class="section-bar scroll-mt-24 flex flex-wrap items-center justify-between gap-2">
+            <span>5. Fotos da Diligência</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="btnLegendarFotosIA" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-2.5 py-1 rounded-md text-[11px] font-extrabold normal-case tracking-normal flex items-center gap-1">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                Legendar fotos
+              </button>
+            </div>
+          </div>
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 bg-slate-50/70 space-y-3">
+            <div>
+              <h4 class="text-sm font-bold text-[#3d4146] flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                Fotos da Diligência (Imagem)
+              </h4>
+              <p class="text-xs text-slate-500">Tire fotos em campo ou faça upload da galeria. Elas são comprimidas automaticamente e compõem o anexo fotográfico proporcional do PDF.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shadow-sm">
+                <i data-lucide="camera" class="w-4 h-4 text-[#3d4146]"></i>
+                <span>Tirar Foto</span>
+                <input id="inputFotosCamera" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shadow-sm">
+                <i data-lucide="image-plus" class="w-4 h-4 text-[#3d4146]"></i>
+                <span>Fazer Upload (Galeria)</span>
+                <input id="inputFotosDiligencia" type="file" multiple accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="listaFotosDiligencia" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+
         <!-- 5. MEDIDAS FISCAIS ADOTADAS -->
         <div class="space-y-4">
-          <div id="sec-medidas" class="section-bar scroll-mt-24">5. Medidas Fiscais Adotadas</div>
+          <div id="sec-medidas" class="section-bar scroll-mt-24">6. Medidas Fiscais Adotadas</div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <span class="text-xs text-amber-950">Vai intimar ou autuar agora? Emita aqui com número oficial; o número volta para esta ficha.</span>
+            <button id="btnEmitirDocFicha" type="button" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-sm flex items-center justify-center gap-2 transition shrink-0">
+              <i data-lucide="file-badge" class="w-4 h-4"></i>
+              Emitir Intimação / Auto
+            </button>
+          </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5 bg-slate-50/50">
               <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
@@ -821,34 +868,12 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nome / Matrícula do Fiscal *</label>
-              <input id="fvFiscalNomeMat" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-slate-50 font-medium" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Responsável / Recebedor no Local (Opcional)</label>
-              <input id="fvRecebedor" type="text" placeholder="Nome ou função de quem acompanhou a vistoria" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-          </div>
-
-          <!-- Assinatura Digital na Tela (Dedo / Mouse) -->
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-[#3d4146] flex items-center gap-1.5">
-                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
-                Assinatura do Fiscal na Tela (Opcional — sai no PDF)
-              </span>
-              <button id="btnLimparAssinatura" type="button" class="text-[11px] font-bold text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 bg-white">Limpar</button>
-            </div>
-            <canvas id="sigCanvas" width="520" height="120" class="sig-pad w-full h-28 bg-white rounded-lg border border-dashed border-slate-300"></canvas>
-          </div>
         </div>
 
         <!-- 6. RELATÓRIO / DESPACHO CIRCUNSTANCIADO DO FISCAL (OPCIONAL) -->
         <div class="space-y-2.5">
           <div id="sec-despacho" class="section-bar scroll-mt-24 flex items-center justify-between gap-2">
-            <span>6. Relatório / Despacho do Fiscal (Opcional)</span>
+            <span>7. Relatório / Despacho do Fiscal (Opcional)</span>
             <button id="btnVozRelatorio" type="button" class="bg-white/15 hover:bg-white/25 text-white px-2.5 py-1 rounded-md text-[11px] font-bold normal-case tracking-normal flex items-center gap-1 transition">
               <i data-lucide="mic" class="w-3.5 h-3.5 text-amber-300"></i>
               <span>Falar</span>
@@ -868,45 +893,6 @@
             </div>
           </div>
           <textarea id="fvRelatorio" rows="6" placeholder="Clique em 'Gerar Despacho Automático' ou redija manualmente o relatório circunstanciado da diligência e encaminhamento..." class="w-full rounded-xl border border-slate-300 p-3 text-sm"></textarea>
-        </div>
-
-        <!-- 7. FOTOS DA DILIGÊNCIA -->
-        <div class="space-y-4">
-          <div id="sec-anexos" class="section-bar scroll-mt-24 flex flex-wrap items-center justify-between gap-2">
-            <span>7. Fotos da Diligência</span>
-            <div class="flex flex-wrap gap-1.5">
-              <button id="btnLegendarFotosIA" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-2.5 py-1 rounded-md text-[11px] font-extrabold normal-case tracking-normal flex items-center gap-1">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                Legendar com IA
-              </button>
-              <button id="btnGerarLegendasAuto" type="button" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-2.5 py-1 rounded-md text-[11px] font-extrabold normal-case tracking-normal flex items-center gap-1">
-                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
-                Legendas Padrão
-              </button>
-            </div>
-          </div>
-          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 bg-slate-50/70 space-y-3">
-            <div>
-              <h4 class="text-sm font-bold text-[#3d4146] flex items-center gap-1.5">
-                <i data-lucide="camera" class="w-4 h-4"></i>
-                Fotos da Diligência (Imagem)
-              </h4>
-              <p class="text-xs text-slate-500">Tire fotos em campo ou faça upload da galeria. Elas são comprimidas automaticamente e compõem o anexo fotográfico proporcional do PDF.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shadow-sm">
-                <i data-lucide="camera" class="w-4 h-4 text-[#3d4146]"></i>
-                <span>Tirar Foto</span>
-                <input id="inputFotosCamera" type="file" accept="image/*" capture="environment" class="hidden" />
-              </label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shadow-sm">
-                <i data-lucide="image-plus" class="w-4 h-4 text-[#3d4146]"></i>
-                <span>Fazer Upload (Galeria)</span>
-                <input id="inputFotosDiligencia" type="file" multiple accept="image/*" class="hidden" />
-              </label>
-            </div>
-            <div id="listaFotosDiligencia" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-          </div>
         </div>
 
         <!-- CAIXA DE VALIDAÇÃO EXCLUSIVA PARA CHEFIA IMEDIATA -->
@@ -941,34 +927,36 @@
         </div>
 
         <!-- BOTÕES FINAIS -->
-        <div class="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div id="sec-finalizar" class="pt-4 border-t border-slate-200 space-y-3 scroll-mt-24">
+          <div class="section-bar">Finalizar</div>
+          <!-- Assinatura Digital na Tela (Dedo / Mouse) -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#3d4146] flex items-center gap-1.5">
+                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                Assinatura do Fiscal na Tela (Opcional — sai no PDF)
+              </span>
+              <button id="btnLimparAssinatura" type="button" class="text-[11px] font-bold text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 bg-white">Limpar</button>
+            </div>
+            <canvas id="sigCanvas" width="520" height="120" class="sig-pad w-full h-28 bg-white rounded-lg border border-dashed border-slate-300"></canvas>
+          </div>
+          <div id="fichaFinalResultado" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 p-3 text-xs"></div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <button id="btnSalvarRascunho" type="button" class="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2 transition">
             <i data-lucide="save" class="w-4 h-4"></i>
             Salvar Rascunho (Em atendimento)
           </button>
 
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <button id="btnEmitirDocFicha" type="button" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-3 rounded-xl text-sm font-extrabold shadow-sm flex items-center justify-center gap-2 transition">
-              <i data-lucide="file-badge" class="w-4 h-4"></i>
-              Emitir Intimação / Auto
-            </button>
-            <button id="btnEnviarWpp" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition">
-              <i data-lucide="message-circle" class="w-4 h-4"></i>
-              Enviar por WhatsApp
-            </button>
             <button id="btnGerarDespacho" type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-6 py-3 rounded-xl text-sm font-extrabold shadow-md flex items-center justify-center gap-2 transition">
               <i data-lucide="file-down" class="w-4 h-4"></i>
               Gerar Despacho (PDF Completo)
             </button>
           </div>
+          </div>
         </div>
       </form>
 
-      <!-- Atalho Flutuante Rápido na Ficha -->
-      <button id="btnFloatDespacho" type="button" class="fixed bottom-20 sm:bottom-6 right-4 z-30 bg-gradient-to-r from-[#d9821b] to-[#c86d11] hover:from-[#c86d11] hover:to-[#a8580c] text-white px-4 py-2.5 rounded-full shadow-lg text-xs font-extrabold flex items-center gap-1.5 transition active:scale-95">
-        <i data-lucide="file-down" class="w-4 h-4"></i>
-        <span>Despacho PDF</span>
-      </button>
     </section>
 
     <!-- VIEW 4: REPOSITÓRIO & VALIDAÇÃO -->
@@ -1221,13 +1209,20 @@
     <section id="view-equipe" class="view-section hidden space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-bold text-slate-900">Administração: Equipe, Segurança & Nuvem</h2>
-          <p class="text-sm text-slate-600">Diretório de servidores, coordenações, parâmetros do município, integrações e trilha de auditoria.</p>
+          <h2 class="text-xl font-bold text-slate-900">Administração</h2>
+          <p class="text-sm text-slate-600">Escolha um assunto. Dúvidas: botão <strong>Ajuda</strong> no topo → Perguntas frequentes.</p>
         </div>
       </div>
+      <nav id="adminGrupos" class="grid grid-cols-5 gap-1.5 bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm sticky top-2 z-20" aria-label="Assuntos da administração">
+        <button type="button" data-admin-ir="equipe" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="users" class="w-5 h-5"></i>Equipe</button>
+        <button type="button" data-admin-ir="municipio" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="landmark" class="w-5 h-5"></i>Município</button>
+        <button type="button" data-admin-ir="leis" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="scale" class="w-5 h-5"></i>Leis</button>
+        <button type="button" data-admin-ir="seguranca" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="shield-check" class="w-5 h-5"></i>Segurança</button>
+        <button type="button" data-admin-ir="integracoes" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="plug" class="w-5 h-5"></i>Integrações</button>
+      </nav>
 
       <!-- Configuração Supabase Card -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="integracoes" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
             <i data-lucide="database" class="w-5 h-5 text-emerald-600"></i>
@@ -1260,7 +1255,7 @@
       </div>
 
       <!-- Multi-Município: Gestão de Tenants & Parâmetros (Core vs. Tenant) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="municipio" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1296,6 +1291,30 @@
             <label class="block text-[11px] font-bold text-slate-700 mb-1">Endereço / Local para Apresentação</label>
             <input id="tcEnderecoApres" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Horário de atendimento</label>
+            <input id="tcHorario" type="text" placeholder="seg. a sex., 9h às 16h" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Protocolo digital (site/e-mail)</label>
+            <input id="tcProtocolo" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Endereço do chat de suporte (https)</label>
+            <input id="tcSuporteChat" type="url" placeholder="https://… (página do chatbot de suporte do município)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Defesa da intimação (dias)</label>
+            <input id="tcPrazoDefesa" type="number" min="1" placeholder="10" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Pagamento do auto (dias)</label>
+            <input id="tcPrazoPagar" type="number" min="1" placeholder="30" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Recurso do auto (dias)</label>
+            <input id="tcPrazoRecurso" type="number" min="1" placeholder="30" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          </div>
           <div class="md:col-span-4">
             <label class="block text-[11px] font-bold text-slate-700 mb-1">Endpoint SIGeo / WMS / ArcGIS</label>
             <input id="tcSigeoUrl" type="url" placeholder="https://geo.prefeitura.gov.br/" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-mono bg-white" />
@@ -1327,7 +1346,7 @@
       </div>
 
       <!-- Conectores Abertos (API / Webhooks HMAC) & Separação de Ambientes (Blocos C & D) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="integracoes" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1374,7 +1393,7 @@
       </div>
 
       <!-- Painel de Segurança Jurídica: Trilha de Auditoria Imutável, Comunicações Oficiais & LGPD -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="seguranca" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1407,7 +1426,7 @@
       </div>
 
       <!-- Base Jurídica: Upload de PDFs de Atualização (Exclusivo Admin) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="leis" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1456,8 +1475,36 @@
         <div id="listaLeisAdmin" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
       </div>
 
+      <!-- Sugestões de pesquisa da aba Leis (por município) -->
+      <div data-admin-grupo="leis" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="mouse-pointer-click" class="w-5 h-5 text-amber-600"></i> Sugestões de pesquisa (um toque)</h3>
+        <p class="text-xs text-slate-600">Aparecem abaixo da busca da aba Leis. Uma por linha, até 8 em cada lista. Use as dúvidas e infrações mais comuns do seu município.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label class="text-[11px] font-bold text-slate-700">Consultas (perguntas)
+            <textarea id="sugLeisConsulta" rows="5" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-normal"></textarea></label>
+          <label class="text-[11px] font-bold text-slate-700">Multas (infrações)
+            <textarea id="sugLeisMultas" rows="5" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-normal"></textarea></label>
+        </div>
+        <button id="btnSalvarSugLeis" type="button" class="dfp-navy text-white rounded-lg px-3 py-2 text-xs font-bold">Salvar sugestões</button>
+      </div>
+
+      <!-- Monitoramento das fontes oficiais de legislação (v2.2): avisa quando a página oficial muda -->
+      <div data-admin-grupo="leis" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="radar" class="w-5 h-5 text-amber-600"></i> Atualizações a revisar</h3>
+          <span id="monLeisResumo" class="text-[11px] font-bold text-slate-500"></span>
+        </div>
+        <p class="text-xs text-slate-600">Cadastre a página oficial de cada norma (Diário Oficial, Câmara, portal de leis). O sistema confere todo dia e avisa aqui quando o texto muda. <strong>Nada é alterado sozinho</strong>: abra a fonte, confira e publique a nova versão em “Base Jurídica”.</p>
+        <form id="formMonLei" class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+          <input id="monLeiTitulo" required minlength="3" maxlength="200" placeholder="Norma (ex.: Código de Posturas)" class="sm:col-span-2 rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+          <input id="monLeiUrl" required type="url" pattern="https://.+" placeholder="https://endereço oficial da norma" class="sm:col-span-2 rounded-lg border border-slate-300 px-2.5 py-2 text-xs" />
+          <button type="submit" class="dfp-navy text-white rounded-lg px-3 py-2 text-xs font-bold">Monitorar</button>
+        </form>
+        <div id="monLeisLista" class="space-y-2 text-xs"></div>
+      </div>
+
       <!-- Gestão de Coordenações (Exclusivo Admin: criar, renomear e remover coordenações) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="equipe" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div>
             <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
@@ -1475,7 +1522,7 @@
       </div>
 
       <!-- Diretório de Servidores (alterar coordenação e promover/revogar Admin) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div data-admin-grupo="equipe" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2">
             <i data-lucide="users" class="w-4 h-4"></i>
@@ -1570,7 +1617,7 @@
           </div>
           <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer ml-auto px-2 py-1 rounded-lg hover:bg-white border border-transparent hover:border-slate-200 transition">
             <input id="chkLegisFlagrante" type="checkbox" class="accent-rose-600 w-3.5 h-3.5" />
-            <span>Risco / Não regularizável / Obstrução (Art. 482)</span>
+            <span>Risco / Não regularizável / Obstrução (autuação imediata)</span>
           </label>
         </div>
 
@@ -1740,11 +1787,22 @@
             <i data-lucide="file-check" class="w-4 h-4 text-emerald-700"></i>
             <span>Verificação Criptográfica de Integridade do PDF (SHA-256)</span>
           </div>
-          <p class="text-[10px] text-slate-500">Selecione o arquivo PDF recebido para comparar seu hash SHA-256 real com o hash oficial registrado no banco:</p>
+          <p class="text-[10px] text-slate-500">Selecione o PDF que você recebeu. O resumo SHA-256 é calculado <strong>no seu aparelho</strong> (o arquivo não é enviado) e comparado com o original e com a versão assinada digitalmente registradas pelo órgão.</p>
           <input id="valInputPdfFile" type="file" accept="application/pdf,.pdf" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:font-bold file:bg-emerald-100 file:text-emerald-900" />
           <div id="valPdfHashResult" class="hidden text-[11px] font-bold rounded-lg p-2 border"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Confirmação de recebimento pelo contribuinte (link do e-mail oficial) -->
+  <div id="modalConfRec" class="hidden fixed inset-0 z-[70] bg-slate-900/75 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+      <div class="dfp-navy text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2"><i data-lucide="mail-check" class="w-5 h-5 text-emerald-400"></i> Confirmação de recebimento</h3>
+        <button id="btnFecharConfRec" type="button" class="text-slate-300 hover:text-white p-1 rounded-lg" aria-label="Fechar"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="confRecConteudo" class="p-5 space-y-3 text-xs">Consultando…</div>
     </div>
   </div>
 
@@ -1830,7 +1888,14 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-[11px] font-bold text-slate-700 mb-1">Prazo (dias corridos) *</label>
-              <input id="edPrazo" type="text" value="10" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-bold" />
+              <input id="edPrazo" type="number" inputmode="numeric" min="1" max="365" value="10" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-bold" />
+              <div class="flex gap-1 mt-1">
+                <button type="button" data-prazo="5" class="ed-prazo-chip flex-1 rounded-md bg-white border border-amber-300 py-1 text-[11px] font-bold">5</button>
+                <button type="button" data-prazo="10" class="ed-prazo-chip flex-1 rounded-md bg-white border border-amber-300 py-1 text-[11px] font-bold">10</button>
+                <button type="button" data-prazo="15" class="ed-prazo-chip flex-1 rounded-md bg-white border border-amber-300 py-1 text-[11px] font-bold">15</button>
+                <button type="button" data-prazo="30" class="ed-prazo-chip flex-1 rounded-md bg-white border border-amber-300 py-1 text-[11px] font-bold">30</button>
+              </div>
+              <p id="edPrazoFinal" class="text-[10px] text-amber-900 font-semibold mt-1"></p>
             </div>
             <div class="sm:col-span-2">
               <span class="block text-[11px] font-bold text-slate-700 mb-1">Marcar no Talão:</span>
@@ -1844,7 +1909,11 @@
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-700 mb-1">Exigência(s) Discriminada(s) *</label>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Fato constatado na vistoria *</label>
+            <textarea id="edFato" rows="2" placeholder="O que você viu no local (ex.: exposição de mercadorias no passeio, sem autorização)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">O que o contribuinte deve fazer (exigência) *</label>
             <textarea id="edExigencia" rows="3" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"></textarea>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1900,6 +1969,19 @@
           </div>
         </div>
 
+        <!-- Ciência do contribuinte (um toque) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <span class="block text-[11px] font-bold text-slate-700">Ciência do contribuinte *</span>
+          <div id="edCienciaOpcoes" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup">
+            <button type="button" data-ciencia="ASSINADO" class="ed-ciencia-btn rounded-lg border border-slate-300 px-2 py-2 text-[11px] font-bold">Recebeu e assinou</button>
+            <button type="button" data-ciencia="RECUSOU" class="ed-ciencia-btn rounded-lg border border-slate-300 px-2 py-2 text-[11px] font-bold">Recusou-se a assinar</button>
+            <button type="button" data-ciencia="PREPOSTO" class="ed-ciencia-btn rounded-lg border border-slate-300 px-2 py-2 text-[11px] font-bold">Entregue a preposto</button>
+            <button type="button" data-ciencia="ELETRONICA" class="ed-ciencia-btn rounded-lg border border-slate-300 px-2 py-2 text-[11px] font-bold">Envio eletrônico</button>
+          </div>
+          <input id="edCienciaNome" type="text" placeholder="Nome de quem recebeu (e documento, se houver)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs lgpd-sensitive" />
+          <input id="edCiencia" type="hidden" value="" />
+        </div>
+
         <!-- Alerta Acessível de Validação Jurídica Pré-Emissão (WCAG 2.1 AA) -->
         <div id="edValidationAlert" role="alert" aria-live="assertive" class="hidden rounded-xl border-2 border-rose-500 bg-rose-50 p-3 text-xs text-rose-950 space-y-1"></div>
 
@@ -1952,7 +2034,8 @@
 
           <!-- Opção Gov.br ICP-Brasil caso queira assinar externamente -->
           <details class="pt-1 border-t border-slate-700/80 text-[11px]">
-            <summary class="cursor-pointer text-slate-300 hover:text-white font-semibold">Opcional: Assinar com certificado Gov.br (assinador.iti.br)</summary>
+            <summary class="cursor-pointer text-slate-300 hover:text-white font-semibold">Opcional: assinatura digital gov.br / ICP-Brasil (conferida pelo servidor)</summary>
+            <p class="pt-2 text-[10px] text-slate-400">1) Baixe o PDF emitido · 2) assine no assinador gov.br (ou com seu certificado ICP-Brasil) · 3) envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você; se algo não conferir, o arquivo é recusado.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
               <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
                 <i data-lucide="shield-check" class="w-4 h-4 text-blue-300"></i>
@@ -1960,10 +2043,11 @@
               </a>
               <label class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
                 <i data-lucide="upload" class="w-4 h-4 text-emerald-300"></i>
-                <span>Substituir por PDF Assinado (.gov.br)</span>
+                <span>Enviar PDF assinado</span>
                 <input id="edInputSignedPdf" type="file" accept="application/pdf,.pdf" class="hidden" />
               </label>
             </div>
+            <div id="edAssinaturaResultado" class="hidden mt-2"></div>
           </details>
         </div>
       </div>
@@ -2002,8 +2086,12 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div id="ajudaBody" class="p-4 sm:p-5 overflow-y-auto space-y-3 text-xs sm:text-sm flex-1"></div>
+      <div class="px-4 sm:px-5 pt-3">
+        <input id="ajudaBusca" type="search" placeholder="Buscar dúvida (ex.: intimação, offline, senha)" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+      </div>
+      <div id="ajudaBody" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm flex-1"></div>
       <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <a id="lnkSuporteAjuda" href="#" target="_blank" rel="noopener noreferrer" class="hidden mr-auto bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold items-center gap-1.5"><i data-lucide="message-circle-question" class="w-4 h-4"></i> Falar com o suporte</a>
         <button id="btnEntendiAjuda" type="button" class="dfp-navy hover:bg-[#2d3034] text-white px-5 py-2 rounded-xl text-xs font-bold">Entendi</button>
       </div>
     </div>
@@ -2055,7 +2143,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: 'data/base-juridica.json',
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.1.0',
+        versao: '2.3.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2655,7 +2743,7 @@
         document.getElementById('headerUserMeta').textContent = `${me.coord} • Mat. ${me.matricula}`;
 
         const pill = document.getElementById('spStatusPill');
-        const syncBtn = document.getElementById('btnSincronizarSP');
+        const syncBtn = { classList: { add() {}, remove() {} } }; // sincronização agora é automática (sem botão)
         if (IS_SHAREPOINT) {
           pill.textContent = 'Supabase Conectado';
           pill.className = 'hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 whitespace-nowrap';
@@ -2710,7 +2798,7 @@
             { id: 'estatisticas', label: 'Estatísticas', short: 'Dados', icon: 'bar-chart-3', badge: 0, tier: 'primary' },
             { id: 'contribuintes', label: 'Contribuintes', short: 'Empresas', icon: 'building', badge: 0, tier: 'secondary' },
             { id: 'legislacao', label: 'Legislação', short: 'Leis', icon: 'scale', badge: 0, tier: 'secondary' },
-            { id: 'equipe', label: 'Equipe & Supabase', short: 'Admin', icon: 'settings', badge: 0, tier: 'secondary' }
+            { id: 'equipe', label: 'Administração', short: 'Admin', icon: 'settings', badge: 0, tier: 'secondary' }
           ];
         } else if (me.role === 'diretor' || me.role === 'coordenador') {
           tabs = [
@@ -4023,6 +4111,13 @@
           } else {
             downloadBlob(pdfBlob, filename);
             showToast(`Despacho ${d.numeroFicha} gerado e registrado no repositório!`, 'success');
+            const fin = document.getElementById('fichaFinalResultado');
+            if (fin) {
+              fin.classList.remove('hidden');
+              fin.innerHTML = `<div class="font-bold text-emerald-900">✓ Despacho ${escapeHtml(d.numeroFicha)} gerado (PDF baixado).</div>
+                <button type="button" id="btnCompartilharDespacho" class="mt-2 px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">Enviar pelo WhatsApp / compartilhar</button>`;
+              document.getElementById('btnCompartilharDespacho').addEventListener('click', () => shareDispatchWhatsApp(d, pdfBlob, filename));
+            }
           }
         } catch (err) {
           showToast('Erro ao montar o PDF. Verifique os arquivos anexados.', 'error');
@@ -5253,59 +5348,65 @@
         }
       });
 
-      // --- MODAL DE INSTRUÇÕES POR PERFIL (FISCAL / COORDENADOR / DIRETOR / ADMIN) ---
-      function openAjudaModal() {
-        const me = getCurrentUser();
-        const isFiscalView = me.role === 'fiscal' || (me.role === 'admin' && adminTestMode);
-        const isAdminFull = me.role === 'admin' && !adminTestMode;
-
-        const titulo = document.getElementById('ajudaTitulo');
-        const subtitulo = document.getElementById('ajudaSubtitulo');
+      // --- AJUDA = PERGUNTAS FREQUENTES (fonte única: data/faq.json, a mesma do manual) ---
+      let FAQ_CACHE = null;
+      async function carregarFaq() {
+        if (FAQ_CACHE) return FAQ_CACHE;
+        try { const r = await fetch('data/faq.json', { cache: 'no-cache' }); if (r.ok) FAQ_CACHE = await r.json(); } catch (e) {}
+        return FAQ_CACHE || { categorias: [], perguntas: [] };
+      }
+      function perfilFaq(me) {
+        if (me.role === 'fiscal' || (me.role === 'admin' && adminTestMode)) return 'fiscal';
+        return me.role === 'admin' ? 'admin' : 'chefia';
+      }
+      function desenharFaq(faq, perfil, termo) {
         const body = document.getElementById('ajudaBody');
-
-        const card = (icon, title, text) => `
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-start gap-3">
-            <div class="w-8 h-8 rounded-lg dfp-navy text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-              <i data-lucide="${icon}" class="w-4 h-4"></i>
-            </div>
-            <div class="space-y-0.5 min-w-0">
-              <h4 class="font-bold text-[#3d4146] text-xs sm:text-sm">${title}</h4>
-              <p class="text-xs text-slate-600 leading-relaxed">${text}</p>
-            </div>
-          </div>
-        `;
-
-        if (isFiscalView) {
-          titulo.textContent = 'Guia Rápido — Fiscal em Campo';
-          subtitulo.textContent = `Acesso de ${me.nome} • Abas: Demandas e Vistoria`;
-          body.innerHTML = [
-            card('clipboard-list', '1. Aba Demandas (Minhas Demandas)', 'Visualize os processos e chamados sinalizados pela sua coordenação filtrados por status (Cadastrada, Em atendimento e Concluída). Toque em <strong>Iniciar Vistoria</strong> para abrir a ficha ou em <strong>Nova Fiscalização de Ofício</strong> para registrar uma ação espontânea em campo.'),
-            card('file-edit', '2. Aba Vistoria (Ficha de Vistoria DFP)', 'Preencha origem, dados do estabelecimento, regularidade/licenciamento, irregularidades e medidas adotadas (Notificação, Intimação ou Auto de Infração). Use a barra de atalhos no topo da ficha para pular direto entre as 7 seções.'),
-            card('map-pin', '3. Mapa Automático (Google Maps)', 'Ao digitar o <strong>Endereço</strong> e selecionar o <strong>Bairro</strong> na Seção 2, o mapa localiza o imóvel automaticamente e inclui um recorte visual com pino vermelho e link do Google Maps no PDF final.'),
-            card('sparkles', '4. Despacho Automático e Cópia para o SEI', 'Na Seção 6, clique em <strong>Gerar Despacho Automático</strong> para redigir o texto formal com todos os dados preenchidos e encaminhamento sugerido. Use <strong>Copiar p/ SEI</strong> para colar o despacho direto no processo SEI.'),
-            card('camera', '5. Documentos Fiscais, Fotos e Legendas Automáticas', 'Anexe documentos (imagem ou PDF) e fotos via <strong>Tirar Foto</strong> (câmera) ou <strong>Fazer Upload (Galeria)</strong>. As imagens são comprimidas automaticamente e recebem legendas puxando os números das medidas fiscais citadas na ficha.'),
-            card('file-down', '6. Gerar Despacho (PDF) e Enviar por WhatsApp', 'Ao finalizar, toque em <strong>Gerar Despacho (PDF Completo)</strong>: o sistema numera sua ficha em sequência automática, salva no repositório, gera um PDF único (Ficha + Mapa + Relatório + Fotos + Documentos/PDFs anexos) e permite enviar direto pelo <strong>WhatsApp</strong>.')
-          ].join('');
-        } else {
-          titulo.textContent = isAdminFull ? 'Guia Rápido — Administrador' : 'Guia Rápido — Coordenação / Direção';
-          subtitulo.textContent = `${roleLabel(me.role)} • ${me.coord}`;
-          const items = [
-            card('send', '1. Aba Distribuição (Demandas)', 'Cadastre novos processos/chamados para cada fiscal em <strong>Nova Demanda</strong>, use <strong>Importar da Aba SEI</strong> para extrair dados copiados do SEI (ou configure o atalho 1-clique nos favoritos), carregue planilhas em lote por <strong>Importar XLSX</strong> e clique em <strong>Sincronizar Nuvem</strong> para puxar atualizações recentes da equipe.'),
-            card('folder-check', '2. Aba Repositório & Validação (Validar)', 'Consulte todas as vistorias realizadas com filtros por coordenação, status, fiscal e validação. Toque em <strong>Validar / Ver</strong> para abrir a <strong>Caixa de Validação da Chefia Imediata</strong> (Validar ou Solicitar Ajuste com parecer), baixar o PDF do despacho ou exportar a base em CSV/JSON.'),
-            card('bar-chart-3', '3. Aba Estatísticas (Dados)', 'Acompanhe processos concluídos vs. validados por fiscal, ranking de bairros mais atendidos, origem por canal, medidas fiscais aplicadas, quadro de carga operacional por agente e mapa georreferenciado das diligências para direcionar fiscalizações de ofício.'),
-            card('building', '4. Aba Contribuintes (Empresas)', 'Consulte o histórico consolidado por empresa/estabelecimento com filtros por bairro, coordenação, alvará, medida fiscal e intervalo de datas, visualizando cada Notificação, Intimação e Auto de Infração vinculados (com número e data) e podendo exportar tudo em <strong>XLSX</strong>.')
-          ];
-          if (isAdminFull) {
-            items.push(
-              card('settings', '5. Aba Equipe & Segurança (Exclusivo Admin)', 'Inclua servidores (o acesso é ativado pelo próprio servidor com código no e-mail institucional), mova entre coordenações, altere perfis, desative acessos, configure o município, conectores e verifique a integridade da trilha de auditoria.'),
-              card('flask-conical', '6. Botão Modo Teste (Menu Superior)', 'Ative o <strong>Modo Teste</strong> no cabeçalho para simular a tela de qualquer fiscal em campo com numeração isolada (<code>TESTE-001</code>), sem gravar no Supabase nem alterar estatísticas ou sequências oficiais.')
-            );
-          }
-          body.innerHTML = items.join('');
-        }
-
-        document.getElementById('modalAjuda').classList.remove('hidden');
+        const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const q = norm(termo);
+        const visiveis = faq.perguntas.filter((x) => (x.perfis.includes('todos') || x.perfis.includes(perfil) || (perfil === 'admin' && x.perfis.includes('chefia')))
+          && (!q || norm(x.p + ' ' + x.r.replace(/<[^>]+>/g, '')).includes(q)));
+        const blocos = faq.categorias.map((c) => {
+          const itens = visiveis.filter((x) => x.cat === c.id);
+          if (!itens.length) return '';
+          return `<section class="space-y-1.5"><h4 class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500"><i data-lucide="${escapeHtml(c.icone)}" class="w-3.5 h-3.5"></i>${escapeHtml(c.titulo)}</h4>`
+            + itens.map((x) => `<details class="faq-item bg-slate-50 border border-slate-200 rounded-xl group"${q ? ' open' : ''}>
+                <summary class="cursor-pointer list-none px-3.5 py-3 font-bold text-[#3d4146] text-xs sm:text-sm flex items-center justify-between gap-2">${escapeHtml(x.p)}<i data-lucide="chevron-down" class="w-4 h-4 shrink-0 transition group-open:rotate-180"></i></summary>
+                <div class="px-3.5 pb-3 text-xs text-slate-600 leading-relaxed">${x.r}</div></details>`).join('') + '</section>';
+        }).join('');
+        body.innerHTML = blocos || '<p class="text-xs text-slate-500">Nenhuma pergunta encontrada. Tente outra palavra.</p>';
         lucide.createIcons();
+      }
+      // Suporte (chatbot externo): abre em nova aba; o app não envia nenhum dado ao chat (LGPD).
+      function enderecoSuporte() {
+        const doMunicipio = ((TenantCore.getActiveConfig().canais || {}).suporte_chat_url || '').trim();
+        const daPublicacao = String(DFP_CONFIG.suporteChatUrl || '').trim();
+        const u = doMunicipio || daPublicacao;
+        return /^https:\/\/\S+$/.test(u) ? u : '';
+      }
+      function atualizarLinksSuporte() {
+        const u = enderecoSuporte();
+        ['lnkSuporteAjuda', 'lnkSuporteLogin'].forEach((id) => {
+          const a = document.getElementById(id); if (!a) return;
+          if (u) { a.href = u; a.classList.remove('hidden'); a.classList.add(id === 'lnkSuporteAjuda' ? 'inline-flex' : 'block'); }
+          else { a.classList.add('hidden'); a.classList.remove('inline-flex', 'block'); }
+        });
+      }
+
+      async function openAjudaModal() {
+        atualizarLinksSuporte();
+        const me = getCurrentUser();
+        const perfil = perfilFaq(me);
+        document.getElementById('ajudaTitulo').textContent = 'Ajuda — Perguntas frequentes';
+        document.getElementById('ajudaSubtitulo').textContent = `${roleLabel(me.role)} • toque numa pergunta para ver a resposta`;
+        document.getElementById('modalAjuda').classList.remove('hidden');
+        const busca = document.getElementById('ajudaBusca');
+        if (busca) busca.value = '';
+        const faq = await carregarFaq();
+        desenharFaq(faq, perfil, '');
+        if (busca && !busca.dataset.ligado) {
+          busca.dataset.ligado = '1';
+          busca.addEventListener('input', () => desenharFaq(FAQ_CACHE || faq, perfilFaq(getCurrentUser()), busca.value));
+        }
       }
 
       document.getElementById('btnAbrirAjuda').addEventListener('click', openAjudaModal);
@@ -5316,7 +5417,7 @@
       document.getElementById('btnAbrirLogin').addEventListener('click', () => logout());
 
       function normalizeEmail(e) {
-        return String(e || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        return String(e || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       }
 
       // Sincronização segura: envia primeiro o que está pendente no aparelho e só depois mescla com a nuvem.
@@ -5351,20 +5452,31 @@
         return remote.length;
       }
 
-      document.getElementById('btnSincronizarSP').addEventListener('click', async () => {
-        if (!cloudReady() && !(await refreshCloudSession())) {
-          showToast(navigator.onLine ? 'Sessão expirada: saia e entre novamente para sincronizar.' : 'Sem internet no momento.', 'warning');
-          return;
+      // Sincronização automática em segundo plano: ao abrir, ao voltar para o app, ao reconectar e a cada 2 min.
+      // Sem botão e sem aviso: só redesenha a tela se ninguém estiver digitando.
+      const SyncAutomatico = (() => {
+        let rodando = false, ultima = 0;
+        async function executar(motivo) {
+          if (rodando || !IS_SHAREPOINT || !navigator.onLine || document.hidden) return;
+          if (motivo !== 'forcado' && Date.now() - ultima < 45000) return;
+          if (!cloudReady() && !(await refreshCloudSession())) return;
+          rodando = true;
+          try {
+            await syncUsersFromCloud();
+            const n = await syncDemandasFromCloud();
+            await OfflineCryptoSyncEngine.processQueue();
+            ultima = Date.now();
+            const ativo = document.activeElement;
+            const digitando = ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName);
+            const modalAberto = !!document.querySelector('.fixed.inset-0:not(.hidden)');
+            if (n !== null && !digitando && !modalAberto) { populateSelects(); switchTab(state.currentTab); }
+          } catch (e) { /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
         }
-        showToast('Sincronizando com a nuvem...', 'info');
-        await syncUsersFromCloud();
-        populateSelects();
-        const n = await syncDemandasFromCloud();
-        await OfflineCryptoSyncEngine.processQueue();
-        switchTab(state.currentTab);
-        if (n !== null) showToast(`${n} demanda(s) sincronizada(s) com segurança.`, 'success');
-        else showToast('Não foi possível ler os dados agora.', 'warning');
-      });
+        setInterval(() => executar('intervalo'), 120000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) executar('retorno'); });
+        window.addEventListener('online', () => executar('forcado'));
+        return { executar };
+      })();
 
       // Nova Demanda
       const ndCard = document.getElementById('novaDemandaCard');
@@ -5597,7 +5709,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return linhas.filter(l => l !== null && l !== undefined).join('\n').replace(/\n{3,}/g, '\n\n').trim();
       }
 
-      document.getElementById('btnGerarLegendasAuto').addEventListener('click', () => {
+      document.getElementById('btnGerarLegendasAuto')?.addEventListener('click', () => {
         if (!tempDocsFiscais.length && !tempFotos.length) {
           showToast('Anexe ao menos um documento fiscal ou foto para gerar legendas automáticas.', 'warning');
           return;
@@ -5842,19 +5954,25 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       }
 
       // --- CLIENTE UNIFICADO DE IA (SUPABASE EDGE FUNCTION ler-documento / GEMINI 2.5 FLASH) ---
-      async function callGeminiEdge(payload) {
+      // Chama uma Edge Function com a SESSÃO do usuário (o servidor recusa a chave pública como identidade).
+      async function chamarFuncaoLogada(nome, payload) {
         const cfg = getSupabaseConfig();
-        if (!cfg.url || !cfg.key || !navigator.onLine) return { ok: false, error: 'Sem conexão com Supabase' };
+        if (!cfg.url || !cfg.key || !navigator.onLine || !sbClient) return { res: null, erro: 'Sem conexão com o servidor' };
+        let token = '';
+        try { const { data } = await sbClient.auth.getSession(); token = data && data.session ? data.session.access_token : ''; } catch (e) {}
+        if (!token) return { res: null, erro: 'Sessão expirada: saia e entre novamente.' };
+        const res = await fetch(`${cfg.url}/functions/v1/${nome}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': cfg.key, 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        return { res, erro: '' };
+      }
+
+      async function callGeminiEdge(payload) {
         try {
-          const res = await fetch(`${cfg.url}/functions/v1/ler-documento`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'apikey': cfg.key,
-              'Authorization': `Bearer ${cfg.key}`
-            },
-            body: JSON.stringify(payload)
-          });
+          const { res, erro } = await chamarFuncaoLogada('ler-documento', payload);
+          if (!res) return { ok: false, error: erro };
           const text = await res.text();
           let json = null;
           try { json = JSON.parse(text); } catch (e) {}
@@ -6025,9 +6143,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         await handleGerarDespacho(false);
       });
 
-      document.getElementById('btnEnviarWpp').addEventListener('click', async () => {
-        await handleGerarDespacho(true);
-      });
 
       document.getElementById('btnChefiaValidar').addEventListener('click', () => {
         const d = collectFichaIntoDemanda(false);
@@ -6516,9 +6631,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           2: !!(document.getElementById('fvRazaoSocial').value.trim() && document.getElementById('fvEndereco').value.trim()),
           3: !!(getRadioValue('fvAlvara') || getRadioValue('fvLetreiro') || getRadioValue('fvModulos') || getRadioValue('fvPta')),
           4: !!document.getElementById('fvIrregularidades').value.trim(),
-          5: !!(document.getElementById('fvNotificado').checked || document.getElementById('fvIntimado').checked || document.getElementById('fvAutuado').checked || document.getElementById('fvFiscalNomeMat').value.trim()),
-          6: !!document.getElementById('fvRelatorio').value.trim(),
-          7: !!(tempDocsFiscais.length || tempFotos.length)
+          5: !!(tempDocsFiscais.length || tempFotos.length),
+          6: !!(document.getElementById('fvNotificado').checked || document.getElementById('fvIntimado').checked || document.getElementById('fvAutuado').checked),
+          7: !!document.getElementById('fvRelatorio').value.trim()
         };
         document.querySelectorAll('.ficha-pill').forEach(a => {
           const num = Number(a.getAttribute('data-pill-sec'));
@@ -6533,6 +6648,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       // Tornar cada .section-bar da Ficha recolhível ao clicar (exceto botões internos)
       document.querySelectorAll('#formFichaVistoria .section-bar').forEach(bar => {
+        if (bar.closest('#sec-finalizar')) return; // "Finalizar" nunca recolhe (assinatura e botões sempre à vista)
         bar.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
           const parent = bar.parentElement;
@@ -6542,9 +6658,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         });
       });
 
-      document.getElementById('btnFloatDespacho').addEventListener('click', async () => {
-        await handleGerarDespacho(false);
-      });
 
       // --- 11. ALERTA AUTOMÁTICO DE REINCIDÊNCIA ---
       let lastReincGroup = null;
@@ -6799,6 +6912,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       let audioChunks = [];
       let audioStream = null;
 
+      if (DFP_CONFIG.iaAudio === true) document.getElementById('blocoAudioFicha')?.classList.remove('hidden');
       document.getElementById('btnGravarAudioFicha').addEventListener('click', async () => {
         const btn = document.getElementById('btnGravarAudioFicha');
         const lbl = document.getElementById('lblGravarAudioFicha');
@@ -6899,11 +7013,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       // --- 15. LEGENDAS DESCRITIVAS NAS FOTOS COM IA ---
       document.getElementById('btnLegendarFotosIA').addEventListener('click', async () => {
-        if (!tempFotos.length) {
-          showToast('Anexe ao menos uma foto da diligência antes de legendar com IA.', 'warning');
+        if (!tempFotos.length && !tempDocsFiscais.length) {
+          showToast('Anexe ao menos uma foto ou documento antes de legendar.', 'warning');
           return;
         }
-        showToast(`Analisando ${tempFotos.length} foto(s) com IA Gemini...`, 'info');
+        if (!tempFotos.length || !cloudReady()) {
+          applyAutoCaptions(true);
+          showToast('Legendas padrão aplicadas (com os números das medidas da ficha).', 'success');
+          return;
+        }
+        showToast(`Analisando ${tempFotos.length} foto(s) com IA...`, 'info');
         const contexto = `${document.getElementById('fvRazaoSocial').value || ''} - ${document.getElementById('fvEndereco').value || ''} (${document.getElementById('fvBairro').value || ''})`;
         let updated = 0;
         for (let i = 0; i < tempFotos.length; i++) {
@@ -6923,8 +7042,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         renderAttachmentsUI();
         scheduleAutoSave();
-        if (updated > 0) showToast(`${updated} foto(s) legendada(s) automaticamente pela IA!`, 'success');
-        else showToast('Não foi possível gerar legendas com IA agora. Verifique a Edge Function.', 'warning');
+        if (updated > 0) showToast(`${updated} foto(s) legendada(s) pela IA. Revise antes de gerar o PDF.`, 'success');
+        else { applyAutoCaptions(true); showToast('IA indisponível agora: apliquei as legendas padrão.', 'warning'); }
       });
 
       // --- 16. PRÉ-REVISÃO INTELIGENTE PARA A CHEFIA IMEDIATA ---
@@ -7261,24 +7380,17 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const input = document.getElementById('inputLegisQuery');
         const lbl = document.getElementById('lblLegisSubmit');
         if (!wrap) return;
-        const chips = legisMode === 'consulta'
-          ? [
-              'Comparar poluição sonora: Posturas x Decreto 14.367 x Ambiental',
-              'Quando cabe autuação imediata sem intimação (Art. 482)?',
-              'Regras de mesas, cadeiras e faixa amarela no passeio',
-              'Obra sem licença e passeio danificado (Posturas x Urbanística)'
-            ]
-          : [
-              'módulos irregulares no passeio',
-              'música ao vivo acima do limite dB',
-              'funcionamento sem alvará',
-              'empachamento de calçada / mercadorias',
-              'ar-condicionado pingando'
-            ];
+        // Sugestões do cadastro do município (Administração → Leis); sem cadastro, perguntas genéricas (sem citar norma).
+        const cad = (TenantCore.getActiveConfig().sugestoes_legislacao || {})[legisMode === 'consulta' ? 'consulta' : 'multas'];
+        const chips = Array.isArray(cad) && cad.length ? cad.slice(0, 8) : (legisMode === 'consulta'
+          ? ['Quando cabe auto de infração sem intimação prévia?', 'Regras para mesas e cadeiras no passeio',
+             'Letreiro ou publicidade sem licença: o que exigir?', 'Obra ou ocupação do passeio sem licença']
+          : ['mesas e cadeiras no passeio sem autorização', 'funcionamento sem alvará', 'letreiro sem licença',
+             'som acima do limite permitido', 'mercadorias expostas no passeio']);
         if (input) {
           input.placeholder = legisMode === 'consulta'
-            ? 'Ex.: Compare as regras de som do Decreto 14.367 com o Código de Posturas ou pergunte o enquadramento...'
-            : 'Ex.: módulos irregulares no passeio, música ao vivo sem licença, alvará, ar-condicionado pingando...';
+            ? 'Ex.: compare duas normas sobre o mesmo tema ou pergunte o enquadramento de um caso...'
+            : 'Ex.: mesas no passeio sem autorização, som acima do limite, funcionamento sem alvará...';
         }
         if (lbl) lbl.textContent = legisMode === 'consulta' ? 'Consultar com IA' : 'Buscar Multa & Sanções';
         wrap.innerHTML = chips.map(c => `
@@ -7956,6 +8068,34 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
       }
 
+      // Emissão "um toque": prazos prontos com data final, ciência por botão, prazos legais do cadastro do município.
+      const EmissaoUmToque = (() => {
+        const canais = () => (TenantCore.getActiveConfig().canais || {});
+        function prazoLegal(chave, padrao) { const n = parseInt(canais()[chave], 10); return Number.isFinite(n) && n > 0 ? n : padrao; }
+        function dataFinal(dias, baseIso) {
+          const n = parseInt(dias, 10); if (!Number.isFinite(n) || n <= 0) return '';
+          const d = new Date((baseIso || todayISO()) + 'T12:00:00'); d.setDate(d.getDate() + n);
+          return d.toLocaleDateString('pt-BR');
+        }
+        function atualizarPrazoFinal() {
+          const el = document.getElementById('edPrazoFinal'); if (!el) return;
+          const f = dataFinal(document.getElementById('edPrazo').value);
+          el.textContent = f ? `Vence em ${f} (dias corridos)` : '';
+          document.querySelectorAll('.ed-prazo-chip').forEach((b) => b.classList.toggle('bg-amber-200', b.dataset.prazo === String(document.getElementById('edPrazo').value)));
+        }
+        function definirCiencia(v) {
+          const h = document.getElementById('edCiencia'); if (h) h.value = v;
+          document.querySelectorAll('.ed-ciencia-btn').forEach((b) => {
+            const on = b.dataset.ciencia === v;
+            b.classList.toggle('bg-[#3d4146]', on); b.classList.toggle('text-white', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+        }
+        document.querySelectorAll('.ed-prazo-chip').forEach((b) => b.addEventListener('click', () => { document.getElementById('edPrazo').value = b.dataset.prazo; atualizarPrazoFinal(); }));
+        document.getElementById('edPrazo')?.addEventListener('input', atualizarPrazoFinal);
+        document.querySelectorAll('.ed-ciencia-btn').forEach((b) => b.addEventListener('click', () => definirCiencia(b.dataset.ciencia)));
+        return { atualizarPrazoFinal, definirCiencia, dataFinal, prazoLegal };
+      })();
+
       function toggleEmitirDocBoxes() {
         const tipo = document.getElementById('edTipo').value;
         const isAuto = tipo === 'AUTO DE INFRAÇÃO';
@@ -8114,6 +8254,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edEmail').value = (document.getElementById('fvEmail') && document.getElementById('fvEmail').value) || '';
         document.getElementById('edLocalInfracao').value = [fvEnd, fvBai].filter(Boolean).join(' - ');
         document.getElementById('edLocalApres').value = (TenantCore.getActiveConfig().canais || {}).endereco_apresentacao || '';
+        document.getElementById('edFato').value = fvIrreg;
+        EmissaoUmToque.definirCiencia('');
 
         if (fromIa && lastLegisAiData) {
           const d = lastLegisAiData;
@@ -8153,6 +8295,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         IaEnquadramento.limpar();
         toggleEmitirDocBoxes();
+        EmissaoUmToque.atualizarPrazoFinal();
         if (fromIa && lastLegisAiData && document.getElementById('edTipo').value === 'AUTO DE INFRAÇÃO') {
           IaEnquadramento.registrar({
             infringencia: document.getElementById('edInfringencia').value.trim(),
@@ -8386,7 +8529,23 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         y += 6;
 
         pdf.setFontSize(9);
+        // Quebra de página: texto longo continua na folha seguinte; o rodapé (QR, assinatura, ciência) fica na última.
+        const LIMITE_Y = 214;
+        const garantirEspaco = (alt) => {
+          if (y + alt <= LIMITE_Y) return;
+          pdf.addPage(); pdf.setDrawColor(61, 65, 70); pdf.setLineWidth(0.5); pdf.rect(10, 10, 190, 277);
+          pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(30, 41, 59);
+          pdf.text(`${docData.tipo} Nº ${docData.numero} (continuação)`, 15, 17);
+          y = 25; pdf.setFontSize(9);
+        };
+        const paragrafo = (txt, tam = 9, negrito = false, cor = [30, 41, 59]) => {
+          pdf.setFont('helvetica', negrito ? 'bold' : 'normal'); pdf.setFontSize(tam); pdf.setTextColor(...cor);
+          const linhas = pdf.splitTextToSize(String(txt || '—'), 180);
+          for (const l of linhas) { garantirEspaco(5); pdf.text(l, 15, y); y += tam * 0.5; }
+          y += 2; pdf.setTextColor(30, 41, 59); pdf.setFontSize(9);
+        };
         const addLine = (lbl, val) => {
+          garantirEspaco(6);
           pdf.setFont('helvetica', 'bold');
           pdf.text(`${lbl}:`, 15, y);
           pdf.setFont('helvetica', 'normal');
@@ -8403,62 +8562,47 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.line(15, y, 195, y);
         y += 7;
 
+        const dataFatoBR = docData.dataFato ? formatDateBR(docData.dataFato) : dtStr;
         if (!isAuto) {
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9.5);
-          const prazoTxt = `Para no prazo de ${docData.prazo || '10'} dia(s) corrido(s), a contar desta data, apresentar o(s) seguinte(s) documento(s) fiscal(ais) e/ou outra(s) exigência(s) abaixo discriminada(s):`;
-          const pLines = pdf.splitTextToSize(prazoTxt, 180);
-          pdf.text(pLines, 15, y);
-          y += pLines.length * 5 + 3;
+          const prazoN = parseInt(docData.prazo, 10) || 10;
+          const vence = EmissaoUmToque.dataFinal(prazoN, todayISO());
+          const defesa = EmissaoUmToque.prazoLegal('prazo_defesa_intimacao', 10);
+          const cfgCanais = TenantCore.getActiveConfig().canais || {};
 
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(8.5);
+          paragrafo('1. FATO CONSTATADO', 9.5, true);
+          paragrafo(`Em diligência fiscal realizada em ${dataFatoBR}, no endereço acima, constatou-se: ${docData.fato || docData.exigencia || '—'}`);
+
+          paragrafo('2. EXIGÊNCIA', 9.5, true);
           const mk = docData.marcar || {};
-          const mkStr = `${mk.alvara ? '[X]' : '[ ]'} Alvará de localização/autorização   ${mk.publicidade ? '[X]' : '[ ]'} Publicidade e projeto aprovado   ${mk.ocupacao_solo ? '[X]' : '[ ]'} Ocupação de solo   ${mk.pta ? '[X]' : '[ ]'} PTA aprovado   ${mk.outras ? '[X]' : '[ ]'} Outra(s) exigência(s)`;
-          const mkLines = pdf.splitTextToSize(mkStr, 180);
-          pdf.text(mkLines, 15, y);
-          y += mkLines.length * 4.5 + 4;
+          paragrafo(`${mk.alvara ? '[X]' : '[ ]'} Alvará de localização/autorização   ${mk.publicidade ? '[X]' : '[ ]'} Publicidade e projeto aprovado   ${mk.ocupacao_solo ? '[X]' : '[ ]'} Ocupação de solo   ${mk.pta ? '[X]' : '[ ]'} PTA aprovado   ${mk.outras ? '[X]' : '[ ]'} Outra(s) exigência(s)`, 8.5);
+          paragrafo(`Fica o(a) intimado(a) obrigado(a) a, no prazo de ${prazoN} dia(s) corrido(s) contado(s) da ciência — até ${vence} —, cumprir o seguinte:`, 9, true);
+          paragrafo(docData.exigencia);
 
-          pdf.setFont('helvetica', 'bold');
-          pdf.text('EXIGÊNCIA(S):', 15, y);
-          y += 5;
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(9);
-          const exLines = pdf.splitTextToSize(docData.exigencia || '—', 180);
-          pdf.text(exLines, 15, y);
-          y += exLines.length * 4.8 + 6;
+          paragrafo('3. FUNDAMENTO LEGAL', 9.5, true);
+          paragrafo(docData.baseLegal);
 
-          addLine('Base Legal', docData.baseLegal);
-          addLine('Local p/ apresentação', docData.localApres);
+          paragrafo('4. ONDE E COMO CUMPRIR', 9.5, true);
+          paragrafo([docData.localApres || cfgCanais.endereco_apresentacao || 'No órgão emissor.',
+            cfgCanais.horario_atendimento ? `Horário: ${cfgCanais.horario_atendimento}.` : '',
+            cfgCanais.protocolo_digital ? `Protocolo digital: ${cfgCanais.protocolo_digital}.` : '',
+            `Informe o número desta intimação (${docData.numero}).`].filter(Boolean).join(' '));
 
-          y += 4;
-          pdf.setFontSize(8);
-          pdf.setTextColor(71, 85, 105);
-          const aviso = 'A lavratura da presente dá início à ação fiscal e o seu não atendimento implicará nas sanções legais cabíveis previstas na legislação em vigor. O contribuinte dispõe do prazo de 10 (dez) dias para interpor recurso ao órgão competente.';
-          pdf.text(pdf.splitTextToSize(aviso, 180), 15, y);
-          y += 14;
+          paragrafo('5. CONSEQUÊNCIAS E DEFESA', 9.5, true);
+          paragrafo(`O não cumprimento no prazo sujeita o(a) intimado(a) à lavratura de Auto de Infração e às sanções previstas na legislação indicada, sem prejuízo de outras medidas cabíveis. No prazo de ${defesa === 10 ? '10 (dez)' : defesa} dias, se assim desejar, poderá apresentar defesa ou pedido de prorrogação fundamentado, no local indicado acima.`, 8.5, false, [71, 85, 105]);
         } else {
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9.5);
-          pdf.text('RELATO:', 15, y);
-          y += 5;
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(9);
-          const relLines = pdf.splitTextToSize(docData.relato || '—', 180);
-          pdf.text(relLines, 15, y);
-          y += relLines.length * 4.8 + 6;
-
+          const pagar = EmissaoUmToque.prazoLegal('prazo_pagamento_auto', 30);
+          const recurso = EmissaoUmToque.prazoLegal('prazo_recurso_auto', 30);
+          paragrafo('RELATO', 9.5, true);
+          paragrafo(docData.relato);
+          addLine('Data do Fato', dataFatoBR);
           addLine('Local da Infração', docData.localInfracao || docData.endereco);
           addLine('Infringência', docData.infringencia);
           addLine('Sanção', docData.sancao);
           addLine('Multa Imposta', docData.multa);
-
-          y += 4;
-          pdf.setFontSize(8);
-          pdf.setTextColor(71, 85, 105);
-          pdf.text('Este auto deverá ser pago no prazo de 30 (trinta) dias. O contribuinte dispõe do prazo de 30 (trinta) dias para interpor recurso ao órgão competente.', 15, y, { maxWidth: 180 });
-          y += 14;
+          y += 2;
+          paragrafo(`O(a) autuado(a) deverá pagar a multa no prazo de ${pagar} dias ou, no mesmo período, apresentar recurso/impugnação no prazo de ${recurso} dias ao órgão competente, indicando o número deste auto. A defesa não exime do cumprimento da obrigação que originou a autuação.`, 8.5, false, [71, 85, 105]);
         }
+        if (y > LIMITE_Y + 6) garantirEspaco(999);
 
         // Rodapé com QR Code de Validação Online + Assinatura Eletrônica do Fiscal
         const footY = 224;
@@ -8505,7 +8649,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         pdf.setTextColor(71, 85, 105);
         pdf.text(`Valide online pelo QR Code ou em: ${docData.validationBase || '(configure a URL oficial do validador)'}`, 15, footY + 30.5, { maxWidth: 180 });
-        pdf.text('Ciência do Contribuinte / Recebimento: [ ] Assinado / Recebido   [ ] Recusou-se a receber / Não encontrado (pub. em DO)   [ ] Via postal', 15, footY + 37, { maxWidth: 180 });
+        const cc = docData.ciencia || '';
+        const x = (v) => (cc === v ? '[X]' : '[ ]');
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`CIÊNCIA: ${x('ASSINADO')} Recebeu e assinou   ${x('RECUSOU')} Recusou-se a assinar   ${x('PREPOSTO')} Entregue a preposto   ${x('ELETRONICA')} Envio eletrônico`, 15, footY + 37, { maxWidth: 180 });
+        pdf.setFont('helvetica', 'normal');
+        pdf.text(`Recebido por: ${docData.cienciaNome || '______________________________'}   Em: ${dtStr} ${hrStr}   Assinatura: ____________________`, 15, footY + 43, { maxWidth: 180 });
+        if (cc === 'RECUSOU') pdf.text('Recusa certificada pelo fiscal, com data, hora e local; o ato produz efeitos independentemente da assinatura.', 15, footY + 48, { maxWidth: 180 });
 
         return pdf.output('blob');
       }
@@ -8532,7 +8682,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const endereco = val('edEndereco');
           const preCheck = {
             tipo, dataFato: val('edDataFato'), razao, endereco, cnpj: val('edCnpj'),
-            prazo: val('edPrazo'), exigencia: val('edExigencia'), baseLegal: val('edBaseLegal'),
+            prazo: val('edPrazo'), exigencia: val('edExigencia'), baseLegal: val('edBaseLegal'), fato: val('edFato'), ciencia: val('edCiencia'),
             relato: val('edRelato'), infringencia: val('edInfringencia'), sancao: val('edSancao'), multa: val('edMulta')
           };
           const valErrs = validateLegalDocumentBeforeEmission(preCheck);
@@ -8562,6 +8712,20 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const dfIso = preCheck.dataFato || todayISO();
             const me = getCurrentUser();
             document.getElementById('edNumero').value = numero;
+            // o número oficial volta para a ficha (seção Medidas), sem redigitar
+            if (!adminTestMode && document.getElementById('formFichaVistoria')) {
+              const ehAuto = tipo === 'AUTO DE INFRAÇÃO';
+              document.getElementById(ehAuto ? 'fvAutuado' : 'fvIntimado').checked = true;
+              document.getElementById(ehAuto ? 'fvAutuadoNum' : 'fvIntimadoNum').value = numero;
+              if (ehAuto && preCheck.multa && !document.getElementById('fvAutuadoValor').value) {
+                const v = /R\$\s*([\d.]+,\d{2})/.exec(preCheck.multa); if (v) document.getElementById('fvAutuadoValor').value = v[1];
+              }
+              if (!ehAuto && document.querySelector(`#fvPrazoDias option[value="${String(parseInt(preCheck.prazo, 10))}"]`)) {
+                document.getElementById('fvPrazoDias').value = String(parseInt(preCheck.prazo, 10));
+                document.getElementById('fvPrazoDias').dispatchEvent(new Event('change', { bubbles: true }));
+              }
+              try { scheduleAutoSave(); updateFichaProgressPills(); } catch (e) {}
+            }
 
             const docData = {
               id: docId, tipo, seq: talao.seq, numero,
@@ -8576,13 +8740,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 outras: document.getElementById('edChkOutras').checked
               },
               exigencia: preCheck.exigencia, baseLegal: preCheck.baseLegal, localApres: val('edLocalApres'),
+              fato: preCheck.fato, dataFato: preCheck.dataFato, ciencia: preCheck.ciencia, cienciaNome: val('edCienciaNome'),
               relato: preCheck.relato, localInfracao: val('edLocalInfracao'), infringencia: preCheck.infringencia,
               sancao: preCheck.sancao, multa: preCheck.multa,
               sigDataUrl: (edSigHasStroke && document.getElementById('edSigCanvas')) ? document.getElementById('edSigCanvas').toDataURL('image/png') : ''
             };
 
             // Hash do CONTEÚDO (impresso no PDF) e código verificador aleatório (não derivável do conteúdo)
-            const conteudo = JSON.stringify({ numero, tipo, razao, cnpj: docData.cnpj, endereco, exigencia: docData.exigencia, relato: docData.relato,
+            const conteudo = JSON.stringify({ numero, tipo, razao, cnpj: docData.cnpj, endereco, exigencia: docData.exigencia, fato: docData.fato, relato: docData.relato,
               infringencia: docData.infringencia, sancao: docData.sancao, multa: docData.multa, prazo: docData.prazo, data_fato: dfIso, matricula: me.matricula || '' });
             docData.hashSha256 = await DocumentIntegrityEngine.sha256String(conteudo);
             docData.codigoVerificacao = DocumentoEmissor.formatarCodigo(codigo);
@@ -8693,25 +8858,40 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             return;
           }
           if (file.type && file.type !== 'application/pdf') { showToast('Envie o PDF assinado (.pdf).', 'warning'); return; }
-          currentEmittedDoc.pdfBlob = file;
-          currentEmittedDoc.pdfFileName = `${currentEmittedDoc.numero}_assinado_govbr.pdf`;
-          currentEmittedDoc.assinadoGovbr = true;
+          if (file.size > 15 * 1024 * 1024) { showToast('PDF maior que 15 MB.', 'warning'); return; }
           if (!cloudReady() || !currentEmittedDoc.sincronizado) {
             showToast('Guarde este PDF: ele só pode ser registrado depois que o documento original for sincronizado e você estiver online.', 'warning');
             return;
           }
+          const caixa = document.getElementById('edAssinaturaResultado');
+          const mostrar = (cls, html) => { if (caixa) { caixa.className = cls; caixa.innerHTML = html; caixa.classList.remove('hidden'); } };
           try {
-            const hash = await DocumentoEmissor.sha256HexBlob(file);
+            mostrar('rounded-lg p-2 text-[11px] bg-slate-800 text-slate-200', 'Conferindo a assinatura digital no servidor…');
             const path = DocumentoEmissor.pdfPath(currentEmittedDoc.numero, currentEmittedDoc.id, '_assinado_govbr');
             const up = await sbClient.storage.from('dfp-documentos').upload(path, file, { contentType: 'application/pdf', upsert: false });
             if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw new Error(up.error.message);
-            const { error } = await sbClient.rpc('dfp_anexar_pdf_assinado', { p_documento_id: currentEmittedDoc.id, p_pdf_path: path, p_hash_sha256: hash });
-            if (error) throw new Error(friendlyDbError(error));
-            document.getElementById('edStatusBadge').textContent = `${currentEmittedDoc.numero} · Assinado Gov.br ✓`;
+            // O servidor baixa o arquivo, calcula o hash e confere a assinatura; só então registra.
+            const { res, erro } = await chamarFuncaoLogada('verificar-assinatura', { documento_id: currentEmittedDoc.id, path });
+            if (!res) throw new Error(erro);
+            const r = await res.json().catch(() => ({}));
+            if (!res.ok || !r.ok) throw new Error(r.error || `HTTP ${res.status}`);
+            const motivos = (r.motivos || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('');
+            if (!r.aceito) {
+              currentEmittedDoc.assinadoGovbr = false;
+              mostrar('rounded-lg p-2 text-[11px] bg-rose-100 text-rose-900', `<strong>Assinatura recusada.</strong> O arquivo não foi registrado.<ul class="list-disc pl-4 mt-1">${motivos}</ul>`);
+              showToast('Assinatura digital recusada: veja o motivo.', 'error');
+              return;
+            }
+            currentEmittedDoc.pdfBlob = file;
+            currentEmittedDoc.pdfFileName = `${currentEmittedDoc.numero}_assinado_govbr.pdf`;
+            currentEmittedDoc.assinadoGovbr = true;
+            const quando = r.data_assinatura ? new Date(r.data_assinatura).toLocaleString('pt-BR') : '—';
+            mostrar('rounded-lg p-2 text-[11px] bg-emerald-100 text-emerald-950', `<strong>Assinatura digital conferida ✓</strong> ${escapeHtml(r.assinante || '')} · ${escapeHtml(quando)}${r.emissor ? ' · ' + escapeHtml(r.emissor) : ''}${r.cadeia_conferida ? '' : '<br><span class="font-bold">Cadeia do certificado não conferida (raízes de confiança não configuradas).</span>'}${motivos ? `<ul class="list-disc pl-4 mt-1">${motivos}</ul>` : ''}`);
+            document.getElementById('edStatusBadge').textContent = `${currentEmittedDoc.numero} · Assinatura digital ✓`;
             document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold';
-            showToast('PDF assinado no Gov.br registrado (hash próprio, gravação única).', 'success');
+            showToast('PDF assinado conferido e registrado (gravação única).', 'success');
           } catch (err) {
-            showToast('Não foi possível registrar o PDF assinado: ' + (err.message || err), 'error');
+            mostrar('rounded-lg p-2 text-[11px] bg-rose-100 text-rose-900', 'Não foi possível conferir o PDF assinado: ' + escapeHtml(err.message || String(err)));
           }
         });
       }
@@ -8776,7 +8956,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold';
               if (fbBox) {
                 fbBox.classList.remove('hidden');
-                fbBox.innerHTML = `<span class="text-emerald-300 font-bold">✓ E-mail ${resp.data.sandbox ? 'simulado' : 'enviado'} para ${escapeHtml(email)} com o PDF oficial do servidor.</span>${comp ? `<div class="font-mono text-[10px] text-slate-400 break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}`;
+                fbBox.innerHTML = `<span class="text-emerald-300 font-bold">✓ E-mail ${resp.data.sandbox ? 'simulado' : 'enviado'} para ${escapeHtml(email)} com o PDF oficial do servidor.</span>${comp ? `<div class="font-mono text-[10px] text-slate-400 break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div class="text-cyan-300">Teste (demonstração): <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link de confirmação que o contribuinte receberia</a></div>` : ''}<div id="edSituacaoEnvio" class="hidden mt-1"></div>`;
+                setTimeout(() => SituacaoEnvio.mostrar(doc.id, document.getElementById('edSituacaoEnvio')), 1500);
               }
               ComunicacaoOficialEngine.record({ documentoId: doc.id, numeroDoc: doc.numero, canal: 'EMAIL', destinatario: email, status: resp.data.sandbox ? 'SANDBOX' : 'ENVIADO', protocolo: resp.data.id || '', detalhes: { registrado_pelo_servidor: true } });
               return;
@@ -8834,6 +9015,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       // --- VALIDADOR PÚBLICO DE AUTENTICIDADE (QR CODE): número + código obrigatórios, dados mínimos ---
       let validadorMunicipio = ''; // vem do QR Code (?m=<município>); o mesmo número pode existir em vários municípios
+      // Resultado da verificação da assinatura digital feita pelo SERVIDOR quando o PDF assinado foi anexado.
+      function blocoAssinaturaValidador(r) {
+        const quando = r.assinatura_data ? new Date(r.assinatura_data).toLocaleString('pt-BR') : '';
+        if (r.assinatura_status === 'VALIDA') return `<span class="text-blue-800 font-bold">Assinatura digital VÁLIDA ✓</span> — ${escapeHtml(r.assinatura_assinante || '')}${quando ? ', em ' + escapeHtml(quando) : ''}. Conferida pelo sistema: integridade, certificado de autoridade confiável e vínculo com este documento.`;
+        if (r.assinatura_status === 'VALIDA_SEM_CADEIA') return `<span class="text-blue-800 font-bold">Assinatura digital íntegra ✓</span> — ${escapeHtml(r.assinatura_assinante || '')}${quando ? ', em ' + escapeHtml(quando) : ''}. <span class="text-amber-800">A autoridade certificadora não foi conferida neste ambiente.</span>`;
+        if (r.assinado_govbr) return '<span class="text-blue-700 font-bold">Versão assinada digitalmente registrada</span> (registrada antes da conferência automática de assinaturas).';
+        return '<span class="text-emerald-700 font-bold">Assinatura eletrônica do fiscal no documento ✓</span> (sem assinatura digital com certificado).';
+      }
+
       async function verifyDocumentOnline(numeroInput, codInput, municipioInput) {
         const resBox = document.getElementById('valDocResult');
         if (!resBox) return;
@@ -8897,7 +9087,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             <div><strong>Data do fato:</strong> ${escapeHtml(formatDateBR(r.data_fato || ''))}</div>
             <div class="sm:col-span-2"><strong>Contribuinte:</strong> ${escapeHtml(r.contribuinte || '—')}${r.documento_contribuinte ? ' · ' + escapeHtml(r.documento_contribuinte) : ''}</div>
             <div class="sm:col-span-2"><strong>Agente fiscal:</strong> ${escapeHtml(r.fiscal || '—')}</div>
-            <div class="sm:col-span-2">${r.assinado_govbr ? '<span class="text-blue-700 font-bold">Versão assinada via Gov.br registrada ✓</span>' : '<span class="text-emerald-700 font-bold">Assinatura eletrônica do fiscal no talão ✓</span>'}</div>
+            <div class="sm:col-span-2">${blocoAssinaturaValidador(r)}</div>
+            ${r.entregue_em || r.ciencia_eletronica_em ? `<div class="sm:col-span-2"><strong>Comunicação eletrônica:</strong> ${r.entregue_em ? 'e-mail entregue em ' + escapeHtml(new Date(r.entregue_em).toLocaleString('pt-BR')) : ''}${r.entregue_em && r.ciencia_eletronica_em ? ' · ' : ''}${r.ciencia_eletronica_em ? '<span class="font-bold text-emerald-800">recebimento confirmado pelo contribuinte em ' + escapeHtml(new Date(r.ciencia_eletronica_em).toLocaleString('pt-BR')) + '</span>' : ''}</div>` : ''}
           </div>
           ${r.hash_pdf_sha256 ? `<div class="text-[10px] font-mono text-slate-500 break-all">SHA-256 do PDF oficial: ${escapeHtml(r.hash_pdf_sha256)}</div>` : ''}
           ${r.pdf_url_temporaria ? `<a href="${escapeHtml(r.pdf_url_temporaria)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"><i data-lucide="download" class="w-4 h-4"></i> Baixar PDF oficial (link válido por 10 min)</a>` : ''}
@@ -9060,6 +9251,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           setVal('tcCorSecundaria', (current.identidade && current.identidade.cor_secundaria) || '#d9821b');
           setVal('tcEmail', current.canais && current.canais.email_atendimento);
           setVal('tcEnderecoApres', current.canais && current.canais.endereco_apresentacao);
+          setVal('tcHorario', current.canais && current.canais.horario_atendimento);
+          setVal('tcProtocolo', current.canais && current.canais.protocolo_digital);
+          setVal('tcSuporteChat', current.canais && current.canais.suporte_chat_url);
+          setVal('tcPrazoDefesa', current.canais && current.canais.prazo_defesa_intimacao);
+          setVal('tcPrazoPagar', current.canais && current.canais.prazo_pagamento_auto);
+          setVal('tcPrazoRecurso', current.canais && current.canais.prazo_recurso_auto);
           setVal('tcSigeoUrl', current.geo_layers && current.geo_layers.sigeo_wms);
           setVal('tcValidationUrl', current.validation_base_url);
           setVal('tcNomePrefeitura', current.identidade && current.identidade.nome_prefeitura);
@@ -9402,7 +9599,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           canais: {
             ...(atual.canais || {}),
             email_atendimento: document.getElementById('tcEmail').value.trim(),
-            endereco_apresentacao: document.getElementById('tcEnderecoApres').value.trim()
+            endereco_apresentacao: document.getElementById('tcEnderecoApres').value.trim(),
+            horario_atendimento: document.getElementById('tcHorario').value.trim(),
+            protocolo_digital: document.getElementById('tcProtocolo').value.trim(),
+            suporte_chat_url: /^https:\/\/\S+$/.test(document.getElementById('tcSuporteChat').value.trim()) ? document.getElementById('tcSuporteChat').value.trim() : '',
+            prazo_defesa_intimacao: document.getElementById('tcPrazoDefesa').value.trim(),
+            prazo_pagamento_auto: document.getElementById('tcPrazoPagar').value.trim(),
+            prazo_recurso_auto: document.getElementById('tcPrazoRecurso').value.trim()
           },
           geo_layers: { ...(atual.geo_layers || {}), sigeo_wms: document.getElementById('tcSigeoUrl').value.trim() },
           territorio: { ...(atual.territorio || {}), bairros }
@@ -9541,8 +9744,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (cloudReady()) {
             const rA = await sbClient.from('dfp_auditoria').select('id, ocorrido_em, acao, entidade_tipo, entidade_id, servidor_id, papel, origem, hash').order('seq_cadeia', { ascending: false }).limit(30);
             if (!rA.error && Array.isArray(rA.data)) audits = rA.data;
-            const rC = await sbClient.from('dfp_comunicacoes').select('ocorrido_em, canal, status, numero_doc, destinatario, hash_comprovante_sha256').order('ocorrido_em', { ascending: false }).limit(20);
+            const rC = await sbClient.from('dfp_comunicacoes').select('id, ocorrido_em, canal, status, numero_doc, destinatario, hash_comprovante_sha256').order('ocorrido_em', { ascending: false }).limit(20);
             if (!rC.error && Array.isArray(rC.data)) comuns = rC.data;
+            const ids = comuns.filter((c) => c.canal === 'EMAIL').map((c) => c.id);
+            if (ids.length) {
+              const rE = await sbClient.from('dfp_comunicacoes_eventos').select('comunicacao_id, tipo, ocorrido_em').in('comunicacao_id', ids).order('ocorrido_em');
+              if (!rE.error) (rE.data || []).forEach((e) => { const c = comuns.find((x) => x.id === e.comunicacao_id); if (c) c.ultimoEvento = e; });
+            }
           } else {
             try { audits = JSON.parse(localStorage.getItem(LOCAL_AUDIT_KEY) || '[]').slice(0, 15); } catch (e) {}
           }
@@ -9563,6 +9771,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 <span class="text-slate-500">${new Date(c.ocorrido_em).toLocaleString('pt-BR')}</span>
               </div>
               <div class="font-bold text-slate-800 mt-1">${escapeHtml(c.numero_doc || '—')} → ${escapeHtml(LgpdComplianceEngine.maskEmail(c.destinatario || ''))}</div>
+              ${c.ultimoEvento ? `<div class="text-[10px] font-bold ${SituacaoEnvio.cor(c.ultimoEvento.tipo)}">${escapeHtml(SituacaoEnvio.rotulo(c.ultimoEvento.tipo))} · ${new Date(c.ultimoEvento.ocorrido_em).toLocaleString('pt-BR')}</div>` : ''}
               <div class="text-[10px] font-mono text-slate-500 truncate">Comprovante: ${escapeHtml((c.hash_comprovante_sha256 || '').slice(0, 24))}…</div>
             </div>`).join('') : '<div class="text-slate-400 p-3">Nenhuma comunicação oficial registrada ainda.</div>';
         }
@@ -9641,8 +9850,168 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return { sha256Buffer, sha256String, computeManifest, setModalLocked };
       })();
 
+      // Menu admin em grupos: mostra um assunto por vez e lembra o último aberto.
+      const AdminGrupos = (() => {
+        const CHAVE = 'dfp_admin_grupo';
+        function ir(g) {
+          g = g || localStorage.getItem(CHAVE) || 'equipe';
+          document.querySelectorAll('[data-admin-grupo]').forEach((el) => el.classList.toggle('hidden', el.dataset.adminGrupo !== g));
+          document.querySelectorAll('[data-admin-ir]').forEach((b) => {
+            const ativo = b.dataset.adminIr === g;
+            b.classList.toggle('bg-[#3d4146]', ativo); b.classList.toggle('text-white', ativo);
+            b.classList.toggle('text-slate-600', !ativo); b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+          });
+          try { localStorage.setItem(CHAVE, g); } catch (e) {}
+          if (g === 'leis') setTimeout(() => {
+            try { MonitorLeis.carregar(); } catch (e) {}
+            const sug = TenantCore.getActiveConfig().sugestoes_legislacao || {};
+            const c = document.getElementById('sugLeisConsulta'), m = document.getElementById('sugLeisMultas');
+            if (c && !c.dataset.carregado) { c.value = (sug.consulta || []).join('\n'); c.dataset.carregado = '1'; }
+            if (m && !m.dataset.carregado) { m.value = (sug.multas || []).join('\n'); m.dataset.carregado = '1'; }
+          }, 0);
+        }
+        document.querySelectorAll('[data-admin-ir]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.adminIr)));
+        document.getElementById('btnSalvarSugLeis')?.addEventListener('click', async () => {
+          const ler = (id) => document.getElementById(id).value.split('\n').map((x) => x.trim()).filter((x) => x.length >= 3).slice(0, 8).map((x) => x.slice(0, 140));
+          const sugestoes_legislacao = { consulta: ler('sugLeisConsulta'), multas: ler('sugLeisMultas') };
+          if (await TenantCore.saveTenant({ sugestoes_legislacao })) { showToast('Sugestões salvas.', 'success'); try { renderLegisQuickChips(); } catch (e) {} }
+        });
+        ir();
+        return { ir };
+      })();
+
+      // Monitoramento de leis: lista, cadastro e "marcar como revisada" (o servidor é quem detecta mudanças).
+      const MonitorLeis = (() => {
+        const COR = { NOVA: 'bg-slate-100 text-slate-700', OK: 'bg-emerald-100 text-emerald-800', ALTERADA: 'bg-amber-200 text-amber-950',
+          ERRO: 'bg-rose-100 text-rose-800', REVISADA: 'bg-sky-100 text-sky-800' };
+        const ROT = { NOVA: 'Aguardando 1ª leitura', OK: 'Sem mudança', ALTERADA: 'Mudou — revisar', ERRO: 'Não consegui ler', REVISADA: 'Revisada' };
+        async function carregar() {
+          const lista = document.getElementById('monLeisLista'); if (!lista) return;
+          if (!cloudReady()) { lista.innerHTML = '<p class="text-slate-500">Disponível com internet.</p>'; return; }
+          const { data, error } = await sbClient.from('dfp_leis_monitoradas').select('*').order('status').order('titulo');
+          if (error) { lista.innerHTML = `<p class="text-rose-700">Não foi possível carregar (${escapeHtml(error.message)}).</p>`; return; }
+          const alt = (data || []).filter((x) => x.status === 'ALTERADA').length;
+          const resumo = document.getElementById('monLeisResumo');
+          if (resumo) resumo.textContent = `${(data || []).length} fonte(s) • ${alt} a revisar`;
+          const btnLeis = document.querySelector('[data-admin-ir="leis"]');
+          if (btnLeis) btnLeis.dataset.alerta = alt ? String(alt) : '';
+          if (btnLeis) { btnLeis.classList.toggle('ring-2', alt > 0); btnLeis.classList.toggle('ring-amber-400', alt > 0); }
+          lista.innerHTML = (data || []).map((x) => `
+            <div class="border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-800">${escapeHtml(x.titulo)} <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${COR[x.status] || ''}">${ROT[x.status] || x.status}</span></div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(x.url_fonte)}</div>
+                <div class="text-[11px] text-slate-500">${x.verificado_em ? 'Conferida em ' + new Date(x.verificado_em).toLocaleString('pt-BR') : 'Ainda não conferida'}${x.detalhe ? ' — ' + escapeHtml(x.detalhe) : ''}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <a href="${escapeHtml(x.url_fonte)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-bold">Abrir fonte</a>
+                ${x.status === 'ALTERADA' ? `<button type="button" data-mon-revisar="${escapeHtml(x.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Já revisei</button>` : ''}
+                <button type="button" data-mon-remover="${escapeHtml(x.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 font-bold" title="Parar de monitorar">Remover</button>
+              </div>
+            </div>`).join('') || '<p class="text-slate-500">Nenhuma fonte cadastrada ainda.</p>';
+          lista.querySelectorAll('[data-mon-revisar]').forEach((b) => b.addEventListener('click', async () => {
+            const { error: e } = await sbClient.from('dfp_leis_monitoradas').update({ status: 'REVISADA' }).eq('id', b.dataset.monRevisar);
+            showToast(e ? 'Não foi possível marcar: ' + e.message : 'Marcada como revisada.', e ? 'error' : 'success'); carregar();
+          }));
+          lista.querySelectorAll('[data-mon-remover]').forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm('Parar de monitorar esta fonte?')) return;
+            await sbClient.from('dfp_leis_monitoradas').delete().eq('id', b.dataset.monRemover); carregar();
+          }));
+        }
+        document.getElementById('formMonLei')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          if (!cloudReady()) { showToast('Precisa de internet para cadastrar.', 'warning'); return; }
+          const titulo = document.getElementById('monLeiTitulo').value.trim();
+          const url = document.getElementById('monLeiUrl').value.trim();
+          if (!/^https:\/\/\S+\.\S+/.test(url)) { showToast('Use o endereço completo começando com https://', 'warning'); return; }
+          const { error } = await sbClient.from('dfp_leis_monitoradas').insert({ tenant_id: TenantCore.getActiveTenantId(), titulo, url_fonte: url });
+          if (error) { showToast(error.message.includes('duplicate') ? 'Esta fonte já está cadastrada.' : 'Erro ao cadastrar: ' + error.message, 'error'); return; }
+          document.getElementById('formMonLei').reset(); showToast('Fonte cadastrada. A primeira leitura sai no próximo ciclo.', 'success'); carregar();
+        });
+        return { carregar };
+      })();
+
+      // Situação do e-mail oficial: enviado → aceito pelo provedor → entregue/devolvido → recebimento confirmado.
+      const SituacaoEnvio = (() => {
+        const ROT = { ENVIO_ACEITO: 'Aceito pelo provedor', ENTREGUE: 'Entregue na caixa do destinatário', ATRASADO: 'Entrega atrasada (o provedor ainda tenta)',
+          DEVOLVIDO: 'DEVOLVIDO — endereço não recebeu', RECLAMACAO: 'Marcado como spam pelo destinatário', FALHA: 'Falha no envio',
+          RECEBIMENTO_CONFIRMADO: 'Recebimento CONFIRMADO pelo contribuinte' };
+        const COR = { ENTREGUE: 'text-emerald-700', RECEBIMENTO_CONFIRMADO: 'text-emerald-800', DEVOLVIDO: 'text-rose-700', FALHA: 'text-rose-700', RECLAMACAO: 'text-rose-700', ATRASADO: 'text-amber-700' };
+        const rotulo = (t) => ROT[t] || t;
+        const cor = (t) => COR[t] || 'text-slate-600';
+        async function mostrar(docId, box) {
+          if (!box || !docId || !cloudReady()) return;
+          const { data: coms } = await sbClient.from('dfp_comunicacoes').select('id, ocorrido_em, status, destinatario, detalhes')
+            .eq('documento_id', docId).eq('canal', 'EMAIL').order('ocorrido_em', { ascending: false }).limit(5);
+          if (!coms || !coms.length) return;
+          const { data: evs } = await sbClient.from('dfp_comunicacoes_eventos').select('comunicacao_id, tipo, ocorrido_em')
+            .in('comunicacao_id', coms.map((c) => c.id)).order('ocorrido_em');
+          box.classList.remove('hidden');
+          box.innerHTML = '<div class="font-bold text-amber-300">Situação do envio por e-mail</div>' + coms.map((c) => {
+            const lista = (evs || []).filter((e) => e.comunicacao_id === c.id);
+            const conf = lista.some((e) => e.tipo === 'RECEBIMENTO_CONFIRMADO');
+            const aviso = c.detalhes && c.detalhes.aviso_entrega === false && c.status === 'ENVIADO' ? '<div class="text-amber-300">Aviso de entrega do provedor não configurado neste servidor.</div>' : '';
+            return `<div class="mt-1 rounded-lg bg-slate-800 p-2">
+              <div>${escapeHtml(LgpdComplianceEngine.maskEmail(c.destinatario))} · ${c.status === 'SANDBOX' ? 'simulado (não enviado)' : 'enviado'} em ${new Date(c.ocorrido_em).toLocaleString('pt-BR')}</div>
+              ${lista.map((e) => `<div class="${cor(e.tipo).replace(/-[78]00$/, '-300')}">• ${escapeHtml(rotulo(e.tipo))} — ${new Date(e.ocorrido_em).toLocaleString('pt-BR')}</div>`).join('')}
+              ${!conf && c.status !== 'SANDBOX' ? '<div class="text-slate-400">• Aguardando o contribuinte confirmar o recebimento pelo link do e-mail.</div>' : ''}
+              ${aviso}</div>`;
+          }).join('') + '<button type="button" data-situacao-atualizar class="mt-1 px-2 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold">Atualizar situação</button>';
+          box.querySelector('[data-situacao-atualizar]')?.addEventListener('click', () => mostrar(docId, box));
+        }
+        return { mostrar, rotulo, cor };
+      })();
+
+      // Página do contribuinte: ?confirmar=<token> (link do e-mail). Consultar não grava; só o botão confirma.
+      const ConfirmacaoRecebimento = (() => {
+        async function chamar(corpo) {
+          const res = await fetch(`${DFP_CONFIG.supabaseUrl}/functions/v1/confirmar-recebimento`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DFP_CONFIG.supabaseAnonKey }, body: JSON.stringify(corpo)
+          });
+          return res.ok ? res.json() : { status: 'erro' };
+        }
+        function desenhar(r, token) {
+          const box = document.getElementById('confRecConteudo');
+          const docTxt = r.numero ? `<div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1"><div><strong>Documento:</strong> ${escapeHtml(r.tipo || '')} Nº ${escapeHtml(r.numero)}</div><div><strong>Órgão:</strong> ${escapeHtml(r.orgao || '')}</div><div><strong>Destinatário:</strong> ${escapeHtml(r.contribuinte || '—')}</div></div>` : '';
+          const validar = r.numero ? `<button type="button" id="btnConfRecValidar" class="px-3 py-2 rounded-xl bg-slate-100 font-bold">Ver e conferir o documento</button>` : '';
+          if (r.status === 'invalido' || r.status === 'erro') box.innerHTML = '<div class="rounded-xl bg-rose-50 border border-rose-300 p-3 font-bold text-rose-900">Link inválido ou vencido. Procure o órgão pelos canais oficiais.</div>';
+          else if (r.status === 'pendente') box.innerHTML = `${docTxt}<label class="block text-[11px] font-bold">Seu nome (opcional)<input id="confRecNome" maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></label>
+            <p class="text-[11px] text-slate-600">Ao confirmar, ficam registrados a data, a hora e a conexão usada. Isso comprova que você recebeu o documento; não significa concordância com o seu conteúdo e não tira o direito de defesa.</p>
+            <div class="flex flex-wrap gap-2"><button type="button" id="btnConfRecConfirmar" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">Confirmo que recebi o documento</button>${validar}</div>`;
+          else box.innerHTML = `${docTxt}<div class="rounded-xl bg-emerald-50 border border-emerald-400 p-3 font-bold text-emerald-900">✓ Recebimento confirmado em ${escapeHtml(new Date(r.confirmado_em).toLocaleString('pt-BR'))}.${r.protocolo ? `<div class="font-mono text-[10px] break-all mt-1">Protocolo: ${escapeHtml(r.protocolo)}</div>` : ''}</div>${validar}`;
+          document.getElementById('btnConfRecConfirmar')?.addEventListener('click', async () => {
+            const b = document.getElementById('btnConfRecConfirmar'); b.disabled = true; b.textContent = 'Registrando…';
+            desenhar(await chamar({ acao: 'confirmar', token, nome: (document.getElementById('confRecNome') || {}).value || '' }), token);
+          });
+          document.getElementById('btnConfRecValidar')?.addEventListener('click', () => {
+            document.getElementById('modalConfRec').classList.add('hidden');
+            validadorMunicipio = r.municipio || '';
+            document.getElementById('valDocNum').value = r.numero; document.getElementById('valDocCod').value = r.codigo || '';
+            document.getElementById('modalValidadorDoc').classList.remove('hidden');
+            verifyDocumentOnline(r.numero, r.codigo || '', r.municipio || '');
+          });
+        }
+        async function abrir(token) {
+          document.getElementById('modalConfRec').classList.remove('hidden');
+          if (!DFP_CONFIG.supabaseUrl || !navigator.onLine) { desenhar({ status: 'erro' }, token); return; }
+          desenhar(await chamar({ acao: 'consultar', token }), token);
+          try { history.replaceState(null, '', window.location.pathname); } catch (e) {} // o token sai da barra de endereço
+        }
+        document.getElementById('btnFecharConfRec')?.addEventListener('click', () => document.getElementById('modalConfRec').classList.add('hidden'));
+        return { abrir };
+      })();
+
       const LgpdComplianceEngine = (() => {
-        let maskEnabled = false;
+        const maskEnabled = true; // LGPD sempre ativo (sem opção de desligar)
+        document.body.classList.add('lgpd-masked');
+        // Toque num dado mascarado: mostra por 8 s e registra o acesso na trilha de auditoria.
+        document.addEventListener('click', (ev) => {
+          const el = ev.target && ev.target.closest ? ev.target.closest('.lgpd-sensitive') : null;
+          if (!el || el.classList.contains('lgpd-revelado')) return;
+          el.classList.add('lgpd-revelado');
+          try { AuditTrailEngine.log('ACESSO_LGPD', 'interface', 'revelar_dado', { campo: el.dataset.lgpdCampo || el.tagName }); } catch (e) {}
+          setTimeout(() => el.classList.remove('lgpd-revelado'), 8000);
+        }, true);
         function maskDoc(v) {
           const s = String(v || '');
           if (!maskEnabled || s.length < 6) return s;
@@ -9659,17 +10028,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const end = (cfg.canais && cfg.canais.endereco_apresentacao) || 'conforme indicado pelo órgão';
           return `Aviso Legal (Notificação Eletrônica & LGPD — Lei nº 13.709/2018): Documento oficial emitido sob poder de polícia municipal. Dados pessoais tratados nos termos dos arts. 7º, III e 23 da LGPD. Atendimento/apresentação: ${end}.`;
         }
-        function toggleMask() {
-          maskEnabled = !maskEnabled;
-          const lbl = document.getElementById('lblLgpdMask');
-          const btn = document.getElementById('btnToggleLgpdMask');
-          if (lbl) lbl.textContent = maskEnabled ? 'LGPD ON' : 'LGPD';
-          if (btn) btn.classList.toggle('bg-emerald-600', maskEnabled);
-          document.body.classList.toggle('lgpd-masked', maskEnabled);
-          AuditTrailEngine.log('ACESSO_LGPD', 'interface', 'mascaramento_lgpd', { mascaramento_ativo: maskEnabled });
-          showToast(maskEnabled ? 'Modo Privacidade LGPD ativado (dados sensíveis protegidos).' : 'Modo Privacidade LGPD desativado (acesso registrado na auditoria).', 'info');
-        }
-        return { maskDoc, maskEmail, getAvisoLegal, toggleMask, isMasked: () => maskEnabled };
+        return { maskDoc, maskEmail, getAvisoLegal, isMasked: () => maskEnabled };
       })();
 
       const ComunicacaoOficialEngine = (() => {
@@ -9697,8 +10056,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       })();
 
       // Wire Bloco B UI controls
-      const btnLgpd = document.getElementById('btnToggleLgpdMask');
-      if (btnLgpd) btnLgpd.addEventListener('click', () => LgpdComplianceEngine.toggleMask());
       const btnRefAudit = document.getElementById('btnRefreshAuditAdmin');
       if (btnRefAudit) btnRefAudit.addEventListener('click', () => AuditTrailEngine.renderAdminPanels());
 
@@ -9728,9 +10085,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!expected) {
             out.className = 'text-[11px] font-bold rounded-lg p-2 border bg-slate-100 border-slate-300 text-slate-800 font-mono break-all';
             out.textContent = `SHA-256 calculado do PDF: ${computed} (valide primeiro o nº do documento acima para comparar).`;
-          } else if ([lastValidatedRec.hash_pdf_sha256, lastValidatedRec.hash_pdf_assinado_sha256].filter(Boolean).some(h => String(h).toLowerCase() === computed.toLowerCase())) {
+          } else if (String(lastValidatedRec.hash_pdf_assinado_sha256 || '').toLowerCase() === computed.toLowerCase()) {
             out.className = 'text-[11px] font-bold rounded-lg p-2 border bg-emerald-50 border-emerald-400 text-emerald-900';
-            out.textContent = `✓ INTEGRIDADE CONFIRMADA: o hash SHA-256 deste PDF corresponde exatamente ao documento oficial emitido pelo órgão!`;
+            out.innerHTML = `✓ INTEGRIDADE CONFIRMADA: este arquivo é exatamente a <u>versão assinada digitalmente</u> registrada pelo órgão.<br>${blocoAssinaturaValidador(lastValidatedRec)}`;
+          } else if (String(lastValidatedRec.hash_pdf_sha256 || '').toLowerCase() === computed.toLowerCase()) {
+            out.className = 'text-[11px] font-bold rounded-lg p-2 border bg-emerald-50 border-emerald-400 text-emerald-900';
+            out.textContent = `✓ INTEGRIDADE CONFIRMADA: este arquivo é exatamente o documento oficial emitido pelo órgão.`;
           } else {
             out.className = 'text-[11px] font-bold rounded-lg p-2 border bg-rose-50 border-rose-400 text-rose-900';
             out.textContent = `✗ DIVERGÊNCIA DETECTADA: o arquivo PDF selecionado não confere com o hash SHA-256 original registrado no sistema.`;
@@ -9951,10 +10311,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!doc.sancao) errs.push('Informe a Sanção (artigo que fixa a penalidade/referência).');
           if (!doc.multa) errs.push('Informe a Multa Imposta (referência e valor vigente).');
         } else {
+          if (!doc.fato) errs.push('Descreva o Fato constatado na vistoria (motivação do ato).');
           if (!doc.exigencia) errs.push('Descreva a(s) Exigência(s) na Intimação.');
           if (!doc.baseLegal) errs.push('Informe a Base Legal da Intimação.');
           if (!doc.prazo) errs.push('Informe o Prazo em dias corridos.');
+          else if (!(parseInt(doc.prazo, 10) > 0)) errs.push('O Prazo deve ser um número de dias maior que zero.');
         }
+        if (doc.ciencia === '') errs.push('Marque como foi dada a Ciência do contribuinte (assinou, recusou, preposto ou envio eletrônico).');
         return errs;
       }
 
@@ -10002,12 +10365,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         initSupabaseClient();
         registerServiceWorker();
         TenantCore.applyTenantUI();
+        try { atualizarLinksSuporte(); } catch (e) {}
         EnvironmentGuard.updateUI();
         await loadBaseJuridica();
         try {
           const qp = new URLSearchParams(window.location.search);
+          const qConf = qp.get('confirmar');
+          if (qConf) ConfirmacaoRecebimento.abrir(qConf.slice(0, 64));
           const qVal = qp.get('validar');
-          if (qVal) {
+          if (qVal && !qConf) {
             const qCod = qp.get('cod') || '';
             validadorMunicipio = (qp.get('m') || '').slice(0, 41);
             document.getElementById('valDocNum').value = qVal;

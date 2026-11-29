@@ -11,7 +11,7 @@ for f in "$RAIZ"/supabase/migrations/*.sql; do
   ja=$(docker compose exec -T db psql -U postgres -d postgres -tAc "select count(*) from public.dfp_migracoes_aplicadas where arquivo = '$nome'")
   if [ "$ja" = "0" ]; then psql_db < "$f"; psql_db -c "insert into public.dfp_migracoes_aplicadas (arquivo) values ('$nome');"; echo "  ✓ aplicada: $nome"; fi
 done
-for f in _shared ler-documento validar-documento despachar-webhooks; do
+for f in _shared ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento; do
   rm -rf "volumes/functions/$f"; cp -a "$RAIZ/supabase/functions/$f" "volumes/functions/$f"
 done
 docker compose build app && docker compose up -d && docker compose restart functions >/dev/null

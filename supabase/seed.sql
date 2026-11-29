@@ -34,6 +34,8 @@ values ('demo', 'Município de Demonstração', 'RJ', 'SMF / DFP (demonstração
     "brasao_alt": "Município de Demonstração"}',
   '{"endereco_apresentacao": "Rua Fictícia, 100 — Centro (endereço de demonstração)",
     "email_atendimento": "atendimento@dfp-demo.test",
+    "horario_atendimento": "seg. a sex., 9h às 16h (demonstração)", "protocolo_digital": "",
+    "prazo_defesa_intimacao": "10", "prazo_pagamento_auto": "30", "prazo_recurso_auto": "30",
     "url_tabela_valores": ""}',
   '{}',
   '{"centro": [-22.88333, -43.10361], "zoom": 13,
@@ -136,5 +138,10 @@ select d.id, 'demo', '', d.status, coalesce(d.fiscal, ''), coalesce(s.email, '')
          alvara, letreiro, modulos, irregularidades, orientacao, dias)
   left join public.dfp_servidores s on s.id = d.fiscal
 on conflict (id) do nothing;
+
+-- Sugestões de pesquisa da aba Leis (um toque). O admin pode trocar em Administração → Leis;
+-- esta carga só preenche se ainda estiver vazio (não apaga o que o município já ajustou).
+update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Quando cabe auto de infração sem intimação prévia?", "Regras para mesas e cadeiras no passeio", "Letreiro ou publicidade sem licença: o que exigir?", "Obra ou ocupação do passeio sem licença"], "multas": ["mesas e cadeiras no passeio sem autorização", "funcionamento sem alvará", "letreiro sem licença", "som acima do limite permitido", "mercadorias expostas no passeio"]}'::jsonb
+ where id = 'demo' and sugestoes_legislacao = '{}'::jsonb;
 
 commit;

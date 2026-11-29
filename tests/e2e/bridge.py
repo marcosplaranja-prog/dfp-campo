@@ -235,6 +235,9 @@ class H(BaseHTTPRequestHandler):
                                                           'p_municipio': body.get('municipio') or None}, None, 'service_role')
                 return self._json(200, data if not err else {'status': 'erro', 'err': err})
             if p.startswith('/functions/v1/'):
+                # registra QUEM chamou: a função exige a sessão do usuário (JWT), nunca a chave pública
+                tok = (self.headers.get('authorization') or '').replace('Bearer ', '')
+                CHAMADAS.append({'funcao': p.rsplit('/', 1)[-1], 'token_publico': tok.startswith('sb_publishable_') or tok == '', 'acao': body.get('action')})
                 return self._json(503, {'ok': False, 'error': 'IA indisponível no ambiente de teste'})
             return self._json(404, {'error': {'message': 'rota desconhecida'}})
         except Exception as e:  # noqa

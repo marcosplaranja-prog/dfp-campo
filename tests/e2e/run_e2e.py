@@ -37,7 +37,9 @@ def sql(q):
 
 def preparar_banco():
     subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
-    for f in [f'{SUPA}/tests/00_stub_supabase.sql', f'{SUPA}/migrations/20261128000100_dfp_base.sql', f'{SUPA}/municipios/niteroi-rj.sql']:
+    import glob
+    migracoes = sorted(glob.glob(f'{SUPA}/migrations/*.sql'))
+    for f in [f'{SUPA}/tests/00_stub_supabase.sql', *migracoes, f'{SUPA}/municipios/niteroi-rj.sql']:
         subprocess.run(PSQL + ['-d', DB, '-f', f], check=True, capture_output=True)
     sql("""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
       ('u_admin','niteroi-rj','ADMIN E2E','1.111.111-1','Inteligência e Atendimento','admin','admin.e2e@fazenda.niteroi.rj.gov.br'),
@@ -58,6 +60,7 @@ STUBS = {
 if(p==='output')return(type)=>type==='blob'?new Blob(['%PDF-1.4\\n%teste '+Math.random()],{type:'application/pdf'}):(type==='arraybuffer'?new TextEncoder().encode('%PDF-1.4 teste').buffer:'data:application/pdf;base64,JVBERi0=');
 if(p==='splitTextToSize')return(x)=>String(x||'').split('\\n');if(p==='getTextWidth'||p==='getStringUnitWidth')return()=>10;
 if(p==='getNumberOfPages')return()=>1;if(p==='getFontSize')return()=>10;
+if(p==='text')return(x)=>{(window.__pdfTextos=window.__pdfTextos||[]).push([].concat(x).join(' '));return doc;};
 if(p==='internal')return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,scaleFactor:1};
 return function(){return doc;};}});return doc;}};""",
     'qrcode': "window.qrcode=function(){return{addData(){},make(){},createDataURL(){return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';}};};",
@@ -164,6 +167,13 @@ def main():
             assert sql("select count(*) from dfp_demandas where fiscal_id='u_fiscal' and razao_social='Bar Teste E2E Ltda' and cnpj='12ABC34501DE35'") == '1'
             ok('ficha de ofício gravada via RPC com controle de versão (CNPJ alfanumérico aceito)')
 
+            # IA (despacho automático) chamada ONLINE: precisa ir com a sessão do usuário
+            page.click('#btnGerarTextoDespacho')
+            page.wait_for_timeout(1500)
+            chamadas_fn = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if 'funcao' in c]
+            assert chamadas_fn and all(not c['token_publico'] for c in chamadas_fn), chamadas_fn
+            ok('chamadas à IA vão com a sessão do usuário (antes iam com a chave pública e eram recusadas)')
+
             # Emissão ONLINE de intimação
             page.click('#btnEmitirDocFicha')
             page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
@@ -171,14 +181,33 @@ def main():
             page.fill('#edExigencia', 'Retirar mesas e cadeiras do passeio')
             page.fill('#edBaseLegal', 'Art. 121, II c/c Art. 113 da Lei 2.624/2008')
             page.fill('#edPrazo', '10')
+            assert page.input_value('#edFato') == 'Mesas no passeio sem autorização'
+            assert 'Vence em' in page.inner_text('#edPrazoFinal')
+            page.click('#btnEdGerarPdf')
+            page.wait_for_selector('#edValidationAlert:not(.hidden)')
+            assert 'Ciência' in page.inner_text('#edValidationAlert')
+            ok('intimação: fato vem da ficha, vencimento calculado e emissão bloqueada sem a ciência do contribuinte')
+            page.click('[data-ciencia="RECUSOU"]')
+            page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():
                 page.click('#btnEdGerarPdf')
             page.wait_for_function("() => /Registrado/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+            txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
+            for trecho in ['1. FATO CONSTATADO', '2. EXIGÊNCIA', '3. FUNDAMENTO LEGAL', '4. ONDE E COMO CUMPRIR', '5. CONSEQUÊNCIAS E DEFESA', '[X] Recusou-se a assinar', 'Retirar mesas e cadeiras']:
+                assert trecho in txt, (trecho, txt[:600])
+            ok('PDF da intimação no modelo novo: fato, exigência com vencimento, fundamento, onde cumprir, consequências/defesa e ciência marcada')
             row = sql("select numero_doc || '|' || codigo_verificacao || '|' || status_doc || '|' || origem || '|' || coalesce(pdf_path,'') from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
             numero, codigo, status, origem, path = row.split('|')
             assert numero.startswith('INT-') and len(codigo) == 10 and origem == 'ONLINE' and path.startswith('niteroi-rj/')
             assert sql(f"select count(*) from storage.objects where name='{path}' and owner_id=(select auth_user_id::text from dfp_servidores where id='u_fiscal')") == '1'
             ok(f'intimação {numero} emitida online: PDF no bucket privado (dono = fiscal) e registro oficial com código {codigo}')
+            assert page.input_value('#fvIntimadoNum') == numero and page.is_checked('#fvIntimado'), page.input_value('#fvIntimadoNum')
+            ok('o número oficial emitido volta sozinho para a ficha (Medidas), sem redigitar')
+            ordem = page.evaluate("() => ['sec-irreg','sec-anexos','sec-medidas','sec-despacho','sec-finalizar'].map(id => document.getElementById(id).getBoundingClientRect().top + window.scrollY)")
+            assert ordem == sorted(ordem), ordem
+            assert page.query_selector('#btnEnviarWpp') is None and page.query_selector('#btnFloatDespacho') is None and page.query_selector('#btnGerarLegendasAuto') is None
+            assert page.query_selector('#sec-finalizar #sigCanvas') and page.query_selector('#sec-medidas ~ * #btnEmitirDocFicha, #btnEmitirDocFicha')
+            ok('ficha: irregularidades → fotos → medidas (com emitir) → despacho → finalizar (assinatura); botões duplicados removidos')
             page.click('#btnFecharEmitirDoc')
 
             # Emissão OFFLINE de auto de infração (talão digital), com confirmação obrigatória do enquadramento
@@ -203,6 +232,7 @@ def main():
             assert 'Confirme que conferiu' in page.inner_text('#edValidationAlert')
             ok('emissão bloqueada até o fiscal confirmar o enquadramento sugerido')
             page.check('#edChkConfirmoIa')
+            page.click('[data-ciencia="ASSINADO"]')
             with page.expect_download():
                 page.click('#btnEdGerarPdf')
             page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=8000)
@@ -280,6 +310,7 @@ def main():
             page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
 
+            sql("update dfp_tenants set canais = canais || '{\"suporte_chat_url\": \"https://suporte.exemplo.test/niteroi\"}'::jsonb where id = 'niteroi-rj'")
             # Admin: trilha de auditoria íntegra
             page.fill('#loginEmailInput', 'admin.e2e@fazenda.niteroi.rj.gov.br')
             page.fill('#loginSenhaInput', 'AdminForte2026')
@@ -288,6 +319,34 @@ def main():
             page.evaluate("document.querySelector('[data-tab=\"equipe\"]').click()")
             page.wait_for_selector('#view-equipe:not(.hidden)')
             page.wait_for_function("() => document.querySelectorAll('#listaEquipe tr').length >= 3", timeout=6000)
+            page.click('[data-admin-ir="equipe"]')
+            assert page.is_visible('#listaEquipe') and not page.is_visible('#btnVerificarCadeia')
+            page.click('[data-admin-ir="seguranca"]')
+            assert page.is_visible('#btnVerificarCadeia') and not page.is_visible('#listaEquipe')
+            ok('menu admin em 5 assuntos: só o assunto escolhido aparece (Equipe ↔ Segurança)')
+            assert page.evaluate("() => document.body.classList.contains('lgpd-masked')") and page.query_selector('#btnToggleLgpdMask') is None
+            assert page.query_selector('#btnSincronizarSP') is None
+            ok('LGPD sempre ativo (sem botão de desligar) e sem botão de sincronizar (sincronização automática)')
+            page.evaluate("document.querySelector('[data-tab=\"legislacao\"]').click()")
+            page.wait_for_selector('#legisQuickChips button', timeout=6000)
+            chips = page.inner_text('#legisQuickChips')
+            assert 'Decreto 14.367' in chips, chips  # Niterói: vem do cadastro do município (municipios/niteroi-rj.sql)
+            page.evaluate("document.querySelector('[data-tab=\"equipe\"]').click()")
+            page.click('[data-admin-ir="leis"]')
+            page.wait_for_function("() => document.getElementById('sugLeisConsulta').value.includes('Decreto 14.367')", timeout=6000)
+            ok('sugestões da aba Leis vêm do cadastro do município e o admin as edita em Administração → Leis')
+            page.click('[data-admin-ir="seguranca"]')
+            page.click('#btnAbrirAjuda')
+            page.wait_for_selector('#ajudaBody details', timeout=6000)
+            href = page.get_attribute('#lnkSuporteAjuda', 'href')
+            assert page.is_visible('#lnkSuporteAjuda') and href == 'https://suporte.exemplo.test/niteroi', href
+            ok('Ajuda tem "Falar com o suporte" com o chat do município do usuário (nova aba, sem enviar dados)')
+            assert 'Onde fica cada coisa na Administração' in page.inner_text('#ajudaBody')
+            page.fill('#ajudaBusca', 'recusou')
+            page.wait_for_timeout(200)
+            assert 'Recusou-se a assinar' in page.inner_text('#ajudaBody') and 'talão digital' not in page.inner_text('#ajudaBody')
+            page.click('#btnFecharAjuda')
+            ok('Ajuda = FAQ única (de data/faq.json), filtrada por perfil e com busca')
             page.click('#btnVerificarCadeia')
             page.wait_for_function("() => /Trilha íntegra/.test(document.getElementById('adminCadeiaStatus').textContent)", timeout=6000)
             n = sql("select count(*) from dfp_auditoria")

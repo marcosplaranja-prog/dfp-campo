@@ -2,12 +2,14 @@
 // Segurança: exige sessão de USUÁRIO (JWT), servidor ativo, lista fechada de ações,
 // limite de uso por hora, tamanho máximo de entrada e registro de cada uso.
 // Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DFP_AMBIENTE, DFP_ALLOWED_ORIGINS,
-//            DFP_IA_PROVEDOR (gemini|simulado), GEMINI_API_KEY, GEMINI_MODEL (opcional),
-//            DFP_EMAIL_PROVEDOR (resend|simulado), RESEND_API_KEY, DFP_EMAIL_FROM, DFP_EMAIL_SANDBOX_PARA (opcional)
+//            DFP_IA_PROVEDOR (anthropic|gemini|simulado), ANTHROPIC_API_KEY ou GEMINI_API_KEY,
+//            DFP_EMAIL_PROVEDOR (resend|simulado), RESEND_API_KEY, DFP_EMAIL_FROM, DFP_EMAIL_SANDBOX_PARA (opcional),
+//            RESEND_WEBHOOK_SECRET (aviso de entrega; ver função email-eventos)
 import {
-  AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, type Servidor,
+  AMBIENTE, base64DeBytes, cabecalhosCors, clienteServico, ErroHttp, exigirServidor, json, origemPermitida, sha256Hex, type Servidor,
 } from "../_shared/comum.ts";
 import { gerarJson as gerarJsonIa, S, type Esquema } from "../_shared/gemini.ts";
+import { emailValido, novoTokenConfirmacao, semControle } from "../_shared/email_seguro.ts";
 
 const MAX_BYTES = 14 * 1024 * 1024;
 const ACOES_CHEFIA = new Set(["revisar_chefia", "analise_gerencial"]);
@@ -183,62 +185,94 @@ async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor)
 }
 
 // ------------------------------------------------------------------ e-mail oficial
+// Segurança: 1 destinatário validado; texto sem caracteres de controle; anexo = PDF oficial do servidor (assinado, se houver)
+// com SHA-256 no corpo; limites por documento e por destinatário; chave de idempotência (sem envio duplicado);
+// aviso de entrega pelo provedor (eventos assinados, função email-eventos) e link de confirmação de recebimento.
+const MAX_ENVIOS_DOC_DIA = 3;
+const MAX_ENVIOS_DESTINO_DIA = 10;
+
 async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s: Servidor, p: Record<string, unknown>) {
   const docId = texto(p.documento_id, 80);
-  const para = texto(p.para, 160).trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) throw new ErroHttp(400, "E-mail do destinatário inválido.");
+  const para = texto(p.para, 254).trim().toLowerCase();
+  if (!emailValido(para)) throw new ErroHttp(400, "E-mail do destinatário inválido (informe um único endereço).");
 
   const { data: doc } = await admin.from("dfp_documentos")
-    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path")
+    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path, hash_pdf_sha256, hash_pdf_assinado_sha256")
     .eq("id", docId).eq("tenant_id", s.tenant_id).maybeSingle();
   if (!doc) throw new ErroHttp(404, "Documento não encontrado.");
   if (doc.fiscal_id !== s.id && s.role === "fiscal") throw new ErroHttp(403, "Sem permissão para enviar este documento.");
-  if (["CANCELADO", "RETIFICADO"].includes(doc.status_doc)) throw new ErroHttp(409, "Documento cancelado/retificado não pode ser enviado.");
+  if (["CANCELADO", "RETIFICADO", "RASCUNHO"].includes(doc.status_doc)) throw new ErroHttp(409, "Documento cancelado, retificado ou em rascunho não pode ser enviado.");
   const caminho = doc.pdf_assinado_path || doc.pdf_path;
   if (!caminho) throw new ErroHttp(409, "PDF oficial ainda não sincronizado.");
+
+  const desde = new Date(Date.now() - 86400_000).toISOString();
+  const { count: nDoc } = await admin.from("dfp_comunicacoes").select("id", { count: "exact", head: true })
+    .eq("tenant_id", s.tenant_id).eq("documento_id", doc.id).eq("canal", "EMAIL").gte("ocorrido_em", desde);
+  if ((nDoc ?? 0) >= MAX_ENVIOS_DOC_DIA) throw new ErroHttp(429, `Este documento já foi enviado ${nDoc} vez(es) nas últimas 24 h. Aguarde ou use outro canal.`);
+  const { count: nDest } = await admin.from("dfp_comunicacoes").select("id", { count: "exact", head: true })
+    .eq("tenant_id", s.tenant_id).eq("destinatario", para).eq("canal", "EMAIL").gte("ocorrido_em", desde);
+  if ((nDest ?? 0) >= MAX_ENVIOS_DESTINO_DIA) throw new ErroHttp(429, "Limite diário de e-mails para este destinatário atingido.");
 
   const { data: tenant } = await admin.from("dfp_tenants").select("nome_municipio, sigla_orgao, validation_base_url, canais").eq("id", s.tenant_id).maybeSingle();
   const { data: arquivo, error: eArq } = await admin.storage.from("dfp-documentos").download(caminho);
   if (eArq || !arquivo) throw new ErroHttp(500, "Não foi possível ler o PDF oficial.");
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const hashAnexo = await sha256Hex(bytes);
+  const esperado = doc.pdf_assinado_path ? doc.hash_pdf_assinado_sha256 : doc.hash_pdf_sha256;
+  if (esperado && esperado !== hashAnexo) throw new ErroHttp(409, "O PDF no armazenamento não confere com o hash registrado. Envio bloqueado; avise a administração.");
 
+  const canais = (tenant?.canais ?? {}) as Record<string, string>;
+  const responderPara = emailValido(canais.email_atendimento ?? "") ? canais.email_atendimento.toLowerCase() : "";
   const base = tenant?.validation_base_url || "";
-  const linkValidacao = base ? `${base.replace(/\/?$/, "/")}?validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}&m=${encodeURIComponent(doc.tenant_id)}` : "";
-  const orgao = `${tenant?.sigla_orgao ?? ""} — ${tenant?.nome_municipio ?? ""}`.trim();
-  const assunto = `${doc.tipo} Nº ${doc.numero_doc} — ${orgao}`;
-  const corpo = [
-    `Prezado(a) responsável por ${doc.razao_social || "estabelecimento"},`,
+  const sep = base.includes("?") ? "&" : "?";
+  const linkValidacao = base ? `${base}${sep}validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}&m=${encodeURIComponent(doc.tenant_id)}` : "";
+  const conf = base ? await novoTokenConfirmacao() : null;
+  const linkConfirmacao = conf ? `${base}${sep}confirmar=${conf.token}` : "";
+  const orgao = semControle(`${tenant?.sigla_orgao ?? ""} — ${tenant?.nome_municipio ?? ""}`, 120);
+  const assunto = semControle(`${doc.tipo} Nº ${doc.numero_doc} — ${orgao}`, 160);
+  const linhas = (link: string) => [
+    `Prezado(a) responsável por ${semControle(doc.razao_social || "estabelecimento", 160)},`,
     "",
     `Segue, em anexo, o documento oficial ${doc.tipo} Nº ${doc.numero_doc}, emitido pela fiscalização municipal (${orgao}).`,
-    linkValidacao ? `Confira a autenticidade em: ${linkValidacao}` : `Código verificador: ${doc.codigo_verificacao}`,
     "",
-    (tenant?.canais as Record<string, string> | null)?.endereco_apresentacao
-      ? `Atendimento e apresentação de documentos: ${(tenant?.canais as Record<string, string>).endereco_apresentacao}` : "",
+    link ? `CONFIRME O RECEBIMENTO (aviso de recebimento eletrônico): ${link}` : "",
+    linkValidacao ? `Confira a autenticidade: ${linkValidacao}` : `Código verificador: ${doc.codigo_verificacao}`,
+    `Resumo SHA-256 do PDF anexo (${doc.pdf_assinado_path ? "versão assinada digitalmente" : "documento oficial"}): ${hashAnexo}`,
     "",
-    "Esta é uma mensagem automática; não responda a este endereço.",
-  ].filter((l) => l !== undefined).join("\n");
+    canais.endereco_apresentacao ? `Atendimento e apresentação de documentos: ${semControle(canais.endereco_apresentacao, 300)}` : "",
+    responderPara ? `Dúvidas: responda a este e-mail ou escreva para ${responderPara}.` : "",
+    "",
+    "SEGURANÇA: a prefeitura não pede pagamento, senha ou dados bancários por link neste e-mail. Guias e boletos só pelos canais oficiais. Na dúvida, valide o documento pelo endereço acima.",
+  ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n");
+  const corpo = linhas(linkConfirmacao);
 
   const destinoReal = AMBIENTE === "producao" ? para : (Deno.env.get("DFP_EMAIL_SANDBOX_PARA") ?? "");
   const provedor = (Deno.env.get("DFP_EMAIL_PROVEDOR") ?? (Deno.env.get("RESEND_API_KEY") ? "resend" : "simulado")).toLowerCase();
   if (provedor === "simulado" && AMBIENTE === "producao") throw new ErroHttp(503, "Envio de e-mail não configurado em produção (RESEND_API_KEY).");
+  const avisoEntrega = provedor === "resend" && !!Deno.env.get("RESEND_WEBHOOK_SECRET");
   let status = "ENVIADO";
   let protocolo = "";
   if (provedor === "simulado") {
-    // Protótipo: nada é enviado; o e-mail completo fica registrado na comunicação (comprovante com hash)
     status = "SANDBOX";
     protocolo = "simulado-nao-enviado";
-  } else if (!destinoReal) {
+  } else if (!destinoReal || !emailValido(destinoReal)) {
     status = "SANDBOX";
     protocolo = "bloqueado-fora-de-producao";
   } else {
     const chave = Deno.env.get("RESEND_API_KEY") ?? "";
-    const remetente = Deno.env.get("DFP_EMAIL_FROM") ?? "";
+    const remetente = semControle(Deno.env.get("DFP_EMAIL_FROM") ?? "", 200);
     if (!chave || !remetente) throw new ErroHttp(503, "Envio de e-mail não configurado (RESEND_API_KEY / DFP_EMAIL_FROM).");
+    const cabecalhos: Record<string, string> = { "X-DFP-Documento": doc.numero_doc };
+    if (responderPara) { cabecalhos["Disposition-Notification-To"] = responderPara; cabecalhos["Return-Receipt-To"] = responderPara; }
+    const idem = `dfp-${doc.id}-${(await sha256Hex(para)).slice(0, 16)}-${Math.floor(Date.now() / 600_000)}`;
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { "Authorization": `Bearer ${chave}`, "Content-Type": "application/json" },
+      headers: { "Authorization": `Bearer ${chave}`, "Content-Type": "application/json", "Idempotency-Key": idem },
       body: JSON.stringify({
         from: remetente, to: [destinoReal], subject: assunto, text: corpo,
+        ...(responderPara ? { reply_to: responderPara } : {}),
+        headers: cabecalhos,
+        tags: [{ name: "dfp_municipio", value: doc.tenant_id.replace(/[^A-Za-z0-9_-]/g, "_") }, { name: "dfp_documento", value: doc.id.replace(/[^A-Za-z0-9_-]/g, "_") }],
         attachments: [{ filename: `${doc.numero_doc}.pdf`, content: base64DeBytes(bytes) }],
       }),
     });
@@ -247,20 +281,36 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
       status = "FALHA";
       protocolo = `HTTP ${r.status}`;
     } else {
-      protocolo = String((resp as Record<string, unknown>).id ?? "ok");
+      protocolo = semControle((resp as Record<string, unknown>).id ?? "ok", 100);
     }
   }
 
   const { data: com } = await admin.from("dfp_comunicacoes").insert({
     tenant_id: s.tenant_id, documento_id: doc.id, numero_doc: doc.numero_doc, canal: "EMAIL",
     destinatario: para, status, protocolo_provedor: protocolo, servidor_id: s.id,
-    detalhes: { ambiente: AMBIENTE, provedor, assunto, arquivo: caminho, ...(provedor === "simulado" ? { corpo } : {}) },
+    detalhes: {
+      ambiente: AMBIENTE, provedor, assunto, arquivo: caminho, hash_anexo_sha256: hashAnexo,
+      versao_assinada: !!doc.pdf_assinado_path, aviso_entrega: avisoEntrega, confirmacao_recebimento: !!conf,
+      ...(provedor === "simulado" ? { corpo: linhas(conf ? "[link de confirmação de recebimento]" : "") } : {}),
+    },
   }).select("id, hash_comprovante_sha256").single();
+  if (com && conf && status !== "FALHA") {
+    await admin.from("dfp_comunicacoes_tokens").insert({ token_sha256: conf.hash, tenant_id: s.tenant_id, comunicacao_id: com.id, documento_id: doc.id });
+  }
+  if (com && status === "ENVIADO") {
+    await admin.from("dfp_comunicacoes_eventos").insert({ tenant_id: s.tenant_id, comunicacao_id: com.id, documento_id: doc.id,
+      tipo: "ENVIO_ACEITO", origem: "PROVEDOR", id_externo: `aceito:${protocolo}`, detalhes: { provedor } }).then(() => {}, () => {});
+  }
   if (status === "ENVIADO" && ["EMITIDO", "ASSINADO"].includes(doc.status_doc)) {
     await admin.from("dfp_documentos").update({ status_doc: "ENVIADO" }).eq("id", doc.id);
   }
   if (status === "FALHA") throw new ErroHttp(502, "O provedor de e-mail recusou o envio. Use o compartilhamento manual.");
-  return { sent: status === "ENVIADO", sandbox: status === "SANDBOX", id: protocolo, comunicacao: com };
+  return {
+    sent: status === "ENVIADO", sandbox: status === "SANDBOX", id: protocolo, comunicacao: com,
+    aviso_entrega: avisoEntrega, confirmacao_recebimento: !!conf, hash_anexo_sha256: hashAnexo,
+    // só fora de produção e com envio simulado: o link aparece para quem está testando
+    ...(status === "SANDBOX" && AMBIENTE !== "producao" && conf ? { link_confirmacao_teste: linkConfirmacao } : {}),
+  };
 }
 
 // ------------------------------------------------------------------ servidor HTTP

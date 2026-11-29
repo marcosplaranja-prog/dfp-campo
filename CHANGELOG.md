@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.3.0 — 2026-11-30 · Assinaturas conferidas, e-mail com aviso de entrega, ficha mais direta
+
+### Assinatura digital
+- **Verificação no servidor** (`verificar-assinatura`, PAdES/CMS): integridade, cobertura do arquivo, vínculo byte a byte com o PDF emitido, validade do certificado na data, cadeia até raiz confiável (ICP-Brasil / gov.br, `scripts/instalar-raizes.sh`) e assinante = fiscal. PDF que não confere é recusado e apagado.
+- O hash do PDF assinado passa a ser calculado **no servidor** (antes vinha do aparelho) e o antigo `dfp_anexar_pdf_assinado` deixou de ser acessível pelo app.
+- Registro de cada verificação (`dfp_verificacoes_assinatura`, só acrescenta) + auditoria; validador público mostra "Assinatura digital VÁLIDA", assinante e data; conferência do arquivo recebido distingue original e versão assinada.
+
+### E-mail oficial
+- **Aviso de entrega** assinado pelo provedor (`email-eventos`, Svix/Resend): aceito, entregue, atrasado, devolvido, reclamação, falha — em `dfp_comunicacoes_eventos` (só acrescenta, com hash, sem duplicar).
+- **Confirmação de recebimento** pelo contribuinte (`confirmar-recebimento` + página `?confirmar=`): token de uso único, só registra com o toque no botão; data, hora, IP e navegador gravados; aparece no validador.
+- Endurecimento: destinatário único validado, sem injeção de cabeçalho, anexo conferido com o hash, SHA-256 no corpo, aviso anti-golpe, `reply_to`, pedido de confirmação de leitura, idempotência, limites por documento/destinatário.
+- **Situação do envio** na tela de emissão e na Administração → Segurança.
+
+### Ficha
+- Nova ordem: Origem → Local → Licenças → Irregularidades → **Fotos** → **Medidas (com Emitir Intimação/Auto)** → Despacho → **Finalizar** (assinatura + PDF).
+- Removidos: botão "Enviar por WhatsApp" duplicado (vira "compartilhar" depois de gerar), botão flutuante "Despacho PDF", segundo botão de legendas, campo manual de situação; nome do fiscal só leitura no topo; "quem acompanhou" junto dos contatos; ditado por IA só aparece se habilitado (`iaAudio`).
+- O número emitido volta sozinho para a ficha (e o prazo de retorno da intimação).
+
+### Leis
+- Sugestões de pesquisa **por município** (`dfp_tenants.sugestoes_legislacao`, editáveis em Administração → Leis). Normas de Niterói saíram do código e foram para `municipios/niteroi-rj.sql`.
+
+### Suporte
+- **Manual completo** (`docs/MANUAL-COMPLETO.md`, 14 capítulos, por perfil e por tela, com solução de problemas e glossário).
+- **Chatbot de suporte por município**: base gerada por `scripts/gerar-base-chatbot.py` (manual + legislação do município); botão **Falar com o suporte** na Ajuda e na tela de login, com o endereço do chat cadastrado por município.
+
+### Correção
+- O app chamava as funções de IA/e-mail com a chave pública no lugar da sessão do usuário (recusado pelo servidor). Corrigido.
+
+### Testes
+- Banco: +15 verificações (05). Assinaturas: 9 cenários com PDFs assinados de teste (CA fictícia). E-mail: 4 grupos (assinatura de aviso com vetor independente, endereço, anti-injeção, token). E2E: 26 verificações.
+
+## 2.2.0 — 2026-11-29 · IA Claude, intimação completa, um toque, leis monitoradas
+
+### IA
+- Novo provedor **Claude (Anthropic)**: `DFP_IA_PROVEDOR=anthropic` + `ANTHROPIC_API_KEY` (segredo das Edge Functions). Lê fotos e PDFs, saída em JSON Schema validado, recusa tratada com mensagem clara. Gemini e simulado continuam disponíveis; sem `DFP_IA_PROVEDOR`, usa o que tiver chave.
+- Ditado por áudio: com o Claude, usa o Gemini se houver `GEMINI_API_KEY`; senão orienta a usar o ditado do teclado.
+
+### Intimação e auto
+- Intimação em 5 blocos: **fato constatado**, **exigência** (com **data de vencimento** calculada), **fundamento legal**, **onde e como cumprir** (endereço, horário, protocolo digital), **consequências e defesa**.
+- **Ciência obrigatória** por botão (assinou / recusou / preposto / eletrônica) com nome de quem recebeu; recusa certificada no PDF.
+- Prazos de defesa, pagamento e recurso **por município** (Administração → Município). Quebra de página automática para textos longos.
+- Prazos prontos 5/10/15/30 com um toque.
+
+### Uso
+- **LGPD sempre ativo** (sem botão de desligar): dados pessoais borrados; toque mostra por 8 s e registra na auditoria.
+- **Fim do botão "Sincronizar Nuvem"**: sincronização automática em segundo plano (abrir, voltar ao app, reconectar e a cada 2 min), sem atrapalhar quem está digitando.
+- **Administração em 5 assuntos** (Equipe, Município, Leis, Segurança, Integrações), um por vez.
+- **Ajuda = FAQ única** (`app/data/faq.json`, 41 perguntas) por perfil e com busca; substitui o "Guia Rápido". O mesmo arquivo gera o **manual** (`docs/MANUAL-DO-APP.md`, `scripts/gerar-manual.py`) e fica disponível offline.
+
+### Legislação
+- **Monitoramento das fontes oficiais** (`dfp_leis_monitoradas` + Edge `monitorar-leis`, diária): avisa "Mudou — revisar" quando a página oficial muda. Nunca altera a base sozinho. Só https público, sem IP/host interno, limites de tempo e tamanho.
+
+### Testes
+- Banco: +6 verificações (monitoramento: isolamento, papéis, estado só do servidor). E2E: 22 verificações (intimação nova, ciência, menu admin, LGPD, FAQ). Service Worker: FAQ no cache offline.
+
 ## 2.1.0 — 2026-11-28 · Pronto para qualquer prefeitura e protótipo sem depender dela
 
 ### Segurança (correções)

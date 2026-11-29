@@ -17,7 +17,9 @@ window.DFP_CONFIG = {
       brasao_url: 'municipios/niteroi-rj/brasao.png', brasao_alt: 'Prefeitura de Niterói — Secretaria da Fazenda'
     }
   },
-  versao: '2.1.0',
+  suporteChatUrl: '',                                // página do chatbot de suporte (aparece na tela de login); cada município pode ter a sua em Administração → Município
+  iaAudio: false,                                    // true só se o servidor tiver GEMINI_API_KEY (ditado que preenche a ficha)
+  versao: '2.3.0',
   libs: {},
   sri: {}
 };

@@ -435,3 +435,15 @@ verify_jwt = false   # pública: valida nº + código; não expõe nada sem o c�
 
 [functions.despachar-webhooks]
 verify_jwt = false   # protegida pelo cabeçalho x-dfp-cron-secret
+
+[functions.monitorar-leis]
+verify_jwt = false   # protegida pelo cabeçalho x-dfp-cron-secret; roda 1x por dia (agendador)
+
+[functions.verificar-assinatura]
+verify_jwt = true    # exige sessão do servidor; confere a assinatura digital antes de registrar o PDF assinado
+
+[functions.email-eventos]
+verify_jwt = false   # autenticada pela assinatura do aviso do provedor (RESEND_WEBHOOK_SECRET)
+
+[functions.confirmar-recebimento]
+verify_jwt = false   # pública: o token de 256 bits do e-mail é a credencial (uso único)

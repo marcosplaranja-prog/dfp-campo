@@ -17,12 +17,19 @@ services:
     environment:
       DFP_AMBIENTE: ${DFP_AMBIENTE:-producao}
       DFP_ALLOWED_ORIGINS: ${DFP_URL_APP}
-      DFP_IA_PROVEDOR: ${DFP_IA_PROVEDOR:-gemini}
+      DFP_IA_PROVEDOR: ${DFP_IA_PROVEDOR:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-medium}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       DFP_EMAIL_PROVEDOR: ${DFP_EMAIL_PROVEDOR:-resend}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       DFP_EMAIL_FROM: ${DFP_EMAIL_FROM:-}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+      DFP_ASSINATURA_EXIGIR_CADEIA: ${DFP_ASSINATURA_EXIGIR_CADEIA:-sim}
+      DFP_ASSINATURA_EXIGIR_ORIGINAL: ${DFP_ASSINATURA_EXIGIR_ORIGINAL:-sim}
+      DFP_RAIZES_CONFIANCA_PEM: ${DFP_RAIZES_CONFIANCA_PEM:-}
       DFP_EMAIL_SANDBOX_PARA: ${DFP_EMAIL_SANDBOX_PARA:-}
       DFP_CRON_SECRET: ${DFP_CRON_SECRET}
       DFP_IP_CABECALHO: ${DFP_IP_CABECALHO:-x-real-ip}
@@ -33,7 +40,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/app/Dockerfile
-    image: dfp-campo-app:2.1.0
+    image: dfp-campo-app:2.3.0
     restart: unless-stopped
     ports:
       - "${DFP_PORTA_APP:-8080}:8080"
@@ -44,6 +51,7 @@ services:
       DFP_MUNICIPIO: ${DFP_MUNICIPIO}
       DFP_DOMINIO_EMAIL: ${DFP_DOMINIO_EMAIL:-}
       DFP_URL_APP: ${DFP_URL_APP}
+      DFP_IA_AUDIO: ${DFP_IA_AUDIO:-nao}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/config.js || exit 1"]
       interval: 10s

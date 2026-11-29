@@ -96,10 +96,10 @@ Para outra prefeitura, siga `docs/NOVO-MUNICIPIO.md`.
 ## 4. Edge Functions
 
 ```bash
-npx supabase functions deploy ler-documento validar-documento despachar-webhooks
+npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento
 npx supabase secrets set \
   DFP_AMBIENTE=producao DFP_ALLOWED_ORIGINS="https://dfp.niteroi.rj.gov.br" \
-  DFP_IA_PROVEDOR=gemini GEMINI_API_KEY=... GEMINI_MODEL=gemini-2.5-flash \
+  DFP_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ANTHROPIC_MODEL=claude-opus-5-5 \
   DFP_EMAIL_PROVEDOR=resend RESEND_API_KEY=... DFP_EMAIL_FROM="Fiscalização de Posturas <nao-responda@fazenda.niteroi.rj.gov.br>" \
   DFP_CRON_SECRET="$(openssl rand -hex 32)"
 ```
@@ -112,7 +112,7 @@ DFP_AMBIENTE=homologacao DFP_EMAIL_SANDBOX_PARA=caixa-de-teste@fazenda.niteroi.r
 
 Para não gastar IA, use também `DFP_IA_PROVEDOR=simulado`.
 
-- O `supabase/config.toml` já define `verify_jwt`. `validar-documento` e `despachar-webhooks` ficam públicas: a primeira por natureza, a segunda protegida pelo segredo do cron. `ler-documento` exige sessão de servidor.
+- O `supabase/config.toml` já define `verify_jwt`. `validar-documento`, `despachar-webhooks` e `monitorar-leis` ficam públicas: a primeira por natureza, as outras protegidas pelo segredo do cron (`x-dfp-cron-secret`). Agende `monitorar-leis` 1x por dia (`supabase/nuvem/agendar-monitor-leis.sql` no Supabase hospedado; `deploy/agendar-webhooks.sh` em servidor próprio). Ela só precisa alcançar os sites oficiais de legislação cadastrados. `ler-documento` exige sessão de servidor.
 - **Provedores simulados** (`DFP_IA_PROVEDOR=simulado`, `DFP_EMAIL_PROVEDOR=simulado`) servem para demonstração e homologação. As funções **recusam** o modo simulado quando `DFP_AMBIENTE=producao`.
 - **IP no validador:** por padrão as funções usam `cf-connecting-ip`, `x-real-ip` ou o 1º valor de `x-forwarded-for`. Atrás de outro proxy, defina `DFP_IP_CABECALHO` com o cabeçalho que **o seu** proxy preenche.
 - Use a **API paga do Gemini**. Os termos do Google para serviços pagos dizem que prompts e respostas não são usados para melhorar produtos. Confirme isso na contratação, porque o tema entra no RIPD.
@@ -180,3 +180,30 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 - **Trilha de auditoria:** verifique a integridade uma vez por mês e exporte a trilha para o arquivo institucional. A tabela é append-only, mas um superusuário ainda pode truncá-la.
 - **Novo ano / nova resolução de valores:** inclua linhas novas em `dfp_tabela_valores` com a nova vigência e atualize `vigencias`/`ref_values` na base jurídica do app (`docs/NOVO-MUNICIPIO.md` §4). Nunca altere valores antigos.
 - **Rollback:** restaure o backup do §2. A v1 continua utilizável a partir do backup.
+
+
+## v2.3 — Assinatura digital conferida pelo servidor e e-mail com aviso de entrega
+
+### Assinaturas digitais (gov.br / ICP-Brasil)
+- O app não registra mais PDF assinado sozinho: a função `verificar-assinatura` baixa o arquivo do armazenamento, calcula o SHA-256 no servidor e confere **integridade** (resumo assinado × bytes do /ByteRange), **cobertura** (nada acrescentado depois da assinatura), **vínculo** (o PDF assinado contém, byte a byte, o PDF emitido), **validade do certificado** na data da assinatura, **cadeia** até raiz confiável e **assinante = fiscal responsável**. Recusado → o arquivo é apagado e o motivo volta para a tela. Cada verificação fica em `dfp_verificacoes_assinatura` (só acrescenta, com hash) e na auditoria.
+- **Raízes de confiança:** baixe os certificados raiz das fontes oficiais (repositório da AC Raiz do ITI para ICP-Brasil; cadeia da AC do Governo Federal para assinaturas gov.br), **confira a impressão digital SHA-256 publicada pelo ITI** e gere o arquivo: `bash scripts/instalar-raizes.sh <arquivos .crt>`; depois publique de novo a função. Alternativa: segredo `DFP_RAIZES_CONFIANCA_PEM`.
+- `DFP_ASSINATURA_EXIGIR_CADEIA` (padrão `sim` em produção): sem raízes configuradas, a assinatura é recusada em produção; em demonstração fica "íntegra, cadeia não conferida".
+- `DFP_ASSINATURA_EXIGIR_ORIGINAL` (padrão `sim`): exige assinatura incremental (o assinador gov.br e os assinadores ICP-Brasil usuais acrescentam a assinatura sem regravar o arquivo). Só use `nao` se o assinador adotado regravar o PDF.
+- **Não consultado:** revogação (LCR/OCSP) e carimbo de tempo de terceiros — o resultado registra `revogacao_consultada: false`.
+
+### E-mail oficial
+- Envio pelo servidor com: 1 destinatário validado, texto sem caracteres de controle (sem injeção de cabeçalho), anexo conferido com o hash registrado (envio bloqueado se divergir), resumo SHA-256 no corpo, aviso anti-golpe, `reply_to` do município, cabeçalhos de pedido de confirmação de leitura, chave de idempotência (sem duplicidade) e limites (3 por documento e 10 por endereço a cada 24 h).
+- **Aviso de entrega:** na Resend, Webhooks → endpoint `https://<API>/functions/v1/email-eventos`, eventos `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`. Copie o segredo `whsec_…` para `RESEND_WEBHOOK_SECRET`. Os avisos são aceitos só com assinatura válida e até 5 minutos de idade; repetidos não duplicam. Abertura/clique não são rastreados (LGPD).
+- **Confirmação de recebimento:** o e-mail traz um link `?confirmar=<token>` (256 bits, uso único, 60 dias; no banco só o SHA-256). A página do app mostra o documento e só registra quando o contribuinte toca em **Confirmo que recebi** (robôs que abrem links não confirmam). Ficam gravados data, hora, IP e navegador.
+- **Domínio do remetente:** configure SPF, DKIM e DMARC (`p=quarantine` ou `p=reject`) do domínio de `DFP_EMAIL_FROM` no provedor de DNS da prefeitura.
+- Servidor próprio: a URL de `email-eventos` precisa ser alcançável pela Resend (só esse caminho, por HTTPS).
+
+### Correção importante
+- As chamadas do app às funções de IA e de e-mail iam com a chave pública no lugar da sessão do usuário e eram recusadas pelo servidor. Agora vão com o token da sessão.
+
+
+### Suporte ao usuário (chatbot por município)
+- Manual completo: `docs/MANUAL-COMPLETO.md` (cada seção ### vira um item da base do chatbot).
+- Base do chatbot de um município: `python3 scripts/gerar-base-chatbot.py --municipio <id> [--base <base-juridica.json do município>]` → `build/chatbot/<id>.json` (manual + catálogo de infrações com os artigos citados + valores por vigência + índice das normas). Carregue no chatbot como base de perguntas e respostas (no MyChatBot: base de conhecimento FAQ) e gere de novo quando o manual ou a legislação mudar (o monitor de leis avisa).
+- No app: Administração → Município → **Endereço do chat de suporte** (https). O botão **Falar com o suporte** (Ajuda) abre o chat do município do usuário em outra aba; antes do login vale o `suporteChatUrl` do `config.js` (`preparar-publicacao.sh --suporte https://…`). O app não envia nenhum dado ao chat e o chatbot não acessa o sistema.
+- O chatbot é um serviço de terceiro: oriente a não enviar senhas, códigos ou dados de contribuintes (as instruções do assistente já recusam) e registre o serviço no inventário LGPD do município.

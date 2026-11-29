@@ -118,14 +118,14 @@ No painel → **Authentication**:
 ### 2.4 Publicar as funções (IA e e-mail simulados)
 
 ```bash
-npx supabase functions deploy ler-documento validar-documento despachar-webhooks
+npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento
 npx supabase secrets set DFP_AMBIENTE=demonstracao DFP_IA_PROVEDOR=simulado DFP_EMAIL_PROVEDOR=simulado \
   DFP_ALLOWED_ORIGINS=https://dfp-demo.pages.dev DFP_CRON_SECRET=$(openssl rand -hex 32)
 ```
 
 (Troque `https://dfp-demo.pages.dev` pelo endereço real do passo 2.5. Se ainda não souber, rode o `secrets set` de novo depois.)
 
-Com IA "simulada", toda resposta vem marcada **[SIMULADO]**. Assim você demonstra o fluxo completo sem custo e sem enviar nada a terceiros. Quando quiser mostrar a IA de verdade: `npx supabase secrets set DFP_IA_PROVEDOR=gemini GEMINI_API_KEY=...`.
+Com IA "simulada", toda resposta vem marcada **[SIMULADO]**. Assim você demonstra o fluxo completo sem custo e sem enviar nada a terceiros. Quando quiser mostrar a IA de verdade: `npx supabase secrets set DFP_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=...` (Claude; lê fotos e PDFs). O ditado por áudio só funciona se você também informar `GEMINI_API_KEY`; sem ele, use o microfone do teclado do celular.
 
 ### 2.5 Publicar o aplicativo
 

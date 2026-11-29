@@ -44,6 +44,7 @@ flowchart LR
   LD --> GEM[Gemini API]
   LD --> RES[Provedor de e-mail]
   PG -- outbox --> WH[Edge: despachar-webhooks<br/>HMAC + reenvio] --> EXT[SEI / BIC / sistemas]
+  CRON[Agendador diário] --> ML[Edge: monitorar-leis<br/>SHA-256 do texto oficial] -- ALTERADA --> PG
   VD --> PG
   LD --> PG
 ```

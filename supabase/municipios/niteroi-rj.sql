@@ -73,4 +73,9 @@ select 'niteroi-rj', v.codigo, v.faixa, v.ini::date, v.fim::date, v.valor, v.nor
 ) as v(codigo, faixa, ini, fim, valor, norma)
 on conflict (tenant_id, codigo, vigencia_inicio) do nothing;
 
+-- Sugestões de pesquisa da aba Leis (um toque). O admin pode trocar em Administração → Leis;
+-- esta carga só preenche se ainda estiver vazio (não apaga o que o município já ajustou).
+update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Comparar poluição sonora: Posturas x Decreto 14.367 x Ambiental", "Quando cabe autuação imediata sem intimação (Art. 482)?", "Regras de mesas, cadeiras e faixa amarela no passeio", "Obra sem licença e passeio danificado (Posturas x Urbanística)"], "multas": ["módulos irregulares no passeio", "música ao vivo acima do limite dB", "funcionamento sem alvará", "empachamento de calçada / mercadorias", "ar-condicionado pingando"]}'::jsonb
+ where id = 'niteroi-rj' and sugestoes_legislacao = '{}'::jsonb;
+
 commit;

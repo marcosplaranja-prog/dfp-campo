@@ -16,4 +16,6 @@
 \endif
 select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261128000100_dfp_base.sql
+\ir ../migrations/20261129000100_dfp_monitor_leis.sql
+\ir ../migrations/20261130000100_dfp_assinaturas_email.sql
 \ir ../municipios/:municipio.sql

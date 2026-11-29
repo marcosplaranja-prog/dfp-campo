@@ -28,6 +28,8 @@ values ('meu-municipio-uf',                    -- id (igual ao nome do arquivo)
     "brasao_alt": "Brasão do Município"}',
   '{"endereco_apresentacao": "Endereço/canal onde o contribuinte apresenta documentos",
     "email_atendimento": "atendimento@prefeitura.uf.gov.br",
+    "horario_atendimento": "seg. a sex., 9h às 16h", "protocolo_digital": "",
+    "prazo_defesa_intimacao": "10", "prazo_pagamento_auto": "30", "prazo_recurso_auto": "30",
     "url_tabela_valores": "https://… (página oficial da tabela de multas, opcional)"}',
   '{}',                                        -- camadas de mapa (opcional): {"sigeo_wms": "https://…"}
   '{"centro": [-15.7801, -47.9292], "zoom": 13,
@@ -58,5 +60,9 @@ values
   ('meu-municipio-uf', 'M1', null, '2026-01-01', '2026-12-31', 100.00, 'Decreto/Resolução nº …/2025'),
   ('meu-municipio-uf', 'M2', null, '2026-01-01', '2026-12-31', 200.00, 'Decreto/Resolução nº …/2025')
 on conflict (tenant_id, codigo, vigencia_inicio) do nothing;
+
+-- Sugestões de pesquisa da aba Leis (opcional; o admin também edita em Administração → Leis)
+-- update public.dfp_tenants set sugestoes_legislacao = '{"consulta": ["Pergunta frequente 1"], "multas": ["infração frequente 1"]}'::jsonb
+--  where id = 'meu-municipio-uf' and sugestoes_legislacao = '{}'::jsonb;
 
 commit;

@@ -20,7 +20,9 @@ window.DFP_CONFIG = {
   validacaoBaseUrl: '$(esc "$URL_APP")',
   baseJuridicaUrl: '$(esc "$BASE")',
   municipio: { identidade: { brasao_url: '$(esc "$BRASAO")' } },
-  versao: '2.1.0',
+  suporteChatUrl: '$(esc "${DFP_SUPORTE_CHAT_URL:-}")',
+  iaAudio: $( [ "${DFP_IA_AUDIO:-nao}" = sim ] && echo true || echo false ),
+  versao: '2.3.0',
   libs: {},
   sri: {}
 };

@@ -5,20 +5,22 @@
 #   bash scripts/preparar-publicacao.sh \
 #     --nome dfp-demo --url https://xxxx.supabase.co --chave sb_publishable_... \
 #     --ambiente demonstracao --municipio demo [--dominio-email prefeitura.gov.br] [--validacao https://dfp.prefeitura.gov.br/]
+#     [--suporte https://… (página do chatbot de suporte, aparece na tela de login)]
 #
 # Resultado: build/publicar/<nome>/ (arraste esta pasta no painel) e build/publicar/<nome>.zip
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NOME=""; URL=""; CHAVE=""; AMB="producao"; MUN=""; DOM=""; VAL=""
+NOME=""; URL=""; CHAVE=""; AMB="producao"; MUN=""; DOM=""; VAL=""; SUPORTE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --nome) NOME="$2"; shift 2;; --url) URL="${2%/}"; shift 2;; --chave) CHAVE="$2"; shift 2;;
     --ambiente) AMB="$2"; shift 2;; --municipio) MUN="$2"; shift 2;; --dominio-email) DOM="$2"; shift 2;;
-    --validacao) VAL="$2"; shift 2;; *) sed -n '2,10p' "$0"; exit 1;;
+    --validacao) VAL="$2"; shift 2;; --suporte) SUPORTE="$2"; shift 2;; *) sed -n '2,10p' "$0"; exit 1;;
   esac
 done
 [ -n "$NOME" ] && [ -n "$URL" ] && [ -n "$CHAVE" ] && [ -n "$MUN" ] || { sed -n '2,10p' "$0"; exit 1; }
 case "$URL" in https://*) ;; *) echo "ERRO: --url precisa ser https://"; exit 1;; esac
+case "$SUPORTE" in ""|https://*) ;; *) echo "ERRO: --suporte precisa ser https://"; exit 1;; esac
 case "$CHAVE" in *service_role*|sb_secret_*) echo "ERRO: use a chave PÚBLICA (publishable/anon), nunca a secreta"; exit 1;; esac
 case "$AMB" in producao|homologacao|demonstracao) ;; *) echo "ERRO: --ambiente producao|homologacao|demonstracao"; exit 1;; esac
 if [ "$MUN" = demo ] && [ "$AMB" = producao ]; then echo "ERRO: município de demonstração não vai para produção"; exit 1; fi
@@ -39,6 +41,8 @@ window.DFP_CONFIG = {
   validacaoBaseUrl: '$VAL',
   baseJuridicaUrl: '$BASE',
   municipio: { identidade: { brasao_url: '$BRASAO' } },
+  suporteChatUrl: '$SUPORTE',
+  iaAudio: false,
   versao: '$VERSAO',
   libs: {},
   sri: {}

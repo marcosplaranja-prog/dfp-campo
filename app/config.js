@@ -18,7 +18,9 @@ window.DFP_CONFIG = {
     nome_municipio: 'Município de Demonstração',
     identidade: { nome_app: 'DFP Campo', subtitulo: 'DEMONSTRAÇÃO • dados fictícios', nome_departamento: 'Departamento de Fiscalização de Posturas' }
   },
-  versao: '2.1.0',
+  suporteChatUrl: '',
+  iaAudio: false,
+  versao: '2.3.0',
   libs: {},
   sri: {}
 };

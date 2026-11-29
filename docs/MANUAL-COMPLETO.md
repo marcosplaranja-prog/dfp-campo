@@ -1,0 +1,310 @@
+# DFP Campo — Manual completo do usuário
+
+Versão 2.3 · para fiscais, coordenadores, diretores e administradores.
+Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de suporte** (`python3 scripts/gerar-base-chatbot.py`). Ao mudar o app, atualize este arquivo e gere a base de novo.
+
+---
+
+## 1. Visão geral
+
+### O que é o DFP Campo
+O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele o fiscal recebe as demandas distribuídas pela chefia, faz a vistoria com fotos, mapa e GPS, emite intimação e auto de infração com número oficial, código verificador e QR Code, envia o documento ao contribuinte por e-mail (com aviso de entrega e confirmação de recebimento) ou WhatsApp, e gera o despacho para o processo no SEI. A chefia distribui, valida e acompanha os números; a administração cadastra a equipe, os parâmetros do município e a legislação. O app funciona no celular e no computador, inclusive sem internet.
+
+### Perfis de acesso e o que cada um vê
+- **Fiscal:** abas **Demandas** (o que a chefia mandou para você) e **Vistoria** (a ficha). Vê só as próprias fichas e documentos.
+- **Coordenador e Diretor (chefia):** abas **Distribuição**, **Validar**, **Dados** (estatísticas), **Empresas** e **Leis**. Vê as fichas da sua coordenação (o diretor vê todas do município).
+- **Administrador:** tudo o que a chefia vê, mais a aba **Administração** (engrenagem) e o botão **Modo Teste**.
+- Ninguém vê dados de outro município. As permissões ficam no banco de dados, não só na tela.
+
+### Elementos do topo da tela
+- **Nome e coordenação** do usuário logado.
+- **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
+- **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
+- **A+:** aumenta a letra (bom sob sol forte). Toque de novo para voltar.
+- **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
+- **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
+- **Modo Teste** (só admin) e a faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo.
+
+---
+
+## 2. Acesso e instalação
+
+### Qual é o endereço do sistema
+O endereço do app é o que a sua prefeitura publicou (por exemplo, um endereço terminado em *.pages.dev* no protótipo, ou um domínio oficial *.gov.br* em produção). Peça o link à sua chefia ou à administração. O app só funciona depois de publicado: se o endereço não abrir, avise a administração.
+
+### Como entrar pela primeira vez
+1. Abra o endereço do app.
+2. Toque em **Primeiro acesso ou esqueci minha senha**.
+3. Digite o **e-mail institucional** e toque em **Enviar código**.
+4. Abra o e-mail, copie o **código de 6 dígitos** e cole em **Código recebido por e-mail**; toque em **Confirmar código**.
+5. Em **Defina sua senha**, crie uma senha com no mínimo 10 caracteres, com letras e números, repita e toque em **Salvar senha e acessar**.
+Só entra quem foi cadastrado pela administração. E-mail de fora da lista é recusado.
+
+### Como entrar nas próximas vezes
+Digite o **E-mail Institucional** e a **Senha** e toque em **Entrar no Sistema**. Marque **Lembrar meu e-mail institucional neste aparelho** se o celular for só seu. A senha nunca fica gravada no aparelho.
+
+### Esqueci a senha
+Na tela de login, toque em **Primeiro acesso ou esqueci minha senha**, informe o e-mail, receba o código e defina uma senha nova. Se o código não chegar em 5 minutos, confira a caixa de spam e se o e-mail está escrito igual ao cadastro; persistindo, fale com a administração.
+
+### Como instalar no celular
+- **Android (Chrome):** abra o endereço, toque no menu ⋮ e em **Instalar app** (ou *Adicionar à tela inicial*).
+- **iPhone (Safari):** abra o endereço, toque em Compartilhar e em **Adicionar à Tela de Início**.
+Depois disso o app abre em tela cheia, como um aplicativo, e funciona sem internet.
+
+### Como atualizar o app
+Não precisa fazer nada: quando há versão nova, o app baixa sozinho e avisa *Nova versão do DFP Campo disponível — ela será aplicada ao reabrir o app*. Feche o app por completo e abra de novo (com internet).
+
+---
+
+## 3. Fiscal: demandas
+
+### Aba Demandas
+Mostra as demandas que a chefia distribuiu para você, filtradas por situação (Cadastrada, Em atendimento, Concluída). Cada cartão traz endereço, bairro, origem e prazo. O botão do cartão muda conforme a situação: **Iniciar Vistoria**, **Continuar Ficha** ou **Ver / Editar Ficha**.
+
+### Fiscalização de ofício (sem demanda)
+Para algo encontrado na rua, sem processo ou chamado, toque em **Nova Fisc. de Ofício**. A ficha abre em branco com a origem "Fisc. de Ofício".
+
+### Alerta de reincidência
+Ao digitar razão social, CNPJ ou inscrição, o app procura fichas anteriores do mesmo estabelecimento. Se houver, aparece um aviso com o histórico (**Ver Histórico**): use-o para decidir entre 1ª vistoria e retorno.
+
+---
+
+## 4. Fiscal: ficha de vistoria
+
+### Como a ficha está organizada
+A ficha segue a ordem do trabalho em campo: **1. Origem · 2. Local · 3. Licenças · 4. Irregularidades · 5. Fotos · 6. Medidas · 7. Despacho** e **Finalizar**. A barra de atalhos no topo leva direto a cada seção e fica verde (✓) quando a seção está preenchida. Toque no título de uma seção para recolhê-la ou abri-la. A ficha salva sozinha a cada alteração (aparece *Salvo às hh:mm*). Data, horário e o seu nome (Fiscal responsável) já vêm preenchidos; a situação da ficha muda sozinha.
+
+### Seção 1 — Origem e tipo da diligência
+Escolha o **Canal** (Processo, Colab, Fisc. de Ofício, Outros) e o **Tipo de ação** (1ª Diligência ou Retorno). Informe o **Nº do Processo / Chamado / Referência** (ex.: número do SEI). Se a ficha veio de uma demanda, esses campos já vêm preenchidos.
+
+### Seção 2 — Local e estabelecimento
+Preencha **Razão Social**, **Endereço** e **Bairro** (obrigatórios), **Inscrição Municipal** e **CNPJ** (o botão **Buscar** completa os dados quando disponível; CNPJ alfanumérico é aceito), **WhatsApp / Telefone** e **E-mail do contribuinte** (usados no envio dos documentos) e **Quem acompanhou a vistoria**. O mapa se ajusta sozinho ao endereço e bairro; com a localização do celular permitida, o GPS é registrado (aparece *GPS OK* na lista) e vai para o PDF. **Abrir no Google Maps** mostra o ponto em tela cheia.
+
+### Seção 3 — Regularidade e licenciamento
+Responda com um toque, **Sim** ou **Não**: Alvará válido, Letreiro/Publicidade (com Nº da autorização, se houver), Módulos no passeio (com Nº da autorização), Faixa amarela pintada, PTA aprovado e **Restrições** constantes no alvará/PTA. Essas respostas sugerem as exigências da intimação.
+
+### Seção 4 — Irregularidades encontradas
+Toque nas **frases prontas** para inserir as ocorrências mais comuns, use o botão **Falar** para ditar ou escreva no campo. Descreva o fato de forma objetiva (o que, onde, quanto). Esse texto vira o "Fato constatado" da intimação e o "Relato" do auto.
+
+### Seção 5 — Fotos da diligência
+Toque em **Tirar Foto** (câmera) ou **Fazer Upload (Galeria)**. As fotos são comprimidas automaticamente e entram no anexo fotográfico do PDF. **Legendar fotos** usa a IA quando há internet; sem ela, aplica legendas padrão com os números das medidas da ficha. Revise as legendas antes de gerar o PDF. Não fotografe documentos pessoais sem necessidade.
+
+### Seção 6 — Medidas fiscais adotadas
+Marque **Notificado**, **Intimado** ou **Autuado (A.I.)** e informe os números. Para documentos em papel, use **Anexar Notificação / Intimação / Auto (Ler Auto)**: o app lê a foto ou o PDF e preenche número, data, prazo e valor (confira sempre). Defina o **Prazo para Retorno**; a **Data Limite** é calculada sozinha. Para emitir o documento eletrônico agora, toque em **Emitir Intimação / Auto** no topo da seção: o número oficial volta sozinho para a ficha.
+
+### Seção 7 — Relatório / despacho do fiscal
+Toque em **Gerar Despacho Automático** para montar o texto formal com os dados da ficha (com IA quando há internet; sem ela, um modelo padrão). Revise, complete e toque em **Copiar p/ SEI** para colar no processo. O botão **Falar** também funciona aqui.
+
+### Finalizar a ficha
+1. Assine com o dedo na área **Assinatura do Fiscal na Tela** (opcional; sai no PDF; **Limpar** apaga).
+2. Toque em **Gerar Despacho (PDF Completo)**: a ficha recebe número sequencial, vai para o repositório e o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado.
+3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF.
+**Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois.
+
+---
+
+## 5. Emissão de intimação e auto de infração
+
+### Como emitir um documento oficial
+Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tipo, confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. O número é atribuído só na emissão, a partir do seu **talão digital**, e funciona mesmo sem internet. Ao final, assine na tela e toque em **1. Gerar PDF Assinado**: o documento recebe o número e o PDF oficial é gerado e registrado.
+
+### Campos da intimação
+- **Fato constatado** (obrigatório): o que foi visto na vistoria.
+- **Marcar no talão:** Alvará, Publicidade, Ocupação de solo, PTA, Outras exigências.
+- **O que o contribuinte deve fazer (exigência)** (obrigatório).
+- **Prazo em dias corridos** (obrigatório): botões **5, 10, 15, 30**; o app mostra **Vence em dd/mm/aaaa**.
+- **Base legal** (obrigatória) e **Local para apresentação** (vem do cadastro do município).
+
+### O que sai impresso na intimação
+Qualificação do intimado; **1. Fato constatado** (com a data da diligência); **2. Exigência** (com prazo e data de vencimento); **3. Fundamento legal**; **4. Onde e como cumprir** (endereço, horário de atendimento e protocolo digital do município); **5. Consequências e defesa** (lavratura de auto se não cumprir; prazo de defesa definido pelo município); ciência; QR Code; código verificador; resumo SHA-256 e assinatura do fiscal. Textos longos continuam na página seguinte.
+
+### Campos do auto de infração
+**Relato**, **Local da infração**, **Infringência** (dispositivo violado), **Sanção** (artigo da penalidade) e **Multa imposta** (referência e valor vigente na data do fato). O botão **Enquadrar Valor e Base da Multa (IA)** sugere infringência, sanção e multa a partir do catálogo do município e da IA; a emissão só é liberada depois de marcar **Conferi e assumo o enquadramento**. A sugestão e as suas alterações ficam registradas. Os prazos de pagamento e de recurso impressos vêm do cadastro do município.
+
+### Ciência do contribuinte
+Obrigatória. Toque em uma opção: **Recebeu e assinou**, **Recusou-se a assinar**, **Entregue a preposto** ou **Envio eletrônico**, e informe o nome de quem recebeu. Na recusa, o PDF certifica que o ato produz efeitos independentemente da assinatura, com data, hora e local.
+
+### Talão digital e numeração oficial
+Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta. Faixas antigas sem uso são inutilizadas pela administração, com registro.
+
+### Corrigir ou cancelar documento emitido
+Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato Retificador**: o novo documento fica ligado ao original, que passa a constar como *Retificado*. Para anular, a chefia faz o **cancelamento** com motivo fundamentado (mínimo de 10 caracteres). As duas ações ficam na trilha de auditoria e aparecem no validador público.
+
+---
+
+## 6. Assinatura digital e validação
+
+### Assinatura eletrônica do fiscal
+A assinatura feita com o dedo na tela vai impressa no PDF, junto com o nome, a matrícula, o código verificador e o resumo SHA-256 do conteúdo. É uma assinatura eletrônica simples, vinculada ao login do fiscal.
+
+### Assinar digitalmente com gov.br ou ICP-Brasil
+1. Emita o documento e baixe o PDF.
+2. Assine no assinador gov.br (assinador.iti.br) ou com o seu certificado ICP-Brasil.
+3. Na tela de emissão, abra **Opcional: assinatura digital gov.br / ICP-Brasil** e toque em **Enviar PDF assinado**.
+4. O **servidor** confere a assinatura e mostra o resultado: *Assinatura digital conferida ✓* com o nome do assinante e a data, ou *Assinatura recusada* com o motivo.
+É preciso estar online e com o documento original já sincronizado.
+
+### O que o servidor confere na assinatura digital
+- **Integridade:** o conteúdo não foi alterado depois de assinado.
+- **Cobertura:** nada foi acrescentado ao arquivo depois da assinatura.
+- **Vínculo:** o PDF assinado contém exatamente o documento emitido pelo sistema.
+- **Certificado:** válido na data da assinatura e de autoridade confiável (ICP-Brasil / gov.br), quando as raízes estão configuradas.
+- **Assinante:** o nome do certificado é o do fiscal responsável.
+Se qualquer item falhar, o arquivo é recusado e apagado. Revogação do certificado (LCR/OCSP) ainda não é consultada.
+
+### Por que a assinatura foi recusada
+- *Conteúdo alterado depois de assinado:* o arquivo foi editado; assine de novo o PDF original.
+- *O PDF assinado não contém o documento emitido:* foi assinado outro arquivo ou o assinador regravou o PDF; baixe o PDF oficial e assine esse.
+- *O assinante não é o fiscal responsável:* use o seu próprio certificado/gov.br.
+- *Certificado fora da validade* ou *autoridade não confiável:* use um certificado válido ICP-Brasil ou a conta gov.br.
+- *Já tem versão assinada:* a versão assinada é de gravação única.
+
+### Validador público (QR Code)
+Qualquer pessoa pode conferir um documento: lendo o QR Code ou, na tela de login, tocando em **Validar Autenticidade de Intimação / Auto (QR Code)** e digitando o **Nº do documento** e o **Código verificador**. Se for autêntico, aparecem tipo, número, situação (emitido, assinado, enviado, cancelado, retificado), datas, contribuinte com documento mascarado, fiscal, a situação da assinatura digital, a entrega do e-mail e a ciência eletrônica, e um link de 10 minutos para baixar a via oficial. Sem o código, não valida. Muitas tentativas erradas bloqueiam a conexão por 1 hora.
+
+### Conferir se o arquivo recebido é o original
+No validador, depois de validar o número e o código, selecione o PDF em **Verificação Criptográfica de Integridade do PDF**. O resumo SHA-256 é calculado no próprio aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada. Resultado: *Integridade confirmada* (indica se é o original ou a versão assinada) ou *Divergência detectada*.
+
+---
+
+## 7. Envio ao contribuinte
+
+### Enviar por e-mail oficial
+Depois de emitir, com o documento já registrado no servidor (online), toque em **2. Enviar E-mail Direto**. O servidor envia o PDF oficial (ou a versão assinada digitalmente) com: link para validar, **link para confirmar o recebimento**, resumo SHA-256 do anexo, endereço de atendimento e aviso de segurança contra golpes. O e-mail do contribuinte vem da ficha.
+
+### Situação do envio e aviso de entrega
+Logo após o envio aparece a **Situação do envio**: *Aceito pelo provedor* → *Entregue na caixa do destinatário* (ou *DEVOLVIDO*, se o endereço não existe; *Entrega atrasada*; *Marcado como spam*) → *Recebimento CONFIRMADO pelo contribuinte*. Toque em **Atualizar situação** para ver novidades. A chefia e o admin veem o mesmo em Administração → Segurança → Comunicações.
+
+### Confirmação de recebimento pelo contribuinte
+O e-mail traz o link **Confirmar recebimento**. O contribuinte abre a página, vê qual documento é e toca em **Confirmo que recebi o documento** (pode informar o nome). Ficam registrados data, hora, conexão e navegador. Abrir o link sozinho não confirma (robôs de e-mail não confirmam). Confirmar o recebimento não é concordar com o conteúdo e não tira o direito de defesa. O link vale 60 dias e só pode ser usado uma vez.
+
+### Limites e bloqueios do e-mail
+Por segurança: um único destinatário válido por envio; até 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 horas; documentos cancelados ou retificados não são enviados; se o PDF guardado não conferir com o hash registrado, o envio é bloqueado. No ambiente de demonstração o e-mail é simulado (não sai de verdade) e a tela mostra o link de confirmação de teste.
+
+### Enviar por WhatsApp ou entregar em mãos
+**2. Enviar WhatsApp** anexa o PDF pelo compartilhamento do celular (ou abre o WhatsApp com o resumo e o link de validação). O registro fica como *compartilhado pelo fiscal* (não é prova de leitura). Para entrega em papel, registre a ciência na própria emissão.
+
+---
+
+## 8. Sem internet
+
+### Como funciona o modo offline
+Ficha, fotos, talão digital, emissão e PDF funcionam sem internet. Tudo fica guardado com criptografia no aparelho e sobe sozinho, em segundo plano: ao abrir o app, ao voltar para ele, quando a internet retorna e a cada 2 minutos. Não existe botão de sincronizar. O selo *Pendente (n)* mostra quanto falta subir.
+
+### Mensagem "Entre online p/ sincronizar"
+A sessão expirou enquanto você estava sem internet. Conecte-se, saia e entre de novo com e-mail e senha; as pendências sobem em seguida. Nada se perde.
+
+### O que precisa de internet
+Primeiro acesso, envio por e-mail, envio do PDF assinado digitalmente, IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe.
+
+---
+
+## 9. Coordenação e direção
+
+### Distribuir demandas
+Aba **Distribuição** → **Nova Demanda**: escolha o fiscal, informe origem, processo, endereço, bairro e prazo. **Importar da Aba SEI** lê o texto copiado do SEI e **Preencher Campos Automaticamente** completa o formulário. **Importar XLSX** cadastra várias de uma vez. O fiscal recebe na aba dele automaticamente.
+
+### Validar vistorias
+Aba **Validar** (Repositório & Validação): filtre por coordenação, situação, fiscal e validação. Toque em **Validar / Ver** para abrir a ficha, use **Pré-revisar com IA** (aponta lacunas e contradições) e decida: **Validar Ação Fiscal** ou **Não Validar (Solicitar Ajuste)**, com parecer. A autoria da validação é gravada pelo banco.
+
+### Estatísticas e análise gerencial
+Aba **Dados**: concluídos x validados por fiscal, bairros mais atendidos, origem das demandas, medidas aplicadas, carga por agente e mapa das diligências. **Análise Gerencial (IA)** sugere ações de ofício por território e gargalos (sem metas por número de autos). Exporte em **CSV (BOM)** ou **XLSX Gestão**; dados pessoais saem mascarados.
+
+### Histórico de empresas
+Aba **Empresas**: busque por nome, CNPJ ou inscrição e filtre por bairro, coordenação, alvará, medida e período. Aparecem todas as notificações, intimações e autos com número e data. Exporte em XLSX.
+
+---
+
+## 10. Legislação
+
+### Aba Leis: consultar com IA
+Escolha **Consultar com IA** para perguntas e comparações entre normas, ou **Buscar Multa & Sanções** para descrever a infração. Informe a **Data do Fato** (define a vigência da norma e da tabela de valores), a situação (**1ª Vistoria** ou **Retorno / Reincidência**) e marque **Risco / Não regularizável / Obstrução** quando for o caso. As sugestões abaixo da busca fazem a pesquisa com um toque (cada município cadastra as suas). A resposta cita os dispositivos e pode ser levada para a ficha com **Inserir na Ficha**. A IA só usa os artigos cadastrados; o enquadramento final é do fiscal.
+
+### Valores de multa por vigência
+Os valores vêm da tabela vigente na **data do fato**: um fato de 2026 usa a tabela de 2026 mesmo que o auto seja lavrado depois. Documentos já emitidos mantêm o valor da época. A tabela de referências fica na aba Leis.
+
+---
+
+## 11. Administração (engrenagem)
+
+### Como a Administração está organizada
+Cinco assuntos, um por vez, no topo da tela: **Equipe**, **Município**, **Leis**, **Segurança** e **Integrações**. O app lembra o último assunto aberto. Um anel amarelo no botão **Leis** indica norma alterada a revisar.
+
+### Equipe: servidores e coordenações
+Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em **Incluir**. O servidor ativa o acesso com o código enviado ao e-mail (aparece *Aguardando 1º acesso* até lá). Na lista, troque coordenação e perfil ou toque em **Desativar** para tirar o acesso (o histórico continua). Coordenações podem ser criadas, renomeadas e removidas.
+
+### Município: parâmetros
+Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de atendimento (vira o "responder para" dos e-mails), **endereço e horário de atendimento**, **protocolo digital**, **prazos legais** (defesa da intimação, pagamento e recurso do auto), **URL oficial do validador** (vai no QR Code e nos e-mails), **endereço do chat de suporte**, fuso horário, bairros e camada de mapa (SIGeo/WMS). Os prefixos de numeração travam depois do primeiro documento.
+
+### Leis: base jurídica, sugestões e atualizações
+- **Base jurídica:** envie o PDF de uma norma, confira os artigos reconhecidos e publique com a data de vigência.
+- **Sugestões de pesquisa:** até 8 consultas e 8 infrações, uma por linha, que aparecem com um toque na aba Leis.
+- **Atualizações a revisar:** cadastre a página oficial de cada norma e toque em **Monitorar**. O servidor confere todo dia; se o texto mudar, aparece *Mudou — revisar*. Abra a fonte, publique a nova versão e toque em **Já revisei**. Nada muda sozinho.
+
+### Segurança: auditoria e comunicações
+**Verificar integridade** confere a trilha de auditoria encadeada por resumos (hash): qualquer alteração quebra a corrente e aparece. Abaixo ficam os últimos eventos e as **comunicações oficiais** com a situação de entrega de cada e-mail.
+
+### Integrações
+Conexão com a nuvem, ambiente (produção, homologação, demonstração) e conectores (webhooks assinados com HMAC) para SEI e outros sistemas.
+
+### Modo Teste
+O botão **Modo Teste** no topo mostra o app como um fiscal, com numeração de teste (TESTE-001), sem gravar nada no banco nem nas estatísticas. Emissão oficial fica desabilitada. **Limpar Testes** apaga o que foi feito no modo teste.
+
+---
+
+## 12. Privacidade e segurança
+
+### Proteção LGPD sempre ativa
+E-mails, CPF/CNPJ e nomes em listas aparecem borrados ou mascarados. Toque no dado para vê-lo por 8 segundos; cada visualização fica registrada na auditoria. Relatórios exportados saem mascarados.
+
+### Quem vê os dados
+Você, a sua chefia e a administração do seu município. Fiscais não veem fichas de outros fiscais; um município nunca vê dados de outro. O chatbot de suporte não tem acesso a nenhum dado do sistema.
+
+### Boas práticas
+Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. Perdeu o celular? Avise a administração para desativar o acesso e entre de novo em outro aparelho: os dados guardados no celular estão criptografados.
+
+---
+
+## 13. Solução de problemas
+
+### O endereço do app não abre
+O app precisa estar publicado pela prefeitura (Cloudflare Pages no protótipo, servidor próprio em produção). Confira o endereço com a chefia. Se abrir mas aparecer *Servidor não configurado nesta publicação*, a publicação foi feita sem o arquivo de configuração: avise a administração.
+
+### O código de acesso não chega
+Confira a caixa de spam, se o e-mail é o institucional cadastrado e espere até 5 minutos antes de pedir outro. Persistindo, a administração confere o cadastro e a configuração de e-mail do sistema.
+
+### "Sessão expirada" ou "Sessão inválida"
+Saia e entre de novo. Isso acontece depois de muito tempo sem uso ou sem internet.
+
+### "Usuário sem servidor ativo vinculado" ou acesso negado
+O seu cadastro está desativado ou não foi concluído. Fale com a administração do município.
+
+### A IA não respondeu
+Tente de novo em alguns segundos. Se persistir, preencha manualmente: nada depende da IA. *IA não configurada* significa que a chave da IA não foi cadastrada no servidor (tarefa da TI). Respostas marcadas **[SIMULADO]** são do ambiente de demonstração.
+
+### "Limite de uso por hora atingido"
+Há um limite de chamadas de IA e de e-mails por servidor a cada hora. Aguarde e tente mais tarde.
+
+### O e-mail não foi enviado ou voltou
+Confira o endereço (um só, sem espaços). *Devolvido* = o endereço não existe ou recusou: corrija ou use WhatsApp/entrega em mãos. *Limite diário* = 3 envios por documento / 10 por endereço em 24 h. *PDF não confere com o hash* = avise a administração.
+
+### Ficou "Pendente" e não sobe
+Verifique a internet e se a sessão está ativa (selo do topo). Abra e feche o app. Se continuar, não saia do app (para não perder a fila) e fale com a administração informando quantos itens estão pendentes.
+
+### Documento recusado pelo servidor na sincronização
+O servidor recusa números fora do seu talão ou documentos com dados obrigatórios ausentes. Leia a mensagem, corrija com ato retificador se o documento já foi entregue, e avise a chefia.
+
+---
+
+## 14. Glossário
+
+### Termos usados no app
+- **Ciência:** registro de que o contribuinte tomou conhecimento do documento.
+- **Código verificador:** código aleatório impresso no documento, exigido para validá-lo.
+- **Hash (SHA-256):** "impressão digital" de um arquivo; qualquer alteração muda o resumo.
+- **Talão digital:** faixa de números oficiais reservada para o fiscal.
+- **Ato retificador:** novo documento que corrige outro já emitido.
+- **Vigência:** período em que uma norma ou tabela de valores vale; o app usa a da data do fato.
+- **PAdES:** padrão de assinatura digital dentro do PDF (usado pelo gov.br e pela ICP-Brasil).
+- **Trilha de auditoria:** registro encadeado e imutável de tudo o que acontece no sistema.
+- **Modo Teste / Demonstração:** ambientes sem validade jurídica, para treino.
