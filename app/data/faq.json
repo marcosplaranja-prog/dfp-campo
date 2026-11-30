@@ -82,7 +82,7 @@
     "todos"
    ],
    "p": "Como altero a minha senha?",
-   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Alterar senha</strong>. Informe a senha atual e a nova (mínimo de 10 caracteres, com letras e números, diferente da atual). Por segurança, deixe marcado <strong>Encerrar a sessão nos outros aparelhos</strong>. É preciso estar online. Esqueceu a senha atual? Saia e use <strong>Primeiro acesso ou esqueci minha senha</strong> na tela de login."
+   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Alterar senha</strong>. Escolha como confirmar que é você: <strong>Com a senha atual</strong> ou <strong>Com código por e-mail</strong> — neste caso toque em <strong>Enviar código por e-mail</strong>, abra o e-mail institucional (confira o spam) e digite o código; a senha só muda depois do código certo. A nova senha precisa ter pelo menos 10 caracteres, com letras e números. Por segurança, deixe marcado <strong>Encerrar a sessão nos outros aparelhos</strong>. É preciso estar online. Sem acesso ao app? Use <strong>Primeiro acesso ou esqueci minha senha</strong> na tela de login."
   },
   {
    "cat": "inicio",

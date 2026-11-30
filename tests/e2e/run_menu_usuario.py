@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Menu do usuário (celular 390x844 e computador): aparência (tamanho do texto, alto contraste, menos animações) guardada no
-aparelho; alterar senha exigindo a senha atual (errada é recusada; regra de senha forte; nova senha vale no próximo login);
+aparelho; alterar senha exigindo a senha atual (errada é recusada; regra de senha forte; nova senha vale no próximo login) ou
+confirmando com código enviado ao e-mail institucional (código errado é recusado);
 encerrar sessão. Uso: PGHOST=... PGPORT=... PGUSER=postgres python3 tests/e2e/run_menu_usuario.py"""
 import json
 import os
@@ -16,6 +17,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 EMAIL = 'coord.e2e@fazenda.niteroi.rj.gov.br'
 SENHA = 'CoordForte2026'
 NOVA = 'NovaSenhaForte2027'
+NOVA2 = 'SenhaPorEmail2028'
 
 
 def entrar(page, senha):
@@ -100,21 +102,40 @@ def main():
             page.wait_for_selector('#dlgTrocarSenhaUsuario', state='hidden', timeout=8000)
             R.ok('alterar senha: exige a senha atual (errada é recusada), senha forte e confirmação; troca concluída')
 
+            page.click('#btnMenuUsuario'); page.click('#btnMenuTrocarSenha')
+            page.wait_for_selector('#dlgTrocarSenhaUsuario[open]')
+            page.click('[data-ts-modo="email"]')
+            assert page.is_visible('#tsBlocoEmail') and not page.is_visible('#tsAtual')
+            assert '@fazenda.niteroi.rj.gov.br' in page.inner_text('#tsEmailMascarado') and 'coord.e2e' not in page.inner_text('#tsEmailMascarado')
+            page.fill('#tsNova', NOVA2); page.fill('#tsConfirma', NOVA2)
+            page.click('#tsSalvar')
+            assert 'Enviar código' in page.inner_text('#tsErro'), page.inner_text('#tsErro')
+            page.click('#tsEnviarCodigo')
+            page.wait_for_selector('#tsCodigoInfo:not(.hidden)')
+            page.fill('#tsCodigo', '000000')
+            page.click('#tsSalvar')
+            page.wait_for_function("() => document.getElementById('tsErro').textContent.includes('Código inválido')")
+            page.fill('#tsCodigo', '123456')
+            page.click('#tsSalvar')
+            page.wait_for_selector('#dlgTrocarSenhaUsuario', state='hidden', timeout=8000)
+            alturas = page.eval_on_selector_all('#dlgTrocarSenhaUsuario button', 'els => els.map(e => e.getBoundingClientRect().height)')
+            R.ok('alterar senha com código por e-mail: e-mail mascarado, exige o envio do código, código errado é recusado, código certo troca a senha')
+
             page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)', timeout=8000)
-            entrar(page, SENHA)
-            page.wait_for_timeout(1500)
-            assert page.is_visible('#loginScreen'), 'a senha antiga ainda entrou'
             entrar(page, NOVA)
+            page.wait_for_timeout(1500)
+            assert page.is_visible('#loginScreen'), 'a senha anterior ainda entrou'
+            entrar(page, NOVA2)
             page.wait_for_selector('#loginScreen', state='hidden', timeout=10000)
-            R.ok('encerrar sessão pelo menu volta ao login; a senha antiga deixa de valer e a nova entra')
+            R.ok('encerrar sessão pelo menu volta ao login; a senha anterior deixa de valer e a definida por e-mail entra')
             ctx.close()
 
             ctx = b.new_context(service_workers='block', viewport={'width': 1440, 'height': 900})
             R.rotas(ctx, 'http://127.0.0.1:8766')
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
-            entrar(page, NOVA)
+            entrar(page, NOVA2)
             page.wait_for_selector('#loginScreen', state='hidden', timeout=10000)
             page.click('#btnMenuUsuario')
             caixa = page.eval_on_selector('#menuUsuario', 'e => { const r = e.getBoundingClientRect(); return [r.left, r.right, innerWidth]; }')

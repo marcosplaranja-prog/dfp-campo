@@ -2417,12 +2417,24 @@
   </div>
 
 
-  <!-- Menu do usuário: alterar senha (exige a senha atual) -->
+  <!-- Menu do usuário: alterar senha — confirma com a senha atual OU com um código enviado ao e-mail institucional -->
   <dialog id="dlgTrocarSenhaUsuario" aria-labelledby="dlgTrocarSenhaTitulo" class="rounded-2xl p-0 w-[min(94vw,420px)] backdrop:bg-slate-900/60">
     <form id="formTrocarSenhaUsuario" class="p-5 space-y-3 text-xs font-bold text-slate-700" autocomplete="on">
       <h3 id="dlgTrocarSenhaTitulo" class="text-base font-extrabold text-[#3d4146]">Alterar senha</h3>
       <input type="text" name="username" autocomplete="username" class="hidden" id="tsUsuario" />
-      <label class="block">Senha atual<input id="tsAtual" type="password" required autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <div role="radiogroup" aria-label="Como confirmar que é você" class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        <button type="button" role="radio" aria-checked="true" data-ts-modo="senha" class="min-h-[44px] rounded-lg text-[11px] font-extrabold bg-white shadow-sm">Com a senha atual</button>
+        <button type="button" role="radio" aria-checked="false" data-ts-modo="email" class="min-h-[44px] rounded-lg text-[11px] font-extrabold text-slate-500">Com código por e-mail</button>
+      </div>
+      <div id="tsBlocoSenha">
+        <label class="block">Senha atual<input id="tsAtual" type="password" required autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      </div>
+      <div id="tsBlocoEmail" class="hidden space-y-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+        <p class="font-normal text-slate-700">Enviaremos um código de confirmação para <b id="tsEmailMascarado">seu e-mail institucional</b>. A senha só muda depois que você digitar o código.</p>
+        <button type="button" id="tsEnviarCodigo" class="w-full min-h-[44px] rounded-xl border border-sky-300 bg-white font-extrabold text-sky-900">Enviar código por e-mail</button>
+        <label class="block">Código recebido por e-mail<input id="tsCodigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="6 dígitos" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-base tracking-[0.3em] font-mono font-normal" /></label>
+        <p id="tsCodigoInfo" class="hidden font-normal text-sky-900" role="status"></p>
+      </div>
       <label class="block">Nova senha<input id="tsNova" type="password" required autocomplete="new-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" aria-describedby="tsRegra" /></label>
       <p id="tsRegra" class="font-normal text-slate-500">Mínimo de 10 caracteres, com letras e números, diferente da atual.</p>
       <label class="block">Repita a nova senha<input id="tsConfirma" type="password" required autocomplete="new-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
@@ -8029,7 +8041,49 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!cloudReady()) { showToast('Para alterar a senha é preciso estar online.', 'warning'); return; }
           document.getElementById('formTrocarSenhaUsuario').reset(); erro('');
           document.getElementById('tsUsuario').value = (getCurrentUser() || {}).email || '';
+          definirModo('senha'); codigoEnviadoPara = ''; document.getElementById('tsCodigoInfo').classList.add('hidden');
           dlg.showModal(); document.getElementById('tsAtual').focus();
+        });
+        // Confirmação por e-mail: código de uso único enviado ao e-mail institucional da sessão (não editável)
+        let modoTroca = 'senha'; let codigoEnviadoPara = ''; let reenviarEm = 0;
+        const mascararEmail = (e) => { const [u, d] = String(e || '').split('@'); return u && d ? `${u.slice(0, 2)}${'•'.repeat(Math.max(1, u.length - 2))}@${d}` : 'seu e-mail institucional'; };
+        async function emailDaSessao() {
+          try { const { data: s } = await sbClient.auth.getSession(); return normalizeEmail((s && s.session && s.session.user && s.session.user.email) || (getCurrentUser() || {}).email || ''); }
+          catch (e) { return normalizeEmail((getCurrentUser() || {}).email || ''); }
+        }
+        function definirModo(m) {
+          modoTroca = m;
+          document.querySelectorAll('[data-ts-modo]').forEach((b) => {
+            const sel = b.dataset.tsModo === m;
+            b.setAttribute('aria-checked', String(sel));
+            b.classList.toggle('bg-white', sel); b.classList.toggle('shadow-sm', sel); b.classList.toggle('text-slate-500', !sel);
+          });
+          document.getElementById('tsBlocoSenha').classList.toggle('hidden', m !== 'senha');
+          document.getElementById('tsBlocoEmail').classList.toggle('hidden', m !== 'email');
+          document.getElementById('tsAtual').required = m === 'senha';
+          if (m === 'email') emailDaSessao().then((e) => { document.getElementById('tsEmailMascarado').textContent = mascararEmail(e); });
+          erro('');
+        }
+        document.querySelectorAll('[data-ts-modo]').forEach((b) => b.addEventListener('click', () => definirModo(b.dataset.tsModo)));
+        document.getElementById('tsEnviarCodigo').addEventListener('click', async () => {
+          erro('');
+          if (Date.now() < reenviarEm) { erro(`Aguarde ${Math.ceil((reenviarEm - Date.now()) / 1000)} s para pedir outro código.`); return; }
+          const email = await emailDaSessao();
+          if (!email) { erro('Não foi possível identificar o e-mail desta conta.'); return; }
+          const bt = document.getElementById('tsEnviarCodigo'); bt.disabled = true;
+          try {
+            // shouldCreateUser: false — o código só vai para conta que já existe (a da sessão)
+            const { error } = await sbClient.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+            if (error) { erro(traduzErroAuth(error)); return; }
+            codigoEnviadoPara = email; reenviarEm = Date.now() + 60000;
+            const info = document.getElementById('tsCodigoInfo');
+            info.textContent = `Código enviado para ${mascararEmail(email)}. Confira também a caixa de spam. Ele vale por poucos minutos.`;
+            info.classList.remove('hidden');
+            bt.textContent = 'Reenviar código';
+            document.getElementById('tsCodigo').focus();
+            try { await AuditTrailEngine.log('SENHA_CODIGO_EMAIL_ENVIADO', 'sessao', state.currentUserId || '', {}); } catch (e) {}
+          } catch (e) { erro('Não foi possível enviar o código agora. Tente novamente.'); }
+          finally { bt.disabled = false; }
         });
         document.getElementById('tsCancelar').addEventListener('click', () => dlg.close());
         document.getElementById('tsMostrar').addEventListener('change', (e) => ['tsAtual', 'tsNova', 'tsConfirma'].forEach((id) => { document.getElementById(id).type = e.target.checked ? 'text' : 'password'; }));
@@ -8037,22 +8091,32 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           ev.preventDefault(); erro('');
           const atual = document.getElementById('tsAtual').value;
           const nova = document.getElementById('tsNova').value;
+          const codigo = document.getElementById('tsCodigo').value.replace(/\D/g, '');
+          if (modoTroca === 'email' && !codigoEnviadoPara) { erro('Toque em "Enviar código por e-mail" e digite o código recebido.'); return; }
+          if (modoTroca === 'email' && !/^\d{6,10}$/.test(codigo)) { erro('Digite o código de confirmação recebido por e-mail.'); return; }
           if (!senhaForte(nova)) { erro('A nova senha deve ter pelo menos 10 caracteres, com letras e números.'); return; }
           if (nova !== document.getElementById('tsConfirma').value) { erro('As novas senhas digitadas não conferem.'); return; }
-          if (nova === atual) { erro('A nova senha precisa ser diferente da atual.'); return; }
+          if (modoTroca === 'senha' && nova === atual) { erro('A nova senha precisa ser diferente da atual.'); return; }
           const salvar = document.getElementById('tsSalvar'); salvar.disabled = true;
           try {
-            const { data: s } = await sbClient.auth.getSession();
-            const email = (s && s.session && s.session.user && s.session.user.email) || (getCurrentUser() || {}).email || '';
-            const conf = await sbClient.auth.signInWithPassword({ email, password: atual });
-            if (conf.error) { erro('Senha atual incorreta.'); return; }
+            const email = await emailDaSessao();
+            if (modoTroca === 'email') {
+              // o código prova que a pessoa tem acesso ao e-mail institucional da conta; só então a senha é trocada
+              if (normalizeEmail(codigoEnviadoPara) !== email) { erro('O código foi enviado para outra conta. Peça um novo código.'); return; }
+              const conf = await sbClient.auth.verifyOtp({ email, token: codigo, type: 'email' });
+              if (conf.error) { erro('Código inválido ou expirado. Peça um novo código.'); return; }
+            } else {
+              const conf = await sbClient.auth.signInWithPassword({ email, password: atual });
+              if (conf.error) { erro('Senha atual incorreta.'); return; }
+            }
             const { error } = await sbClient.auth.updateUser({ password: nova });
             if (error) { erro(traduzErroAuth(error)); return; }
             if (document.getElementById('tsOutras').checked) { try { await sbClient.auth.signOut({ scope: 'others' }); } catch (e) {} }
             if (currentProfile) { try { await saveOfflineProfile(currentProfile, nova); } catch (e) {} }   // o acesso sem internet passa a usar a nova senha
-            try { await AuditTrailEngine.log('SENHA_ALTERADA', 'sessao', state.currentUserId || '', { outras_sessoes_encerradas: document.getElementById('tsOutras').checked }); } catch (e) {}
+            try { await AuditTrailEngine.log('SENHA_ALTERADA', 'sessao', state.currentUserId || '', { confirmacao: modoTroca === 'email' ? 'codigo_email' : 'senha_atual', outras_sessoes_encerradas: document.getElementById('tsOutras').checked }); } catch (e) {}
+            codigoEnviadoPara = '';
             dlg.close();
-            showToast('Senha alterada.', 'success');
+            showToast(modoTroca === 'email' ? 'Senha alterada com confirmação por e-mail.' : 'Senha alterada.', 'success');
           } catch (e) { erro('Não foi possível alterar a senha agora. Tente novamente.'); }
           finally { salvar.disabled = false; }
         });
