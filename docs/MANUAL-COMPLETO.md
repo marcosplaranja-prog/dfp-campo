@@ -176,6 +176,16 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 
 ---
 
+### Férias e CI com dupla assinatura (Fase 6 — módulo Escalas e Férias)
+- **Pedir férias:** aba **Férias** → toque no 1º e no último dia no calendário (de 5 a 30 dias) → **Solicitar férias**. O calendário mostra dias **bloqueados** (com o motivo), a **lotação** da equipe e as suas férias. O pedido gera a **CI numerada** (CI-ano-número) já assinada por você (SHA-256).
+- **Quem confirma:** fiscal → **coordenador** da coordenação (sem coordenador, a direção); coordenador → **diretor(a)**, obrigatoriamente; diretor → administração. Ninguém confirma o próprio pedido.
+- **Confirmar (chefia):** em **Para confirmar**, toque em **Confirmar e assinar**. A CI recebe a 2ª assinatura e o código verificador; o sistema gera o **PDF oficial** com as duas assinaturas e envia por **e-mail** ao servidor (com registro do envio). Para **indeferir**, a justificativa é obrigatória e o servidor é avisado.
+- **Bloqueios e lotação:** a chefia bloqueia períodos de alta demanda (o motivo aparece para o servidor) e define o máximo de servidores de férias ao mesmo tempo (número ou % da equipe). Atingido o limite, novos pedidos são recusados; a chefia só aprova acima do limite com **justificativa de quebra**.
+- **Avisos:** o **sino** no topo mostra pedidos para confirmar, confirmações e indeferimentos. Na **véspera do início** e na **véspera do término**, o servidor e a chefia recebem aviso (app e e-mail). A chefia pode **simular** os avisos de uma data, sem enviar nada.
+- **Destaques:** em Demandas por Fiscal o cartão mostra *Férias a Iniciar* (7 dias antes), *Em Férias* e *Férias a Terminar* (3 últimos dias), com destaque forte na véspera (*Férias começam amanhã* / *Retorna depois de amanhã*). Distribuir ou transferir demanda para quem está de férias pede confirmação.
+
+---
+
 ## 6. Assinatura digital e validação
 
 ### Assinatura eletrônica do fiscal

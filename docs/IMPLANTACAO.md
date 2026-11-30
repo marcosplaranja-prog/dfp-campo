@@ -257,3 +257,10 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal.
 - 2.8.0 publicada (Fases 4 e 5 aplicadas no Supabase de demonstração; migração da Fase 5 aplicada a partir do arquivo do repositório).
 
+## v2.9 — Fase 6: férias com CI de dupla assinatura
+
+1. **Banco:** aplique `supabase/migrations/20261206000100_fase6_ferias.sql`.
+2. **Função:** publique a Edge Function **`ferias`** (`verify_jwt = false`; ela confere a sessão do servidor ou o `DFP_CRON_SECRET`). E-mail pelo mesmo provedor do envio de documentos (`RESEND_API_KEY`, `DFP_EMAIL_FROM`); sem chave, o envio fica **SIMULADO** e registrado.
+3. **Avisos D-1:** rode `supabase/nuvem/agendar-alertas-ferias.sql` (sino no app, todo dia às 07:07). Para os e-mails dos avisos, descomente a 2ª parte com o `DFP_CRON_SECRET`.
+4. **Limites:** cada coordenação define o máximo de servidores de férias ao mesmo tempo na aba Férias (ou `tenants.settings.ferias_limites`).
+

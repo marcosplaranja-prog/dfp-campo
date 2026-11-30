@@ -216,6 +216,13 @@
 
         <!-- Ações do Menu Superior (Usuário + Toggle Modo Teste exclusivo Admin + Sair) -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="relative">
+            <button id="btnNotificacoes" type="button" aria-label="Notificações" aria-expanded="false" class="hidden relative min-h-[40px] min-w-[40px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+              <span aria-hidden="true">🔔</span>
+              <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-extrabold flex items-center justify-center"></span>
+            </button>
+            <div id="painelNotificacoes" class="hidden absolute right-0 mt-2 w-[min(92vw,360px)] max-h-[70vh] overflow-y-auto bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 p-2 space-y-1 z-50" role="dialog" aria-label="Notificações"></div>
+          </div>
 
           <!-- Identificação do Usuário -->
           <div class="hidden sm:flex flex-col text-right leading-tight max-w-[200px] pl-2 border-l border-white/15">
@@ -498,6 +505,67 @@
         <button type="submit" id="cpCriar" class="min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Criar demandas</button></div>
       </form>
     </dialog>
+
+    <!-- FASE 6: Férias com CI de dupla assinatura (módulo escalas_ferias) -->
+    <section id="view-ferias" class="view-section hidden space-y-4">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">Férias</h2>
+        <p class="text-sm text-slate-600">Toque no 1º e no último dia. O pedido gera a CI com a sua assinatura e vai para a chefia confirmar.</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button id="fdMesAnterior" type="button" aria-label="Mês anterior" class="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 font-extrabold">‹</button>
+          <p id="fdTituloMes" class="text-sm font-extrabold text-[#3d4146]"></p>
+          <button id="fdMesSeguinte" type="button" aria-label="Mês seguinte" class="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 font-extrabold">›</button>
+        </div>
+        <div id="fdCalendario" class="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label="Calendário de férias"></div>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+          <span><span class="inline-block w-3 h-3 rounded bg-slate-300 align-middle"></span> bloqueado</span>
+          <span><span class="inline-block w-3 h-3 rounded bg-rose-200 align-middle"></span> lotação cheia</span>
+          <span><span class="inline-block w-3 h-3 rounded bg-amber-100 align-middle"></span> colegas de férias</span>
+          <span><span class="inline-block w-3 h-3 rounded bg-violet-300 align-middle"></span> suas férias</span>
+        </div>
+        <p id="fdResumo" class="text-sm font-bold text-slate-800" aria-live="polite">Escolha o 1º dia.</p>
+        <button id="fdSolicitar" type="button" disabled class="w-full min-h-[52px] rounded-xl dfp-navy text-white text-sm font-extrabold disabled:opacity-40">Solicitar férias (gera a CI)</button>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Meus pedidos</h3>
+        <div id="fdMeus" class="space-y-2"></div>
+      </div>
+      <div id="fdChefia" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-amber-300 p-4 space-y-2">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Para confirmar</h3>
+          <div id="fdParaAprovar" class="space-y-2"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Equipe em férias</h3>
+          <div id="fdEquipe" class="text-xs space-y-1"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Bloqueios e lotação</h3>
+          <form id="fdFormBloqueio" class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-bold text-slate-600">
+            <label>De<input id="fdBlInicio" type="date" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            <label>Até<input id="fdBlFim" type="date" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            <label class="col-span-2">Motivo (o servidor vê)<input id="fdBlMotivo" required minlength="5" placeholder="Ex.: Operação Réveillon" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            <button type="submit" class="col-span-2 lg:col-span-4 min-h-[44px] rounded-xl border border-slate-300 bg-white text-sm font-extrabold">Bloquear período</button>
+          </form>
+          <div id="fdBloqueios" class="space-y-1 text-xs"></div>
+          <form id="fdFormLimite" class="grid grid-cols-3 gap-2 text-[11px] font-bold text-slate-600">
+            <label>Coordenação<select id="fdLimCoord" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"></select></label>
+            <label>Máx. simultâneos<input id="fdLimMax" type="number" min="1" max="500" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            <label>Máx. % da equipe<input id="fdLimPct" type="number" min="1" max="100" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            <button type="submit" class="col-span-3 min-h-[44px] rounded-xl border border-slate-300 bg-white text-sm font-extrabold">Salvar limite de lotação</button>
+          </form>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Avisos D-1 (simulação)</h3>
+          <p class="text-[11px] text-slate-600">Veja quem recebe aviso na véspera do início e do término das férias, sem enviar nada.</p>
+          <form id="fdFormSimular" class="flex gap-2"><input id="fdSimData" type="date" required class="flex-1 min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm" />
+            <button type="submit" class="min-h-[44px] px-3 rounded-xl border border-slate-300 text-sm font-extrabold">Simular</button></form>
+          <div id="fdSimulacao" class="text-xs space-y-1"></div>
+        </div>
+      </div>
+    </section>
 
     <!-- FASE 5: Pós-Campo — vistoria remota (portal), ciência/edital, custódia (apreensão e lacres), contencioso -->
     <section id="view-pos-campo" class="view-section hidden space-y-4">
@@ -2372,7 +2440,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.8.0',
+        versao: '2.9.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2563,6 +2631,7 @@
           }
           try { ConfigTela.aplicar(); } catch (e) {}
           try { MultiFisc.render(); } catch (e) {}
+          try { Notificacoes.atualizar(); } catch (e) {}
         }
         return { carregar, limpar, tem, plataforma, tenant, papel, config, fiscalizacoes, aplicar, legado, sandbox };
       })();
@@ -2777,8 +2846,10 @@
           ['revistorias_vencidas', 'Revistorias vencidas'], ['em_validacao', 'Em validação']];
         const COR = { verde: 'bg-emerald-500', ambar: 'bg-amber-400', vermelho: 'bg-rose-600' };
         const STATUS_COR = { 'Em Campo': 'bg-emerald-100 text-emerald-900 border-emerald-300', 'Atendimento': 'bg-sky-100 text-sky-900 border-sky-300',
-          'Férias a Iniciar': 'bg-amber-100 text-amber-900 border-amber-300', 'Em Férias': 'bg-violet-100 text-violet-900 border-violet-300',
-          'Férias a Terminar': 'bg-violet-50 text-violet-900 border-violet-200', 'Indisponível': 'bg-slate-200 text-slate-800 border-slate-300' };
+          'Férias a Iniciar': 'bg-amber-100 text-amber-900 border-amber-300', 'Em Férias': 'bg-violet-200 text-violet-950 border-violet-400',
+          'Férias a Terminar': 'bg-teal-100 text-teal-900 border-teal-300', 'Indisponível': 'bg-slate-200 text-slate-800 border-slate-300' };
+        const D1_COR = { inicio: 'bg-amber-500 text-white border-amber-600 ring-2 ring-amber-300', fim: 'bg-teal-600 text-white border-teal-700 ring-2 ring-teal-300' };
+        let d1 = {};   // servidor_id → 'inicio' | 'fim' (véspera do início / último dia antes do retorno)
         let situacao = 'pendentes', modo = 'fiscal', dados = null, timer = null, seq = 0;
         const sel = new Set(), abertos = new Set();
         const el = (id) => document.getElementById(id);
@@ -2836,6 +2907,14 @@
             return;
           }
           dados = r1.data;
+          d1 = {};
+          try {
+            const amanha = new Date(`${dados.hoje}T12:00:00Z`); amanha.setUTCDate(amanha.getUTCDate() + 1);
+            const am = amanha.toISOString().slice(0, 10);
+            (await Ferias.equipe()).filter((f) => f.status === 'APROVADA').forEach((f) => {
+              if (f.inicio === am) d1[f.servidor_id] = 'inicio'; else if (f.fim === am) d1[f.servidor_id] = 'fim';
+            });
+          } catch (e) {}
           [...sel].forEach((id) => { if (!dados.demandas.some((d) => d.id === id)) sel.delete(id); });
           desenharChips();
           desenharIndicadores(r2.error ? null : r2.data);
@@ -2896,7 +2975,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0"><div class="font-extrabold text-sm text-slate-900 break-words">${escapeHtml(f.nome)}</div>
                 <div class="text-[11px] text-slate-500">${escapeHtml(f.coord || '')}</div></div>
-              ${f.servidor_id ? `<button type="button" data-status-fiscal="${escapeHtml(f.servidor_id)}" class="shrink-0 min-h-[36px] px-2 rounded-full border text-[11px] font-extrabold ${STATUS_COR[st] || STATUS_COR['Em Campo']}">${escapeHtml(st || '')}</button>` : ''}
+              ${f.servidor_id ? `<button type="button" data-status-fiscal="${escapeHtml(f.servidor_id)}" data-d1="${d1[f.servidor_id] || ''}" class="shrink-0 min-h-[36px] px-2 rounded-full border text-[11px] font-extrabold ${D1_COR[d1[f.servidor_id]] || STATUS_COR[st] || STATUS_COR['Em Campo']}">${escapeHtml(d1[f.servidor_id] === 'inicio' ? 'Férias começam amanhã' : d1[f.servidor_id] === 'fim' ? 'Retorna depois de amanhã' : (st || ''))}</button>` : ''}
             </div>
             <div class="flex items-end justify-between gap-2">
               <div><span class="text-3xl font-extrabold text-[#3d4146]" data-total>${total}</span> <span class="text-xs font-bold text-slate-600">${situacao === 'pendentes' ? 'pendentes' : 'demandas'}</span>
@@ -2955,6 +3034,8 @@
           ev.preventDefault();
           const motivo = el('rbMotivo').value.trim();
           if (motivo.length < 5) { showToast('Informe o motivo da transferência.', 'warning'); return; }
+          const destinoSt = statusDe(el('rbDestino').value);
+          if (/Em Férias|Férias a Terminar/.test(destinoSt) && !confirm(`O fiscal de destino está ${destinoSt.toLowerCase()}. Transferir mesmo assim?`)) return;
           el('rbConfirmar').disabled = true;
           const { data, error } = await sbClient.rpc('dfp_rebalancear_demandas', { p_ids: [...sel], p_destino: el('rbDestino').value, p_motivo: motivo });
           el('rbConfirmar').disabled = false;
@@ -3022,7 +3103,8 @@
         el('sfCancelar').addEventListener('click', () => el('dlgStatusFiscal').close());
         function porFiscal() { modo = 'fiscal'; el('distVerPorFiscal')?.classList.add('hidden'); atualizar(); }
         el('distVerPorFiscal').addEventListener('click', porFiscal);
-        return { atualizar, porFiscal, disponivel };
+        function statusDe(id) { const f = ((dados && dados.fiscais) || []).find((x) => x.servidor_id === id); return (f && f.status_operacional) || ''; }
+        return { atualizar, porFiscal, disponivel, statusDe };
       })();
       window.PainelFiscal = PainelFiscal;
 
@@ -3428,6 +3510,212 @@
         return { render, filtrar, atual: () => atual };
       })();
       window.MultiFisc = MultiFisc;
+
+      // =====================================================================
+      // FASE 6 — Férias com CI de dupla assinatura, bloqueios, lotação e avisos (módulo escalas_ferias)
+      // =====================================================================
+      const Ferias = (() => {
+        const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+        const ST = { PENDENTE_CONFIRMACAO: ['Aguardando confirmação', 'bg-amber-100 text-amber-950'], APROVADA: ['Confirmada', 'bg-emerald-100 text-emerald-900'],
+          INDEFERIDA: ['Indeferida', 'bg-rose-100 text-rose-900'], CANCELADA: ['Cancelada', 'bg-slate-200 text-slate-700'] };
+        let mes = null, cal = null, sel = { ini: null, fim: null };
+        const iso = (d) => d.toISOString().slice(0, 10);
+        const somaDias = (s, n) => { const d = new Date(`${s}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+        const chefia = () => isChefia(getCurrentUser());
+        function disponivel() { return Direitos.tem('escalas_ferias') && !modoSandbox(); }
+        async function render() {
+          if (!cloudReady()) { showToast('Férias precisa de internet.', 'warning'); return; }
+          if (!mes) { const h = todayISO(); mes = h.slice(0, 7); }
+          const de = `${mes}-01`, ate = somaDias(somaDias(`${mes}-01`, 32).slice(0, 7) + '-01', -1);
+          const { data, error } = await sbClient.rpc('dfp_ferias_calendario', { p_de: de, p_ate: ate, p_coord: null });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          cal = data;
+          desenharCalendario(); desenharMeus(); resumo();
+          $id('fdChefia').classList.toggle('hidden', !chefia());
+          if (chefia()) desenharChefia();
+        }
+        function diaInfo(dia) { return (cal.dias || []).find((x) => x.dia === dia) || {}; }
+        function meuStatus(dia) { const m = (cal.meus || []).find((x) => ['APROVADA', 'PENDENTE_CONFIRMACAO'].includes(x.status) && dia >= x.inicio && dia <= x.fim); return m ? m.status : ''; }
+        function desenharCalendario() {
+          const [a, m] = mes.split('-').map(Number);
+          $id('fdTituloMes').textContent = `${MESES[m - 1]} de ${a}`;
+          const primeiro = new Date(Date.UTC(a, m - 1, 1)).getUTCDay();
+          const total = new Date(Date.UTC(a, m, 0)).getUTCDate();
+          const lim = cal.limite;
+          let html = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d) => `<div class="text-[10px] font-bold text-slate-500" role="columnheader">${d}</div>`).join('');
+          html += '<div></div>'.repeat(primeiro);
+          for (let d = 1; d <= total; d++) {
+            const dia = `${mes}-${String(d).padStart(2, '0')}`;
+            const i = diaInfo(dia), meu = meuStatus(dia);
+            const passado = dia <= cal.hoje;
+            const naSel = sel.ini && dia >= sel.ini && dia <= (sel.fim || sel.ini);
+            const cheio = lim && Number(i.ocupacao) >= lim;
+            const cls = naSel ? 'dfp-navy text-white font-extrabold' : meu === 'APROVADA' ? 'bg-violet-300 text-violet-950 font-bold' : meu ? 'bg-violet-100 ring-1 ring-violet-400'
+              : i.bloqueio ? 'bg-slate-300 text-slate-600 line-through' : cheio ? 'bg-rose-200 text-rose-900' : Number(i.ocupacao) > 0 ? 'bg-amber-100' : 'bg-white';
+            html += `<button type="button" role="gridcell" data-dia="${dia}" ${passado ? 'disabled' : ''} title="${escapeHtml(i.bloqueio ? 'Bloqueado: ' + i.bloqueio : `${Number(i.ocupacao || 0)} de férias${lim ? ` (limite ${lim})` : ''}`)}"
+              class="min-h-[44px] rounded-lg border border-slate-200 ${cls} ${passado ? 'opacity-40' : ''}">${d}${Number(i.ocupacao) > 0 && !naSel ? `<span class="block text-[9px] leading-none">${i.ocupacao}${lim ? '/' + lim : ''}</span>` : ''}</button>`;
+          }
+          $id('fdCalendario').innerHTML = html;
+        }
+        function resumo() {
+          const b = $id('fdSolicitar');
+          if (!sel.ini) { $id('fdResumo').textContent = 'Escolha o 1º dia.'; b.disabled = true; return; }
+          if (!sel.fim) { $id('fdResumo').textContent = `Início ${formatDateBR(sel.ini)} — agora escolha o último dia.`; b.disabled = true; return; }
+          const n = Math.round((new Date(sel.fim) - new Date(sel.ini)) / 86400000) + 1;
+          $id('fdResumo').textContent = `De ${formatDateBR(sel.ini)} a ${formatDateBR(sel.fim)} (${n} dias)`;
+          b.disabled = n < 5 || n > 30;
+          if (b.disabled) $id('fdResumo').textContent += ' — cada período deve ter de 5 a 30 dias';
+        }
+        function desenharMeus() {
+          $id('fdMeus').innerHTML = (cal.meus || []).map((m) => {
+            const [rot, cor] = ST[m.status] || [m.status, ''];
+            return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1" data-pedido="${escapeHtml(m.id)}">
+              <p class="flex flex-wrap items-center gap-1.5"><strong>${escapeHtml(m.ci_numero || 'Registro da chefia')}</strong> · ${formatDateBR(m.inicio)} a ${formatDateBR(m.fim)} · <span class="px-1.5 rounded-full font-bold ${cor}" data-status>${rot}</span></p>
+              ${m.status === 'PENDENTE_CONFIRMACAO' ? `<p class="text-slate-600">Aguardando ${m.aprovador_papel === 'diretor' ? 'a direção' : m.aprovador_papel === 'admin' ? 'a administração' : 'a chefia imediata'}.</p>` : ''}
+              ${m.justificativa ? `<p class="text-rose-900">Justificativa: ${escapeHtml(m.justificativa)}</p>` : ''}
+              ${m.ci_codigo ? `<p class="text-slate-600">Código verificador <strong>${escapeHtml(m.ci_codigo)}</strong></p>` : ''}
+              <div class="flex flex-wrap gap-2">${m.status === 'APROVADA' && m.ci_numero ? '<button type="button" data-baixar class="min-h-[44px] px-3 rounded-lg dfp-navy text-white font-bold">Baixar CI (PDF)</button>' : ''}
+              ${['PENDENTE_CONFIRMACAO', 'APROVADA'].includes(m.status) && m.inicio > cal.hoje ? '<button type="button" data-cancelar class="min-h-[44px] px-3 rounded-lg border border-slate-300 font-bold">Cancelar pedido</button>' : ''}</div></div>`;
+          }).join('') || '<p class="text-xs text-slate-500">Nenhum pedido.</p>';
+        }
+        function desenharChefia() {
+          $id('fdParaAprovar').innerHTML = (cal.para_aprovar || []).map((p) => `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-aprovar="${escapeHtml(p.id)}">
+              <p><strong>${escapeHtml(p.servidor)}</strong> (${escapeHtml(p.coord || '')}) · ${formatDateBR(p.inicio)} a ${formatDateBR(p.fim)} · ${escapeHtml(p.ci_numero)}</p>
+              <p class="text-slate-600">${escapeHtml(p.ci_texto)}</p>
+              ${p.alerta ? `<p class="font-extrabold text-rose-800">⚠ ${escapeHtml(p.alerta)}</p><input data-quebra placeholder="Justificativa da quebra (obrigatória para aprovar)" class="w-full min-h-[44px] rounded-lg border border-rose-300 px-2" />` : ''}
+              <input data-justificativa placeholder="Justificativa (obrigatória para indeferir)" class="w-full min-h-[44px] rounded-lg border border-slate-300 px-2" />
+              <div class="grid grid-cols-2 gap-2"><button type="button" data-decidir="0" class="min-h-[44px] rounded-lg border border-slate-300 font-bold">Indeferir</button>
+              <button type="button" data-decidir="1" class="min-h-[44px] rounded-lg bg-emerald-700 text-white font-extrabold">Confirmar e assinar</button></div></div>`).join('')
+            || '<p class="text-xs text-slate-500">Nenhum pedido aguardando você.</p>';
+          $id('fdEquipe').innerHTML = (cal.equipe_ferias || []).map((e) => `<p>${escapeHtml(e.servidor)} · ${formatDateBR(e.inicio)} a ${formatDateBR(e.fim)} · ${e.status === 'APROVADA' ? 'confirmada' : 'pendente'}</p>`).join('')
+            || '<p class="text-slate-500">Ninguém de férias nos próximos meses.</p>';
+          $id('fdBloqueios').innerHTML = (cal.bloqueios || []).map((b) => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1" data-bloqueio="${escapeHtml(b.id)}">
+              <span>${formatDateBR(b.inicio)} a ${formatDateBR(b.fim)} · ${escapeHtml(b.motivo)}${b.coordenacao ? ` · ${escapeHtml(b.coordenacao)}` : ' · todas'}</span>
+              <button type="button" data-desbloquear class="min-h-[40px] px-2 rounded-lg border border-slate-300 font-bold">Remover</button></div>`).join('');
+          const me = getCurrentUser();
+          const coords = me.role === 'coordenador' ? [me.coord] : ['', ...new Set(state.users.map((u) => u.coord).filter(Boolean))];
+          const atual = $id('fdLimCoord').value;
+          $id('fdLimCoord').innerHTML = coords.map((c) => `<option value="${escapeHtml(c)}">${c ? escapeHtml(c) : 'Todas (padrão)'}</option>`).join('');
+          if (atual && coords.includes(atual)) $id('fdLimCoord').value = atual;
+          if (!$id('fdSimData').value) $id('fdSimData').value = todayISO();
+        }
+        // eventos
+        $id('fdCalendario').addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-dia]'); if (!b || b.disabled) return;
+          const d = b.dataset.dia;
+          if (!sel.ini || sel.fim || d < sel.ini) sel = { ini: d, fim: null }; else sel.fim = d;
+          desenharCalendario(); resumo();
+        });
+        $id('fdMesAnterior').addEventListener('click', () => { mes = somaDias(`${mes}-01`, -1).slice(0, 7); render(); });
+        $id('fdMesSeguinte').addEventListener('click', () => { mes = somaDias(`${mes}-01`, 32).slice(0, 7); render(); });
+        $id('fdSolicitar').addEventListener('click', async () => {
+          const { data, error } = await sbClient.rpc('dfp_ferias_solicitar', { p_inicio: sel.ini, p_fim: sel.fim });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast(`${data.ci_numero} gerada e assinada por você. Aguardando ${data.aprovador_papel === 'diretor' ? 'a direção' : 'a chefia imediata'}.`, 'success');
+          sel = { ini: null, fim: null }; render(); Notificacoes.atualizar();
+        });
+        async function emitirCi(id, abrir) {
+          const { res, erro } = await chamarFuncaoLogada('ferias', { action: 'emitir_ci', pedido_id: id });
+          if (!res) { showToast(erro, 'error'); return null; }
+          const j = await res.json().catch(() => ({}));
+          if (!j.ok) { showToast(j.error || 'Falha ao gerar a CI.', 'error'); return null; }
+          if (abrir && j.data.pdf_base64) {
+            const bin = Uint8Array.from(atob(j.data.pdf_base64), (c) => c.charCodeAt(0));
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin], { type: 'application/pdf' }));
+            a.download = `${(cal.meus.find((m) => m.id === id) || {}).ci_numero || 'CI'}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+          }
+          return j.data;
+        }
+        $id('fdMeus').addEventListener('click', async (ev) => {
+          const c = ev.target.closest('[data-pedido]'); if (!c) return;
+          if (ev.target.closest('[data-baixar]')) { await emitirCi(c.dataset.pedido, true); return; }
+          if (ev.target.closest('[data-cancelar]')) {
+            if (!confirm('Cancelar este pedido de férias?')) return;
+            const { error } = await sbClient.rpc('dfp_ferias_cancelar', { p_id: c.dataset.pedido });
+            if (error) { showToast(erroDfp(error), 'error'); return; }
+            showToast('Pedido cancelado.', 'success'); render();
+          }
+        });
+        $id('fdParaAprovar').addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-decidir]'); if (!b) return;
+          const c = b.closest('[data-aprovar]');
+          const aprovar = b.dataset.decidir === '1';
+          const { error } = await sbClient.rpc('dfp_ferias_decidir', { p_id: c.dataset.aprovar, p_aprovar: aprovar,
+            p_justificativa: c.querySelector('[data-justificativa]').value.trim(), p_quebra: (c.querySelector('[data-quebra]') || {}).value || '' });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          if (aprovar) {
+            const r = await emitirCi(c.dataset.aprovar, false);
+            showToast(r ? `CI confirmada com as duas assinaturas. E-mail ao servidor: ${r.email === 'ENVIADO' ? 'enviado' : r.email === 'SIMULADO' ? 'simulado (envio de e-mail não configurado)' : r.email.toLowerCase()}.` : 'CI confirmada.', 'success');
+          } else showToast('Pedido indeferido; o servidor foi avisado.', 'success');
+          render(); Notificacoes.atualizar();
+        });
+        $id('fdBloqueios').addEventListener('click', async (ev) => {
+          const c = ev.target.closest('[data-bloqueio]'); if (!c || !ev.target.closest('[data-desbloquear]')) return;
+          const { error } = await sbClient.rpc('dfp_ferias_desbloquear', { p_id: c.dataset.bloqueio });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          render();
+        });
+        $id('fdFormBloqueio').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const { error } = await sbClient.rpc('dfp_ferias_bloquear', { p_inicio: $id('fdBlInicio').value, p_fim: $id('fdBlFim').value, p_motivo: $id('fdBlMotivo').value.trim(), p_coord: null });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          ev.target.reset(); showToast('Período bloqueado para novos pedidos.', 'success'); render();
+        });
+        $id('fdFormLimite').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const num = (id) => ($id(id).value ? Number($id(id).value) : null);
+          const { data, error } = await sbClient.rpc('dfp_ferias_definir_limite', { p_coord: $id('fdLimCoord').value, p_max: num('fdLimMax'), p_pct: num('fdLimPct') });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast(data.limite ? `Limite: até ${data.limite} servidor(es) de férias ao mesmo tempo.` : 'Sem limite de lotação.', 'success'); render();
+        });
+        $id('fdFormSimular').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const { data, error } = await sbClient.rpc('dfp_ferias_alertas_simular', { p_data: $id('fdSimData').value });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          $id('fdSimulacao').innerHTML = (data || []).map((x) => `<p>${x.tipo === 'FERIAS_INICIO_D1' ? '🟠 Início amanhã' : '🟢 Término amanhã'} → <strong>${escapeHtml(x.destinatario)}</strong>: ${escapeHtml(x.titulo)}${x.ja_enviado ? ' (já enviado)' : ''}</p>`).join('')
+            || '<p class="text-slate-500">Nenhum aviso para esta data.</p>';
+        });
+        // painel de Demandas por Fiscal: datas da equipe para destacar o D-1 (início e término)
+        async function equipe() {
+          if (!Direitos.tem('escalas_ferias') || !chefia() || !cloudReady()) return [];
+          const { data } = await sbClient.rpc('dfp_ferias_calendario', { p_de: todayISO(), p_ate: todayISO(), p_coord: null });
+          return (data && data.equipe_ferias) || [];
+        }
+        return { disponivel, render, equipe };
+      })();
+      window.Ferias = Ferias;
+
+      const Notificacoes = (() => {
+        let timer = null;
+        async function atualizar() {
+          const btn = $id('btnNotificacoes');
+          if (!btn) return;
+          if (!cloudReady() || modoSandbox() || !getCurrentUser()) { btn.classList.add('hidden'); return; }
+          const { data, error } = await sbClient.rpc('dfp_notificacoes_minhas');
+          if (error) { btn.classList.add('hidden'); return; }
+          btn.classList.remove('hidden');
+          const n = Number(data.nao_lidas) || 0;
+          $id('notifBadge').textContent = n > 9 ? '9+' : String(n);
+          $id('notifBadge').classList.toggle('hidden', !n);
+          $id('painelNotificacoes').innerHTML = (data.itens || []).map((x) => `<div class="rounded-xl p-2 text-xs ${x.lida ? '' : 'bg-amber-50'}" data-notif-tipo="${escapeHtml(x.tipo)}">
+              <p class="font-extrabold">${escapeHtml(x.titulo)}</p>${x.mensagem ? `<p class="text-slate-600">${escapeHtml(x.mensagem)}</p>` : ''}
+              <p class="text-[10px] text-slate-400">${escapeHtml(new Date(x.criado_em).toLocaleString('pt-BR'))}</p></div>`).join('')
+            || '<p class="text-xs text-slate-500 p-2">Sem notificações.</p>';
+          clearTimeout(timer); timer = setTimeout(atualizar, 5 * 60 * 1000);
+        }
+        $id('btnNotificacoes')?.addEventListener('click', async () => {
+          const p = $id('painelNotificacoes');
+          const abrir = p.classList.contains('hidden');
+          p.classList.toggle('hidden', !abrir);
+          $id('btnNotificacoes').setAttribute('aria-expanded', String(abrir));
+          if (abrir && !$id('notifBadge').classList.contains('hidden')) {
+            await sbClient.rpc('dfp_notificacoes_marcar_lidas');
+            $id('notifBadge').classList.add('hidden');
+          }
+        });
+        return { atualizar };
+      })();
+      window.Notificacoes = Notificacoes;
 
       // Fase 1: módulo exigido por ação de IA (o servidor confere de novo; aqui só evita a chamada inútil)
       const MODULO_DA_ACAO_IA = { consulta_legislacao: 'ia_enquadramento', consultar_multa: 'ia_enquadramento', revisar_chefia: 'painel_gestor', analise_gerencial: 'painel_gestor' };
@@ -3948,6 +4236,7 @@
         }
 
         tabs = tabs.filter(t => !MODULO_DA_ABA[t.id] || Direitos.tem(MODULO_DA_ABA[t.id]));
+        if (Ferias.disponivel()) tabs.push({ id: 'ferias', label: 'Férias', short: 'Férias', icon: 'calendar-days', badge: 0, tier: isCampoMode ? 'equal' : 'secondary' });
         if (PosCampo.disponivel()) tabs.push({ id: 'pos-campo', label: 'Pós-Campo', short: 'Processos', icon: 'gavel', badge: 0, tier: isCampoMode ? 'equal' : 'secondary' });
         if (!tabs.some(t => t.id === state.currentTab) && state.currentTab !== 'ficha') {
           state.currentTab = tabs[0].id;
@@ -4047,6 +4336,7 @@
         if (tabId === 'distribuicao') renderDistribuicao();
         if (tabId === 'minhas-demandas') renderMinhasDemandas();
         if (tabId === 'pos-campo') PosCampo.render();
+        if (tabId === 'ferias') Ferias.render();
         if (tabId === 'contribuintes') renderContribuintes();
         if (tabId === 'repositorio') renderRepositorio();
         if (tabId === 'estatisticas') { renderEstatisticas(); ProdutividadeAuto.painel(); }
@@ -6636,6 +6926,8 @@
       document.getElementById('formNovaDemanda').addEventListener('submit', (e) => {
         e.preventDefault();
         const fiscalId = document.getElementById('ndFiscal').value;
+        const stFerias = PainelFiscal.statusDe(fiscalId);
+        if (/Em Férias|Férias a Terminar/.test(stFerias) && !confirm(`${getUserById(fiscalId).nome} está ${stFerias.toLowerCase()}. Distribuir mesmo assim?`)) return;
         const fiscal = getUserById(fiscalId);
         const nova = {
           id: 'd_' + Date.now(),

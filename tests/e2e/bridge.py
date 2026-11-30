@@ -252,6 +252,24 @@ class H(BaseHTTPRequestHandler):
                 data, err = rpc('dfp_validar_documento', {'p_numero': body.get('numero'), 'p_codigo': body.get('codigo'), 'p_ip': '127.0.0.1',
                                                           'p_municipio': body.get('municipio') or None}, None, 'service_role')
                 return self._json(200, data if not err else {'status': 'erro', 'err': err})
+            if p == '/functions/v1/ferias' and body.get('action') == 'emitir_ci':
+                # como a Edge Function real (o PDF de verdade é testado em tests/ferias/ci_pdf_test.ts): confere a sessão,
+                # lê a CI como service_role, registra o PDF e o e-mail SIMULADO
+                tok = (self.headers.get('authorization') or '').replace('Bearer ', '')
+                if tok.startswith('sb_publishable_') or not tok:
+                    return self._json(401, {'ok': False, 'error': 'Sessão de usuário obrigatória.'})
+                ci, err = rpc('dfp_srv_ferias_ci', {'p_id': body.get('pedido_id')}, None, 'service_role')
+                if err or not ci or ci.get('status') != 'APROVADA':
+                    return self._json(409, {'ok': False, 'error': 'A CI só é emitida depois da confirmação da chefia.'})
+                import base64, hashlib
+                pdf = f"%PDF-1.4 CI {ci['ci_numero']} {ci['solicitante']['hash']} {ci['aprovador']['hash']}".encode()
+                sha = hashlib.sha256(pdf).hexdigest()
+                if not ci.get('ci_pdf_path'):
+                    rpc('dfp_srv_ferias_ci_pdf', {'p_id': ci['id'], 'p_path': f"{ci['tenant_id']}/ci/{ci['ci_numero']}.pdf", 'p_sha256': sha}, None, 'service_role')
+                    if ci.get('notificacao_id'):
+                        rpc('dfp_srv_notificacao_email', {'p_id': ci['notificacao_id'], 'p_status': 'SIMULADO'}, None, 'service_role')
+                CHAMADAS.append({'funcao': 'ferias', 'acao': 'emitir_ci', 'token_publico': False})
+                return self._json(200, {'ok': True, 'data': {'pdf_base64': base64.b64encode(pdf).decode(), 'sha256': sha, 'email': 'SIMULADO'}})
             if p.startswith('/functions/v1/'):
                 # registra QUEM chamou: a função exige a sessão do usuário (JWT), nunca a chave pública
                 tok = (self.headers.get('authorization') or '').replace('Bearer ', '')

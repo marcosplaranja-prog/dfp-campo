@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.0 — 2026-12-06 · Fase 6: férias com CI de dupla assinatura
+
+- **Pedido pelo servidor** em calendário visual (bloqueios, lotação da equipe e as próprias férias) → **CI numerada** com assinatura eletrônica do solicitante (SHA-256), pendente de confirmação.
+- **Roteamento por cargo:** fiscal → coordenador; coordenador → diretor (obrigatório); diretor → administração. Indeferimento só com justificativa, com aviso ao servidor.
+- **Dupla assinatura + PDF + e-mail:** a confirmação registra a 2ª assinatura e o código verificador; a Edge Function **`ferias`** gera o PDF oficial no servidor (pdf-lib), guarda no armazenamento e envia por e-mail ao servidor, com registro do disparo.
+- **Bloqueio de datas** por alta demanda e **trava de lotação** (máximo absoluto ou % da equipe), com quebra formal justificada.
+- **Notificações** no app (sino, `dfp_notificacoes` com deduplicação) e **avisos D-1** do início e do término para o servidor e a chefia (agendamento diário + simulação sem envio).
+- **Destaques** em Demandas por Fiscal (Férias a Iniciar, Em Férias, Férias a Terminar; intensificados na véspera) e alerta ao distribuir para quem está de férias.
+- Testes: `11_testes_fase6.sql`, `tests/e2e/run_fase6.py` (8), `tests/ferias/ci_pdf_test.ts` (3).
+
 ## 2.8.0 — 2026-12-05 · Fase 5: módulos estratégicos
 
 Cada módulo respeita a sua `feature_key` (RLS restritiva por módulo + função que confere o plano no servidor):

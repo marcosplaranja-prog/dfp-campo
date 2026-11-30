@@ -169,3 +169,10 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - Contencioso: `dfp_contencioso` (1ª/2ª instância); `app.situacao_auto` (EM_PRAZO_DE_DEFESA, SUSPENSO, DEFINITIVO, ANULADO, LANCADO); lançamento enfileira `multa.definitiva` em `dfp_eventos_saida`.
 - Campanhas: `dfp_campanhas` + `dfp_demandas.campanha_id`.
 
+## Férias e CI (Fase 6)
+
+- `dfp_ferias` (estendida): `status` PENDENTE_CONFIRMACAO → APROVADA/INDEFERIDA/CANCELADA, `ci_numero`, `ci_texto`, `ci_hash_solicitante`, `ci_hash_aprovador` (SHA-256 encadeado ao do solicitante), `ci_codigo`, `ci_pdf_path`/`ci_pdf_sha256`, `quebra_justificativa`.
+- Regras no banco: `app.ferias_aprovadores` (roteamento por cargo), `app.ferias_limite` / `app.ferias_ocupacao` (lotação por coordenação), `app.ferias_bloqueio` (`dfp_ferias_bloqueios`).
+- `dfp_notificacoes` (chave de deduplicação única; e-mail PENDENTE → ENVIADO/SIMULADO/FALHA). `app.ferias_alertas_previstos` alimenta a simulação (`dfp_ferias_alertas_simular`) e a geração (`dfp_srv_ferias_alertas`, só service_role, chamada pelo pg_cron e pela função).
+- Edge Function `ferias`: `emitir_ci` (JWT do servidor; PDF com `_shared/ci_pdf.ts`) e `alertas` (cabeçalho `x-dfp-cron-secret`).
+

@@ -1,5 +1,5 @@
 {
- "versao": "2.8.0",
+ "versao": "2.9.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -571,6 +571,24 @@
    ],
    "p": "Como lanço a multa no sistema tributário?",
    "r": "Em <strong>Pós-Campo → Contencioso</strong>, quando o auto fica <strong>Definitivo</strong> (sem defesa no prazo ou defesa/recurso improcedentes), toque em <strong>Lançar multa no sistema tributário</strong>. O envio sai pelo conector configurado em Administração → Integrações."
+  },
+  {
+   "cat": "gestao",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como peço férias e quem aprova?",
+   "r": "Na aba <strong>Férias</strong>, toque no primeiro e no último dia e em <strong>Solicitar férias</strong>. A CI é gerada com a sua assinatura. Fiscal é confirmado pela coordenação; coordenador, pela direção. Confirmada, a CI em PDF com as duas assinaturas chega por e-mail e fica em <strong>Meus pedidos</strong>."
+  },
+  {
+   "cat": "gestao",
+   "perfis": [
+    "coordenador",
+    "diretor",
+    "admin"
+   ],
+   "p": "Por que o pedido de férias foi recusado pelo sistema?",
+   "r": "O período está <strong>bloqueado</strong> pela chefia (o motivo aparece no calendário) ou a <strong>lotação</strong> da equipe já atingiu o limite. A chefia pode aprovar acima do limite registrando a justificativa da quebra."
   }
  ]
 }

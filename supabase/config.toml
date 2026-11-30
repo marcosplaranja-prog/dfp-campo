@@ -445,6 +445,9 @@ verify_jwt = true    # exige sessão do servidor; confere a assinatura digital a
 [functions.email-eventos]
 verify_jwt = false   # autenticada pela assinatura do aviso do provedor (RESEND_WEBHOOK_SECRET)
 
+[functions.ferias]
+verify_jwt = false   # confere a sessão do servidor (emitir_ci) ou o x-dfp-cron-secret (alertas) dentro da função
+
 [functions.confirmar-recebimento]
 verify_jwt = false   # pública: o token de 256 bits do e-mail é a credencial (uso único)
 

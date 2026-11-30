@@ -146,6 +146,7 @@ def main():
             page = entrar(ctx, erros)
             larg = page.evaluate('() => document.documentElement.scrollWidth')
             assert larg <= 392, larg
+            page.wait_for_function("() => [...document.querySelectorAll('#pgChips [data-chip], [data-fiscal-card] [data-expandir], #pgFiltros summary')].every(e => e.getBoundingClientRect().height > 0)", timeout=8000)
             alturas = page.eval_on_selector_all('#pgChips [data-chip], [data-fiscal-card] [data-expandir], #pgFiltros summary',
                                                 'els => els.map(e => e.getBoundingClientRect().height)')
             assert alturas and min(alturas) >= 44, alturas

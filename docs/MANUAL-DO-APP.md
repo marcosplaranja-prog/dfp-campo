@@ -259,4 +259,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.8.0 — gerada de app/data/faq.json._
+_FAQ versão 2.9.0 — gerada de app/data/faq.json._
