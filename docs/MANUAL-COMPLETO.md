@@ -132,6 +132,25 @@ Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato 
 
 ---
 
+### Qual documento usar (Fase 3)
+- **Termo de Orientação:** preventivo/educativo. Registra a orientação dada; sem obrigação e sem penalidade.
+- **Notificação:** só informa (ato, fato, pendência cadastral ou decisão). **Não cria obrigação de fazer ou deixar de fazer** e não tem prazo sancionatório; o app nem mostra o campo de prazo e não agenda revistoria.
+- **Intimação:** ordem de fazer ou deixar de fazer, com **prazo legal** calculado pelo motor de prazos do município (dias corridos ou úteis, feriados, prorrogação para o dia útil seguinte) e advertência de sanção (multa, embargo, interdição ou apreensão). A **revistoria fica agendada** para o dia do vencimento.
+- **Auto de Infração:** só em duas hipóteses, escolhidas na tela (sem elas o servidor recusa):
+  - **A — intimação descumprida:** toque na intimação vencida do mesmo contribuinte (a lista aparece sozinha). A revistoria dela é encerrada como *descumprida*.
+  - **B — não admite intimação prévia:** informe (ou toque no chip do) dispositivo legal que autoriza a autuação direta. Se o dispositivo escolhido admitir intimação, o servidor recusa.
+
+### Assinar e Emitir
+Os dados da ficha (contribuinte, endereço, CNPJ, fato, quem recebeu) já vêm preenchidos — não redigite. Dados secundários (inscrição, contatos) ficam em **Mais dados do contribuinte**. A ciência padrão é *Recebeu e assinou* (informe quem recebeu); recusa, preposto e envio eletrônico ficam em **Recusa de assinatura / Contingência**. Um só botão: **Assinar e Emitir**. WhatsApp e e-mail aparecem depois, como opções.
+
+### Despacho em 1 toque
+Ao concluir a ficha, o despacho é gerado sozinho pelo **modelo do município** (Administração → Município → Preferências de campo), com as medidas adotadas. Escreva só o **complemento técnico**, se precisar. O botão **Gerar despacho (1 toque)** refaz o texto a qualquer momento.
+
+### Produtividade automática
+A pontuação sai sozinha dos atos válidos (fichas validadas, orientações, notificações, intimações, autos e revistorias) com os pesos definidos pelo gestor. O fiscal vê os pontos do mês em **Minhas Demandas**; a chefia vê a equipe em **Estatísticas**. O único lançamento manual é **+ Atividade externa** (operação sem documento), que conta depois da validação da chefia.
+
+---
+
 ## 6. Assinatura digital e validação
 
 ### Assinatura eletrônica do fiscal
@@ -235,6 +254,9 @@ O que aparece no app depende do plano contratado pelo município: **Essencial** 
 
 ### Equipe: servidores e coordenações
 Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em **Incluir**. O servidor ativa o acesso com o código enviado ao e-mail (aparece *Aguardando 1º acesso* até lá). Na lista, troque coordenação e perfil ou toque em **Desativar** para tirar o acesso (o histórico continua). Coordenações podem ser criadas, renomeadas e removidas.
+
+### Município: preferências de campo
+Contagem dos prazos (corridos ou úteis), se o vencimento em dia não útil passa para o próximo dia útil, feriados municipais, fluxo de assinatura (na tela ou gov.br/ICP depois de emitir), **modelo do despacho** (com campos como {{razao}}, {{irregularidades}}, {{medidas}} e {{complemento}}) e **pesos da produtividade**.
 
 ### Município: parâmetros
 Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de atendimento (vira o "responder para" dos e-mails), **endereço e horário de atendimento**, **protocolo digital**, **prazos legais** (defesa da intimação, pagamento e recurso do auto), **URL oficial do validador** (vai no QR Code e nos e-mails), **endereço do chat de suporte**, fuso horário, bairros e camada de mapa (SIGeo/WMS). Os prefixos de numeração travam depois do primeiro documento.

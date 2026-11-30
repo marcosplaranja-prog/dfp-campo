@@ -144,3 +144,11 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - **Funções:** `app.exigir_servidor()` recusa o sandbox; `app.servidor_da_sessao()` (sem a recusa) atende apenas `dfp_meu_perfil()`. Edge Functions recusam `dfp_servidores.sandbox`.
 - **App:** `cloudReady()` é falso para o sandbox; demandas com `isTest`, talão `TESTE-*`, PDF com selo de simulação, trilha só local, nada na fila criptografada. Faixa fixa com **Resetar Simulação**.
 
+## Documentos fiscais (Fase 3)
+
+- `dfp_emitir_documento` valida a natureza: TERMO DE ORIENTAÇÃO (orientação, sem prazo), NOTIFICAÇÃO (fato cientificado; prazo/exigência proibidos), INTIMAÇÃO (exigência, base legal, prazo 1–365 → `prazo_vencimento` por `app.vencimento`), AUTO (hipótese A: intimação do mesmo contribuinte com prazo vencido antes da data do fato; B: fundamento + dispositivo, se informado, com `admite_intimacao_previa = false`).
+- Colunas novas de gravação única (`prazo_dias`, `prazo_vencimento`, `auto_hipotese`, `intimacao_vinculada_id`, `dispositivo_autuacao_id`, `fundamento_autuacao_direta`).
+- `dfp_revistorias` (PENDENTE → CUMPRIDA pelo fiscal, DESCUMPRIDA pelo auto A, CANCELADA pela chefia).
+- Produtividade: `dfp_produtividade(mes)` soma atos válidos × `app.pesos_produtividade` (padrão + `tenants.settings.produtividade_pesos`); `dfp_atividades_externas` é a única entrada manual.
+- Preferências do município: `dfp_admin_salvar_preferencias` (chaves permitidas e validadas em `tenants.settings`).
+

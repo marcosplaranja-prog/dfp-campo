@@ -61,8 +61,11 @@ const ESQ_SANCAO = S.obj({ infracao: S.str(), lei: S.str(), artigo: S.str(), ref
   vigencia_aplicada: S.str("Norma/vigência usada (ex.: Res. SMF 16/25 — 2026)") });
 const ESQ_LEGAL = S.obj({
   resumo: S.str("Resposta objetiva à pergunta ou ao caso"),
-  tipo_documento: S.enumStr(["INTIMAÇÃO", "AUTO DE INFRAÇÃO", "NENHUM"]),
-  motivo_enquadramento: S.str("Por que este documento, considerando a situação informada"),
+  tipo_documento: S.enumStr(["TERMO DE ORIENTAÇÃO", "NOTIFICAÇÃO", "INTIMAÇÃO", "AUTO DE INFRAÇÃO", "NENHUM"]),
+  motivo_enquadramento: S.str("Por que este documento, considerando a situação informada e a natureza jurídica de cada um"),
+  hipotese_auto: S.enumStr(["A", "B", ""]),
+  admite_intimacao_previa: S.enumStr(["sim", "nao", "indefinido"]),
+  dispositivo_autuacao_direta: S.str("Na hipótese B: o dispositivo dos trechos que autoriza autuar sem intimação prévia; vazio se não houver"),
   base_legal: S.str(),
   dispositivos: S.arr(S.obj({ lei: S.str(), artigo: S.str(), resumo: S.str() })),
   comparativo: S.str(),
@@ -78,6 +81,15 @@ const ESQ_LEGAL = S.obj({
   orientacao_campo: S.str(),
   fundamentacao_suficiente: S.bool("false se os trechos fornecidos não sustentam o enquadramento"),
 }, ["resumo", "tipo_documento", "fundamentacao_suficiente"]);
+
+// Fase 3: natureza jurídica de cada documento (vale para consulta e enquadramento)
+const NATUREZA_DOCUMENTOS = `Natureza jurídica dos documentos fiscais (aplique rigorosamente):
+- TERMO DE ORIENTAÇÃO: preventivo/educativo; orienta sem impor obrigação nem prazo sancionatório.
+- NOTIFICAÇÃO: estritamente informativa; cientifica ato, fato, pendência cadastral ou decisão. NÃO cria obrigação de fazer ou deixar de fazer e NÃO fixa prazo sancionatório.
+- INTIMAÇÃO: ordem formal de fazer ou deixar de fazer, com prazo legal e advertência de sanção posterior (multa, embargo, interdição ou apreensão) se descumprida. É a regra na 1ª vistoria.
+- AUTO DE INFRAÇÃO: punitivo, SOMENTE em duas hipóteses: (A) irregularidade já intimada e não sanada no prazo; (B) irregularidade que, pelos trechos legais fornecidos, NÃO admite intimação prévia — nesse caso cite em dispositivo_autuacao_direta o artigo que autoriza a autuação direta.
+Se não houver intimação descumprida nem dispositivo que dispense a intimação, NÃO sugira Auto de Infração: sugira Intimação.
+Preencha hipotese_auto ("A", "B" ou vazio) e admite_intimacao_previa conforme os trechos.`;
 
 // ------------------------------------------------------------------ helpers
 function texto(v: unknown, max = 4000): string {
@@ -176,13 +188,13 @@ async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor)
       });
     case "consulta_legislacao":
       return gerarJson({
-        sistema: "Responda à consulta jurídica do fiscal com base exclusiva nos trechos fornecidos. Em 1ª vistoria sem flagrante de risco, a regra é intimar antes de autuar, salvo se os trechos disserem o contrário.",
+        sistema: `Responda à consulta jurídica do fiscal com base exclusiva nos trechos fornecidos. Em 1ª vistoria sem flagrante de risco, a regra é intimar antes de autuar, salvo se os trechos disserem o contrário.\n\n${NATUREZA_DOCUMENTOS}`,
         texto: `Pergunta: ${texto(p.pergunta, 1500)}\nContexto: ${contextoLegal(p)}`,
         esquema: ESQ_LEGAL,
       });
     case "consultar_multa":
       return gerarJson({
-        sistema: "Enquadre a infração descrita: dispositivo violado, dispositivo da sanção, referência e o valor da tabela cuja vigência cobre a data do fato informada. Considere a situação (1ª vistoria x retorno/reincidência) e o flagrante exatamente como informados; não presuma reincidência.",
+        sistema: `Enquadre a infração descrita: dispositivo violado, dispositivo da sanção, referência e o valor da tabela cuja vigência cobre a data do fato informada. Considere a situação (1ª vistoria x retorno/reincidência) e o flagrante exatamente como informados; não presuma reincidência. Informe se cabe auto (hipótese A ou B) ou se o caso é de intimação.\n\n${NATUREZA_DOCUMENTOS}`,
         texto: `Infração/relato: ${texto(p.infracao, 2500)}\nContexto: ${contextoLegal(p)}`,
         esquema: ESQ_LEGAL,
       });

@@ -152,8 +152,9 @@ def main():
             ok('fiscal fez o 1º acesso (código + senha forte) e o vínculo Auth→servidor foi criado no banco')
 
             page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_fiscal') || '{}'); return (t['INTIMAÇÃO']||[]).length >= 3 && (t['AUTO DE INFRAÇÃO']||[]).length >= 3 && (t['FICHA']||[]).length >= 5; }", timeout=10000)
-            assert int(sql("select count(*) from dfp_numeracao_reservas where servidor_id='u_fiscal'")) == 3
-            ok('talão digital reservado automaticamente no login (intimação, auto e ficha)')
+            page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_fiscal') || '{}'); return (t['NOTIFICAÇÃO']||[]).length >= 2 && (t['TERMO DE ORIENTAÇÃO']||[]).length >= 2; }", timeout=10000)
+            assert int(sql("select count(*) from dfp_numeracao_reservas where servidor_id='u_fiscal'")) == 5
+            ok('talão digital reservado automaticamente no login (orientação, notificação, intimação, auto e ficha)')
 
             # Ficha de ofício com CNPJ alfanumérico válido
             page.click('#btnNovaOficio')
@@ -188,6 +189,7 @@ def main():
             page.wait_for_selector('#edValidationAlert:not(.hidden)')
             assert 'Ciência' in page.inner_text('#edValidationAlert')
             ok('intimação: fato vem da ficha, vencimento calculado e emissão bloqueada sem a ciência do contribuinte')
+            page.click('#edContingencia summary')
             page.click('[data-ciencia="RECUSOU"]')
             page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():
@@ -233,7 +235,14 @@ def main():
             assert 'Confirme que conferiu' in page.inner_text('#edValidationAlert')
             ok('emissão bloqueada até o fiscal confirmar o enquadramento sugerido')
             page.check('#edChkConfirmoIa')
+            page.click('#btnEdGerarPdf')
+            page.wait_for_selector('#edValidationAlert:not(.hidden)')
+            assert 'hipótese' in page.inner_text('#edValidationAlert')
+            ok('auto de infração sem hipótese (A: intimação descumprida / B: sem intimação prévia) é recusado antes de emitir')
+            page.click('[data-hipotese="B"]')
+            page.fill('#edFundamentoDireto', 'Art. 121, II da Lei 2.624/2008 — autuação direta (flagrante sem intimação prévia)')
             page.click('[data-ciencia="ASSINADO"]')
+            page.fill('#edCienciaNome', 'João Responsável')
             with page.expect_download():
                 page.click('#btnEdGerarPdf')
             page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=8000)
@@ -495,6 +504,7 @@ def main():
             page.fill('#edExigencia', 'Retirar as mercadorias do passeio')
             page.fill('#edBaseLegal', 'Art. 121 da Lei 2.624/2008')
             page.fill('#edPrazo', '5')
+            page.click('#edContingencia summary')
             page.click('[data-ciencia="RECUSOU"]')
             page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():

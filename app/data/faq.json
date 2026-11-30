@@ -1,5 +1,5 @@
 {
- "versao": "2.5.0",
+ "versao": "2.6.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -501,6 +501,30 @@
    ],
    "p": "O app pediu para trocar a senha no primeiro acesso. Por quê?",
    "r": "A administração criou sua conta com uma <strong>senha provisória</strong>. Por segurança, o primeiro acesso exige uma senha nova (pelo menos 10 caracteres, com letras e números); não dá para pular essa etapa."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Notificação, intimação ou auto: qual usar?",
+   "r": "<strong>Notificação</strong> só informa (não cria obrigação nem prazo). <strong>Intimação</strong> manda fazer ou deixar de fazer, com prazo e revistoria agendada. <strong>Auto</strong> só em duas hipóteses: (A) intimação anterior descumprida — toque nela na lista — ou (B) infração que a lei não deixa intimar antes — informe o artigo. Para orientar sem obrigação, use o <strong>Termo de Orientação</strong>."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Por que o auto de infração não emite?",
+   "r": "Falta a <strong>hipótese</strong>: A (vincule a intimação vencida do mesmo contribuinte) ou B (informe o dispositivo que autoriza a autuação direta). Se o prazo da intimação ainda não venceu, o servidor recusa: aguarde a revistoria."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal"
+   ],
+   "p": "Como funciona minha produtividade?",
+   "r": "É calculada sozinha dos atos válidos do mês, com os pesos do município. Veja os pontos em Minhas Demandas. Só atividades externas sem documento são lançadas à mão (<strong>+ Atividade externa</strong>) e contam depois que a chefia valida."
   }
  ]
 }

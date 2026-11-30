@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.6.0 — 2026-12-03 · Fase 3: documentos com regras jurídicas nativas e campo mais simples
+
+- **Termo de Orientação** e **Notificação** (informativa: sem obrigação, sem prazo, sem revistoria) com numeração própria (TO/NOT) e PDF que declara a natureza do ato.
+- **Intimação:** prazo pelo **motor de prazos do município** (corridos/úteis, feriados, prorrogação para dia útil — `tenants.settings.prazos`), advertência de sanção e **revistoria agendada** (`dfp_revistorias`).
+- **Auto de Infração só nas hipóteses A/B**, validadas no servidor: A vincula em 1 toque a intimação vencida do mesmo contribuinte (revistoria fica *descumprida*); B exige o dispositivo que dispensa a intimação prévia (recusa dispositivo que a admite). Campos de gravação única.
+- **IA de enquadramento** conhece a natureza de cada documento e devolve hipótese e dispositivo da autuação direta.
+- **Campo:** herança total da ficha para o documento (inclui quem recebeu), dados secundários recolhidos, botão único **Assinar e Emitir**, recusa/contingência discreta; **despacho em 1 toque** pelo modelo do município + complemento técnico.
+- **Produtividade automática** (`dfp_produtividade`) com pesos do município; lançamento manual só de atividade externa, validada pela chefia.
+- **Preferências de campo** do município (prazos, feriados, fluxo de assinatura, modelo do despacho, pesos) em Administração → Município.
+- Core sem RH: nada de férias/CI no núcleo (fica para o módulo `escalas_ferias`).
+- Testes: `08_testes_fase3.sql`, `tests/e2e/run_fase3.py` (celular 390×844, 8 verificações), e2e 41.
+
 ## 2.5.0 — 2026-12-02 · Fase 2: fim do Modo Teste e usuário de testes (sandbox) com dupla blindagem
 
 - **Modo Teste removido** (botão, banner, seletor de fiscal simulado, cópias de teste e "Limpar Testes").

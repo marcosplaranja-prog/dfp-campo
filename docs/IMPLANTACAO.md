@@ -230,3 +230,11 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 4. **Senha provisória:** ao criar uma conta com senha definida pela TI, marque `raw_user_meta_data = {"trocar_senha": true}`; o app exige a troca no 1º acesso.
 5. **Conferência:** como o usuário de testes, nada do município aparece além do próprio cadastro, dos valores e da base jurídica; qualquer gravação responde *ambiente de testes (sandbox)*.
 
+## v2.6 — Fase 3: documentos fiscais com regras jurídicas nativas
+
+1. **Banco:** aplique `supabase/migrations/20261203000100_fase3_documentos.sql` (termina com `select app.instalar_trava_sandbox();`).
+2. **Funções:** publique de novo `ler-documento` (IA com a natureza de cada documento e as hipóteses do auto).
+3. **Numeração:** os novos talões usam os prefixos `NOT` e `TO` (ou os definidos em `dfp_tenants.numeracao.prefixos`).
+4. **Preferências:** Administração → Município → *Preferências de campo* (prazos, feriados, fluxo de assinatura, modelo do despacho, pesos da produtividade).
+5. **Atenção jurídica:** confira com a procuradoria a contagem dos prazos (corridos x úteis) e os feriados municipais antes de usar em produção.
+

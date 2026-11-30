@@ -118,6 +118,9 @@ Na seção **7. Despacho**, toque em **Gerar Despacho Automático**: o texto sai
 **Como finalizo e envio a ficha?** _(para: fiscal, admin)_  
 Em **Finalizar**: assine na tela (opcional) e toque em **Gerar Despacho (PDF Completo)**. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Logo abaixo aparece **Enviar pelo WhatsApp / compartilhar**.
 
+**Como funciona minha produtividade?** _(para: fiscal)_  
+É calculada sozinha dos atos válidos do mês, com os pesos do município. Veja os pontos em Minhas Demandas. Só atividades externas sem documento são lançadas à mão (**+ Atividade externa**) e contam depois que a chefia valida.
+
 ### Intimação, auto e envio
 
 **Quando é intimação e quando é auto de infração?** _(para: fiscal, admin)_  
@@ -155,6 +158,12 @@ Depois de enviar, a tela mostra a **Situação do envio**: aceito pelo provedor 
 
 **Por que o e-mail foi bloqueado?** _(para: fiscal, chefia, admin)_  
 Por segurança: um único destinatário válido por envio; no máximo 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 h; e o PDF precisa conferir com o hash registrado. Se o e-mail voltar como **devolvido**, confira o endereço ou use WhatsApp/entrega em mãos.
+
+**Notificação, intimação ou auto: qual usar?** _(para: todos)_  
+**Notificação** só informa (não cria obrigação nem prazo). **Intimação** manda fazer ou deixar de fazer, com prazo e revistoria agendada. **Auto** só em duas hipóteses: (A) intimação anterior descumprida — toque nela na lista — ou (B) infração que a lei não deixa intimar antes — informe o artigo. Para orientar sem obrigação, use o **Termo de Orientação**.
+
+**Por que o auto de infração não emite?** _(para: todos)_  
+Falta a **hipótese**: A (vincule a intimação vencida do mesmo contribuinte) ou B (informe o dispositivo que autoriza a autuação direta). Se o prazo da intimação ainda não venceu, o servidor recusa: aguarde a revistoria.
 
 ### IA e legislação
 
@@ -244,4 +253,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.5.0 — gerada de app/data/faq.json._
+_FAQ versão 2.6.0 — gerada de app/data/faq.json._

@@ -57,6 +57,7 @@ export function simularJson(acao: string, esquema: Esquema, texto: string): Reco
         resumo: `${MARCA} Resposta de exemplo baseada em ${ref}. A IA real só usa os trechos enviados; aqui nada foi analisado.`,
         tipo_documento: "INTIMAÇÃO",
         motivo_enquadramento: `${MARCA} Em 1ª vistoria sem flagrante de risco, a regra é intimar antes de autuar.`,
+        hipotese_auto: "", admite_intimacao_previa: "indefinido", dispositivo_autuacao_direta: "",
         base_legal: t ? ref : "",
         dispositivos: t ? [{ lei: t.lei, artigo: t.art, resumo: `${MARCA} ${t.texto.slice(0, 160)}` }] : [],
         sancoes: [],
