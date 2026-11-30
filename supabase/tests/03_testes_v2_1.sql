@@ -69,7 +69,7 @@ begin
 end $$;
 -- número com prefixo de outro município / fora do padrão
 select teste.deve_falhar(format($q$select public.dfp_emitir_documento('{"id":"docM_0000002","tipo":"INTIMAÇÃO","numero_reservado":"INT-%s-0001","codigo_verificacao":"ABCDEFGH23","data_fato":"%s","razao":"X","endereco":"Y","exigencia":"Z","baseLegal":"W","prazo":"5","pdf_path":"manaus-am/x.pdf","hash_pdf_sha256":"%s"}'::jsonb)$q$,
-  extract(year from now())::int, to_char(now(), 'YYYY-MM-DD'), repeat('a', 64)), 'incompatível');
+  extract(year from app.hoje('manaus-am'))::int, to_char(app.hoje('manaus-am'), 'YYYY-MM-DD'), repeat('a', 64)), 'incompatível');
 reset role;
 
 -- ---------------------------------------------------------------- 4. Validador por município + fila de webhooks

@@ -98,8 +98,8 @@
         <div id="loginConfigError" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-800 px-3 py-2 text-xs font-semibold">Servidor não configurado nesta publicação: preencha <code>supabaseUrl</code> e <code>supabaseAnonKey</code> no arquivo <code>config.js</code>.</div>
         <form id="formTelaLogin" class="space-y-3.5">
           <div>
-            <label for="loginEmailInput" class="block text-xs font-bold text-[#4a4e54] mb-1">E-mail Institucional</label>
-            <input id="loginEmailInput" type="email" required autocomplete="username" placeholder="nome.sobrenome@prefeitura.gov.br" data-placeholder-email class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#d9821b] focus:border-[#d9821b] focus:outline-none" />
+            <label for="loginEmailInput" class="block text-xs font-bold text-[#4a4e54] mb-1">E-mail institucional ou usuário</label>
+            <input id="loginEmailInput" type="text" inputmode="email" autocapitalize="none" spellcheck="false" required autocomplete="username" placeholder="nome.sobrenome@prefeitura.gov.br" data-placeholder-email class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#d9821b] focus:border-[#d9821b] focus:outline-none" />
           </div>
           <div>
             <label for="loginSenhaInput" class="block text-xs font-bold text-[#4a4e54] mb-1">Senha</label>
@@ -180,6 +180,13 @@
 
   <!-- Top Header Limpo e Responsivo -->
   <header role="banner" class="sticky top-0 z-30 shadow-sm">
+    <!-- Fase 2: barra exclusiva do usuário do ambiente de testes (sandbox) -->
+    <div id="sandboxBar" class="hidden bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-bold" role="status">
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+        <span id="sandboxBarTexto" class="min-w-0">AMBIENTE DE TESTES</span>
+        <button id="btnResetarSimulacao" type="button" class="shrink-0 min-h-[36px] px-2.5 rounded-lg bg-slate-950 text-amber-300 font-extrabold">Resetar Simulação</button>
+      </div>
+    </div>
     <!-- Faixa Institucional Superior (cores do município) -->
     <div class="h-1 w-full bg-gradient-to-r from-[#e3a83c] via-[#d9821b] to-[#b85f0b]"></div>
     <div class="dfp-navy text-white">
@@ -205,11 +212,6 @@
 
         <!-- Ações do Menu Superior (Usuário + Toggle Modo Teste exclusivo Admin + Sair) -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <!-- Botão Exclusivo Admin: Trocar para Modo Teste -->
-          <button id="btnToggleAdminTest" type="button" class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition active:scale-95 bg-amber-400/15 border-amber-300/40 text-amber-200 hover:bg-amber-400/25">
-            <i data-lucide="flask-conical" class="w-3.5 h-3.5 shrink-0"></i>
-            <span id="labelToggleAdminTest" class="whitespace-nowrap">Modo Teste</span>
-          </button>
 
           <!-- Identificação do Usuário -->
           <div class="hidden sm:flex flex-col text-right leading-tight max-w-[200px] pl-2 border-l border-white/15">
@@ -399,21 +401,6 @@
 
     <!-- VIEW 2: MINHAS DEMANDAS (FISCAL EM CAMPO) -->
     <section id="view-minhas-demandas" class="view-section hidden space-y-5">
-      <!-- Banner exclusivo Admin Modo Teste -->
-      <div id="adminTestModeBanner" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 sm:p-4 space-y-2.5 max-w-full overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950 uppercase shrink-0">Modo Teste (Admin)</span>
-            <span class="text-xs font-bold text-amber-950">Simulação de Fiscal em Campo</span>
-          </div>
-          <button id="btnLimparTestes" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 text-xs font-bold shrink-0">Limpar Testes</button>
-        </div>
-        <p class="text-xs text-amber-900 leading-relaxed">Ações criadas aqui usam numeração <strong>TESTE-001</strong>, geram PDF/WhatsApp normalmente, mas <strong>não gravam no Supabase</strong> nem alteram estatísticas ou numeração oficial.</p>
-        <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 pt-1 min-w-0">
-          <label for="adminTestFiscalSelect" class="text-xs font-bold text-amber-950 shrink-0">Simular como fiscal:</label>
-          <select id="adminTestFiscalSelect" class="w-full min-w-0 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 truncate"></select>
-        </div>
-      </div>
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -468,7 +455,7 @@
 
       <!-- Banner Modo Teste na Ficha -->
       <div id="fichaTestModeBanner" class="hidden rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-950 flex items-center justify-between gap-2">
-        <div><span class="font-extrabold uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded mr-1.5">Modo Teste</span> Esta ficha é uma simulação do Administrador. O PDF será gerado normalmente, sem envio ao SharePoint nem impacto nas estatísticas oficiais.</div>
+        <div><span class="font-extrabold uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded mr-1.5">Simulação</span> Ficha do ambiente de testes: fica só neste aparelho e nada é gravado no banco oficial.</div>
       </div>
 
       <!-- Alerta Automático de Reincidência -->
@@ -2142,7 +2129,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.4.0',
+        versao: '2.5.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2264,7 +2251,11 @@
       }
 
       function cloudReady() {
-        return !!(sbClient && cloudSessionOk && navigator.onLine);
+        // Fase 2: o usuário do ambiente de testes nunca grava nem lê dados operacionais do banco oficial
+        return !!(sbClient && cloudSessionOk && navigator.onLine) && !modoSandbox();
+      }
+      function modoSandbox() {
+        try { return Direitos.sandbox(); } catch (e) { return false; }
       }
 
       // =====================================================================
@@ -2298,7 +2289,8 @@
           if (!d || !d.features) return modulo === 'campo_core';
           return !!(d.features[modulo] && d.features[modulo].enabled);
         }
-        function plataforma() { return !!(d && d.is_platform_admin); }
+        function plataforma() { return !!(d && d.is_platform_admin) && !sandbox(); }
+        function sandbox() { return !!(d && d.is_sandbox); }
         function tenant() { return (d && d.tenant) || null; }
         function papel() { return (d && d.role) || ''; }
         function config(chave, padrao) {
@@ -2328,7 +2320,7 @@
           }
           try { ConfigTela.aplicar(); } catch (e) {}
         }
-        return { carregar, limpar, tem, plataforma, tenant, papel, config, fiscalizacoes, aplicar, legado };
+        return { carregar, limpar, tem, plataforma, tenant, papel, config, fiscalizacoes, aplicar, legado, sandbox };
       })();
       window.Direitos = Direitos;
 
@@ -2372,6 +2364,77 @@
         }
         return { canais, aplicar, garantirCanal, placeholderProcesso };
       })();
+
+      // =====================================================================
+      // FASE 2 — AMBIENTE DE TESTES (SANDBOX). Usuário com is_sandbox = true: tudo é simulado NO APARELHO
+      // (fichas, intimações, autos, assinaturas, fotos, despachos); o banco oficial recusa qualquer gravação.
+      // Catálogo normativo do município em modo leitura + demandas fictícias (inclui reincidência e revistoria vencida).
+      // =====================================================================
+      const Sandbox = (() => {
+        function ativo() { return modoSandbox(); }
+        function barra() {
+          const el = document.getElementById('sandboxBar');
+          if (!el) return;
+          el.classList.toggle('hidden', !ativo());
+          const nome = (Direitos.tenant() && Direitos.tenant().name) || TenantCore.getActiveConfig().nome_municipio || 'município';
+          const t = document.getElementById('sandboxBarTexto');
+          if (t) t.textContent = `AMBIENTE DE TESTES — ${nome} (ações computadas somente localmente, sem gravação no banco oficial)`;
+        }
+        const diaRel = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+        function demanda(me, i, extra) {
+          const bairros = (BAIRROS_MUNICIPIO || []).filter((b) => b !== 'Outro');
+          return {
+            id: `d_test_${Date.now()}_${i}`, spItemId: null, isTest: true, numeroFicha: '', status: 'Cadastrada', prioridade: 'Normal',
+            fiscalId: me.id, coord: me.coord || '', obsCoord: '', dataCriacao: diaRel(-2), data: '', horario: '',
+            canal: ConfigTela.canais()[0], tipoAcao: '1ª Diligência', referencia: `TESTE-${String(i).padStart(4, '0')}/${new Date().getFullYear()}`,
+            razaoSocial: '', endereco: '', bairro: bairros[i % Math.max(1, bairros.length)] || 'Centro', inscricaoMunicipal: '', cnpj: '',
+            lat: null, lng: null, geoInfo: '', alvara: '', letreiro: '', letreiroAuth: '', modulos: '', modulosAuth: '', faixa: '', pta: '',
+            restricoes: '', irregularidades: '', notificado: false, notificadoNum: '', intimado: false, intimadoNum: '', autuado: false,
+            autuadoNum: '', recebedor: '', relatorio: '', docsFiscais: [], fotos: [], validacaoStatus: 'Pendente', ...extra,
+          };
+        }
+        function semear(me) {
+          const lista = [
+            demanda(me, 1, { razaoSocial: 'Lanchonete Sabor da Praça (fictícia)', endereco: 'Rua das Simulações, 100', obsCoord: 'Mesas e cadeiras ocupando o passeio (denúncia fictícia).', prioridade: 'Alta' }),
+            demanda(me, 2, { razaoSocial: 'Loja Exemplo Utilidades (fictícia)', endereco: 'Av. do Treinamento, 250', obsCoord: 'Letreiro sem licença (caso fictício).' }),
+            // revistoria vencida: intimação de teste com prazo já esgotado
+            demanda(me, 3, { razaoSocial: 'Oficina Modelo do Bairro (fictícia)', endereco: 'Travessa do Ensaio, 12', status: 'Em atendimento', tipoAcao: 'Retorno',
+              intimado: true, intimadoNum: 'TESTE-INT-0901', prazoLimite: diaRel(-3), data: diaRel(-18), obsCoord: 'Revistoria vencida: conferir se a exigência foi cumprida.' }),
+            // reincidência: o mesmo alvo já teve ficha concluída com auto de infração de teste
+            demanda(me, 4, { razaoSocial: 'Bar Esquina do Teste (fictício)', endereco: 'Rua do Exemplo, 45', inscricaoMunicipal: '999.004-0', status: 'Concluída',
+              data: diaRel(-60), dataCriacao: diaRel(-62), numeroFicha: 'TESTE-000', intimado: true, intimadoNum: 'TESTE-INT-0801', autuado: true,
+              autuadoNum: 'TESTE-AI-0802', irregularidades: 'Som acima do limite após intimação (histórico fictício).', validacaoStatus: 'Validada' }),
+            demanda(me, 5, { razaoSocial: 'Bar Esquina do Teste (fictício)', endereco: 'Rua do Exemplo, 45', inscricaoMunicipal: '999.004-0', tipoAcao: 'Retorno',
+              obsCoord: 'Nova denúncia de som alto: verificar reincidência.', prioridade: 'Alta' }),
+          ];
+          state.demandas = [...lista, ...state.demandas.filter((d) => !d.isTest)];
+          saveState();
+        }
+        function iniciar() {
+          barra();
+          const me = getCurrentUser();
+          if (!state.demandas.some((d) => d.isTest && d.fiscalId === me.id)) semear(me);
+          try { renderHeaderAndNav(); switchTab('minhas-demandas'); } catch (e) {}
+        }
+        function encerrar() {
+          state.demandas = state.demandas.filter((d) => !d.isTest);
+          state.testSeq = 0; state.testDocSeq = 0;
+          const el = document.getElementById('sandboxBar'); if (el) el.classList.add('hidden');
+        }
+        function resetar() {
+          if (!ativo()) return;
+          if (!confirm('Apagar tudo o que foi feito nesta simulação e recomeçar com as demandas de exemplo?')) return;
+          state.demandas = state.demandas.filter((d) => !d.isTest);
+          state.testSeq = 0; state.testDocSeq = 0;
+          semear(getCurrentUser());
+          currentEditingId = null;
+          try { renderHeaderAndNav(); switchTab('minhas-demandas'); } catch (e) {}
+          showToast('Simulação reiniciada.', 'info');
+        }
+        document.getElementById('btnResetarSimulacao')?.addEventListener('click', resetar);
+        return { ativo, iniciar, encerrar, resetar, barra };
+      })();
+      window.Sandbox = Sandbox;
 
       // Fase 1: módulo exigido por ação de IA (o servidor confere de novo; aqui só evita a chamada inútil)
       const MODULO_DA_ACAO_IA = { consulta_legislacao: 'ia_enquadramento', consultar_multa: 'ia_enquadramento', revisar_chefia: 'painel_gestor', analise_gerencial: 'painel_gestor' };
@@ -2611,15 +2674,11 @@
 
       let state = loadState();
       if (typeof state.testSeq !== 'number') state.testSeq = 0;
-      let adminTestMode = false;
-      let adminTestFiscalId = 'u_paula';
       let fiscalStatusFilter = '';
       let currentEditingId = null;
 
       function isAdminTestContext(demanda) {
-        const me = getCurrentUser();
-        if (demanda && demanda.isTest) return true;
-        return me.role === 'admin' && (state.currentTab === 'minhas-demandas' || (state.currentTab === 'ficha' && demanda && demanda.isTest));
+        return !!(demanda && demanda.isTest) || modoSandbox();
       }
 
       function getOfficialDemandas() {
@@ -2837,14 +2896,6 @@
           }
         });
 
-        const testSel = document.getElementById('adminTestFiscalSelect');
-        if (testSel) {
-          testSel.innerHTML = allFiscais.map(f => `<option value="${f.id}">${escapeHtml(f.nome)} (${escapeHtml(f.coord)})</option>`).join('');
-          if (!allFiscais.some(f => f.id === adminTestFiscalId) && allFiscais.length) {
-            adminTestFiscalId = allFiscais[0].id;
-          }
-          testSel.value = adminTestFiscalId;
-        }
       }
 
       function renderHeaderAndNav() {
@@ -2867,42 +2918,18 @@
           syncBtn.classList.remove('flex');
         }
 
-        // Toggle exclusivo Admin: Modo Teste no menu superior
-        const btnTest = document.getElementById('btnToggleAdminTest');
-        const lblTest = document.getElementById('labelToggleAdminTest');
-        if (me.role === 'admin') {
-          btnTest.classList.remove('hidden');
-          btnTest.classList.add('flex');
-          if (adminTestMode) {
-            btnTest.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold transition active:scale-95 bg-amber-400 border-amber-300 text-slate-950 shadow-sm';
-            lblTest.textContent = 'Sair Modo Teste';
-          } else {
-            btnTest.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition active:scale-95 bg-amber-400/15 border-amber-300/40 text-amber-200 hover:bg-amber-400/25';
-            lblTest.textContent = 'Modo Teste';
-          }
-        } else {
-          adminTestMode = false;
-          btnTest.classList.add('hidden');
-          btnTest.classList.remove('flex');
-        }
 
         const nav = document.getElementById('mainNav');
         const mobileNav = document.getElementById('mobileBottomNav');
         const official = getOfficialDemandas();
         const pendDist = official.filter(d => d.status !== 'Concluída').length;
         const pendVal = official.filter(d => d.status === 'Concluída' && (d.validacaoStatus || 'Pendente') === 'Pendente').length;
-        const targetFiscalId = (me.role === 'admin' && adminTestMode) ? adminTestFiscalId : me.id;
+        const targetFiscalId = me.id;
         const minhasPend = official.filter(d => d.fiscalId === targetFiscalId && d.status !== 'Concluída').length;
 
         let tabs = [];
-        const isCampoMode = (me.role === 'admin' && adminTestMode) || (me.role !== 'admin' && me.role !== 'diretor' && me.role !== 'coordenador');
-        if (me.role === 'admin' && adminTestMode) {
-          tabs = [
-            { id: 'minhas-demandas', label: 'Demandas do Fiscal (Teste)', short: 'Demandas', icon: 'clipboard-list', badge: minhasPend, tier: 'equal' },
-            { id: 'ficha', label: 'Ficha de Vistoria (Teste)', short: 'Vistoria', icon: 'file-edit', badge: 0, tier: 'equal' },
-            { id: 'legislacao', label: 'Legislação & Multas', short: 'Legislação', icon: 'scale', badge: 0, tier: 'equal' }
-          ];
-        } else if (me.role === 'admin') {
+        const isCampoMode = me.role !== 'admin' && me.role !== 'diretor' && me.role !== 'coordenador';
+        if (me.role === 'admin') {
           tabs = [
             { id: 'distribuicao', label: 'Distribuição', short: 'Demandas', icon: 'send', badge: pendDist, tier: 'primary' },
             { id: 'repositorio', label: 'Repositório & Validação', short: 'Validar', icon: 'folder-check', badge: pendVal, tier: 'primary' },
@@ -3157,22 +3184,19 @@
       // VIEW 2: MINHAS DEMANDAS (FISCAL / ADMIN MODO TESTE)
       function renderMinhasDemandas() {
         const me = getCurrentUser();
-        const isAdminTest = me.role === 'admin';
-        const testBanner = document.getElementById('adminTestModeBanner');
-        const fiscal = isAdminTest ? getUserById(adminTestFiscalId) : me;
+        const isAdminTest = modoSandbox();   // Fase 2: só o usuário do ambiente de testes trabalha com fichas simuladas
+        const fiscal = me;
 
         if (isAdminTest) {
-          testBanner.classList.remove('hidden');
           const nextTestNum = `TESTE-${String((state.testSeq || 0) + 1).padStart(3, '0')}`;
-          document.getElementById('fiscalSubtitulo').innerHTML = `<span class="font-bold text-slate-800 block break-words">Simulando: ${escapeHtml(fiscal.nome)}</span><span class="block text-slate-500 mt-0.5">${escapeHtml(fiscal.coord)} • Mat. ${escapeHtml(fiscal.matricula)} • Próx.: ${escapeHtml(nextTestNum)}</span>`;
+          document.getElementById('fiscalSubtitulo').innerHTML = `<span class="font-bold text-slate-800 block break-words">${escapeHtml(fiscal.nome)} — simulação</span><span class="block text-slate-500 mt-0.5">${escapeHtml(fiscal.coord)} • Mat. ${escapeHtml(fiscal.matricula)} • Próx.: ${escapeHtml(nextTestNum)}</span>`;
         } else {
-          testBanner.classList.add('hidden');
           const nextNum = `${cleanMatriculaCode(fiscal.matricula)}-${String((fiscal.seq || 0) + 1).padStart(3, '0')}`;
           document.getElementById('fiscalSubtitulo').innerHTML = `<span class="font-bold text-slate-800 block break-words">${escapeHtml(fiscal.nome)}</span><span class="block text-slate-500 mt-0.5">${escapeHtml(fiscal.coord)} • Mat. ${escapeHtml(fiscal.matricula)} • Próx. ficha: ${escapeHtml(nextNum)}</span>`;
         }
 
         const minhas = isAdminTest
-          ? state.demandas.filter(d => d.isTest || d.fiscalId === fiscal.id)
+          ? state.demandas.filter(d => d.isTest && d.fiscalId === fiscal.id)
           : state.demandas.filter(d => !d.isTest && d.fiscalId === fiscal.id);
         const cad = minhas.filter(d => d.status === 'Cadastrada').length;
         const emAt = minhas.filter(d => d.status === 'Em atendimento').length;
@@ -3248,23 +3272,6 @@
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-start-ficha');
             const dem = state.demandas.find(x => x.id === id);
-            if (me.role === 'admin' && dem && !dem.isTest) {
-              const testClone = {
-                ...dem,
-                id: 'd_test_' + Date.now(),
-                spItemId: null,
-                isTest: true,
-                numeroFicha: '',
-                status: 'Em atendimento',
-                docsFiscais: (dem.docsFiscais || []).map(x => ({ ...x })),
-                fotos: (dem.fotos || []).map(x => ({ ...x }))
-              };
-              state.demandas.unshift(testClone);
-              saveState();
-              showToast('Cópia aberta em Modo Teste (registro oficial preservado).', 'info');
-              openFichaForDemanda(testClone.id);
-              return;
-            }
             if (dem && dem.status === 'Cadastrada') {
               dem.status = 'Em atendimento';
               saveState();
@@ -3287,8 +3294,8 @@
 
       function openNewOficioFicha() {
         const me = getCurrentUser();
-        const isTest = me.role === 'admin';
-        const fiscalObj = me.role === 'fiscal' ? me : getUserById(adminTestFiscalId);
+        const isTest = modoSandbox();
+        const fiscalObj = me;
         const newId = (isTest ? 'd_test_' : 'd_') + Date.now();
         const nova = {
           id: newId,
@@ -3825,7 +3832,7 @@
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(12.5);
         doc.setTextColor(...navy);
-        doc.text(d.isTest ? 'FICHA DE VISTORIA - DFP [MODO TESTE]' : 'FICHA DE VISTORIA - DFP', titleX, 13.5);
+        doc.text(d.isTest ? 'FICHA DE VISTORIA - DFP [SIMULAÇÃO - SEM VALOR LEGAL]' : 'FICHA DE VISTORIA - DFP', titleX, 13.5);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.2);
@@ -5294,6 +5301,13 @@
         state.currentUserId = perfil.servidor.id;
         hideLoginScreen();
         loginAsUser(perfil.servidor.id);
+        if (modoSandbox()) Sandbox.iniciar();
+        // senha provisória (criada pela administração): troca obrigatória no 1º acesso
+        if (!modoSandbox() && session.user && session.user.user_metadata && session.user.user_metadata.trocar_senha) {
+          trocaSenhaObrigatoria = true;
+          showDefinirSenha(session.user.email);
+          showToast('Senha provisória: defina uma senha nova para continuar.', 'warning');
+        }
         AuditTrailEngine.log('LOGIN', 'sessao', perfil.servidor.id, { metodo: senhaDigitada ? 'senha' : 'sessao_salva' });
         (async () => {
           await EvidenceStore.migrateLegacy();
@@ -5322,11 +5336,14 @@
         state.currentUserId = o.perfil.servidor.id;
         hideLoginScreen();
         loginAsUser(o.perfil.servidor.id);
+        if (modoSandbox()) Sandbox.iniciar();
         showToast('Modo campo offline: registros ficam no aparelho e sobem quando a internet voltar.', 'warning');
         return true;
       }
 
+      let trocaSenhaObrigatoria = false;
       function showDefinirSenha(email) {
+        document.getElementById('btnCancelarTroca')?.classList.toggle('hidden', trocaSenhaObrigatoria);
         document.getElementById('firstPassUserLabel').textContent = email ? `Conta: ${email}` : '';
         document.getElementById('newPassInput').value = '';
         document.getElementById('confirmPassInput').value = '';
@@ -5354,7 +5371,7 @@
       document.getElementById('formTelaLogin').addEventListener('submit', async (e) => {
         e.preventDefault();
         document.getElementById('loginErrorMsg').classList.add('hidden');
-        const email = normalizeEmail(document.getElementById('loginEmailInput').value);
+        const email = resolverLogin(document.getElementById('loginEmailInput').value);
         const senha = document.getElementById('loginSenhaInput').value;
         try {
           if (document.getElementById('chkLembrarEmail')?.checked) localStorage.setItem(REMEMBER_EMAIL_KEY, email);
@@ -5426,6 +5443,10 @@
         if (p1 !== p2) { showLoginError('firstPassError', 'As senhas digitadas não conferem.'); return; }
         const { error } = await sbClient.auth.updateUser({ password: p1 });
         if (error) { showLoginError('firstPassError', traduzErroAuth(error)); return; }
+        if (trocaSenhaObrigatoria) {
+          try { await sbClient.auth.updateUser({ data: { trocar_senha: false } }); } catch (e) {}
+          trocaSenhaObrigatoria = false;
+        }
         showToast('Senha definida com sucesso!', 'success');
         if (currentProfile) {
           await saveOfflineProfile(currentProfile, p1);
@@ -5437,6 +5458,7 @@
       });
 
       document.getElementById('btnCancelarTroca').addEventListener('click', async () => {
+        if (trocaSenhaObrigatoria) return;
         if (currentProfile) { hideLoginScreen(); return; }
         try { await sbClient.auth.signOut(); } catch (err) {}
         showLoginScreen();
@@ -5450,8 +5472,8 @@
         try { if (sbClient) await sbClient.auth.signOut(); } catch (e) {}
         cloudSessionOk = false;
         currentProfile = null;
-        adminTestMode = false;
         Direitos.limpar();
+        Sandbox.encerrar();
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
         // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu)
         const pendIds = new Set(getOfflineQueue());
@@ -5462,20 +5484,6 @@
         showLoginScreen('');
       }
 
-      // Toggle Modo Teste exclusivo do Administrador
-      document.getElementById('btnToggleAdminTest').addEventListener('click', () => {
-        const me = getCurrentUser();
-        if (me.role !== 'admin') return;
-        adminTestMode = !adminTestMode;
-        currentEditingId = null;
-        if (adminTestMode) {
-          switchTab('minhas-demandas');
-          showToast('Modo Teste ativado: simulando visão de Fiscal em Campo.', 'info');
-        } else {
-          switchTab('distribuicao');
-          showToast('Modo Teste desativado: retornando ao painel do Administrador.', 'info');
-        }
-      });
 
       // --- AJUDA = PERGUNTAS FREQUENTES (fonte única: data/faq.json, a mesma do manual) ---
       let FAQ_CACHE = null;
@@ -5485,7 +5493,7 @@
         return FAQ_CACHE || { categorias: [], perguntas: [] };
       }
       function perfilFaq(me) {
-        if (me.role === 'fiscal' || (me.role === 'admin' && adminTestMode)) return 'fiscal';
+        if (me.role === 'fiscal') return 'fiscal';
         return me.role === 'admin' ? 'admin' : 'chefia';
       }
       function desenharFaq(faq, perfil, termo) {
@@ -5547,6 +5555,12 @@
 
       function normalizeEmail(e) {
         return String(e || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      }
+      // Fase 2: aceita o usuário curto (ex.: "mplaranja") e resolve para a conta no Auth, sem digitar domínio
+      function resolverLogin(v) {
+        const e = normalizeEmail(v);
+        if (e.includes('@') || !/^[a-z0-9._-]{3,40}$/.test(e)) return e;
+        return `${e}@${DFP_CONFIG.dominioLoginCurto || 'sandbox.dfp-campo.test'}`;
       }
 
       // Sincronização segura: envia primeiro o que está pendente no aparelho e só depois mescla com a nuvem.
@@ -5699,18 +5713,6 @@
         }
       });
 
-      document.getElementById('adminTestFiscalSelect').addEventListener('change', (e) => {
-        adminTestFiscalId = e.target.value;
-        renderMinhasDemandas();
-      });
-
-      document.getElementById('btnLimparTestes').addEventListener('click', () => {
-        state.demandas = state.demandas.filter(d => !d.isTest);
-        state.testSeq = 0;
-        saveState();
-        renderMinhasDemandas();
-        showToast('Registros de teste removidos.', 'info');
-      });
 
       // Atualiza o Google Maps automaticamente ao editar Endereço ou Bairro na ficha
       let mapInputTimer = null;
@@ -6851,8 +6853,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       // --- 12. ROTA DO DIA NO GOOGLE MAPS (FISCAL) ---
       document.getElementById('btnRotaDiaMaps').addEventListener('click', () => {
         const me = getCurrentUser();
-        const targetId = (me.role === 'admin' && adminTestMode) ? adminTestFiscalId : me.id;
-        const pendentes = state.demandas.filter(d => !d.isTest && d.fiscalId === targetId && d.status !== 'Concluída' && d.endereco);
+        const targetId = me.id;
+        const pendentes = state.demandas.filter(d => (modoSandbox() ? d.isTest : !d.isTest) && d.fiscalId === targetId && d.status !== 'Concluída' && d.endereco);
         if (!pendentes.length) {
           showToast('Não há demandas pendentes com endereço para montar a rota do dia.', 'info');
           return;
@@ -8533,6 +8535,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           return n;
         }
         async function obter(tipo) {
+          if (modoSandbox()) {   // ambiente de testes: numeração TESTE local, nunca a oficial
+            state.testDocSeq = (state.testDocSeq || 0) + 1; saveState();
+            const pre = tipo === 'AUTO DE INFRAÇÃO' ? 'AI' : tipo === 'INTIMAÇÃO' ? 'INT' : tipo === 'NOTIFICAÇÃO' ? 'NOT' : 'DOC';
+            return { numero: `TESTE-${pre}-${String(state.testDocSeq).padStart(4, '0')}`, seq: state.testDocSeq, ano: new Date().getFullYear(), simulacao: true };
+          }
           let n = consumir(tipo);
           if (!n && cloudReady()) { await reservar(tipo, 5); n = consumir(tipo); }
           if (cloudReady()) garantirEstoque().catch(() => {});
@@ -8540,7 +8547,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         async function garantirEstoque() {
           const me = getCurrentUser();
-          if (!me.id || !cloudReady() || adminTestMode) return;
+          if (!me.id || !cloudReady() || modoSandbox()) return;
           for (const tipo of Object.keys(MIN)) {
             if (disponiveis(tipo).length < MIN[tipo]) {
               try { await reservar(tipo); } catch (e) { console.warn('talão', tipo, e.message); }
@@ -8687,6 +8694,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.setFontSize(12);
         pdf.setTextColor(isAuto ? 185 : 180, isAuto ? 28 : 83, isAuto ? 28 : 9);
         pdf.text(`${docData.tipo}  Nº ${docData.numero}`, 15, 35.5);
+        if (docData.simulacao) {
+          pdf.setTextColor(190, 18, 60); pdf.setFontSize(9);
+          pdf.text('SIMULAÇÃO — SEM VALOR LEGAL (AMBIENTE DE TESTES)', 15, 40);
+          pdf.setTextColor(0, 0, 0);
+        }
 
         // Caixa direita: Processo, Data, Hora
         pdf.setTextColor(30, 41, 59);
@@ -8848,10 +8860,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const btnEdGerar = document.getElementById('btnEdGerarPdf');
       if (btnEdGerar) {
         btnEdGerar.addEventListener('click', async () => {
-          if (adminTestMode) {
-            showToast('Emissão oficial desabilitada no Modo Teste (não consome numeração nem gera documento válido).', 'warning');
-            return;
-          }
           const val = (id) => ((document.getElementById(id) || {}).value || '').trim();
           const tipo = document.getElementById('edTipo').value;
           const razao = val('edRazao');
@@ -8889,7 +8897,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const me = getCurrentUser();
             document.getElementById('edNumero').value = numero;
             // o número oficial volta para a ficha (seção Medidas), sem redigitar
-            if (!adminTestMode && document.getElementById('formFichaVistoria')) {
+            if (document.getElementById('formFichaVistoria')) {
               const ehAuto = tipo === 'AUTO DE INFRAÇÃO';
               document.getElementById(ehAuto ? 'fvAutuado' : 'fvIntimado').checked = true;
               document.getElementById(ehAuto ? 'fvAutuadoNum' : 'fvIntimadoNum').value = numero;
@@ -8936,6 +8944,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             docData.retificaDocumentoId = document.getElementById('edNumero')?.dataset?.retificaId || null;
             docData.normaSnapshot = NormaVersionEngine.buildImmutableSnapshot(docData, dfIso);
             docData.fiscal_nome = me.nome || '';
+            docData.simulacao = modoSandbox();
             docData.fiscal_matricula = me.matricula || '';
 
             const blob = buildTalaoPdfBlob(docData);
@@ -8969,11 +8978,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             };
 
             // Fila segura ANTES de qualquer envio: se a rede cair no meio, nada se perde
+            // (ambiente de testes: o documento fica só no aparelho — nada vai para a fila nem para o banco)
             const online = cloudReady();
-            const tmpId = await OfflineCryptoSyncEngine.enqueue('documento', { pDoc, pdfBase64: await blobToBase64Pure(blob) },
+            const tmpId = docData.simulacao ? null : await OfflineCryptoSyncEngine.enqueue('documento', { pDoc, pdfBase64: await blobToBase64Pure(blob) },
               { label: `${tipo} ${numero} — ${razao}`, offline: !online });
             let sincronizado = false;
-            if (online) {
+            if (docData.simulacao) {
+              showToast(`Simulação: ${tipo} ${numero} gerado só neste aparelho (sem valor legal, nada gravado no banco oficial).`, 'info');
+            } else if (online) {
               try {
                 const res = await DocumentoEmissor.sincronizar({ ...pDoc, offline: false }, blob);
                 await OfflineCryptoSyncEngine.removeItem(tmpId);
@@ -9874,7 +9886,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             p_acao: String(acao || 'VISUALIZAR').toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 50),
             p_entidade_tipo: String(entidade_tipo || 'sistema').slice(0, 40),
             p_entidade_id: String(entidade_id || 'geral').slice(0, 120),
-            p_detalhes: { ...detalhes_json, modo_teste: !!(typeof adminTestMode !== 'undefined' && adminTestMode) },
+            p_detalhes: { ...detalhes_json },
             p_contexto: contexto()
           };
           try {
@@ -9882,7 +9894,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             arr.unshift({ acao: entry.p_acao, entidade_tipo: entry.p_entidade_tipo, entidade_id: entry.p_entidade_id, usuario_nome: me.nome, papel: me.role, ocorrido_em: entry.p_contexto.capturado_em });
             localStorage.setItem(LOCAL_AUDIT_KEY, JSON.stringify(arr.slice(0, 80)));
           } catch (e) {}
-          if (!me.id) return entry;
+          if (!me.id || modoSandbox()) return entry;   // ambiente de testes: trilha só local
           if (cloudReady()) {
             const { error } = await sbClient.rpc('dfp_registrar_auditoria', entry);
             if (!error) return entry;
@@ -10760,7 +10772,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const EnvironmentGuard = (() => {
         const env = ['producao', 'homologacao', 'demonstracao', 'teste'].includes(DFP_CONFIG.ambiente) ? DFP_CONFIG.ambiente : 'producao';
         function getAmbiente() {
-          if (typeof adminTestMode !== 'undefined' && adminTestMode) return 'teste';
+          if (modoSandbox()) return 'teste';
           return env;
         }
         function isProducao() { return getAmbiente() === 'producao'; }

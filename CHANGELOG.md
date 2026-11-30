@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0 — 2026-12-02 · Fase 2: fim do Modo Teste e usuário de testes (sandbox) com dupla blindagem
+
+- **Modo Teste removido** (botão, banner, seletor de fiscal simulado, cópias de teste e "Limpar Testes").
+- **Usuário de testes** por município (`supabase/nuvem/usuario-sandbox.sql`): login curto **mplaranja** (o app completa o domínio), papel fiscal, `is_sandbox = true`; senha só no servidor (hash).
+- **Trava no banco:** gatilho em todas as tabelas do esquema public recusa INSERT/UPDATE/DELETE do sandbox; políticas restritivas escondem fichas, documentos, comunicações, auditoria, servidores e arquivos; `app.exigir_servidor` recusa as funções operacionais (o login/perfil continua). Edge Functions recusam o sandbox.
+- **Ambiente de testes no aparelho:** faixa *AMBIENTE DE TESTES — <município>* com **Resetar Simulação**; demandas fictícias (revistoria vencida e reincidência); fichas, intimações e autos com numeração **TESTE** e selo *SIMULAÇÃO — SEM VALOR LEGAL*; nada vai para a fila de sincronização nem para a trilha oficial.
+- **Senha provisória:** contas criadas com `trocar_senha` exigem senha nova no 1º acesso (sem "Agora não").
+- Testes: `07_testes_sandbox.sql` (fotografia do banco antes/depois = zero alterações), e2e +6 (40); correção de um teste que falhava entre 0h e 4h UTC (data do município).
+
 ## 2.4.0 — 2026-12-01 · SaaS Fase 1: planos, módulos, multi-fiscalizações e Central de Legislação
 
 ### Comercial (multi-município)

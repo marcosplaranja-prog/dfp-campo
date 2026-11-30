@@ -39,7 +39,7 @@ def preparar_banco():
     subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
     import glob
     migracoes = sorted(glob.glob(f'{SUPA}/migrations/*.sql'))
-    for f in [f'{SUPA}/tests/00_stub_supabase.sql', *migracoes, f'{SUPA}/municipios/niteroi-rj.sql']:
+    for f in [f'{SUPA}/tests/00_stub_supabase.sql', *migracoes, f'{SUPA}/municipios/niteroi-rj.sql', f'{SUPA}/nuvem/usuario-sandbox.sql']:
         subprocess.run(PSQL + ['-d', DB, '-f', f], check=True, capture_output=True)
     sql("""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
       ('u_admin','niteroi-rj','ADMIN E2E','1.111.111-1','Inteligência e Atendimento','admin','admin.e2e@fazenda.niteroi.rj.gov.br'),
@@ -100,7 +100,8 @@ def main():
     web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
-    for email, senha in [('admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'), ('coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026')]:
+    for email, senha in [('admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'), ('coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'),
+                         ('mplaranja@sandbox.dfp-campo.test', 'cloud7')]:
         urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': email, 'password': senha}).encode(), method='POST'))
     erros = []
     consoles = []
@@ -457,6 +458,85 @@ def main():
             page.wait_for_selector('[data-tab="contribuintes"]', state='attached', timeout=6000)
             assert page.query_selector('[data-tab="estatisticas"]') is None
             ok('plano manda na tela: sem o Painel do Gestor a aba Estatísticas some (o banco também recusa a IA gerencial)')
+
+            # ---------------- FASE 2: sem Modo Teste; usuário sandbox mplaranja/cloud7 com ZERO gravação no banco oficial
+            assert page.query_selector('#btnToggleAdminTest') is None and page.query_selector('#adminTestModeBanner') is None
+            ok('Modo Teste removido da interface (sem botão, sem banner, sem seletor de fiscal simulado)')
+            SNAP = ("select string_agg(t || ':' || n, ',' order by t) from (select c.relname::text t, (xpath('/row/n/text()', query_to_xml("
+                    "format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text n from pg_class c join pg_namespace s "
+                    "on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind = 'r' union all select 'storage.objects', count(*)::text "
+                    "from storage.objects union all select 'md5_servidores', md5(string_agg(x::text, '' order by x.id)) from dfp_servidores x "
+                    "union all select 'md5_tenants', md5(string_agg(y::text, '' order by y.id)) from dfp_tenants y) z")
+            page.click('#btnAbrirLogin')
+            page.wait_for_selector('#loginScreen:not(.hidden)')
+            antes = sql(SNAP)
+            n_chamadas = len(json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()))
+            page.fill('#loginEmailInput', 'mplaranja')
+            page.fill('#loginSenhaInput', 'cloud7')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#sandboxBar:not(.hidden)', timeout=8000)
+            barra = page.inner_text('#sandboxBar')
+            assert 'AMBIENTE DE TESTES — Niterói' in barra and 'sem gravação no banco oficial' in barra and 'Resetar Simulação' in barra, barra
+            page.wait_for_selector('#view-minhas-demandas:not(.hidden)', timeout=8000)
+            lista = page.inner_text('#view-minhas-demandas')
+            assert 'Lanchonete Sabor da Praça' in lista and 'Retorno vencido' in lista and 'Bar Esquina do Teste' in lista, lista[:800]
+            ok('login curto "mplaranja" (sem domínio) entra no AMBIENTE DE TESTES com demandas fictícias (revistoria vencida e reincidência)')
+            page.click('#btnNovaOficio')
+            page.wait_for_selector('#view-ficha:not(.hidden)')
+            assert page.is_visible('#fichaTestModeBanner')
+            page.fill('#fvRazaoSocial', 'Comércio da Simulação Ltda')
+            page.fill('#fvEndereco', 'Rua do Teste, 7')
+            page.fill('#fvIrregularidades', 'Mercadorias expostas no passeio')
+            page.click('#btnSalvarRascunho')
+            page.wait_for_timeout(800)
+            page.click('#btnEmitirDocFicha')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+            page.select_option('#edTipo', 'INTIMAÇÃO')
+            page.fill('#edExigencia', 'Retirar as mercadorias do passeio')
+            page.fill('#edBaseLegal', 'Art. 121 da Lei 2.624/2008')
+            page.fill('#edPrazo', '5')
+            page.click('[data-ciencia="RECUSOU"]')
+            page.evaluate("() => { window.__pdfTextos = []; }")
+            with page.expect_download():
+                page.click('#btnEdGerarPdf')
+            page.wait_for_timeout(600)
+            num = page.input_value('#edNumero')
+            txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
+            assert num.startswith('TESTE-INT-') and 'SIMULAÇÃO — SEM VALOR LEGAL' in txt, (num, txt[:300])
+            page.click('#btnFecharEmitirDoc')
+            ok(f'ficha e intimação simuladas no aparelho ({num}, PDF com selo "SIMULAÇÃO — SEM VALOR LEGAL")')
+            page.click('#btnResetarSimulacao')
+            page.wait_for_timeout(500)
+            n_teste = page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.filter(d => d.isTest).length")
+            assert n_teste == 5 and 'Comércio da Simulação' not in page.inner_text('#view-minhas-demandas'), n_teste
+            ok('"Resetar Simulação" apaga o que foi feito e recomeça com as demandas de exemplo')
+            page.click('#btnAbrirLogin')
+            page.wait_for_selector('#loginScreen:not(.hidden)')
+            depois = sql(SNAP)
+            assert antes == depois, (antes, depois)
+            escritas = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())[n_chamadas:]
+                        if c.get('op') in ('insert', 'update', 'upsert', 'delete') or 'upload' in c or c.get('rpc') in ('dfp_salvar_demanda', 'dfp_emitir_documento', 'dfp_reservar_talao', 'dfp_registrar_auditoria')]
+            assert not escritas, escritas
+            ok('ZERO registros inseridos ou alterados no banco oficial durante todo o fluxo do sandbox (e nenhuma tentativa de gravação)')
+
+            # senha provisória criada pela administração: troca obrigatória no 1º acesso
+            sql("update auth.users set raw_user_meta_data = '{\"trocar_senha\": true}' where email = 'coord.e2e@fazenda.niteroi.rj.gov.br'")
+            page.fill('#loginEmailInput', 'coord.e2e@fazenda.niteroi.rj.gov.br')
+            page.fill('#loginSenhaInput', 'CoordForte2026')
+            page.click('#formTelaLogin button[type=submit]')
+            page.wait_for_selector('#loginStepFirstPassword:not(.hidden)', timeout=8000)
+            assert not page.is_visible('#btnCancelarTroca')
+            page.fill('#newPassInput', 'CoordNova2026x')
+            page.fill('#confirmPassInput', 'CoordNova2026x')
+            page.click('#loginStepFirstPassword button[type=submit]')
+            for _ in range(30):
+                if sql("select coalesce(raw_user_meta_data->>'trocar_senha', '') from auth.users where email = 'coord.e2e@fazenda.niteroi.rj.gov.br'") == 'false':
+                    break
+                page.wait_for_timeout(200)
+            else:
+                raise AssertionError('marca de troca de senha não foi limpa')
+            page.wait_for_selector('#loginScreen.hidden', state='attached', timeout=6000)
+            ok('senha provisória: o 1º acesso exige senha nova (sem botão de pular) e a marca é limpa depois da troca')
 
             # Verifica que o app não tem acesso direto de escrita a documentos
             assert all(c.get('tabela') != 'dfp_documentos' or c.get('op') == 'select'

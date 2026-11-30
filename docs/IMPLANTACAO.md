@@ -222,3 +222,11 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 6. **Conferência rápida:** `select slug, plan_id, status, trial_ends_at from public.tenants;` e, logado como usuário do município, `select public.get_my_entitlements();`.
 7. **O que muda para quem usa:** módulos fora do plano somem da tela e são recusados pelo servidor; município suspenso/cancelado/avaliação vencida não opera (mensagem na tela de login). Tudo o que muda no comercial fica em `feature_audit_log` (não apagável).
 
+## v2.5 — Fase 2: usuário de testes (sandbox) e fim do Modo Teste
+
+1. **Banco:** aplique `supabase/migrations/20261202000100_fase2_sandbox.sql`. Ela instala a trava em todas as tabelas do esquema public. **Toda migração futura que criar tabela deve terminar com** `select app.instalar_trava_sandbox();`.
+2. **Usuário de testes:** SQL Editor → `supabase/nuvem/usuario-sandbox.sql` (troque município, login e senha nas três linhas marcadas, se quiser). Login no app: só o usuário (ex.: `mplaranja`); o app completa com `@sandbox.dfp-campo.test` (outro domínio: `dominioLoginCurto` no `config.js`).
+3. **Funções:** publique de novo as que usam `_shared/comum.ts` (`ler-documento`, `verificar-assinatura`, `leis-ia`, `despachar-webhooks`) — elas passam a recusar o sandbox.
+4. **Senha provisória:** ao criar uma conta com senha definida pela TI, marque `raw_user_meta_data = {"trocar_senha": true}`; o app exige a troca no 1º acesso.
+5. **Conferência:** como o usuário de testes, nada do município aparece além do próprio cadastro, dos valores e da base jurídica; qualquer gravação responde *ambiente de testes (sandbox)*.
+

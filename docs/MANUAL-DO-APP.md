@@ -86,8 +86,14 @@ Sim. Toque em **A+** no topo. Toque de novo para voltar ao tamanho normal.
 **Como falo com o suporte?** _(para: todos)_  
 Toque em **Ajuda** → **Falar com o suporte** (ou, antes de entrar, em **Dúvidas? Falar com o suporte** na tela de login). Abre o atendente do seu município em outra aba: ele explica o uso do app e consulta a legislação municipal. Nunca envie senha, código de acesso ou dados de contribuintes no chat. Bloqueios de acesso e cadastro são resolvidos pela administração.
 
+**Como treinar sem gravar nada no sistema oficial?** _(para: todos)_  
+Use o **usuário de testes** do município (ex.: login **mplaranja**, sem o domínio). Ele entra com a faixa amarela AMBIENTE DE TESTES: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. **Resetar Simulação** recomeça do zero. O antigo "Modo Teste" do administrador foi retirado.
+
 **A tela de login diz que o município está suspenso. E agora?** _(para: todos)_  
 O contrato do município está suspenso, cancelado ou a avaliação terminou. Os dados continuam guardados, mas ninguém do município opera até a regularização. Fale com a administração do município.
+
+**O app pediu para trocar a senha no primeiro acesso. Por quê?** _(para: todos)_  
+A administração criou sua conta com uma **senha provisória**. Por segurança, o primeiro acesso exige uma senha nova (pelo menos 10 caracteres, com letras e números); não dá para pular essa etapa.
 
 ### Vistoria em campo
 
@@ -209,9 +215,6 @@ Administração → **Equipe** → no servidor, toque em **Desativar**. O histó
 **Como atualizo a legislação?** _(para: admin)_  
 Administração → **Leis**: envie o PDF da norma, confira os artigos reconhecidos e publique informando a data de vigência. Valores de multa ficam por vigência: os documentos antigos continuam com o valor da época.
 
-**Para que serve o Modo Teste?** _(para: admin)_  
-Para ver o app como um fiscal, com numeração de teste (TESTE-001) e sem gravar nada no banco nem nas estatísticas. Ligue e desligue pelo botão no topo.
-
 **Como confiro se a auditoria não foi adulterada?** _(para: admin)_  
 Administração → **Segurança** → **Verificar integridade**. Cada registro carrega o resumo (hash) do anterior; qualquer alteração quebra a corrente e aparece na verificação.
 
@@ -241,4 +244,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.4.0 — gerada de app/data/faq.json._
+_FAQ versão 2.5.0 — gerada de app/data/faq.json._

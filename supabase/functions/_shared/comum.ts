@@ -70,12 +70,15 @@ export async function exigirServidor(req: Request, admin: SupabaseClient): Promi
   if (error || !data?.user) throw new ErroHttp(401, "Sessão inválida ou expirada.");
   const { data: s, error: e2 } = await admin
     .from("dfp_servidores")
-    .select("id, tenant_id, nome, matricula, coord, role, email")
+    .select("id, tenant_id, nome, matricula, coord, role, email, sandbox")
     .eq("auth_user_id", data.user.id)
     .eq("ativo", true)
     .maybeSingle();
   if (e2 || !s) throw new ErroHttp(403, "Usuário sem servidor ativo vinculado.");
-  return { servidor: s as Servidor, authId: data.user.id };
+  // Fase 2: o usuário do ambiente de testes nunca usa IA, e-mail nem assinatura reais (nada é gravado no banco oficial)
+  if (s.sandbox === true) throw new ErroHttp(403, "Ambiente de testes: esta ação é só simulada no aparelho.");
+  const { sandbox: _sb, ...servidor } = s as Servidor & { sandbox?: boolean };
+  return { servidor: servidor as Servidor, authId: data.user.id };
 }
 
 /** Fase 1 (SaaS): o município precisa estar com contrato ativo e com o módulo liberado (fail-closed).

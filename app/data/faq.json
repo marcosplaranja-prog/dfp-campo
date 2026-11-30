@@ -1,5 +1,5 @@
 {
- "versao": "2.4.0",
+ "versao": "2.5.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -360,12 +360,12 @@
    "r": "Administração → <strong>Leis</strong>: envie o PDF da norma, confira os artigos reconhecidos e publique informando a data de vigência. Valores de multa ficam por vigência: os documentos antigos continuam com o valor da época."
   },
   {
-   "cat": "admin",
+   "cat": "inicio",
    "perfis": [
-    "admin"
+    "todos"
    ],
-   "p": "Para que serve o Modo Teste?",
-   "r": "Para ver o app como um fiscal, com numeração de teste (TESTE-001) e sem gravar nada no banco nem nas estatísticas. Ligue e desligue pelo botão no topo."
+   "p": "Como treinar sem gravar nada no sistema oficial?",
+   "r": "Use o <strong>usuário de testes</strong> do município (ex.: login <strong>mplaranja</strong>, sem o domínio). Ele entra com a faixa amarela <em>AMBIENTE DE TESTES</em>: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. <strong>Resetar Simulação</strong> recomeça do zero. O antigo \"Modo Teste\" do administrador foi retirado."
   },
   {
    "cat": "admin",
@@ -493,6 +493,14 @@
    ],
    "p": "A tela de login diz que o município está suspenso. E agora?",
    "r": "O contrato do município está suspenso, cancelado ou a avaliação terminou. Os dados continuam guardados, mas ninguém do município opera até a regularização. Fale com a administração do município."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "O app pediu para trocar a senha no primeiro acesso. Por quê?",
+   "r": "A administração criou sua conta com uma <strong>senha provisória</strong>. Por segurança, o primeiro acesso exige uma senha nova (pelo menos 10 caracteres, com letras e números); não dá para pular essa etapa."
   }
  ]
 }

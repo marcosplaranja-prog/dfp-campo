@@ -220,7 +220,8 @@ class H(BaseHTTPRequestHandler):
                 uid = auth_user_id(body['email'])
                 if not uid or SENHAS.get(body['email'].lower()) != body['password']:
                     return self._json(200, {'error': {'message': 'Invalid login credentials'}})
-                return self._json(200, {'session': {'access_token': 'teste', 'user': {'id': uid, 'email': body['email']}}})
+                meta, _ = run_sql(f"select coalesce(raw_user_meta_data, '{{}}'::jsonb)::text from auth.users where id = {q(uid)}::uuid", role=None)
+                return self._json(200, {'session': {'access_token': 'teste', 'user': {'id': uid, 'email': body['email'], 'user_metadata': json.loads(meta or '{}')}}})
             if p == '/auth/otp':
                 email = body['email'].lower()
                 if not auth_user_id(email):
@@ -236,7 +237,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json(200, {'session': {'access_token': 'teste', 'user': {'id': auth_user_id(email), 'email': email}}})
             if p == '/auth/update':
                 out, _ = run_sql(f"select email from auth.users where id = {q(sub)}::uuid", role=None)
-                SENHAS[out.lower()] = body['password']
+                if body.get('password'):
+                    SENHAS[out.lower()] = body['password']
+                if isinstance(body.get('data'), dict):
+                    run_sql(f"update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{{}}'::jsonb) || {q(json.dumps(body['data']))}::jsonb where id = {q(sub)}::uuid", role=None)
                 return self._json(200, {})
             if p == '/__senha':
                 SENHAS[body['email'].lower()] = body['password']

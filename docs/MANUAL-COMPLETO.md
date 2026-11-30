@@ -13,7 +13,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 ### Perfis de acesso e o que cada um vê
 - **Fiscal:** abas **Demandas** (o que a chefia mandou para você) e **Vistoria** (a ficha). Vê só as próprias fichas e documentos.
 - **Coordenador e Diretor (chefia):** abas **Distribuição**, **Validar**, **Dados** (estatísticas), **Empresas** e **Leis**. Vê as fichas da sua coordenação (o diretor vê todas do município).
-- **Administrador:** tudo o que a chefia vê, mais a aba **Administração** (engrenagem) e o botão **Modo Teste**.
+- **Administrador:** tudo o que a chefia vê, mais a aba **Administração** (engrenagem).
 - Ninguém vê dados de outro município. As permissões ficam no banco de dados, não só na tela.
 
 ### Elementos do topo da tela
@@ -23,7 +23,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 - **A+:** aumenta a letra (bom sob sol forte). Toque de novo para voltar.
 - **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
 - **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
-- **Modo Teste** (só admin) e a faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo.
+- A faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo e a faixa amarela **AMBIENTE DE TESTES** quando o login for o usuário de testes.
 
 ---
 
@@ -262,8 +262,8 @@ Exclusivo de quem administra a plataforma (cadastro feito pela TI direto no banc
 - **Trilha comercial:** cada mudança de plano, situação, módulo e fiscalização com data, autor e justificativa (não pode ser apagada).
 - **Abrir a Central de Legislação deste município:** prepara as leis na implantação.
 
-### Modo Teste
-O botão **Modo Teste** no topo mostra o app como um fiscal, com numeração de teste (TESTE-001), sem gravar nada no banco nem nas estatísticas. Emissão oficial fica desabilitada. **Limpar Testes** apaga o que foi feito no modo teste.
+### Ambiente de testes (usuário de testes)
+Para treinar sem risco existe um **usuário de testes** por município (ex.: login **mplaranja**, sem precisar digitar o domínio do e-mail). Ele entra como fiscal, com uma faixa amarela no topo: *AMBIENTE DE TESTES — ações computadas somente localmente, sem gravação no banco oficial*. Já vêm demandas fictícias (inclusive uma revistoria vencida e um caso de reincidência). Tudo o que ele faz — fichas, fotos, intimações, autos, assinaturas — fica só no aparelho, com numeração **TESTE** e o selo *SIMULAÇÃO — SEM VALOR LEGAL* no PDF. O banco oficial recusa qualquer gravação desse usuário e não mostra a ele fichas, documentos ou dados de servidores. **Resetar Simulação** (na faixa) apaga o que foi feito e recomeça. O antigo botão "Modo Teste" do administrador deixou de existir.
 
 ---
 
@@ -328,4 +328,4 @@ O servidor recusa números fora do seu talão ou documentos com dados obrigatór
 - **Vigência:** período em que uma norma ou tabela de valores vale; o app usa a da data do fato.
 - **PAdES:** padrão de assinatura digital dentro do PDF (usado pelo gov.br e pela ICP-Brasil).
 - **Trilha de auditoria:** registro encadeado e imutável de tudo o que acontece no sistema.
-- **Modo Teste / Demonstração:** ambientes sem validade jurídica, para treino.
+- **Ambiente de testes / Demonstração:** ambientes sem validade jurídica, para treino.

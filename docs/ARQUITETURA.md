@@ -135,3 +135,12 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - **Legislação versionada:** `tenant_leis` (geral do município ou específica da fiscalização; `upload_manual` ou `busca_automatica`; `pendente_revisao → ativa → revogada`; hash único por município) e `tenant_lei_dispositivos` (artigo, seção, fiscalizações relacionadas, admite intimação prévia, prazo, penalidade, palavras-chave, `tsvector` português com índice GIN). Arquivos no bucket privado `dfp-leis/<municipio>/…`. Fiscal só lê o que foi aprovado.
 - **`leis-ia`:** `classificar` (divide em artigos; Claude com saída estruturada quando há IA contratada, senão classificador por palavras-chave, explicável e sem custo) e `buscar` (ferramenta de busca na web do Claude → organização em JSON → só entram normas cuja URL veio de uma fonte realmente consultada → sem duplicadas → fila). Limites por município e por hora.
 - **Zero dado municipal no código:** canais de denúncia, exemplo do nº do processo e o pacote da base jurídica vêm de `tenants.settings`; a base jurídica de Niterói mora em `app/municipios/niteroi-rj/` e pode ser importada para as tabelas normativas (`scripts/importar-base-juridica.py`).
+
+## Ambiente de testes — sandbox (Fase 2)
+
+- `dfp_servidores.sandbox` → `tenant_users.is_sandbox` (gatilho de sincronia) → `public.is_sandbox_user()`.
+- **Escrita:** gatilho `zz_trava_sandbox` (BEFORE INSERT/UPDATE/DELETE, por comando) em **todas** as tabelas do esquema public, instalado por `app.instalar_trava_sandbox()`; vale também dentro das funções SECURITY DEFINER (o `auth.uid()` continua sendo o do usuário).
+- **Leitura:** políticas restritivas `*_sandbox` nas tabelas operacionais e pessoais e em `storage.objects`; diretório de servidores só com o próprio cadastro.
+- **Funções:** `app.exigir_servidor()` recusa o sandbox; `app.servidor_da_sessao()` (sem a recusa) atende apenas `dfp_meu_perfil()`. Edge Functions recusam `dfp_servidores.sandbox`.
+- **App:** `cloudReady()` é falso para o sandbox; demandas com `isTest`, talão `TESTE-*`, PDF com selo de simulação, trilha só local, nada na fila criptografada. Faixa fixa com **Resetar Simulação**.
+
