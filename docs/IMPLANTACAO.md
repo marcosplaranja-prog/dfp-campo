@@ -265,3 +265,8 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 4. **Limites:** cada coordenação define o máximo de servidores de férias ao mesmo tempo na aba Férias (ou `tenants.settings.ferias_limites`).
 
 - 2.9.0 publicada (Fase 6 aplicada no Supabase de demonstração; função `ferias` publicada; agendamento `dfp-ferias-alertas` ativo; teste real: CI-2026-0001 emitida com as duas assinaturas, e-mail SIMULADO por falta de chave do provedor).
+
+## v2.9.1 — Fase 7: checklist ponta a ponta
+
+Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização abaixo do menu e limpeza de textos). Relatório e roteiros de conferência na nuvem: `docs/RELATORIO-FASE7.md` e `tests/nuvem/`.
+- 2.9.1 publicada; checklist da Fase 7 aprovado no Supabase de demonstração (Niterói com Obras, Meio Ambiente e Vigilância Sanitária ativas; Tributos "a desenvolver").

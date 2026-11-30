@@ -20,7 +20,7 @@ window.DFP_CONFIG = {
   },
   suporteChatUrl: '',
   iaAudio: false,
-  versao: '2.9.0',
+  versao: '2.9.1',
   libs: {},
   sri: {}
 };

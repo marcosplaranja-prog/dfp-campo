@@ -187,10 +187,6 @@
         <button id="btnResetarSimulacao" type="button" class="shrink-0 min-h-[36px] px-2.5 rounded-lg bg-slate-950 text-amber-300 font-extrabold">Resetar Simulação</button>
       </div>
     </div>
-    <!-- Fase 5: contexto da fiscalização (só com mais de uma fiscalização ativa e o módulo multi_fiscalizacoes) -->
-    <div id="ctxFiscalBar" class="hidden bg-white border-b border-slate-200">
-      <div class="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center gap-2 overflow-x-auto" id="ctxFiscalChips" role="tablist" aria-label="Fiscalização"></div>
-    </div>
     <!-- Faixa Institucional Superior (cores do município) -->
     <div class="h-1 w-full bg-gradient-to-r from-[#e3a83c] via-[#d9821b] to-[#b85f0b]"></div>
     <div class="dfp-navy text-white">
@@ -214,7 +210,7 @@
           </div>
         </div>
 
-        <!-- Ações do Menu Superior (Usuário + Toggle Modo Teste exclusivo Admin + Sair) -->
+        <!-- Ações do Menu Superior (usuário, ajuda e sair) -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div class="relative">
             <button id="btnNotificacoes" type="button" aria-label="Notificações" aria-expanded="false" class="hidden relative min-h-[40px] min-w-[40px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
@@ -255,6 +251,10 @@
     <nav class="hidden sm:block bg-white border-b border-slate-200">
       <div id="mainNav" class="max-w-7xl mx-auto px-4 flex items-center gap-2 overflow-x-auto py-2 no-scrollbar"></div>
     </nav>
+    <!-- Fase 5: contexto da fiscalização (só com mais de uma fiscalização ativa e o módulo multi_fiscalizacoes) -->
+    <div id="ctxFiscalBar" class="hidden bg-white border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center gap-2 overflow-x-auto" id="ctxFiscalChips" role="tablist" aria-label="Fiscalização"></div>
+    </div>
   </header>
 
   <!-- Faixa de Modo Offline / Fila de Sincronização -->
@@ -687,7 +687,7 @@
         </div>
       </div>
 
-      <!-- Banner Modo Teste na Ficha -->
+      <!-- Faixa de simulação na ficha (usuário do ambiente de testes) -->
       <div id="fichaTestModeBanner" class="hidden rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-950 flex items-center justify-between gap-2">
         <div><span class="font-extrabold uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded mr-1.5">Simulação</span> Ficha do ambiente de testes: fica só neste aparelho e nada é gravado no banco oficial.</div>
       </div>
@@ -2440,7 +2440,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.9.0',
+        versao: '2.9.1',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -3489,10 +3489,12 @@
           const lista = ativas();
           if (atual && !lista.some((f) => f.tipo_key === atual)) atual = '';
           const breve = (tipos || []).filter((t) => t.status !== 'disponivel' && !lista.some((f) => f.tipo_key === t.key));
+          // rótulo curto para leitura rápida ("Obras" em vez de "Fiscalização de Obras"); o nome completo fica no título
+          const curto = (n) => String(n || '').replace(/^Fiscaliza[çc][ãa]o (de |da |do )?/i, '');
           const chip = (k, nome, on, extra = '') => `<button type="button" role="tab" aria-selected="${on}" data-ctx="${escapeHtml(k)}" ${extra}
             class="shrink-0 min-h-[40px] px-3 rounded-full border text-xs font-bold ${on ? 'dfp-navy text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${nome}</button>`;
-          $id('ctxFiscalChips').innerHTML = chip('', 'Todas', !atual) + lista.map((f) => chip(f.tipo_key, escapeHtml(f.nome), atual === f.tipo_key)).join('')
-            + breve.map((t) => chip(t.key, `${escapeHtml(t.nome)} <span class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-600">Em breve / A desenvolver</span>`, false, 'data-breve="1" aria-disabled="true"')).join('');
+          $id('ctxFiscalChips').innerHTML = chip('', 'Todas', !atual) + lista.map((f) => chip(f.tipo_key, escapeHtml(curto(f.nome)), atual === f.tipo_key, `title="${escapeHtml(f.nome)}"`)).join('')
+            + breve.map((t) => chip(t.key, `${escapeHtml(curto(t.nome))} <span class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-600">Em breve / A desenvolver</span>`, false, `data-breve="1" aria-disabled="true" title="${escapeHtml(t.nome)}"`)).join('');
           bar.classList.remove('hidden');
         }
         $id('ctxFiscalChips')?.addEventListener('click', (ev) => {
@@ -4468,7 +4470,7 @@
         lucide.createIcons();
       }
 
-      // VIEW 2: MINHAS DEMANDAS (FISCAL / ADMIN MODO TESTE)
+      // VIEW 2: MINHAS DEMANDAS (FISCAL / AMBIENTE DE TESTES)
       function renderMinhasDemandas() {
         const me = getCurrentUser();
         const isAdminTest = modoSandbox();   // Fase 2: só o usuário do ambiente de testes trabalha com fichas simuladas

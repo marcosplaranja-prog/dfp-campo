@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.1 — 2026-12-07 · Fase 7: checklist ponta a ponta
+
+- **Barra de fiscalização** abaixo do menu, com rótulos curtos (Posturas, Obras, Meio Ambiente…) e nome completo no título.
+- Retirados os últimos restos de texto do antigo "Modo Teste" (comentários e FAQ).
+- **Roteiros de conferência na nuvem** (`tests/nuvem/`): planos x banco/Edge Functions/tela, legislação por fiscalização com fila de revisão, sandbox sem gravação e telas 390x844/1440x900.
+- Relatório: `docs/RELATORIO-FASE7.md`.
+
 ## 2.9.0 — 2026-12-06 · Fase 6: férias com CI de dupla assinatura
 
 - **Pedido pelo servidor** em calendário visual (bloqueios, lotação da equipe e as próprias férias) → **CI numerada** com assinatura eletrônica do solicitante (SHA-256), pendente de confirmação.

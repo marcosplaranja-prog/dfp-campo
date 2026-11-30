@@ -365,7 +365,7 @@
     "todos"
    ],
    "p": "Como treinar sem gravar nada no sistema oficial?",
-   "r": "Use o <strong>usuário de testes</strong> do município (ex.: login <strong>mplaranja</strong>, sem o domínio). Ele entra com a faixa amarela <em>AMBIENTE DE TESTES</em>: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. <strong>Resetar Simulação</strong> recomeça do zero. O antigo \"Modo Teste\" do administrador foi retirado."
+   "r": "Use o <strong>usuário de testes</strong> do município (ex.: login <strong>mplaranja</strong>, sem o domínio). Ele entra com a faixa amarela <em>AMBIENTE DE TESTES</em>: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. <strong>Resetar Simulação</strong> recomeça do zero. O administrador não simula mais o trabalho de campo: o treino é sempre pelo usuário de testes."
   },
   {
    "cat": "admin",
