@@ -255,4 +255,5 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 2. **Funções:** nenhuma Edge Function muda. O portal público usa duas funções do banco liberadas ao papel `anon` (`dfp_portal_consultar`, `dfp_portal_enviar`), protegidas pelo token de 128 bits e limite de 5 envios/dia por documento.
 3. **Tributário:** para o lançamento automático, cadastre um conector com o evento `multa.definitiva` (ou `multa.*`).
 4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal.
+- 2.8.0 publicada (Fases 4 e 5 aplicadas no Supabase de demonstração; migração da Fase 5 aplicada a partir do arquivo do repositório).
 
