@@ -1630,6 +1630,12 @@
               <label class="font-bold text-slate-700">Lei do domicílio eletrônico (DTE)<input id="prefLeiDte" maxlength="200" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
               <label class="flex items-start gap-2 min-h-[44px] font-bold text-slate-700"><input id="prefEditalPosRecusa" type="checkbox" class="w-5 h-5 mt-0.5 shrink-0" />
                 A lei local autoriza edital logo depois da recusa (sem AR)</label>
+              <p class="sm:col-span-2 font-extrabold text-slate-800">Meios de ciência previstos no Código de Posturas</p>
+              <p class="sm:col-span-2 text-slate-600">Pessoal, AR e edital no Diário Oficial são sempre previstos.</p>
+              <label class="flex items-start gap-2 min-h-[44px] font-bold text-slate-700"><input id="prefMeioEletronico" type="checkbox" checked class="w-5 h-5 mt-0.5 shrink-0" />
+                Meio eletrônico com confirmação do recebedor (e-mail/WhatsApp com link)</label>
+              <label class="flex items-start gap-2 min-h-[44px] font-bold text-slate-700"><input id="prefMeioDte" type="checkbox" disabled class="w-5 h-5 mt-0.5 shrink-0" />
+                <span>Domicílio tributário eletrônico (DTE) <span id="prefMeioDteAjuda" class="block font-normal text-slate-500">Exige a lei do DTE preenchida acima.</span></span></label>
               <p id="prefTransicao" class="sm:col-span-2 text-slate-600 font-semibold">Transição: —</p>
             </div>
             <div class="space-y-1">
@@ -2528,7 +2534,7 @@
                   <div id="edRecTeorQrImg" class="mx-auto w-40 h-40"></div>
                   <button type="button" id="btnEdTeorQr" class="w-full min-h-[44px] rounded-lg border border-slate-300 font-bold">Mostrar QR do documento</button>
                 </div>
-                <label>Data e hora do recibo *<input id="edRecDataHora" type="datetime-local" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs bg-white font-normal" /></label>
+                <label>Data e hora do recibo (as que o recebedor escreveu na via) *<input id="edRecDataHora" type="datetime-local" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs bg-white font-normal" /></label>
                 <label id="edRecDataJustLbl" class="hidden">Recibo com mais de 24 h: justifique o registro tardio *<input id="edRecDataJust" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
                 <label>Foto/digitalização da via assinada *<input id="edRecVia" type="file" accept="image/*,application/pdf" capture="environment" class="mt-1 w-full text-xs min-h-[44px]" /></label>
                 <label>Lote / caixa do arquivo da via física (opcional; sem ele, fica a pendência)<input id="edRecArquivoLote" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
@@ -2556,14 +2562,14 @@
               <button type="submit" class="w-full min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar tentativa</button>
             </form>
             <form id="edFormEmail" data-form-entrega="email" class="hidden space-y-2 text-[11px] font-bold text-slate-700" novalidate>
-              <p class="rounded-lg bg-sky-50 border border-sky-300 p-2 font-semibold text-sky-950">O envio não é ciência; sem confirmação identificada em 5 dias úteis, entregue pessoalmente ou por AR.</p>
+              <p class="rounded-lg bg-sky-50 border border-sky-300 p-2 font-semibold text-sky-950">O envio não é ciência; sem confirmação identificada em <span data-conf-dias>5</span> dias úteis, entregue pessoalmente ou por AR.</p>
               <label>E-mail do contribuinte *<input id="edEntEmail" type="email" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
               <label>De onde veio este e-mail *<select id="edEntEmailOrigem" data-origem class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs bg-white font-normal"></select></label>
               <label>Referência da origem (processo, data, quem informou) *<input id="edEntEmailOrigemRef" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
               <button type="submit" class="w-full min-h-[44px] rounded-lg bg-sky-700 text-white font-extrabold">Enviar e-mail oficial (com link de confirmação)</button>
             </form>
             <form id="edFormWpp" data-form-entrega="wpp" class="hidden space-y-2 text-[11px] font-bold text-slate-700" novalidate>
-              <p class="rounded-lg bg-emerald-50 border border-emerald-300 p-2 font-semibold text-emerald-950">O envio não é ciência; sem confirmação identificada em 5 dias úteis, entregue pessoalmente ou por AR. A confirmação pelo WhatsApp exige sempre assinatura gov.br ou ICP-Brasil.</p>
+              <p class="rounded-lg bg-emerald-50 border border-emerald-300 p-2 font-semibold text-emerald-950">O envio não é ciência; sem confirmação identificada em <span data-conf-dias>5</span> dias úteis, entregue pessoalmente ou por AR. A confirmação pelo WhatsApp exige <span id="edWppNivelTxt">assinatura gov.br ou ICP-Brasil</span>.</p>
               <label>WhatsApp do contribuinte *<input id="edEntWpp" type="tel" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
               <label>De onde veio este número *<select id="edEntWppOrigem" data-origem class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs bg-white font-normal"></select></label>
               <label>Referência da origem (processo, data, quem informou) *<input id="edEntWppOrigemRef" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
@@ -2705,7 +2711,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.10.0',
+        versao: '2.11.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -3087,7 +3093,9 @@
           const nivel_minimo = {};
           document.querySelectorAll('[data-nivel-tipo]').forEach((s) => { (nivel_minimo[s.dataset.nivelTipo] = nivel_minimo[s.dataset.nivelTipo] || {})[s.dataset.nivelNat] = s.value; });
           const ci = Direitos.config('ciencia', {}) || {};
-          const meios = (ci.meios && ci.meios.length ? ci.meios : ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO']).filter((m) => m !== 'DOMICILIO_ELETRONICO' || v('prefLeiDte'));
+          // F7: os meios vêm das caixas da tela (PESSOAL, AR e EDITAL são obrigatórios; DTE só com a lei do DTE)
+          const meios = ['PESSOAL', 'AR', 'EDITAL'].concat(document.getElementById('prefMeioEletronico').checked ? ['ELETRONICO_CONFIRMADO'] : [],
+            (document.getElementById('prefMeioDte').checked && v('prefLeiDte')) ? ['DOMICILIO_ELETRONICO'] : []);
           return { fundamento: { lei_posturas: v('prefLeiPosturas'), artigo_ciencia: v('prefArtigoCiencia'), ato_nivel_minimo: v('prefAtoNivel'),
               lei_processo_local: v('prefLeiProcesso'), lei_dte: v('prefLeiDte'), edital_pos_recusa: document.getElementById('prefEditalPosRecusa').checked },
             meios, nivel_minimo, pj_colaborador_auto: document.getElementById('prefAutoColaborador').value,
@@ -3113,6 +3121,14 @@
           });
         }
         function papelAtual() { try { return (getCurrentUser() || {}).role || ''; } catch (e) { return ''; } }
+        // F7: a caixa do DTE só fica habilitada com a lei do DTE preenchida
+        function sincronizarDte() {
+          const lei = document.getElementById('prefLeiDte'); const cx = document.getElementById('prefMeioDte'); if (!lei || !cx) return;
+          const tem = !!lei.value.trim();
+          cx.disabled = !tem; if (!tem) cx.checked = false;
+          const aj = document.getElementById('prefMeioDteAjuda'); if (aj) aj.textContent = tem ? `Lei: ${lei.value.trim()}` : 'Exige a lei do DTE preenchida acima.';
+        }
+        document.getElementById('prefLeiDte')?.addEventListener('input', sincronizarDte);
         function preencher() {
           const f = document.getElementById('formPreferencias'); if (!f) return;
           const pr = Direitos.config('prazos', {}) || {};
@@ -3130,6 +3146,10 @@
           document.getElementById('prefLeiProcesso').value = fu.lei_processo_local || '';
           document.getElementById('prefLeiDte').value = fu.lei_dte || '';
           document.getElementById('prefEditalPosRecusa').checked = fu.edital_pos_recusa === true;
+          const meiosCfg = ci.meios && ci.meios.length ? ci.meios : ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO'];
+          document.getElementById('prefMeioEletronico').checked = meiosCfg.includes('ELETRONICO_CONFIRMADO');
+          document.getElementById('prefMeioDte').checked = meiosCfg.includes('DOMICILIO_ELETRONICO') && !!String(fu.lei_dte || '').trim();
+          sincronizarDte();
           document.getElementById('prefTransicao').textContent = ci.transicao_ate
             ? `Transição: até ${formatDateBR(String(ci.transicao_ate).slice(0, 10))} (somente leitura — depois dela, sem o fundamento, a entrega é bloqueada)` : 'Transição: não há (somente leitura)';
           const nm = ci.nivel_minimo || {};
@@ -3774,14 +3794,29 @@
           const semAut = (todos || []).length - data.length;
           if (!data.length) { showToast(semAut ? `${semAut} ato(s) aguardando a autorização do edital (botão "Autorizar edital").` : 'Nenhum ato com edital autorizado aguardando publicação.', 'info'); return; }
           const cfg = TenantCore.getActiveConfig();
-          const dias = Number(data[0].edital_dias) || 15;
-          const fund = data[0].fundamento || 'Código de Posturas do município';
-          const txt = [`EDITAL DE CIÊNCIA — ${cfg.sigla_orgao || ''} ${cfg.nome_municipio || ''}`.trim(), `Gerado em ${formatDateBR(todayISO())}`, '',
-            `Com fundamento em ${fund} (Código de Posturas) e na Lei 9.784/1999, art. 26, § 4º, ficam cientificados os interessados abaixo dos atos fiscais emitidos, que não puderam ser entregues pessoalmente, por via postal ou por meio eletrônico com confirmação.`,
-            `Considera-se feita a ciência ${dias} (${numeroPorExtenso(dias)}) dias após a data desta publicação; os prazos indicados em cada ato começam no primeiro dia útil seguinte à ciência. A íntegra dos atos está à disposição no órgão emissor.`, '',
-            ...data.map((x, i) => `${i + 1}. ${x.tipo} nº ${x.numero}, de ${dataBR(x.emitido_em)} — ${x.razao}${x.documento ? ` (${x.documento})` : ''}${x.inscricao ? `, inscrição ${x.inscricao}` : ''} — ${x.endereco} — finalidade: ${x.finalidade}${x.prazo_dias ? ` — prazo de ${x.prazo_dias} dias contado da ciência` : ''}.`)].join('\n');
-          baixarTexto(`edital-${todayISO()}.txt`, txt);
-          showToast(`Extrato com ${data.length} ato(s) para o Diário Oficial (ciência ${dias} dias após a publicação).`, 'success');
+          // F5: cada ato traz os dias de edital CONGELADOS na sua regra; agrupa por (dias, fundamento, regra de início do prazo)
+          // para que o texto publicado diga, para cada ato, exatamente o número de dias com que a ciência será registrada.
+          const grupos = [];
+          data.forEach((x) => {
+            const dias = Number(x.edital_dias) || 15; const fund = x.fundamento || 'Código de Posturas do município';
+            const diaUtil = x.inicio_dia_util !== false;
+            let g = grupos.find((y) => y.dias === dias && y.fund === fund && y.diaUtil === diaUtil);
+            if (!g) { g = { dias, fund, diaUtil, itens: [] }; grupos.push(g); }
+            g.itens.push(x);
+          });
+          const inicioTxt = (g) => g.diaUtil ? 'começam no primeiro dia útil seguinte à ciência' : 'começam no dia seguinte à ciência';
+          const item = (x, i) => `${i}. ${x.tipo} nº ${x.numero}, de ${dataBR(x.emitido_em)} — ${x.razao}${x.documento ? ` (${x.documento})` : ''}${x.inscricao ? `, inscrição ${x.inscricao}` : ''} — ${x.endereco} — finalidade: ${x.finalidade}${x.prazo_dias ? ` — prazo de ${x.prazo_dias} dias contado da ciência` : ''}.`;
+          const linhas = [`EDITAL DE CIÊNCIA — ${cfg.sigla_orgao || ''} ${cfg.nome_municipio || ''}`.trim(), `Gerado em ${formatDateBR(todayISO())}`, ''];
+          let n = 0;
+          grupos.forEach((g, gi) => {
+            if (grupos.length > 1) linhas.push(`${String.fromCharCode(65 + gi)}) Atos com ciência ${g.dias} (${numeroPorExtenso(g.dias)}) dias após a publicação`, '');
+            linhas.push(`Com fundamento em ${g.fund} (Código de Posturas) e na Lei 9.784/1999, art. 26, § 4º, ficam cientificados os interessados abaixo dos atos fiscais emitidos, que não puderam ser entregues pessoalmente, por via postal ou por meio eletrônico com confirmação.`,
+              `Considera-se feita a ciência ${g.dias} (${numeroPorExtenso(g.dias)}) dias após a data desta publicação; os prazos indicados em cada ato ${inicioTxt(g)}. A íntegra dos atos está à disposição no órgão emissor.`, '',
+              ...g.itens.map((x) => item(x, ++n)), '');
+          });
+          baixarTexto(`edital-${todayISO()}.txt`, linhas.join('\n').replace(/\n+$/, ''));
+          const diasTxt = grupos.map((g) => g.dias).filter((d, i, a) => a.indexOf(d) === i).join(' e ');
+          showToast(`Extrato com ${data.length} ato(s) para o Diário Oficial (ciência ${diasTxt} dias após a publicação${grupos.length > 1 ? `, em ${grupos.length} blocos` : ''}).`, 'success');
         });
         // custódia
         $id('pcFormApreensao').addEventListener('submit', async (ev) => {
@@ -10548,6 +10583,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const path = doc.pdf_path || pdfPath(doc.numero_reservado, doc.id);
           const up = await sbClient.storage.from('dfp-documentos').upload(path, pdfBlob, { contentType: 'application/pdf', upsert: false });
           if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw new Error('Falha ao enviar o PDF: ' + up.error.message);
+          if (up.error) {
+            // F2: o arquivo já existe nesse caminho (reenvio da fila, por exemplo). Só segue se for EXATAMENTE este PDF:
+            // o hash registrado no banco tem de bater com o PDF guardado no Storage.
+            const dl = await sbClient.storage.from('dfp-documentos').download(path);
+            if (dl.error || !dl.data) throw new Error('Não foi possível conferir o PDF já guardado no servidor: ' + ((dl.error && dl.error.message) || 'sem resposta'));
+            const guardado = (await sha256HexBlob(dl.data)).toLowerCase();
+            if (doc.hash_pdf_sha256 && guardado !== String(doc.hash_pdf_sha256).toLowerCase()) {
+              throw Object.assign(new Error('O PDF já guardado no servidor para este número não confere com o documento gerado. Gere o documento de novo.'), { code: '22023' });
+            }
+          }
           const { data, error } = await sbClient.rpc('dfp_emitir_documento', { p_doc: { ...doc, pdf_path: path } });
           if (error) throw Object.assign(new Error(friendlyDbError(error)), { code: error.code });
           if (tokenPortal) { try { await sbClient.rpc('dfp_portal_ativar', { p_documento_id: doc.id, p_token: tokenPortal }); } catch (e) { /* o QR fica inativo; não bloqueia a emissão */ } }
@@ -10650,9 +10695,19 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.setDrawColor(61, 65, 70); pdf.setLineWidth(0.5); pdf.rect(10, 10, 190, 277);
         pdf.setTextColor(30, 41, 59);
         pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12);
-        pdf.text('RECIBO DE ENTREGA E CIÊNCIA', 15, 20);
+        const somenteIcp = regra.minimo === 'Q3';
+        pdf.text(somenteIcp ? 'CIÊNCIA DESTE ATO — SOMENTE ICP-BRASIL, AR OU EDITAL' : 'RECIBO DE ENTREGA E CIÊNCIA', 15, 20);
         pdf.setFontSize(8.5);
         pdf.text(`${docData.tipo} Nº ${docData.numero} · Código verificador: ${docData.codigoVerificacao || '—'}`, 15, 26);
+        if (somenteIcp) {
+          // F15: no mínimo Q3 a via assinada à mão não gera ciência — a folha não pode convidar a assinar como recibo de ciência
+          pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+          pdf.text(pdf.splitTextToSize('A ciência deste ato só se dá por assinatura qualificada ICP-Brasil no Termo de Ciência, por AR ou por edital. Esta folha não substitui a ciência e não deve ser assinada como recibo de ciência.', 178), 15, 42);
+          pdf.setFontSize(7.2); pdf.setTextColor(71, 85, 105);
+          pdf.text(`Versão da regra de ciência: ${regra.versao || 'última conhecida no aparelho (talão offline)'}.`, 15, 60, { maxWidth: 180 });
+          pdf.setTextColor(30, 41, 59);
+          return;
+        }
         pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(71, 85, 105);
         pdf.text(`Contribuinte: ${docData.razao || '—'} (${(docData.sujeitoNatureza || CienciaRegra.natureza(docData.cnpj)) === 'PJ' ? 'pessoa jurídica' : 'pessoa física'}). Mínimo de ciência deste ato: ${({ S1: 'S1', N2: 'N2', Q3: 'Q3 — somente ICP-Brasil' })[regra.minimo] || '—'}. Preencha em letra de forma; o fiscal confere o documento de identidade original.`, 15, 31, { maxWidth: 180 });
         pdf.setTextColor(30, 41, 59);
@@ -10894,7 +10949,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.setFont('helvetica', 'bold');
         pdf.text('CIÊNCIA:', 15, footY + 37);
         pdf.setFont('helvetica', 'normal');
-        pdf.text('Registrada no recibo de entrega e ciência (última folha) ou em termo próprio vinculado pelo código verificador: recebedor identificado (nome, CPF e qualidade), AR, edital ou meio eletrônico com confirmação. Os prazos contam do 1º dia útil seguinte à ciência.', 30, footY + 37, { maxWidth: 165 });
+        {
+          const meiosCi = (Array.isArray(regraCi.meios) && regraCi.meios.length) ? regraCi.meios : ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO'];
+          const onde = regraCi.minimo === 'Q3' ? 'Registrada em Termo de Ciência assinado com certificado ICP-Brasil, vinculado pelo código verificador'
+            : 'Registrada no recibo de entrega e ciência (última folha) ou em termo próprio vinculado pelo código verificador';
+          pdf.text(`${onde}: recebedor identificado (nome, CPF e qualidade), AR${meiosCi.includes('ELETRONICO_CONFIRMADO') ? ', edital ou meio eletrônico com confirmação' : ' ou edital'}. ${CienciaRegra.inicioPrazoTexto(regraCi)}`, 30, footY + 37, { maxWidth: 165 });
+        }
         if (window.qrcode && docData.portalUrl) {
           try {
             const qp = window.qrcode(0, 'M'); qp.addData(docData.portalUrl); qp.make();
@@ -10960,7 +11020,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const fund = ci.fundamento || {};
           const quals = nat === 'PF' ? ['TITULAR', 'REPRESENTANTE_LEGAL', 'PROCURADOR']
             : ['REPRESENTANTE_LEGAL', 'PROCURADOR', 'PREPOSTO_GERENTE'].concat(tipo === 'AUTO DE INFRAÇÃO' && ci.pj_colaborador_auto === 'nao_aceita' ? [] : ['COLABORADOR']);
-          return { versao: null, offline: true, tipo, tipo_regra: k, natureza: nat, informativa: k === 'NOTIFICAÇÃO INFORMATIVA', minimo: min, piso,
+          // ato_ok espelha app.ato_nivel_ok: demonstração ou decreto do nível mínimo cadastrado
+          const demo = !!(TenantCore.getActiveConfig() || {}).demonstracao || DFP_CONFIG.ambiente === 'demonstracao';
+          return { versao: null, offline: true, ato_ok: demo || !!String(fund.ato_nivel_minimo || '').trim(),
+            tipo, tipo_regra: k, natureza: nat, informativa: k === 'NOTIFICAÇÃO INFORMATIVA', minimo: min, piso,
             qualidades_presencial: quals, meios: ci.meios || ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO'],
             edital_dias: Number(ci.edital_dias) || 15, edital_pos_recusa: fund.edital_pos_recusa === true,
             ar_mao_propria: nat === 'PF' && (ci.ar_mao_propria_pf || ['AUTO DE INFRAÇÃO']).includes(tipo),
@@ -11013,17 +11076,38 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edCnpj')?.addEventListener('input', atualizarChip);
         document.querySelectorAll('[name="emSujeitoNat"]').forEach((r) => r.addEventListener('change', atualizarChip));
         // texto do item "Formas de ciência" do PDF do ato
+        // F4: regra de início do prazo (prazos.inicio_dia_util do município; a regra do ato prevalece quando a trouxer)
+        function inicioDiaUtil(regra) {
+          if (regra && typeof regra.inicio_dia_util === 'boolean') return regra.inicio_dia_util;
+          return ((Direitos.config('prazos', {}) || {}).inicio_dia_util) !== false;
+        }
+        function inicioPrazoTexto(regra) {
+          return inicioDiaUtil(regra) ? 'Os prazos começam no primeiro dia útil seguinte à ciência.' : 'Os prazos começam no dia seguinte à ciência.';
+        }
         function formasTexto(regra) {
           const r = regra || {};
-          const min = { S1: 'confirmação identificada no celular do recebedor (S1), via assinada à mão, gov.br ou ICP-Brasil',
-            N2: 'via assinada à mão, assinatura gov.br ou certificado ICP-Brasil (N2)', Q3: 'assinatura qualificada com certificado ICP-Brasil (Q3)' }[r.minimo] || '—';
+          // F10: sem o decreto do nível mínimo (ato_ok=false) o servidor não admite S1 nem gov.br — o ato não pode oferecê-los
+          const semDecreto = r.ato_ok === false;
+          const min = semDecreto
+            ? (r.minimo === 'Q3' ? 'assinatura qualificada com certificado ICP-Brasil (Q3)' : 'via assinada à mão ou certificado ICP-Brasil')
+            : ({ S1: 'confirmação identificada no celular do recebedor (S1), via assinada à mão, gov.br ou ICP-Brasil',
+              N2: 'via assinada à mão, assinatura gov.br ou certificado ICP-Brasil (N2)', Q3: 'assinatura qualificada com certificado ICP-Brasil (Q3)' }[r.minimo] || '—');
           const dias = Number(r.edital_dias) || 15;
+          // F11: os itens seguem os meios do Código de Posturas congelados na regra (PESSOAL, AR e EDITAL sempre)
+          const m = (Array.isArray(r.meios) && r.meios.length) ? r.meios : ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO'];
+          const itens = [`pessoalmente, com a assinatura do recebedor identificado — mínimo exigido: ${min}`,
+            `por AR (Correios)${r.ar_mao_propria ? ' com Mão Própria' : ''}, na data do recebimento`];
+          if (m.includes('ELETRONICO_CONFIRMADO')) {
+            itens.push(semDecreto || r.minimo === 'Q3'
+              ? 'por meio eletrônico, somente com assinatura ICP-Brasil do recebedor — o simples envio por e-mail ou WhatsApp não é ciência'
+              : 'por meio eletrônico, somente com a confirmação identificada do recebedor — o simples envio por e-mail ou WhatsApp não é ciência');
+          }
+          const leiDte = String((r.fundamento || {}).lei_dte || '').trim();
+          if (m.includes('DOMICILIO_ELETRONICO') && leiDte) itens.push(`por domicílio tributário eletrônico (${leiDte})`);
+          itens.push(`por edital no Diário Oficial, frustrados os demais meios, considerando-se feita ${dias} (${numeroPorExtenso(dias)}) dias após a publicação`);
           return `A ciência deste ato (${TIPO_CURTO[r.tipo_regra] || r.tipo || ''}, ${r.natureza === 'PJ' ? 'pessoa jurídica' : 'pessoa física'}) se dá: `
-            + `(a) pessoalmente, com a assinatura do recebedor identificado — mínimo exigido: ${min}; `
-            + `(b) por AR (Correios)${r.ar_mao_propria ? ' com Mão Própria' : ''}, na data do recebimento; `
-            + '(c) por meio eletrônico, somente com a confirmação identificada do recebedor — o simples envio por e-mail ou WhatsApp não é ciência; '
-            + `(d) por edital no Diário Oficial, frustrados os demais meios, considerando-se feita ${dias} (${numeroPorExtenso(dias)}) dias após a publicação. `
-            + 'A recusa em receber não é ciência. Os prazos começam no primeiro dia útil seguinte à ciência.';
+            + itens.map((t, i) => `(${String.fromCharCode(97 + i)}) ${t}`).join('; ') + '. '
+            + 'A recusa em receber não é ciência. ' + inicioPrazoTexto(r);
         }
         // uploads das provas da ciência: {tenant}/ciencia/... com SHA-256 (mesmo padrão da via assinada da v2.10)
         async function enviarArquivo(arq, docId, rotulo) {
@@ -11054,7 +11138,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           RECUSA_LEI_LOCAL: 'recusa, com lei local' };
         const baseEdital = (b) => BASE_EDITAL[b] || b || '';
         return { obter, local, natureza, naturezaDoDoc, baseEdital, naturezaEmissao, limparNaturezaEscolhida, reguaTexto, fundamentoTexto, formasTexto, atualizarChip,
-          enviarArquivo, posicao, QUAL, NIVEL, NIVEL_MIN, TIPO_CURTO };
+          inicioDiaUtil, inicioPrazoTexto, enviarArquivo, posicao, QUAL, NIVEL, NIVEL_MIN, TIPO_CURTO };
       })();
 
       const EntregaDoc = (() => {
@@ -11167,7 +11251,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           $e('edRecGeo').textContent = geoRec ? `Localização obtida ✓ (precisão de ${geoRec.precisao} m)` : 'Localização não obtida — justifique abaixo';
           $e('edRecGeoJustLbl').classList.toggle('hidden', !!geoRec);
         }
-        function agoraLocal() { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }
         async function atualizar() {
           const d = doc(); if (!d) return;
           $e('btnEdGerarPdf')?.classList.add('hidden');   // o mesmo ato não é emitido duas vezes
@@ -11199,6 +11282,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (mudouDoc || !$e('edRecQualidades').children.length) montarOpcoesRecebedor(data);
           const disp = data.disponibilidade || {};
           document.querySelectorAll('[data-entrega="email"], [data-entrega="wpp"]').forEach((b) => b.classList.toggle('hidden', !disp.eletronico));
+          // F8/F12: prazo de confirmação configurado (3–10 dias úteis) e nível exigido pelo WhatsApp (Q3 = só ICP-Brasil)
+          const confDias = Number(((data.config || {}).eletronico_prazo_confirmacao_dias_uteis)) || prazoConfirmacaoDias();
+          document.querySelectorAll('[data-conf-dias]').forEach((x) => { x.textContent = String(confDias); });
+          if ($e('edWppNivelTxt')) $e('edWppNivelTxt').textContent = disp.nivel_whatsapp === 'Q3' ? 'certificado ICP-Brasil (Q3)' : 'assinatura gov.br ou ICP-Brasil';
           $e('edEntregaOpcoes').classList.toggle('hidden', ciente || parado);
           if (ciente || parado) {
             document.querySelectorAll('[data-form-entrega]').forEach((f) => f.classList.add('hidden'));
@@ -11236,7 +11323,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const m = b.dataset.entrega;
           if (m === 'email' && !$e('edEntEmail').value) $e('edEntEmail').value = ($e('edEmail') || {}).value || '';
           if (m === 'wpp' && !$e('edEntWpp').value) $e('edEntWpp').value = ($e('edWhatsapp') || {}).value || '';
-          if (m === 'presencial') { if (!$e('edRecDataHora').value) $e('edRecDataHora').value = agoraLocal(); atualizarCampos(); }
+          // F14: a data e hora do recibo NÃO vem preenchida — o fiscal copia a que consta da via assinada (registro tardio não vira 'agora')
+          if (m === 'presencial') { atualizarCampos(); }
           if (m === 'ausente' && !geoAus) {
             $e('edAusGeo').textContent = 'Localização do aparelho: buscando…';
             CienciaRegra.posicao().then((g) => {
@@ -11322,8 +11410,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const faltam = Object.entries(checklist).filter(([, v]) => !v).length;
             if (faltam) erros.push(`os 7 itens da via assinada (faltam ${faltam})`);
             if (!arq('edRecVia')) erros.push('foto da via assinada');
-            reciboEm = $e('edRecDataHora').value ? new Date($e('edRecDataHora').value) : new Date();
-            if (Date.now() - reciboEm.getTime() > 72 * 3600 * 1000) erros.push('data do recibo nas últimas 72 h (depois disso, entregue de novo ou use AR)');
+            // F14: a data e hora são as que constam da via assinada — obrigatórias, sem cair em "agora"
+            reciboEm = $e('edRecDataHora').value ? new Date($e('edRecDataHora').value) : null;
+            if (!reciboEm || isNaN(reciboEm.getTime())) { reciboEm = null; erros.push('data e hora que constam da via assinada'); }
+            else if (reciboEm.getTime() - Date.now() > 5 * 60 * 1000) erros.push('data e hora do recibo no futuro (confira a via assinada)');
+            else if (Date.now() - reciboEm.getTime() > 72 * 3600 * 1000) erros.push('data do recibo nas últimas 72 h (depois disso, entregue de novo ou use AR)');
             else if (Date.now() - reciboEm.getTime() > 24 * 3600 * 1000 && $e('edRecDataJust').value.trim().length < 15) erros.push('justificativa do registro tardio (mínimo 15 caracteres)');
           }
           if (erros.length) { showToast('Falta: ' + erros.join('; ') + '.', 'warning'); return; }
@@ -11410,6 +11501,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             atualizar();
           } catch (e) { showToast(String(e.message || e), 'error'); }
         });
+        // F8: prazo de confirmação eletrônica — a data devolvida pelo servidor ou o número de dias úteis configurado (3–10)
+        function prazoConfirmacaoDias() { return Number((Direitos.config('ciencia', {}) || {}).eletronico_prazo_confirmacao_dias_uteis) || 5; }
+        function prazoConfirmacaoTexto(ate) { return ate ? 'até ' + escapeHtml(dataBR(ate)) : `em ${prazoConfirmacaoDias()} dias úteis`; }
         function origemDe(sel, ref) {
           const origem = $e(sel).value; const referencia = $e(ref).value.trim();
           if (!origem || referencia.length < 3) { showToast('Informe de onde veio o contato e a referência (processo, data, quem informou).', 'warning'); return null; }
@@ -11426,7 +11520,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             if (!(resp.ok && resp.data && (resp.data.sent || resp.data.sandbox))) throw new Error(resp.error || 'serviço de e-mail indisponível');
             const comp = resp.data.comunicacao && resp.data.comunicacao.hash_comprovante_sha256;
             const nivel = resp.data.nivel_exigido ? ` (nível exigido: ${escapeHtml(resp.data.nivel_exigido)})` : '';
-            feedback(`<strong>✓ E-mail ${resp.data.sandbox ? 'simulado (fora de produção)' : 'enviado'} para ${escapeHtml(para)}</strong> com o PDF oficial e o link de confirmação. O envio não é ciência: ela só é registrada quando o contribuinte confirmar, identificado${nivel}. Sem confirmação em 5 dias úteis, entregue pessoalmente ou por AR.${comp ? `<div class="font-mono text-[10px] break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div>Teste: <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link que o contribuinte receberia</a></div>` : ''}`, 'emerald');
+            feedback(`<strong>✓ E-mail ${resp.data.sandbox ? 'simulado (fora de produção)' : 'enviado'} para ${escapeHtml(para)}</strong> com o PDF oficial e o link de confirmação. O envio não é ciência: ela só é registrada quando o contribuinte confirmar, identificado${nivel}. Sem confirmação ${prazoConfirmacaoTexto(resp.data.confirmar_ate)}, entregue pessoalmente ou por AR.${comp ? `<div class="font-mono text-[10px] break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div>Teste: <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link que o contribuinte receberia</a></div>` : ''}`, 'emerald');
             atualizar();
           } catch (e) { showToast('E-mail não enviado: ' + (e.message || e), 'error'); }
           finally { btn.disabled = false; }
@@ -11440,11 +11534,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (error) { showToast(erroDfp(error), 'error'); return; }
           const d = doc(); const cfg = TenantCore.getActiveConfig();
           const msg = [`Prefeitura de ${cfg.nome_municipio || ''} — ${cfg.sigla_orgao || ''}`, `${d.tipo} Nº ${d.numero} — ${d.razao || ''}`,
-            `Veja o documento e confirme o recebimento (assinatura gov.br ou ICP-Brasil): ${linkConfirmar(data.token)}`, d.validationUrl ? `Autenticidade: ${d.validationUrl}` : `Código verificador: ${d.codigoVerificacao}`,
+            `Veja o documento e confirme o recebimento (${data.nivel_exigido === 'Q3' ? 'somente com certificado ICP-Brasil' : 'assinatura gov.br ou ICP-Brasil'})${data.confirmar_ate ? ' até ' + dataBR(data.confirmar_ate) : ''}: ${linkConfirmar(data.token)}`,
+            'O envio desta mensagem não é ciência: os prazos só contam da sua confirmação. Sem confirmação, o documento será entregue pessoalmente ou por AR.',
+            d.validationUrl ? `Autenticidade: ${d.validationUrl}` : `Código verificador: ${d.codigoVerificacao}`,
             'A prefeitura não pede pagamento, senha ou dados bancários por mensagem.'].join('\n');
           const destino = tel.length <= 11 ? '55' + tel : tel;
           window.open(`https://wa.me/${destino}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-          feedback(`<strong>WhatsApp aberto</strong> com o link de confirmação. O envio não é ciência: a confirmação pelo WhatsApp exige sempre assinatura gov.br ou ICP-Brasil${data.confirmar_ate ? `, até ${escapeHtml(dataBR(data.confirmar_ate))}` : ''}. Sem confirmação identificada em 5 dias úteis, entregue pessoalmente ou por AR.`, 'emerald');
+          feedback(`<strong>WhatsApp aberto</strong> com o link de confirmação. O envio não é ciência: a confirmação pelo WhatsApp exige ${data.nivel_exigido === 'Q3' ? 'certificado ICP-Brasil (Q3)' : 'assinatura gov.br ou ICP-Brasil'}. Sem confirmação identificada ${prazoConfirmacaoTexto(data.confirmar_ate)}, entregue pessoalmente ou por AR.`, 'emerald');
           atualizar();
         });
         // comprovante de ciência: mesma ação pública do validador (nº + código); o PDF vem do servidor com o SHA-256
@@ -11454,7 +11550,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             body: JSON.stringify({ acao: 'comprovante', numero, codigo: String(codigo || '').replace(/[^A-Za-z0-9]/g, ''), municipio: municipio || '' })
           });
           const r = res.ok ? await res.json() : null;
-          if (!r || r.status !== 'ok' || !r.pdf_base64) throw new Error(r && r.status === 'sem_ciencia' ? 'ciência ainda não registrada' : 'comprovante indisponível agora');
+          // F9: 'sem_ciencia' = não há ciência VIGENTE (ainda não registrada, renovação aberta ou ato cancelado/retificado)
+          if (!r || r.status !== 'ok' || !r.pdf_base64) {
+            throw Object.assign(new Error(r && r.status === 'sem_ciencia' ? 'ciência não vigente — não há comprovante a emitir (ciência ainda não registrada, em renovação ou ato cancelado)' : 'comprovante indisponível agora'),
+              { semCiencia: !!(r && r.status === 'sem_ciencia') });
+          }
           const bin = Uint8Array.from(atob(r.pdf_base64), (c) => c.charCodeAt(0));
           downloadBlob(new Blob([bin], { type: 'application/pdf' }), `${String(r.numero || numero + '/CC').replace(/\//g, '-')}.pdf`);
           return r;
@@ -11655,6 +11755,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               // natureza do sujeito passivo: o CPF/CNPJ prevalece no servidor; sem documento, vale a escolha do fiscal (vai também na fila do talão offline)
               pDoc.sujeito_natureza = sujeitoNatureza;
               if (regraCiencia && regraCiencia.versao && !regraCiencia.offline) pDoc.ciencia_regra_versao = regraCiencia.versao;
+              // F2: o PDF refeito (regra de ciência nova) vai para um caminho NOVO — o da 1ª tentativa já ficou no Storage
+              // (gravação única) e o hash registrado tem de ser o do arquivo apontado por pdf_path
+              if (tentativa > 0) pDoc.pdf_path = DocumentoEmissor.pdfPath(numero, docId, '_r' + tentativa);
 
               // Fila segura ANTES de qualquer envio: se a rede cair no meio, nada se perde
               // (ambiente de testes: o documento fica só no aparelho — nada vai para a fila nem para o banco)
@@ -11805,7 +11908,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (r.entrega_situacao === 'CIENCIA_A_RENOVAR') {
           return '<strong>Ciência do contribuinte:</strong> <span class="text-amber-800 font-bold">ciência em renovação por vício formal — os prazos dependem da nova ciência</span>';
         }
-        if (!r.ciencia_vigente && !(r.ciencia_em && r.ciencia_nivel)) {
+        // F3: quadro verde, prazos e comprovante SÓ com ciência vigente (ciencia_em E situação CIENTE). Depois de aberta a
+        // renovação, a nova entrega muda a situação (AR, e-mail...) mas ciencia_em/nível antigos continuam no registro.
+        if (r.ciencia_vigente !== true) {
+          if (r.ciencia_em) return `<strong>Ciência do contribuinte:</strong> <span class="text-amber-800 font-bold">ciência anterior não vigente (renovação por vício formal) — os prazos dependem da nova ciência</span>${SIT[r.entrega_situacao] ? ` <span class="text-slate-600">(${escapeHtml(SIT[r.entrega_situacao])})</span>` : ''}`;
           return `<strong>Ciência do contribuinte:</strong> <span class="text-amber-800 font-bold">ainda não registrada — os prazos não começaram a correr</span>${SIT[r.entrega_situacao] ? ` <span class="text-slate-600">(${escapeHtml(SIT[r.entrega_situacao])})</span>` : ''}`;
         }
         const nivel = r.ciencia_nivel ? ` — nível ${escapeHtml(r.ciencia_nivel)}${r.ciencia_nivel_minimo ? ` (mínimo ${escapeHtml(r.ciencia_nivel_minimo)}: ${r.ciencia_atende === false ? '<span class="text-rose-800">não atende</span>' : 'atende'})` : ''}` : '';
@@ -11894,7 +12000,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const c = await EntregaDoc.baixarComprovante(num, cod, String(municipioInput || validadorMunicipio || r.municipio || ''));
             if (c.sha256) { r.comprovante_sha256 = c.sha256; lastValidatedRec = r; }
             showToast(`Comprovante de ciência baixado. SHA-256: ${String(c.sha256 || '').slice(0, 16)}…`, 'success');
-          } catch (e) { showToast('Comprovante: ' + (e.message || e), 'error'); }
+          } catch (e) {
+            if (e && e.semCiencia) {
+              // F9: a ciência deixou de valer depois desta consulta — o quadro passa a dizer isso e o botão some
+              r.ciencia_vigente = false; r.comprovante_disponivel = false;
+              const q = document.getElementById('valCienciaQuadro'); if (q) q.innerHTML = quadroCienciaValidador(r);
+            }
+            showToast('Comprovante: ' + (e.message || e), e && e.semCiencia ? 'warning' : 'error');
+          }
         });
         lucide.createIcons();
       }
@@ -13260,7 +13373,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               body: JSON.stringify({ token: st.token, install_id: localStorage.getItem(DEVICE_ID_KEY) || '', sessao_servidor: !!st.sessaoServidor, ...corpo })
             });
             if (res.status === 429) return { status: 'limite' };
-            return res.ok ? await res.json() : { status: 'erro' };
+            // F6: aproveita a mensagem que a Edge manda também nos erros (ex.: 500 "Gere o termo de novo")
+            const j = await res.json().catch(() => null);
+            if (res.ok && j) return j;
+            return j && j.mensagem ? { status: 'erro', motivos: [String(j.mensagem)] } : { status: 'erro' };
           } catch (e) { return { status: 'erro' }; }
         }
         const chaveNonce = () => `dfp_conf_nonce_${String(st.token).slice(0, 16)}`;
@@ -13293,8 +13409,19 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           assinatura_recusada: 'Assinatura não aceita.',
           nonce_invalido: 'Abra o documento novamente (passo 1).',
           limite: 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.',
+          arquivo_invalido: 'O arquivo enviado não é o PDF assinado (até 12 MB).',
+          pdf_indisponivel: 'O documento ainda não está disponível. Tente mais tarde ou procure a fiscalização.',
+          acao_invalida: 'Não foi possível concluir este passo. Abra o link de novo e repita a etapa.',
           erro: 'Não foi possível falar com o servidor agora. Tente de novo em instantes.'
         };
+        // F16: a hora da ciência é mostrada no fuso do MUNICÍPIO (devolvido pela Edge/banco), não no do aparelho
+        function quandoMunicipio(v) {
+          let fuso = st.fuso || (st.info || {}).fuso || 'America/Sao_Paulo';
+          const fmt = (tz) => new Date(v).toLocaleString('pt-BR', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+          let txt;
+          try { txt = fmt(fuso); } catch (e) { fuso = 'America/Sao_Paulo'; txt = fmt(fuso); }
+          return `${txt} (horário do município — ${fuso.replace(/_/g, ' ')})`;
+        }
         const FINAL = {
           invalido: 'Link inválido. Procure o órgão pelos canais oficiais.',
           expirado: 'Este link venceu. Procure o órgão pelos canais oficiais.',
@@ -13349,7 +13476,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (status === 'confirmado' || status === 'ja_confirmado') {
             const quando = st.confirmado_em || r.confirmado_em;
             box.innerHTML = `${docTxt}${demo}<div id="confRecOk" class="rounded-xl bg-emerald-50 border border-emerald-400 p-3 space-y-1 text-emerald-950">
-                <p class="font-extrabold">✓ Ciência registrada${quando ? ' em ' + escapeHtml(new Date(quando).toLocaleString('pt-BR')) : ''}.</p>
+                <p class="font-extrabold">✓ Ciência registrada${quando ? ' em ' + escapeHtml(quandoMunicipio(quando)) : ''}.</p>
                 ${st.nivel ? `<p>Nível: ${escapeHtml(st.nivel)}.</p>` : ''}${st.prazo_inicio ? `<p>Os prazos do documento começam em ${escapeHtml(dataBR(st.prazo_inicio))}${st.prazo_vencimento ? ` e vencem em ${escapeHtml(dataBR(st.prazo_vencimento))}` : ''}.</p>` : ''}
                 <p class="text-[11px]">A ciência não significa concordância com o conteúdo nem tira o seu direito de defesa.</p>
                 ${st.protocolo ? `<p class="font-mono text-[10px] break-all">Protocolo: ${escapeHtml(st.protocolo)}</p>` : ''}</div>
@@ -13357,6 +13484,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 <button type="button" id="btnConfRecComprovante" class="${BTN} w-full bg-emerald-700 text-white">Baixar comprovante de ciência</button></section>${validar}`;
             document.getElementById('btnConfRecComprovante').addEventListener('click', async () => {
               const resp = await chamar({ acao: 'comprovante' });
+              // F9: 'sem_ciencia' = a ciência não está vigente (renovação aberta, ato cancelado/retificado) — não há comprovante
+              if (resp.status === 'sem_ciencia') { showToast('Ciência não vigente: não há comprovante a emitir (renovação aberta ou ato cancelado). Procure o órgão.', 'warning'); return; }
               if (resp.status !== 'ok' || !resp.pdf_base64) { showToast('Comprovante indisponível agora. Tente de novo em instantes.', 'error'); return; }
               baixarBase64(resp.pdf_base64, `${String(resp.numero || (r.numero + '/CC')).replace(/\//g, '-')}.pdf`);
               showToast('Comprovante de ciência baixado.', 'success');
@@ -13367,8 +13496,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const viu = !!st.pdfAberto;
           const exigeAss = !!r.exige_assinatura_digital;
           const i = st.ident;
-          const aviso = MSG[status] ? `<div id="confRecAviso" role="alert" class="rounded-xl bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900">${escapeHtml(MSG[status])}${(st.motivos || []).length ? `<ul class="list-disc pl-4 font-normal">${st.motivos.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>` : ''}</div>`
-            : status === 'cpf_nao_confere' ? `<div id="confRecAviso" role="alert" class="rounded-xl bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900">O CPF não confere com o do recebedor identificado. Tentativas restantes: ${Number(st.tentativas_restantes ?? r.tentativas_restantes ?? 0)}.</div>` : '';
+          const motivos = st.motivos || [];
+          const lista = motivos.length ? `<ul class="list-disc pl-4 font-normal">${motivos.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>` : '';
+          const caixaAviso = (txt, extra) => `<div id="confRecAviso" role="alert" class="rounded-xl bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900">${txt ? escapeHtml(txt) : ''}${extra}</div>`;
+          // F6: nenhum estado devolvido pela Edge fica em silêncio — os desconhecidos mostram a mensagem dela (ou um aviso genérico)
+          const conhecido = ['pendente', 'ok', 'confirmado', 'ja_confirmado', ''].includes(String(status || ''));
+          const aviso = status === 'erro' && motivos.length ? caixaAviso('', lista.replace('list-disc pl-4 font-normal', 'list-none'))
+            : MSG[status] ? caixaAviso(st.mensagem || MSG[status], lista)
+            : status === 'cpf_nao_confere' ? caixaAviso(`O CPF não confere com o do recebedor identificado. Tentativas restantes: ${Number(st.tentativas_restantes ?? r.tentativas_restantes ?? 0)}.`, '')
+            : !conhecido ? caixaAviso(st.mensagem || (motivos.length ? '' : 'Não foi possível concluir este passo. Tente de novo ou procure o órgão.'), motivos.length ? lista : '') : '';
           const passo1 = `<section class="space-y-2"><h4 class="font-extrabold">1. Veja o documento</h4>
               <p class="text-[11px] text-slate-600">Abra e leia o documento oficial completo. ${teor ? '' : 'Só depois disso é possível confirmar.'}</p>
               <button type="button" id="btnConfRecVerDoc" class="${BTN} w-full ${viu ? 'bg-white border border-emerald-500 text-emerald-800' : 'bg-[#3d4146] text-white'}">${viu ? '✓ Documento aberto — abrir de novo' : 'Abrir o documento'}</button></section>`;
@@ -13420,7 +13556,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const resp = await chamar({ acao: 'termo', nonce: nonce(), identificacao: id });
             if (resp.status === 'ok' && resp.pdf_base64) {
               baixarBase64(resp.pdf_base64, `termo-ciencia-${String(r.numero || '').replace(/\W+/g, '-')}.pdf`);
-              st.termoGerado = true; st.status = 'pendente'; st.motivos = [];
+              st.termoGerado = true; st.status = 'pendente'; st.motivos = []; st.mensagem = '';
               showToast('Termo de Ciência baixado. Assine no gov.br (ou com ICP-Brasil) e envie o arquivo assinado.', 'success');
               desenhar();
             } else aplicar(resp);
@@ -13464,6 +13600,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           st.info = info;
           st.status = status;
           st.motivos = resp.motivos || (resp.motivo ? [resp.motivo] : []);
+          // F6: a mensagem que a Edge monta para cada estado (ex.: arquivo_invalido) é mostrada no lugar do texto genérico
+          st.mensagem = typeof resp.mensagem === 'string' ? resp.mensagem : '';
+          if (resp.fuso) st.fuso = resp.fuso;
           // ato de PF sem CPF (remoto): a confirmação simples não identifica o titular — passa para o Termo assinado
           if (status === 'exige_assinatura_digital') st.info = { ...(st.info || {}), exige_assinatura_digital: true };
           ['tentativas_restantes', 'protocolo', 'nivel', 'prazo_inicio', 'prazo_vencimento', 'confirmado_em'].forEach((k) => { if (k in resp) st[k] = resp[k]; });
@@ -13478,6 +13617,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           st.termoGerado = !!r.termo_gerado;
           st.pdfAberto = !!(r.pdf_acessado && nonce());
           if (r.status === 'ja_confirmado') st.confirmado_em = r.confirmado_em;
+          if (r.fuso) st.fuso = r.fuso;
           desenhar();
         }
         async function abrir(token) {

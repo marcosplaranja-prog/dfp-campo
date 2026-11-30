@@ -671,7 +671,7 @@ begin
     'pdf_acessado', t.pdf_acessado_em is not null, 'termo_gerado', t.termo_path is not null,
     'tentativas_restantes', greatest(0, 5 - t.tentativas_cpf),
     'declaracao', app.declaracao(case when coalesce(t.nivel_exigido, 'S1') = 'S1' then 'S1_V1' else 'TERMO_V1' end),
-    'privacidade', app.declaracao('PRIVACIDADE_V1'), 'demonstracao', app.demonstracao(v.tenant_id),
+    'privacidade', app.declaracao('PRIVACIDADE_V1'), 'demonstracao', app.demonstracao(v.tenant_id), 'fuso', app.fuso(v.tenant_id),
     'orgao', (select coalesce(x.sigla_orgao, '') || ' • ' || coalesce(x.nome_municipio, '') from public.dfp_tenants x where x.id = v.tenant_id));
 end $$;
 
@@ -1842,7 +1842,8 @@ begin
       'finalidade', case o.tipo when 'INTIMAÇÃO' then 'cumprir a exigência no prazo, contado da ciência' when 'AUTO DE INFRAÇÃO' then 'ciência da autuação e prazo de defesa'
                                 else 'ciência do ato' end,
       'fundamento', trim(coalesce(v_cfg->'fundamento'->>'lei_posturas', '') || ', ' || coalesce(v_cfg->'fundamento'->>'artigo_ciencia', ''), ', '),
-      'edital_dias', app.cfg_int(v_cfg, 'edital_dias', 15, 15, 60),
+      'edital_dias', coalesce((app.regra_do_documento(o)->>'edital_dias')::integer, app.cfg_int(v_cfg, 'edital_dias', 15, 15, 60)),
+      'inicio_dia_util', coalesce((select (t.settings->'prazos'->>'inicio_dia_util')::boolean from public.tenants t where t.slug = o.tenant_id), true),
       'autorizado_em', (select max(e.registrado_em) from public.dfp_entregas e where e.documento_id = o.id and e.evento = 'EDITAL_AUTORIZADO'),
       'base', (select e.detalhes->>'base' from public.dfp_entregas e where e.documento_id = o.id and e.evento = 'EDITAL_AUTORIZADO' order by e.registrado_em desc limit 1))
       order by o.emitido_em)

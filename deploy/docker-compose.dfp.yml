@@ -40,7 +40,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/app/Dockerfile
-    image: dfp-campo-app:2.10.0
+    image: dfp-campo-app:2.11.0
     restart: unless-stopped
     ports:
       - "${DFP_PORTA_APP:-8080}:8080"

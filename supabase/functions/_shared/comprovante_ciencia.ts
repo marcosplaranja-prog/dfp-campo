@@ -107,7 +107,7 @@ export function linkValidacao(d: J): string {
 
 function regraDataPadrao(meio: string): string {
   switch (meio) {
-    case "PRESENCIAL": return "data da assinatura ou confirmação do recebedor (hora do servidor)";
+    case "PRESENCIAL": return "data da confirmação do recebedor (hora do servidor) ou data e hora do recibo assinado (via impressa)";
     case "EMAIL_CONFIRMADO":
     case "WHATSAPP_CONFIRMADO": return "data da confirmação identificada do recebedor (o envio não é ciência)";
     case "AR": return "data do recebimento no AR (vale a mais tardia entre o AR e o rastreamento)";
@@ -175,7 +175,11 @@ export async function montarComprovante(d: J, opts: { geradoEm?: Date } = {}): P
     e.campo("Nível", `${NIVEIS_MEIO[c.nivel] ?? NIVEIS[c.nivel] ?? c.nivel ?? "—"} — meio previsto no Código de Posturas, sem nível de assinatura a comparar — ${atende}`);
   }
   const comHora = ["PRESENCIAL", "EMAIL_CONFIRMADO", "WHATSAPP_CONFIRMADO"].includes(c.meio);
-  e.campo("Data da ciência", `${dia(c.data)}${comHora && c.hora ? ` às ${quando(c.hora).split(" ")[1] ?? ""} (hora do servidor, ${rotuloFuso(fuso)})` : ""}`);
+  // via assinada (M2): a hora é a do recibo, declarada na via e informada pelo fiscal — não é a hora do servidor
+  const doRecibo = !!(c.evidencias && (c.evidencias.recibo_em || c.evidencias.assinatura === "MANUSCRITA_EM_VIA_IMPRESSA"))
+    || (c.meio === "PRESENCIAL" && c.nivel === "M2");
+  const origemHora = doRecibo ? "data e hora declaradas no recibo assinado, informadas pelo fiscal" : "hora do servidor";
+  e.campo("Data da ciência", `${dia(c.data)}${comHora && c.hora ? ` às ${quando(c.hora).split(" ")[1] ?? ""} (${origemHora}, ${rotuloFuso(fuso)})` : ""}`);
   if (!comHora && c.hora) e.campo("Registrada no sistema em", `${quando(c.hora)} (${rotuloFuso(fuso)})`);
   e.campo("Regra da data", c.regra_data || regraDataPadrao(c.meio));
   e.campo("Início do prazo", c.prazo_inicio ? `${dia(c.prazo_inicio)} (primeiro dia útil seguinte à ciência, salvo regra diversa do município)` : "—");
@@ -210,7 +214,7 @@ export async function montarComprovante(d: J, opts: { geradoEm?: Date } = {}): P
 
   // 6. Evidências técnicas
   e.secao("6. Evidências técnicas");
-  e.campo("Hora", `sempre a do servidor, no fuso do município (${rotuloFuso(fuso)})`);
+  e.campo("Hora", `registros no horário do servidor, no fuso do município (${rotuloFuso(fuso)}); a data da ciência segue a regra indicada acima`);
   const ev = semPii(c.evidencias ?? {});
   for (const [k, v] of Object.entries(ev)) {
     if (JA_MOSTRADAS.has(k) || v === null || v === undefined || v === "") continue;

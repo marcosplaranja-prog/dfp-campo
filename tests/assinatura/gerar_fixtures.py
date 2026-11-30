@@ -8,6 +8,11 @@ v2.11 (nível da assinatura, campos ICP-Brasil — tudo fictício):
       do Brasil v1"), ecpf.pem/.key (e-CPF: otherName 2.16.76.1.3.1 + política 2.16.76.1.2.3.1), ecnpj.pem/.key (e-CNPJ:
       2.16.76.1.3.3 CNPJ + 2.16.76.1.3.4 CPF do responsável + política 2.16.76.1.2.1.1), cidadao_govbr.pem/.key (gov.br),
       icp_ecpf.pdf, icp_ecnpj.pdf, govbr.pdf, icp_sem_politica.pdf
+v2.11 (F0 — forjamento da cadeia; tudo fictício): forjado.pem/.key e forjado_ecnpj.pem/.key são AUTOASSINADOS, com CN de
+      "vítima", CPF/CNPJ no otherName e política ICP-Brasil; forjado_ecpf.pdf (anexa o e-CPF ecpf.pem de terceiro),
+      forjado_govbr.pdf (anexa a intermediária govbr_final.pem), forjado_ecnpj.pdf (anexa ecnpj.pem), forjado_raiz.pdf (só a raiz).
+      Todos têm de sair INVALIDA e sem nível.
+v2.11 (F1 — validade na hora do servidor): ecpf_vencido.pem/.key (e-CPF da raiz ICP, válido só de 26/10 a 25/11/2025).
 A assinatura segue o formato PAdES (CMS destacado com atributos assinados, /ByteRange + /Contents)."""
 import os, subprocess, sys
 
@@ -103,6 +108,55 @@ open(P("icp_ecpf.pdf"), "wb").write(assinar(orig, "ecpf", "icp_raiz"))
 open(P("icp_ecnpj.pdf"), "wb").write(assinar(orig, "ecnpj", "icp_raiz"))
 open(P("icp_sem_politica.pdf"), "wb").write(assinar(orig, "icp_sem_politica", "icp_raiz"))
 open(P("govbr.pdf"), "wb").write(assinar(orig, "cidadao_govbr", "govbr_final"))
+
+# F0 — atacante: certificado AUTOASSINADO com CN de vítima, CPF fictício no otherName e política ICP; anexa ao CMS
+# certificados públicos (de terceiro ou de AC) cuja cadeia vai até a raiz confiável. Nunca pode virar VALIDA/Q3/A2.
+def autoassinado(nome, cn, extra):
+    args = ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", P(nome + ".key"), "-out", P(nome + ".pem"),
+            "-days", "365", "-subj", f"/C=BR/O=ICP-Brasil/CN={cn}",
+            "-addext", "basicConstraints=CA:FALSE", "-addext", "keyUsage=critical,digitalSignature,nonRepudiation"]
+    for x in extra: args += ["-addext", x]
+    sh(*args)
+
+CPF_VITIMA = "01011980" + "11144477735" + "0" * 11 + "0" * 15 + "SSPRJ0"   # CPF fictício (dígitos válidos)
+autoassinado("forjado", "VITIMA FICTICIA DE TAL:11144477735",
+             [f"subjectAltName=otherName:2.16.76.1.3.1;OCTETSTRING:{CPF_VITIMA}", "certificatePolicies=2.16.76.1.2.3.1"])
+autoassinado("forjado_ecnpj", "EMPRESA FICTICIA DEMO LTDA:11444777000161",
+             ["subjectAltName=otherName:2.16.76.1.3.3;PRINTABLESTRING:11444777000161,"
+              f"otherName:2.16.76.1.3.4;OCTETSTRING:{CPF_VITIMA}", "certificatePolicies=2.16.76.1.2.1.1"])
+open(P("forjado_ecpf.pdf"), "wb").write(assinar(orig, "forjado", "ecpf"))
+open(P("forjado_govbr.pdf"), "wb").write(assinar(orig, "forjado", "govbr_final"))
+open(P("forjado_ecnpj.pdf"), "wb").write(assinar(orig, "forjado_ecnpj", "ecnpj"))
+open(P("forjado_raiz.pdf"), "wb").write(assinar(orig, "forjado", "icp_raiz"))
+
+# F1 — e-CPF VENCIDO (emitido pela raiz ICP de teste, válido só de 26/10 a 25/11/2025): o teste assina com signingTime
+# dentro da validade; conferido na hora do servidor, tem de sair fora da validade.
+def ecpf_vencido():
+    import datetime
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    ca_cert = x509.load_pem_x509_certificate(open(P("icp_raiz.pem"), "rb").read())
+    ca_key = serialization.load_pem_private_key(open(P("icp_raiz.key"), "rb").read(), None)
+    chave = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    cpf = CPF_VITIMA.replace("11144477735", "52998224725").encode()
+    other = x509.OtherName(x509.ObjectIdentifier("2.16.76.1.3.1"), b"\x04" + bytes([len(cpf)]) + cpf)
+    c = (x509.CertificateBuilder()
+         .subject_name(x509.Name([x509.NameAttribute(NameOID.COUNTRY_NAME, "BR"), x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Teste DFP"),
+                                  x509.NameAttribute(NameOID.COMMON_NAME, "JOAO DA SILVA TESTE")]))
+         .issuer_name(ca_cert.subject).public_key(chave.public_key()).serial_number(x509.random_serial_number())
+         .not_valid_before(datetime.datetime(2025, 10, 26, tzinfo=datetime.timezone.utc))
+         .not_valid_after(datetime.datetime(2025, 11, 25, tzinfo=datetime.timezone.utc))
+         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=False)
+         .add_extension(x509.KeyUsage(True, True, False, False, False, False, False, False, False), critical=True)
+         .add_extension(x509.SubjectAlternativeName([other]), critical=False)
+         .add_extension(x509.CertificatePolicies([x509.PolicyInformation(x509.ObjectIdentifier("2.16.76.1.2.3.1"), None)]), critical=False)
+         .sign(ca_key, hashes.SHA256()))
+    open(P("ecpf_vencido.pem"), "wb").write(c.public_bytes(serialization.Encoding.PEM))
+    open(P("ecpf_vencido.key"), "wb").write(chave.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                                serialization.NoEncryption()))
+ecpf_vencido()
 
 for f in os.listdir(OUT):
     if f.startswith("_") or f.endswith((".csr", ".ext", ".srl")): os.remove(P(f))

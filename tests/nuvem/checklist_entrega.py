@@ -3,7 +3,8 @@
   A) TERMO DE ORIENTAÇÃO de PF (mínimo S1): entrega pessoal → QR "confirmação no celular do recebedor" → na função pública
      confirmar-recebimento: confirmar sem abrir o documento é recusado ('pdf_nao_acessado'); acessar_pdf com nonce; CPF errado
      recusado ('cpf_nao_confere'); CPF certo com nonce → ciência S1; link de uso único; comprovante de ciência gerado pela função
-     validar-documento (ação "comprovante"), o mesmo arquivo (SHA-256) na segunda vez.
+     validar-documento (ação "comprovante"), o mesmo arquivo (SHA-256) na segunda vez; consultar/confirmar devolvem o fuso
+     do município (a página mostra a hora da ciência nele).
   B) INTIMAÇÃO de PJ (mínimo N2): a opção S1 NÃO aparece; entrega pessoal por VIA ASSINADA à mão (checklist + foto fictícia)
      → ciência M2, prazo contado do 1º dia útil seguinte; comprovante pelo validador.
   D) TERMO DE ORIENTAÇÃO de PJ por E-MAIL (ler-documento, enviar_email_doc — o banco confere a entrega ANTES do envio):
@@ -167,6 +168,7 @@ def main():
         r = confirmar({'acao': 'consultar', 'token': token})
         ok(r.get('status') == 'pendente' and r.get('canal') == 'PRESENCIAL' and r.get('nivel_exigido') == 'S1',
            f"página pública mostra o documento {r.get('numero')}, canal presencial e nível S1 ({r.get('status')})")
+        ok(bool(r.get('fuso')), f"consultar devolve o fuso do município para a página mostrar a hora da ciência ({r.get('fuso')})")
         nonce = secrets.token_urlsafe(32)
         ident = {'nome': 'Recebedor Fictício da Silva', 'cpf': '52998224725', 'qualidade': 'TITULAR', 'maior_idade': True,
                  'declaracao_versao': 'S1_V1', 'declaracao_aceita': True}
@@ -185,6 +187,7 @@ def main():
         r = confirmar({'acao': 'confirmar', 'token': token, 'nonce': nonce, 'sessao_servidor': False, 'identificacao': ident})
         ok(r.get('status') == 'confirmado' and r.get('nivel') == 'S1' and len(r.get('protocolo') or '') == 64,
            'recebedor confirma com o próprio CPF → ciência S1 registrada (protocolo SHA-256)')
+        ok(bool(r.get('fuso')) and bool(r.get('confirmado_em')), f"confirmação devolve confirmado_em e o fuso do município ({r.get('fuso')})")
         r = confirmar({'acao': 'confirmar', 'token': token, 'nonce': nonce, 'identificacao': ident})
         ok(r.get('status') == 'ja_confirmado', 'o link é de uso único')
         cc = confirmar({'acao': 'comprovante', 'token': token})

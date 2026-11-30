@@ -85,6 +85,22 @@ def chamadas():
     return json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())
 
 
+def post(caminho, corpo):
+    req = urllib.request.Request('http://127.0.0.1:8766' + caminho, data=json.dumps(corpo).encode(), method='POST',
+                                 headers={'Content-Type': 'application/json'})
+    return json.loads(urllib.request.urlopen(req).read())
+
+
+def rpc_como(email, fn, args):
+    """chama uma RPC pela ponte com a sessão do usuário (papel authenticated + sub), como o app faria"""
+    uid = R.sql(f"select id from auth.users where lower(email) = lower('{email}')")
+    return post('/rpc/' + fn, {'args': args, 'sub': uid})
+
+
+def sha_storage(caminho):
+    return post('/__storage', {'bucket': 'dfp-documentos', 'path': caminho}).get('sha256')
+
+
 def captura(page, nome):
     os.makedirs(CAPT, exist_ok=True)
     page.screenshot(path=os.path.join(CAPT, f'{nome}.png'), full_page=False)
@@ -188,6 +204,54 @@ def main():
             R.ok(f'emissão sem CPF/CNPJ: seletor PF/PJ obrigatório (≥ 44 px; some com CPF/CNPJ); sem escolha não emite (nenhuma chamada); PJ escolhida → {num0} com natureza PJ congelada na regra')
             fechar_modal(page)
 
+            # ------------------------------------------------ 0b. (F2 + F10) produção SEM o decreto do nível mínimo e a regra de ciência
+            # muda entre a regra prévia e o registro: o PDF refeito vai para um caminho NOVO e o hash registrado é o do arquivo guardado;
+            # o item "Formas de ciência" não oferece S1 nem gov.br (ato_ok = false)
+            R.sql("update dfp_tenants set demonstracao = false where id = 'niteroi-rj'")
+            mudou = {'n': 0}
+
+            def regra_muda(route):
+                resp = route.fetch()
+                if mudou['n'] == 0:
+                    mudou['n'] = 1
+                    # o administrador salva as preferências enquanto o fiscal preenche: nova versão da regra (a anterior fica com vigente_ate)
+                    R.sql("""update tenants set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{ciencia}',
+                               coalesce(settings->'ciencia', '{}'::jsonb) || '{"pii_retencao_anos": 9}'::jsonb) where slug = 'niteroi-rj';
+                             select app.ciencia_versao_atual('niteroi-rj')""")
+                route.fulfill(response=resp)
+            page.route('**/rpc/dfp_ciencia_regra_previa', regra_muda)
+            page.click('#btnEmitirDocFicha')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+            page.select_option('#edTipo', 'TERMO DE ORIENTAÇÃO')
+            page.fill('#edCnpj', '529.982.247-25')
+            page.dispatch_event('#edCnpj', 'input')
+            page.fill('#edTextoInformativo', 'Orientado a retirar a caçamba do passeio e pedir a autorização.')
+            n_emit = len([c for c in chamadas() if c.get('rpc') == 'dfp_emitir_documento'])
+            page.evaluate("() => { window.__pdfTextos = []; }")
+            with page.expect_download() as dl0:
+                page.click('#btnEdGerarPdf')
+            page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=15000)
+            page.unroute('**/rpc/dfp_ciencia_regra_previa')
+            num_r = page.input_value('#edNumero')
+            ems = [c for c in chamadas() if c.get('rpc') == 'dfp_emitir_documento'][n_emit:]
+            assert len(ems) == 2 and 'regra de ciência do município mudou' in str((ems[0]['erro'] or {}).get('message')) and not ems[1]['erro'], ems
+            p1, p2 = ems[0]['args']['p_doc']['pdf_path'], ems[1]['args']['p_doc']['pdf_path']
+            assert p1 != p2 and p2.endswith('_r1.pdf') and ems[0]['args']['p_doc']['hash_pdf_sha256'] != ems[1]['args']['p_doc']['hash_pdf_sha256'], (p1, p2)
+            reg = R.sql(f"select pdf_path || '|' || hash_pdf_sha256 || '|' || (ciencia_regra->>'versao') from dfp_documentos where numero_doc = '{num_r}'").split('|')
+            import hashlib
+            baixado = hashlib.sha256(open(dl0.value.path(), 'rb').read()).hexdigest()
+            assert reg[0] == p2 and reg[1] == sha_storage(p2) == baixado, (reg, sha_storage(p2), baixado)
+            assert sha_storage(p1) and sha_storage(p1) != reg[1]   # o PDF da 1ª tentativa ficou no Storage (gravação única), com outro hash
+            assert reg[2] == ems[1]['args']['p_doc']['ciencia_regra_versao'] != ems[0]['args']['p_doc']['ciencia_regra_versao']
+            R.ok(f'F2: a regra de ciência mudou no meio da emissão → {num_r} refeito em caminho novo (…_r1.pdf); hash registrado = PDF guardado = PDF baixado; o da 1ª tentativa não é reaproveitado')
+            txt = page.evaluate("() => (window.__pdfTextos || []).filter((t) => t.startsWith('A ciência deste ato')).pop() || ''")
+            assert 'via assinada à mão ou certificado ICP-Brasil' in txt and 'S1' not in txt and 'gov.br' not in txt and 'celular' not in txt, txt
+            assert 'somente com assinatura ICP-Brasil do recebedor' in txt and 'Os prazos começam no primeiro dia útil seguinte à ciência.' in txt, txt
+            assert R.sql(f"select (ciencia_regra->>'minimo') from dfp_documentos where numero_doc = '{num_r}'") == 'S1'
+            R.ok('F10: Termo de Orientação em produção SEM o decreto do nível mínimo — "Formas de ciência" do PDF sem S1/celular e sem gov.br (só via assinada ou ICP-Brasil; eletrônico só com ICP); início do prazo conforme as preferências')
+            fechar_modal(page)
+            R.sql("update dfp_tenants set demonstracao = true where id = 'niteroi-rj'")
+
             # ------------------------------------------------ 1. Intimação de PJ: régua, sem S1, qualidades de PJ, QSA, checklist, M2
             abrir_entrega(page, 'c_int_pj')
             regua = page.inner_text('#edReguaCiencia')
@@ -228,6 +292,15 @@ def main():
             R.ok('representante da PJ: sem cartão CNPJ (só QSA ou ato constitutivo); conferido no QSA (prova gravada); checklist da via física incompleto bloqueia o envio; alvos ≥ 44 px')
 
             page.check('#edRecViaChecklist [data-chk="assinatura"]')
+            # F14: a data e hora do recibo não vem preenchida com "agora" e é obrigatória
+            assert page.input_value('#edRecDataHora') == '', page.input_value('#edRecDataHora')
+            page.click('#edFormPresencial button[type=submit]')
+            page.wait_for_function("() => /data e hora que constam da via assinada/.test(document.body.innerText)", timeout=5000)
+            assert len([c for c in chamadas() if c.get('rpc') == 'dfp_entrega_presencial']) == n_antes
+            recibo_local = page.evaluate("() => { const d = new Date(Date.now() - 20 * 60000 - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); }")
+            page.fill('#edRecDataHora', recibo_local)
+            page.dispatch_event('#edRecDataHora', 'input')
+            R.ok('F14: recibo M2 sem data e hora não é enviado (o campo não vem com "agora"); o fiscal informa a data da via')
             page.click('#edFormPresencial button[type=submit]')
             page.wait_for_function("() => /ciente em/.test(document.getElementById('edEntregaSituacao').textContent)", timeout=10000)
             sit = page.inner_text('#edEntregaSituacao')
@@ -236,6 +309,7 @@ def main():
             assert r == 'M2|REPRESENTANTE_LEGAL|true|true', r
             p_ = [c for c in chamadas() if c.get('rpc') == 'dfp_entrega_presencial'][-1]['args']['p']
             assert p_.get('dispositivo_id') and p_.get('qsa_prova_id') and p_['checklist']['assinatura'] is True and p_['via_path'].startswith('niteroi-rj/ciencia/c_int_pj_via_'), p_
+            assert R.sql(f"select abs(extract(epoch from ('{p_['recibo_em']}'::timestamptz - (now() - interval '20 minutes')))) < 120") == 't', p_['recibo_em']
             with page.expect_download() as dl:
                 page.click('#btnEdComprovante')
             assert 'CC' in dl.value.suggested_filename, dl.value.suggested_filename
@@ -276,7 +350,7 @@ def main():
             chk = [c for c in chamadas() if c.get('acao') == 'email_destino_checar'][-1]
             assert chk['p_por'] and not chk['erro'], chk   # r2: a checagem do destino recebe o servidor e roda antes do envio
             page.click('[data-entrega="wpp"]')
-            assert 'exige sempre assinatura gov.br ou ICP-Brasil' in page.inner_text('#edFormWpp')
+            assert 'A confirmação pelo WhatsApp exige assinatura gov.br ou ICP-Brasil' in page.inner_text('#edFormWpp') and 'em 5 dias úteis' in page.inner_text('#edFormWpp')
             page.fill('#edEntWpp', '(21) 99999-0000')
             page.click('#edFormWpp button[type=submit]')
             page.wait_for_timeout(400)
@@ -348,7 +422,8 @@ def main():
             R.ok('?confirmar= no aparelho do fiscal: aviso "deve ser feita no celular de quem recebe" e nada é consultado; se insistir, vai sessao_servidor=true e o banco recusa (aparelho do fiscal)')
 
             # 5b. no celular do recebedor (outro navegador, sem sessão): documento → identificação → declaração → confirmado
-            ctx2 = b.new_context(**{k: v for k, v in celular.items() if k not in ('geolocation', 'permissions')})
+            # F16: o celular do recebedor está em outro fuso (Tóquio): a hora da ciência sai no fuso do MUNICÍPIO
+            ctx2 = b.new_context(**{k: v for k, v in celular.items() if k not in ('geolocation', 'permissions')}, timezone_id='Asia/Tokyo')
             R.rotas(ctx2, 'http://127.0.0.1:8766')
             rec = ctx2.new_page()
             rec.on('pageerror', lambda e: erros.append(f'pageerror(recebedor): {e}'))
@@ -373,7 +448,11 @@ def main():
             captura(rec, '06-confirmacao-identificacao')
             rec.click('#btnConfRecConfirmar')
             rec.wait_for_selector('#confRecOk', timeout=8000)
-            assert 'Ciência registrada' in rec.inner_text('#confRecOk')
+            ok_txt = rec.inner_text('#confRecOk')
+            fuso_mun = R.sql("select app.fuso('niteroi-rj')")
+            esperado = R.sql(f"select to_char(usado_em at time zone '{fuso_mun}', 'DD/MM/YYYY, HH24:MI') from dfp_ciencia_tokens where documento_id = 'c_termo' and usado_em is not null")
+            assert 'Ciência registrada em ' + esperado in ok_txt and f"horário do município — {fuso_mun.replace('_', ' ')}" in ok_txt, (ok_txt, esperado)
+            R.ok(f'F16: página de confirmação com a hora da ciência no fuso do município ({fuso_mun}), com rótulo — o celular estava em Asia/Tokyo')
             with rec.expect_download() as dl:
                 rec.click('#btnConfRecComprovante')
             assert 'CC' in dl.value.suggested_filename
@@ -588,6 +667,28 @@ def main():
             pub.set_input_files('#valInputPdfFile', dl.value.path())
             pub.wait_for_function("() => /comprovante de ciência registrado/.test(document.getElementById('valPdfHashResult').textContent)", timeout=8000)
             captura(pub, '10-validador-ciencia')
+            # F3/F9: a chefia abre a renovação (vício formal) e a nova entrega muda a situação (recusa → AR); ciencia_em/nível antigos
+            # continuam no registro, mas o validador NÃO mostra verde/"atende"/prazo/comprovante, e o comprovante sai 'sem_ciencia'
+            r_ = rpc_como(COORD, 'dfp_ciencia_abrir_renovacao', {'p_documento_id': 'c_int_pj',
+                                                                 'p_motivo': 'Vício formal: a via assinada foi fotografada sem o número do ato visível.'})
+            assert not r_.get('error'), r_
+            pub.goto(f'{APP}?validar=INT-2026-0951&cod=CIENCIA951&m=niteroi-rj')
+            pub.wait_for_function("() => /AUTÊNTICO/.test(document.getElementById('valDocResult').innerText)", timeout=8000)
+            assert 'ciência em renovação por vício formal' in pub.inner_text('#valCienciaQuadro')
+            r_ = rpc_como(FISCAL, 'dfp_entrega_recusa', {'p_documento_id': 'c_int_pj', 'p_subsidiario': 'AR',
+                                                         'p_circunstancias': 'Representante recusou receber a nova via às 11h', 'p_tipo': 'RECEBER'})
+            assert not r_.get('error'), r_
+            assert R.sql("select entrega_situacao || '|' || (ciencia_em is not null)::text || '|' || coalesce(ciencia_nivel, '-') from dfp_documentos where id = 'c_int_pj'") == 'AGUARDANDO_AR|true|M2'
+            pub.goto(f'{APP}?validar=INT-2026-0951&cod=CIENCIA951&m=niteroi-rj')
+            pub.wait_for_function("() => /AUTÊNTICO/.test(document.getElementById('valDocResult').innerText)", timeout=8000)
+            q = pub.inner_text('#valCienciaQuadro')
+            html_q = pub.inner_html('#valCienciaQuadro')
+            assert 'ciência anterior não vigente' in q and 'aguardando AR' in q and 'atende' not in q and 'Prazo começou' not in q \
+                and 'Ciência em' not in q and 'bg-emerald' not in html_q and pub.query_selector('#btnValComprovante') is None, (q, html_q)
+            cpv = post('/functions/v1/validar-documento', {'acao': 'comprovante', 'numero': 'INT-2026-0951', 'codigo': 'CIENCIA951', 'municipio': 'niteroi-rj'})
+            assert cpv.get('status') == 'sem_ciencia' and 'pdf_base64' not in cpv, cpv
+            captura(pub, '10c-validador-renovacao')
+            R.ok('F3/F9: ciência em renovação + nova entrega (AGUARDANDO_AR) → validador sem verde, sem "atende", sem prazo e sem botão do comprovante ("ciência anterior não vigente"); comprovante já gerado não sai mais (sem_ciencia)')
             pub.goto(f'{APP}?validar=INT-2026-0954&cod=CIENCIA954&m=niteroi-rj')
             pub.wait_for_function("() => /AUTÊNTICO/.test(document.getElementById('valDocResult').innerText)", timeout=8000)
             assert 'ainda não registrada — os prazos não começaram a correr' in pub.inner_text('#valCienciaQuadro') and 'aguardando AR' in pub.inner_text('#valCienciaQuadro')
@@ -626,14 +727,23 @@ def main():
             pa.fill('#prefAtoNivel', 'Decreto nº 0000/0000 — fictício (teste)')
             pa.select_option('[data-nivel-tipo="AUTO DE INFRAÇÃO"][data-nivel-nat="PJ"]', 'Q3')
             pa.fill('#prefEditalDias', '20')
+            # F7: meios do Código de Posturas — eletrônico marcado por padrão; DTE só com a lei do DTE
+            assert pa.is_checked('#prefMeioEletronico') and pa.is_disabled('#prefMeioDte') and not pa.is_checked('#prefMeioDte')
+            pa.fill('#prefLeiDte', 'Lei nº 0001/0000 — fictícia (teste DTE)')
+            pa.dispatch_event('#prefLeiDte', 'input')
+            assert not pa.is_disabled('#prefMeioDte')
+            pa.check('#prefMeioDte')
             captura(pa, '11-preferencias-ciencia')
             pa.click('#formPreferencias button[type=submit]')
             pa.wait_for_function("() => document.getElementById('faixaFundamentoCiencia').classList.contains('hidden')", timeout=8000)
             r = R.sql("select (settings->'ciencia'->'nivel_minimo'->'AUTO DE INFRAÇÃO'->>'PJ') || '|' || (settings->'ciencia'->>'edital_dias') || '|' || (settings->'ciencia'->'fundamento'->>'artigo_ciencia') || '|' || (settings->'ciencia' ? 'eletronica_tacita_dias')::text || '|' || (settings->'prazos'->>'inicio_dia_util') from tenants where slug = 'niteroi-rj'")
             assert r == 'Q3|20|art. 0º — fictício (teste)|false|true', r
+            meios = R.sql("select settings->'ciencia'->'meios' from tenants where slug = 'niteroi-rj'")
+            assert json.loads(meios) == ['PESSOAL', 'AR', 'EDITAL', 'ELETRONICO_CONFIRMADO', 'DOMICILIO_ELETRONICO'], meios
+            pa.wait_for_function("() => document.getElementById('prefMeioDte').checked && !document.getElementById('prefMeioDte').disabled", timeout=5000)
             curtos = pequenos(pa, '#prefCienciaBox')
             assert not curtos, curtos
-            R.ok('preferências: sem tácita, sem "WhatsApp é ciência" e sem nível único; grade 5 tipos × PF/PJ limitada ao piso; fundamento legal; faixa vermelha some ao cadastrar')
+            R.ok('preferências: sem tácita, sem "WhatsApp é ciência" e sem nível único; grade 5 tipos × PF/PJ limitada ao piso; fundamento legal; faixa vermelha some ao cadastrar; F7: caixas de meios (eletrônico marcado; DTE só com a lei do DTE) gravadas em ciencia.meios')
             ctxa.close()
             b.close()
     except Exception:

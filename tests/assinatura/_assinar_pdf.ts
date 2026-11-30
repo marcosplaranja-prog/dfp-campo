@@ -13,7 +13,9 @@ function derDePem(pem: string, rotulo: string): Uint8Array {
 
 const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 
-export async function assinarPdfIncremental(base: Uint8Array, certPem: string, chavePem: string, cadeiaPem: string[] = []): Promise<Uint8Array> {
+/** dataAssinatura: signingTime declarado (padrão: agora) — só para os testes de data declarada × hora do servidor. */
+export async function assinarPdfIncremental(base: Uint8Array, certPem: string, chavePem: string, cadeiaPem: string[] = [],
+  dataAssinatura: Date = new Date()): Promise<Uint8Array> {
   const N = 16384;
   const sig = latin1("\n9999 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached "
     + "/ByteRange [0 ########## ########## ##########] /Contents <" + "0".repeat(N) + "> /M (D:20261130120000-03'00') >>\nendobj\n%%EOF\n");
@@ -44,7 +46,7 @@ export async function assinarPdfIncremental(base: Uint8Array, certPem: string, c
         type: 0,
         attributes: [
           new pkijs.Attribute({ type: "1.2.840.113549.1.9.3", values: [new asn1js.ObjectIdentifier({ value: "1.2.840.113549.1.7.1" })] }),
-          new pkijs.Attribute({ type: "1.2.840.113549.1.9.5", values: [new asn1js.UTCTime({ valueDate: new Date() })] }),
+          new pkijs.Attribute({ type: "1.2.840.113549.1.9.5", values: [new asn1js.UTCTime({ valueDate: dataAssinatura })] }),
           new pkijs.Attribute({ type: "1.2.840.113549.1.9.4", values: [new asn1js.OctetString({ valueHex: resumo })] }),
         ],
       }),

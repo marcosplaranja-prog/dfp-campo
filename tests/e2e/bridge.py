@@ -17,6 +17,7 @@ IDENT = re.compile(r'^[a-z_][a-z0-9_]*$')
 SENHAS = {}           # email -> senha (Auth simulado)
 OTP_PENDENTE = {}     # email -> código
 CHAMADAS = []         # registro para asserções do teste
+CONTEUDO = {}         # (bucket, path) -> conteúdo base64 do Storage simulado (gravação única)
 
 
 def q(v):
@@ -178,6 +179,11 @@ def sha(v):
     return hashlib.sha256(v if isinstance(v, bytes) else str(v).encode()).hexdigest()
 
 
+def sha_b64(c):
+    """SHA-256 do conteúdo base64 guardado no Storage simulado (função de módulo: do_POST tem nomes locais 'sha'/'base64')"""
+    return hashlib.sha256(base64.b64decode(c)).hexdigest()
+
+
 def srv(fn, args):
     data, err = rpc(fn, args, None, 'service_role')
     if err:
@@ -221,8 +227,20 @@ def qsa_conferir(tenant, cnpj, nome, cpf):
 
 def gerar_comprovante(numero, codigo, municipio):
     d = srv('dfp_srv_comprovante_dados', {'p_numero': numero, 'p_codigo': codigo, 'p_municipio': municipio or None})
-    if not d or d.get('status') != 'ok':
-        return {'status': (d or {}).get('status', 'erro'), 'entrega_situacao': (d or {}).get('entrega_situacao')}
+    if not d or d.get('status') == 'nao_confere':
+        return {'status': 'nao_confere'}
+    if d.get('status') != 'ok':
+        return {'status': 'sem_ciencia', 'entrega_situacao': d.get('entrega_situacao')}
+    # F9 (como _shared/comprovante_obter.ts): só há comprovante de ciência VIGENTE e do registro atual do ato —
+    # renovação aberta, ato cancelado/retificado ou ciência substituída → 'sem_ciencia', mesmo com PDF já gravado
+    row = linha_sql(f"select coalesce(entrega_situacao, '') || '|' || coalesce(status_doc, '') || '|' || (ciencia_em is not null)::text || '|' "
+                    f"|| coalesce(ciencia_registro_id::text, '') from public.dfp_documentos where id = {q(d['documento_id'])}")
+    if not row:
+        return {'status': 'sem_ciencia', 'entrega_situacao': None}
+    sit, status_doc, tem_ciencia, reg = row.split('|')
+    CHAMADAS.append({'edge': 'comprovante_vigencia', 'situacao': sit, 'status_doc': status_doc})
+    if sit != 'CIENTE' or tem_ciencia != 'true' or status_doc in ('CANCELADO', 'RETIFICADO') or reg != str(d.get('ciencia_id') or ''):
+        return {'status': 'sem_ciencia', 'entrega_situacao': sit or None}
     c = d.get('ciencia') or {}
     pdf = pdf_minimo(f"COMPROVANTE DE CIENCIA E ENTREGA {d['numero_comprovante']} meio {c.get('meio')} nivel {c.get('nivel')} "
                      f"minimo {c.get('nivel_minimo')} hash {c.get('hash')}{' DEMONSTRACAO - dados ficticios' if d.get('demonstracao') else ''}")
@@ -284,6 +302,7 @@ def edge_confirmar(body, ua):
         if (g or {}).get('status') != 'ok':
             return {'status': (g or {}).get('status', 'erro')}
         return {**{k: v for k, v in r.items() if k != 'termo'}, 'status': 'ok', 'termo_gerado': True, 'sha256': s_, 'termo_sha256': s_,
+                'fuso': r.get('fuso') or t.get('fuso') or 'America/Sao_Paulo',
                 'pdf_base64': base64.b64encode(pdf).decode()}
     if acao == 'enviar_assinado':
         try:
@@ -311,6 +330,10 @@ def edge_confirmar(body, ua):
     if acao == 'comprovante':
         if not td.get('documento_id'):
             return {'status': 'invalido'}
+        # como a Edge real: só com o link já confirmado (ou ciência por outro meio); senão 'sem_ciencia'
+        info = srv('dfp_srv_ciencia_eletronica', {'p_token_sha256': h, 'p_acao': 'consultar', 'p_dados': {}}) or {}
+        if info.get('canal') == 'TEOR' or info.get('status') not in ('ja_confirmado', 'ciencia_por_outro_meio'):
+            return {**info, 'status': 'sem_ciencia' if info.get('status') == 'pendente' else info.get('status')}
         row = linha_sql(f"select numero_doc || '|' || codigo_verificacao || '|' || tenant_id from public.dfp_documentos where id = {q(td['documento_id'])}")
         numero, codigo, ten = row.split('|')
         return gerar_comprovante(numero, codigo, ten)
@@ -414,8 +437,23 @@ class H(BaseHTTPRequestHandler):
                 _, err = run_sql(f"insert into storage.objects (bucket_id, name, owner_id) values ({q(body['bucket'])}, {q(body['path'])}, auth.uid()::text)", sub)
                 if err and err.get('code') == '23505':
                     err = {'message': 'The resource already exists', 'statusCode': '409'}
-                CHAMADAS.append({'upload': body['path'], 'erro': err})
+                if not err and body.get('conteudo'):
+                    CONTEUDO[(body['bucket'], body['path'])] = body['conteudo']   # gravação única: o 1º conteúdo fica
+                CHAMADAS.append({'upload': body['path'], 'erro': err,
+                                 'sha256': sha_b64(body['conteudo']) if body.get('conteudo') else None})
                 return self._json(200, {'data': None if err else {'path': body['path']}, 'error': err})
+            if p == '/storage/download':
+                if not sub:
+                    return self._json(200, {'error': {'message': 'not authenticated'}})
+                # a RLS de leitura do Storage (dono, chefia ou quem enxerga o documento) decide se o usuário vê o objeto
+                vis, err = run_sql(f"select count(*) from storage.objects where bucket_id = {q(body['bucket'])} and name = {q(body['path'])}", sub)
+                c = CONTEUDO.get((body['bucket'], body['path']))
+                if err or vis != '1' or c is None:
+                    return self._json(200, {'error': {'message': 'Object not found', 'statusCode': '404'}})
+                return self._json(200, {'conteudo': c})
+            if p == '/__storage':
+                c = CONTEUDO.get((body.get('bucket') or 'dfp-documentos', body.get('path')))
+                return self._json(200, {'sha256': sha_b64(c) if c else None})
             if p == '/auth/password':
                 uid = auth_user_id(body['email'])
                 if not uid or SENHAS.get(body['email'].lower()) != body['password']:

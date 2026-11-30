@@ -16,7 +16,11 @@
 // PJ a distância (REPRESENTANTE_LEGAL): a Edge consulta o QSA (dados abertos; demonstração: QSA fictício do banco), grava a
 // prova com dfp_srv_recebedor_prova_token e manda só o qsa_prova_id — na confirmação S1 para o CPF informado; no Termo
 // assinado para o CPF DO CERTIFICADO (dispensado com e-CNPJ da própria empresa). O banco não aceita mais o objeto 'qsa'.
-// O Termo e o comprovante saem com datas no fuso do município (devolvido pelo banco).
+// O Termo e o comprovante saem com datas no fuso do município (devolvido pelo banco). consultar/confirmar/termo/enviar_assinado
+// devolvem também "fuso" (app.token_info): a página mostra a hora da ciência no fuso do município, não no do aparelho.
+// Termo assinado: a validade do certificado e da cadeia é conferida na hora do servidor (não na data declarada pelo
+// assinante); a data da assinatura não pode ser anterior a termo_gerado_em − 5 min nem posterior a agora + 5 min.
+// A revogação (LCR/OCSP) não é consultada: revogacao_consultada=false é sempre informado.
 //   {acao:"comprovante", token}                                → comprovante de ciência e entrega (quando já houver ciência)
 // Links de e-mail da v2.10 (dfp_comunicacoes_tokens) só respondem {status:"substituido"}: nunca registram ciência.
 // Limite: 30 requisições/hora por token e 60/hora por IP (dfp_srv_ciencia_acesso). Respostas sempre JSON com "status".
@@ -26,12 +30,15 @@ import { verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
 import { raizesConfiguradas } from "../_shared/raizes.ts";
 import { montarTermoCiencia } from "../_shared/termo_ciencia.ts";
 import { obterComprovante } from "../_shared/comprovante_obter.ts";
+import { fusoValido } from "../_shared/pdf_escritor.ts";
 import { cnpjNormalizado, cpfValido, provaQsaToken } from "../_shared/qsa.ts";
 
 const MAX_PDF = 12 * 1024 * 1024;
 const BUCKET = "dfp-documentos";
 const ACOES = new Set(["consultar", "acessar_pdf", "confirmar", "termo", "enviar_assinado", "comprovante"]);
 const CANAIS_REMOTOS = new Set(["EMAIL", "WHATSAPP"]);
+/** Tolerância de relógio na data declarada da assinatura do Termo (antes de gerado o termo / depois de agora). */
+const TOLERANCIA_RELOGIO_MS = 5 * 60 * 1000;
 
 type Admin = ReturnType<typeof clienteServico>;
 // deno-lint-ignore no-explicit-any
@@ -62,6 +69,8 @@ const MENSAGENS: Record<string, string> = {
 function limpo(r: J | null): J {
   const { pdf_path: _p, ...resto } = (r ?? {}) as J;
   const st = String(resto.status ?? "");
+  // fuso do município (app.token_info): a página mostra a hora da ciência nele, não no fuso do aparelho
+  if (resto.fuso !== undefined && resto.fuso !== null) resto.fuso = fusoValido(resto.fuso);
   if (st === "exige_assinatura_digital") {
     // remoto de PF sem CPF no ato: o link nasceu S1, mas só o Termo assinado identifica o titular → a página passa ao Termo
     const semCpf = resto.exige_assinatura_digital === false;
@@ -252,8 +261,21 @@ export async function tratar(req: Request, admin: Admin): Promise<Response> {
     if (!termo || (await sha256Hex(termo)) !== String(dados.termo_sha256).toLowerCase()) {
       return json(req, 500, { status: "erro", mensagem: "Não foi possível conferir o Termo de Ciência gerado. Gere o termo de novo." });
     }
+    // momento do termo gerado (fail-closed): nenhuma assinatura do Termo pode ser anterior a ele
+    const { data: tk, error: eTk } = await admin.from("dfp_ciencia_tokens").select("termo_gerado_em").eq("token_sha256", hash).maybeSingle();
+    if (eTk) {
+      console.error("confirmar-recebimento (termo_gerado_em):", eTk.message);
+      return json(req, 500, { status: "erro", mensagem: "Não foi possível conferir o Termo de Ciência gerado. Tente novamente." });
+    }
+    const termoGeradoEm = tk?.termo_gerado_em ? new Date(String(tk.termo_gerado_em)) : null;
+    if (!termoGeradoEm || isNaN(termoGeradoEm.getTime())) return json(req, 200, { status: "termo_nao_gerado" });
     const raizes = raizesConfiguradas();
-    const r = await verificarPdfAssinado(bytes, { original: termo, raizes, exigirCadeia: exigirCadeia(demonstracao), exigirOriginal: true, demonstracao });
+    // a validade do certificado e da cadeia é conferida na hora do SERVIDOR (agora), não na data declarada pelo assinante
+    // (signingTime / /M), que ele mesmo escreve; a revogação (LCR/OCSP) não é consultada (revogacao_consultada=false)
+    const agora = new Date();
+    const r = await verificarPdfAssinado(bytes, {
+      original: termo, raizes, exigirCadeia: exigirCadeia(demonstracao), exigirOriginal: true, demonstracao, dataReferencia: agora,
+    });
     const ultima = r.assinaturas.find((a) => a.cobre_arquivo_inteiro) ?? r.assinaturas[r.assinaturas.length - 1];
     const motivos = [...r.motivos];
     if (r.contem_original === false) motivos.push("Envie o Termo de Ciência mais recente, assinado sem alterações (se gerou outro termo depois, assine o novo).");
@@ -264,6 +286,18 @@ export async function tratar(req: Request, admin: Admin): Promise<Response> {
     if (!nivel) {
       motivos.push("A assinatura não é gov.br (avançada) nem ICP-Brasil (qualificada): use o assinador gov.br ou um certificado ICP-Brasil.");
       return json(req, 200, { status: "assinatura_recusada", motivos });
+    }
+    // data declarada da assinatura: não pode ser anterior ao Termo gerado (−5 min) nem posterior a agora (+5 min de relógio)
+    const dataAss = ultima.data_assinatura ? new Date(ultima.data_assinatura) : null;
+    if (dataAss && !isNaN(dataAss.getTime())) {
+      if (dataAss.getTime() < termoGeradoEm.getTime() - TOLERANCIA_RELOGIO_MS) {
+        motivos.push("A data da assinatura é anterior à geração do Termo de Ciência: assine o termo gerado agora, com o relógio correto.");
+        return json(req, 200, { status: "assinatura_recusada", motivos });
+      }
+      if (dataAss.getTime() > agora.getTime() + TOLERANCIA_RELOGIO_MS) {
+        motivos.push("A data da assinatura está no futuro: confira o relógio do aparelho e assine de novo.");
+        return json(req, 200, { status: "assinatura_recusada", motivos });
+      }
     }
     const a = ultima.assinante;
     const sha = await sha256Hex(bytes);
@@ -303,7 +337,10 @@ export async function tratar(req: Request, admin: Admin): Promise<Response> {
       ...limpo(resp),
       ...(resp.status === "representacao_nao_conferida" && qsaResultado ? { qsa_resultado: qsaResultado } : {}),
       motivos: resp.status === "confirmado" ? (r.status === "VALIDA_SEM_CADEIA" ? r.motivos : []) : (resp.motivos ?? []),
-      assinatura: { nivel, emissor: a.emissor, cadeia_conferida: r.status === "VALIDA", revogacao_consultada: false },
+      assinatura: {
+        nivel, emissor: a.emissor, cadeia_conferida: r.status === "VALIDA", revogacao_consultada: false,
+        validade_conferida_em: agora.toISOString(), data_assinatura: ultima.data_assinatura,
+      },
     });
   } catch (e) {
     console.error("confirmar-recebimento:", e);

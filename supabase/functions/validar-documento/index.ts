@@ -3,7 +3,8 @@
 // e, se autêntico, devolve um link temporário (10 min) para baixar o PDF oficial do bucket privado.
 // v2.11 — ação "comprovante" (POST {acao:"comprovante", numero, codigo, municipio} ou GET ...&acao=comprovante):
 // com o MESMO limite de tentativas da validação, devolve o Comprovante de ciência e entrega (nº <ato>/CC) em base64 e o
-// SHA-256; gera e registra na primeira vez (gravação única). Sem ciência: {status:"sem_ciencia"}. As datas e horas do PDF
+// SHA-256; gera e registra na primeira vez (gravação única). Sem ciência VIGENTE (renovação aberta, ato cancelado/retificado,
+// ciência substituída) → {status:"sem_ciencia"}, mesmo que o PDF já tenha sido gravado antes. As datas e horas do PDF
 // saem no fuso do município (dfp_srv_comprovante_dados.fuso), devolvido também em "fuso" para a página formatar gerado_em.
 // A validação devolve 'email_entregue_em' e 'link_acessado_em' (o acesso ao link NÃO é ciência; a ciência vem de ciencia_*).
 // A função do banco só pode ser chamada daqui (service_role): o IP usado no limite não pode ser forjado.

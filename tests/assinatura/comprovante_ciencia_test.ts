@@ -82,3 +82,20 @@ Deno.test({ name: "comprovante: horas no fuso devolvido pelo banco; datas puras 
   const semFuso = await textoPdf(await montarComprovante(DADOS, { geradoEm: quando }));
   assert(semFuso.includes("28/11/2026 às 14:30"));
 } });
+
+Deno.test({ name: "comprovante M2 (via assinada): a hora é a do recibo, informada pelo fiscal — não 'hora do servidor'", ignore: !podeRodar, fn: async () => {
+  const quando = new Date("2026-11-30T12:00:00Z");
+  const m2 = {
+    ...DADOS, fuso: "America/Manaus",
+    ciencia: { ...DADOS.ciencia, meio: "PRESENCIAL", nivel: "M2", hora: "2026-11-29T14:26:00Z", data: "2026-11-29",
+      evidencias: { assinatura: "MANUSCRITA_EM_VIA_IMPRESSA", teor: "VIA_IMPRESSA", declaracao_versao: "VIA_V1" } },
+  };
+  const t = (await textoPdf(await montarComprovante(m2, { geradoEm: quando }))).replace(/\s+/g, " ");
+  assert(t.includes("29/11/2026 às 10:26 (data e hora declaradas no recibo assinado, informadas pelo fiscal"), t.slice(0, 1500));
+  assert(!t.includes("sempre a do servidor"));
+  assert(t.includes("registros no horário do servidor"));
+  // S1/A2 eletrônico: continua 'hora do servidor'
+  const el = (await textoPdf(await montarComprovante(DADOS, { geradoEm: quando }))).replace(/\s+/g, " ");
+  assert(el.includes("às 14:30 (hora do servidor"));
+  assert(!el.includes("declaradas no recibo"));
+} });

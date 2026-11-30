@@ -330,7 +330,14 @@ export function localizarAssinaturas(bytes: Uint8Array): Bruta[] {
   return achadas;
 }
 
-async function verificarUma(bytes: Uint8Array, s: Bruta, i: number, raizes: pkijs.Certificate[]): Promise<DetalheAssinatura> {
+/** Mesmo certificado (compara o TBSCertificate byte a byte). */
+function mesmoCertificado(a: pkijs.Certificate, b: pkijs.Certificate): boolean {
+  const x = new Uint8Array(a.tbsView), y = new Uint8Array(b.tbsView);
+  return x.length === y.length && x.every((v, k) => v === y[k]);
+}
+
+async function verificarUma(bytes: Uint8Array, s: Bruta, i: number, raizes: pkijs.Certificate[],
+  dataReferencia?: Date): Promise<DetalheAssinatura> {
   const sub = /\/SubFilter\s*\/([A-Za-z0-9.]+)/.exec(s.dicionario)?.[1] ?? "";
   const base: DetalheAssinatura = {
     indice: i, subfiltro: sub, cobre_arquivo_inteiro: s.c + s.d === bytes.length, integridade: false,
@@ -374,16 +381,22 @@ async function verificarUma(bytes: Uint8Array, s: Bruta, i: number, raizes: pkij
     if (!base.integridade) base.erro = "o conteúdo foi alterado depois de assinado ou a assinatura não confere";
 
     if (r.signerCertificate) {
-      const quando = dataAss && !isNaN(dataAss.getTime()) ? dataAss : new Date();
+      // F1: a data informada pelo assinante (signingTime ou /M) não serve de referência quando o chamador fixa uma
+      // (ex.: ciência por Termo — hora do servidor no recebimento); sem carimbo de tempo, ela é só declarada.
+      const quando = dataReferencia ?? (dataAss && !isNaN(dataAss.getTime()) ? dataAss : new Date());
       base.certificado_valido_na_data = quando >= r.signerCertificate.notBefore.value && quando <= r.signerCertificate.notAfter.value;
       if (raizes.length) {
-        const intermediarios = (sd.certificates ?? []).filter((c): c is pkijs.Certificate => c instanceof pkijs.Certificate);
+        // F0: o motor do pkijs descarta duplicados e toma o ÚLTIMO certificado da lista como folha; por isso a cópia do
+        // assinante que vem no CMS é retirada dos intermediários, e o caminho validado tem de começar no assinante.
+        const signer = r.signerCertificate;
+        const intermediarios = (sd.certificates ?? []).filter((c): c is pkijs.Certificate =>
+          c instanceof pkijs.Certificate && !mesmoCertificado(c, signer));
         const motor = new pkijs.CertificateChainValidationEngine({
-          trustedCerts: raizes, certs: [...intermediarios, r.signerCertificate], checkDate: quando,
+          trustedCerts: raizes, certs: [...intermediarios, signer], checkDate: quando,
         });
         const cadeia = await motor.verify({ passedWhenNotRevValues: true });
-        base.cadeia_confiavel = cadeia.result === true;
         const caminho = (cadeia as { certificatePath?: pkijs.Certificate[] }).certificatePath ?? [];
+        base.cadeia_confiavel = cadeia.result === true && caminho.length > 0 && mesmoCertificado(caminho[0], signer);
         const raiz = base.cadeia_confiavel ? caminho[caminho.length - 1] : null;
         base.cadeia_raiz = raiz
           ? { nome: valorRdn(raiz.subject, OID_CN), serie: hexDeBytes(raiz.serialNumber.valueBlock.valueHexView.slice().buffer) }
@@ -400,6 +413,9 @@ export async function verificarPdfAssinado(bytes: Uint8Array, opts: {
   original?: Uint8Array | null; nomeFiscal?: string; raizes?: (string | RaizRotulada)[]; exigirCadeia?: boolean; exigirOriginal?: boolean;
   /** município de demonstração: sem raízes configuradas, o nível pode ser reconhecido pelo emissor/política (ver classificarNivel) */
   demonstracao?: boolean;
+  /** data de referência para a validade do certificado e da cadeia (ex.: hora do servidor no recebimento). Sem ela, usa a
+   *  data declarada na assinatura (signingTime ou /M), que é escrita pelo próprio assinante. */
+  dataReferencia?: Date;
 }): Promise<ResultadoVerificacao> {
   const rotuladas = raizesRotuladas(opts.raizes ?? []);
   const raizes = carregarRaizes(rotuladas.map((r) => r.pem));
@@ -411,7 +427,7 @@ export async function verificarPdfAssinado(bytes: Uint8Array, opts: {
   if (opts.original) res.contem_original = iguaisPrefixo(bytes, opts.original);
   if (!brutas.length) { motivos.push("O arquivo não tem assinatura digital."); return res; }
   for (let i = 0; i < brutas.length; i++) {
-    const d = await verificarUma(bytes, brutas[i], i, raizes);
+    const d = await verificarUma(bytes, brutas[i], i, raizes, opts.dataReferencia);
     if (d.assinante) d.assinante.nivel = classificarNivel(d, rotuladas, { demonstracao: opts.demonstracao });
     res.assinaturas.push(d);
   }
@@ -419,7 +435,8 @@ export async function verificarPdfAssinado(bytes: Uint8Array, opts: {
   const ultima = res.assinaturas.find((a) => a.cobre_arquivo_inteiro);
   if (res.assinaturas.some((a) => !a.integridade)) motivos.push("Há assinatura que não confere: o conteúdo foi alterado depois de assinado.");
   if (!ultima) motivos.push("O arquivo foi modificado depois da última assinatura.");
-  if (res.assinaturas.some((a) => a.certificado_valido_na_data === false)) motivos.push("Certificado fora da validade na data da assinatura.");
+  if (res.assinaturas.some((a) => a.certificado_valido_na_data === false)) motivos.push(opts.dataReferencia
+    ? "Certificado fora da validade na data da conferência." : "Certificado fora da validade na data da assinatura.");
   if (raizes.length && res.assinaturas.some((a) => a.cadeia_confiavel === false)) motivos.push("Certificado não pertence a uma autoridade certificadora confiável (ICP-Brasil / gov.br).");
   const exigirOriginal = opts.exigirOriginal !== false;
   if (res.contem_original === false) motivos.push(exigirOriginal

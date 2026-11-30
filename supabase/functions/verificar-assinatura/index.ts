@@ -4,7 +4,8 @@
 //   - confere a assinatura (integridade, cobertura do arquivo, cadeia até raiz confiável, validade do certificado,
 //     se contém exatamente o documento emitido e se o assinante é o fiscal responsável);
 //   - só então registra a versão assinada (gravação única). Se recusar, apaga o arquivo enviado e explica o motivo.
-// v2.11: classifica o nível (A2 gov.br / Q3 ICP-Brasil) e o passa ao banco, que exige a cadeia em produção e o decreto do nível
+// v2.11: a cadeia é conferida para o certificado do ASSINANTE (o caminho validado começa nele; certificados anexados ao CMS
+//        não o substituem) e classifica o nível (A2 gov.br / Q3 ICP-Brasil), que passa ao banco, que exige a cadeia em produção e o decreto do nível
 //        mínimo para a assinatura gov.br do agente (motivos 'cadeia_nao_conferida' e 'govbr_sem_decreto_nivel_minimo').
 // Variáveis: DFP_RAIZES_ICP_PEM / DFP_RAIZES_GOVBR_PEM / DFP_RAIZES_CONFIANCA_PEM (opcionais), DFP_ASSINATURA_EXIGIR_CADEIA (sim|nao; padrão: sim em produção),
 //            DFP_ASSINATURA_EXIGIR_ORIGINAL (sim|nao; padrão sim: o PDF assinado tem de conter, byte a byte, o PDF emitido).
@@ -32,18 +33,20 @@ function exigirCadeia(): boolean {
   return AMBIENTE === "producao";
 }
 
-async function baixar(admin: ReturnType<typeof clienteServico>, caminho: string): Promise<Uint8Array> {
+async function baixar(admin: Admin, caminho: string): Promise<Uint8Array> {
   const { data, error } = await admin.storage.from("dfp-documentos").download(caminho);
   if (error || !data) throw new ErroHttp(404, "Arquivo não encontrado no armazenamento.");
   if (data.size > MAX_BYTES) throw new ErroHttp(413, "PDF maior que 15 MB.");
   return new Uint8Array(await data.arrayBuffer());
 }
 
-Deno.serve(async (req: Request) => {
+type Admin = ReturnType<typeof clienteServico>;
+
+/** Tratamento do pedido (exportado para os testes de integração, que injetam o cliente de serviço). */
+export async function tratar(req: Request, admin: Admin): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cabecalhosCors(req) });
   if (req.method !== "POST") return json(req, 405, { ok: false, error: "Método não permitido." });
   if (!origemPermitida(req)) return json(req, 403, { ok: false, error: "Origem não autorizada." });
-  const admin = clienteServico();
   let caminho = "";
   try {
     const p = await req.json().catch(() => ({})) as Record<string, unknown>;
@@ -95,4 +98,6 @@ Deno.serve(async (req: Request) => {
     if (!(e instanceof ErroHttp)) console.error("verificar-assinatura:", e);
     return json(req, status, { ok: false, error: e instanceof ErroHttp ? e.message : "Erro interno." });
   }
-});
+}
+
+if (import.meta.main) Deno.serve((req: Request) => tratar(req, clienteServico()));

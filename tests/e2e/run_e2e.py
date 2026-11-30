@@ -231,6 +231,9 @@ def main():
             assert sql("select ciencia_em is null from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 't'
             for c in page.query_selector_all('#edRecViaChecklist [data-chk]'):
                 c.check()
+            # v2.11 (F14): a data e hora do recibo não vem com "agora" — o fiscal informa a que consta da via assinada
+            assert page.input_value('#edRecDataHora') == ''
+            page.fill('#edRecDataHora', page.evaluate("() => new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)"))
             page.click('#edFormPresencial button[type=submit]')
             page.wait_for_function("() => /ciente em/.test(document.getElementById('edEntregaSituacao').textContent)", timeout=10000)
             sit_txt = page.inner_text('#edEntregaSituacao')

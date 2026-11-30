@@ -1,5 +1,6 @@
 /* Cliente Supabase SIMULADO para testes E2E: mesma API usada pelo app, apontando para bridge.py. */
 (function () {
+  function b64(u) { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
   function createClient(url, key, opts) {
     const storageKey = (opts && opts.auth && opts.auth.storageKey) || 'sb-auth';
     let session = null;
@@ -69,9 +70,20 @@
     const storage = {
       from(bucket) {
         return {
-          async upload(path) { const r = await call('/storage/upload', { bucket, path }); return { data: r.data || null, error: r.error || null }; },
+          // guarda o CONTEÚDO (base64) na ponte: o teste confere que o PDF guardado é o mesmo cujo hash foi registrado
+          async upload(path, body) {
+            let conteudo = null;
+            try { if (body && body.arrayBuffer) conteudo = b64(new Uint8Array(await body.arrayBuffer())); else if (body instanceof ArrayBuffer) conteudo = b64(new Uint8Array(body)); } catch (e) {}
+            const r = await call('/storage/upload', { bucket, path, conteudo });
+            return { data: r.data || null, error: r.error || null };
+          },
           async createSignedUrl(path) { return { data: { signedUrl: url + '/storage/teste/' + encodeURIComponent(path) }, error: null }; },
-          async download() { return { data: null, error: { message: 'não implementado no teste' } }; },
+          async download(path) {
+            const r = await call('/storage/download', { bucket, path });
+            if (r.error || !r.conteudo) return { data: null, error: r.error || { message: 'Object not found' } };
+            const bin = atob(r.conteudo); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+            return { data: new Blob([u], { type: 'application/pdf' }), error: null };
+          },
           getPublicUrl() { return { data: { publicUrl: '' } }; }
         };
       }

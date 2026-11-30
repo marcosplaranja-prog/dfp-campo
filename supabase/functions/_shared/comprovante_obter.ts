@@ -2,6 +2,7 @@
 // grava em {tenant}/ciencia/{doc}_comprovante_{sha16}.pdf e registra UMA vez (dfp_srv_comprovante_registrar, idempotente).
 // Usado pelo validador público (validar-documento, ação "comprovante") e pela página de confirmação (confirmar-recebimento).
 // Quem chama é responsável pelo limite de tentativas (o validador usa dfp_validar_documento antes).
+// Só sai comprovante de ciência vigente (situação CIENTE) e do registro atual do ato; senão {status:"sem_ciencia"}.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { base64DeBytes, sha256Hex } from "./comum.ts";
 import { MODELO_COMPROVANTE, montarComprovante } from "./comprovante_ciencia.ts";
@@ -33,6 +34,18 @@ export async function obterComprovante(admin: SupabaseClient, numero: string, co
   const d = (data ?? {}) as Record<string, any>;
   if (d.status === "nao_confere") return { status: "nao_confere" };
   if (d.status !== "ok") return { status: "sem_ciencia", entrega_situacao: d.entrega_situacao ?? null };
+  // F9: só há comprovante de ciência VIGENTE e do registro atual. Renovação aberta (CIENCIA_A_RENOVAR e situações seguintes),
+  // ato cancelado/retificado ou ciência substituída → 'sem_ciencia', inclusive quando o PDF já tinha sido gravado antes.
+  const { data: doc, error: eDoc } = await admin.from("dfp_documentos")
+    .select("entrega_situacao, status_doc, ciencia_em, ciencia_registro_id").eq("id", d.documento_id).maybeSingle();
+  if (eDoc) {
+    console.error("comprovante (documento):", eDoc.message);
+    return { status: "erro", motivo: "não foi possível conferir a vigência da ciência" };
+  }
+  if (!doc || doc.entrega_situacao !== "CIENTE" || !doc.ciencia_em || ["CANCELADO", "RETIFICADO"].includes(String(doc.status_doc))
+      || String(doc.ciencia_registro_id ?? "") !== String(d.ciencia_id ?? "")) {
+    return { status: "sem_ciencia", entrega_situacao: doc?.entrega_situacao ?? null };
+  }
   // fuso do município: o PDF já sai com as datas nele; a página usa o mesmo para mostrar gerado_em
   const fuso = fusoValido(d.fuso);
 
