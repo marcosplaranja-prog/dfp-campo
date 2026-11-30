@@ -244,3 +244,8 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 2. **Funções:** nenhuma Edge Function muda nesta versão.
 3. **Plano:** a tela aparece para a chefia com o módulo `painel_gestor`; os status de férias só com `escalas_ferias`.
 
+### Registro — projeto de demonstração (30/11/2026)
+- App 2.7.0 publicado no Cloudflare Pages (projeto `dfp-demo`), apontando para o Supabase de demonstração.
+- Banco com as Fases 1 a 4; Niterói e São Paulo com dados fictícios (`supabase/nuvem/demo-niteroi-sao-paulo.sql`); base jurídica de Niterói importada (5 normas, 1.034 dispositivos).
+- Publicação fora de um proxy corporativo: `npx wrangler@3 pages deploy build/publicar/dfp-demo --project-name dfp-demo` (token com *Cloudflare Pages: Edit*), ou envio do `.zip` no painel.
+
