@@ -1,5 +1,5 @@
 {
- "versao": "2.7.0",
+ "versao": "2.8.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -545,6 +545,32 @@
    ],
    "p": "O que significam as cores e a carga ponderada?",
    "r": "Verde: até 5 dias; âmbar: 6 a 15 dias; vermelho: mais de 15 dias ou prazo crítico (MP, Ouvidoria, Defensoria). A carga soma a complexidade das pendentes (Baixa 1, Média 2, Alta 3); o cartão avisa <strong>sobrecarga</strong> quando passa de 1,5× a média da equipe."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Para que serve o segundo QR Code do documento?",
+   "r": "É o <strong>Portal do contribuinte</strong>: apontando a câmera, ele vê o ato e pode enviar fotos/comprovante do cumprimento ou pedir prorrogação, sem login. O envio cai em <strong>Pós-Campo → Vistoria remota</strong>; deferir o comprovante encerra a revistoria sem deslocamento."
+  },
+  {
+   "cat": "campo",
+   "perfis": [
+    "fiscal"
+   ],
+   "p": "O app avisou de intimação vencida na ficha. O que faço?",
+   "r": "Toque em <strong>Lavrar Auto de Infração (Hipótese A)</strong>: o auto abre já vinculado à intimação descumprida. Complete relato, infringência, sanção e multa e emita."
+  },
+  {
+   "cat": "gestao",
+   "perfis": [
+    "coordenador",
+    "diretor",
+    "admin"
+   ],
+   "p": "Como lanço a multa no sistema tributário?",
+   "r": "Em <strong>Pós-Campo → Contencioso</strong>, quando o auto fica <strong>Definitivo</strong> (sem defesa no prazo ou defesa/recurso improcedentes), toque em <strong>Lançar multa no sistema tributário</strong>. O envio sai pelo conector configurado em Administração → Integrações."
   }
  ]
 }

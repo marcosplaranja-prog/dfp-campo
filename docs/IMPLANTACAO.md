@@ -249,3 +249,10 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 - Banco com as Fases 1 a 4; Niterói e São Paulo com dados fictícios (`supabase/nuvem/demo-niteroi-sao-paulo.sql`); base jurídica de Niterói importada (5 normas, 1.034 dispositivos).
 - Publicação fora de um proxy corporativo: `npx wrangler@3 pages deploy build/publicar/dfp-demo --project-name dfp-demo` (token com *Cloudflare Pages: Edit*), ou envio do `.zip` no painel.
 
+## v2.8 — Fase 5: módulos estratégicos
+
+1. **Banco:** aplique `supabase/migrations/20261205000100_fase5_modulos.sql` (cria o cadastro de alvos e preenche os existentes; termina com `select app.instalar_trava_sandbox();`).
+2. **Funções:** nenhuma Edge Function muda. O portal público usa duas funções do banco liberadas ao papel `anon` (`dfp_portal_consultar`, `dfp_portal_enviar`), protegidas pelo token de 128 bits e limite de 5 envios/dia por documento.
+3. **Tributário:** para o lançamento automático, cadastre um conector com o evento `multa.definitiva` (ou `multa.*`).
+4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal.
+

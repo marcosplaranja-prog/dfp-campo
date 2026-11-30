@@ -159,3 +159,13 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - `dfp_rebalancear_demandas(ids, destino, motivo)`: só pendentes, auditoria `DEMANDAS_REBALANCEADAS` com origens, destino e motivo.
 - Status operacional: `dfp_disponibilidade` (núcleo) + `dfp_ferias` (módulo `escalas_ferias`, bloqueada por política restritiva sem o módulo) → `app.status_operacional`.
 
+## Módulos estratégicos (Fase 5)
+
+- Padrão de proteção: `app.politicas_modulo(tabela, modulo, regra)` cria leitura por município + política **restritiva** `current_tenant_has_feature(modulo)` + bloqueio do sandbox; toda função chama `app.exigir_modulo`.
+- Dossiê: `dfp_alvos` + `alvo_id` em demandas e documentos (gatilhos `app.demandas_alvo` / `app.documentos_alvo`; resolução CNPJ > inscrição > endereço normalizado). `dfp_dossie()` devolve linha do tempo e alertas.
+- Ciência: `dfp_ciencias` (gravação única, SHA-256); intimação com ciência posterior recalcula `dfp_revistorias.previsto_para`.
+- Portal: `dfp_portal_tokens` (só SHA-256), `dfp_portal_envios` + `dfp_portal_arquivos` (bytea ≤ 3 MB, sem acesso direto); decisão em `dfp_portal_decidir`.
+- Custódia: `dfp_apreensoes`, `dfp_apreensao_itens`, `dfp_lacres`, `dfp_custodia_eventos` (gravação única, `hash_anterior` → `hash_sha256`).
+- Contencioso: `dfp_contencioso` (1ª/2ª instância); `app.situacao_auto` (EM_PRAZO_DE_DEFESA, SUSPENSO, DEFINITIVO, ANULADO, LANCADO); lançamento enfileira `multa.definitiva` em `dfp_eventos_saida`.
+- Campanhas: `dfp_campanhas` + `dfp_demandas.campanha_id`.
+

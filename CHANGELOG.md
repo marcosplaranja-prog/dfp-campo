@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.0 — 2026-12-05 · Fase 5: módulos estratégicos
+
+Cada módulo respeita a sua `feature_key` (RLS restritiva por módulo + função que confere o plano no servidor):
+- **Dossiê do Alvo & Reincidência** (`dossie_reincidencia`): `dfp_alvos` por município (CNPJ/CPF, inscrição, endereço normalizado), linha do tempo única entre fiscalizações, alerta de reincidência e de intimação vencida com **Auto pela Hipótese A em 1 toque**.
+- **Ciência, Prazos & Revistoria** (`ciencia_revistoria`): ciência presencial, recusa com testemunha, leitura digital, domicílio eletrônico, AR e Diário Oficial (gravação única com SHA-256); prazo da intimação recontado da ciência; extrato para edital.
+- **Portal de Autorregularização** (`portal_autorregularizacao`): QR "Regularize pelo celular" no PDF (token guardado só como SHA-256), página pública sem login, envio de comprovantes/fotos e pedido de prorrogação; **fila de vistoria remota** com deferimento.
+- **Cadeia de Custódia** (`apreensao_deposito`): apreensão numerada com inventário, depósito, prazo de guarda, lacres numerados e termos de devolução/doação/descarte com hash encadeado.
+- **Contencioso** (`contencioso`): defesa e recurso com suspensão da exigibilidade, decisão fundamentada, prescrição intercorrente e lançamento da multa definitiva no tributário (webhook `multa.definitiva`).
+- **Roteirização & Campanhas** (`roteirizacao_campanhas`): "Perto de mim", rota do dia otimizada (Google Maps/Waze) e campanhas preventivas em lote.
+- **Multi-Fiscalizações** (`multi_fiscalizacoes`): seletor de contexto no topo; Tributos como "Em breve / A desenvolver".
+- Testes: `10_testes_fase5.sql` (RLS por módulo), `tests/e2e/run_fase5.py` (11), portal no `run_fase3.py`.
+
 ## 2.7.0 — 2026-12-04 · Fase 4: Demandas por Fiscal e Painel do Gestor
 
 - **Demandas por Fiscal** abre em Pendentes por fiscal, com chips (Pendentes, Resolvidas, Todas, Revistorias vencidas, Em validação) e filtros (fiscalização, período, bairro, origem, prioridade) calculados no servidor (`dfp_painel_fiscais`).

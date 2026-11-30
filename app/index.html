@@ -187,6 +187,10 @@
         <button id="btnResetarSimulacao" type="button" class="shrink-0 min-h-[36px] px-2.5 rounded-lg bg-slate-950 text-amber-300 font-extrabold">Resetar Simulação</button>
       </div>
     </div>
+    <!-- Fase 5: contexto da fiscalização (só com mais de uma fiscalização ativa e o módulo multi_fiscalizacoes) -->
+    <div id="ctxFiscalBar" class="hidden bg-white border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 py-1.5 flex items-center gap-2 overflow-x-auto" id="ctxFiscalChips" role="tablist" aria-label="Fiscalização"></div>
+    </div>
     <!-- Faixa Institucional Superior (cores do município) -->
     <div class="h-1 w-full bg-gradient-to-r from-[#e3a83c] via-[#d9821b] to-[#b85f0b]"></div>
     <div class="dfp-navy text-white">
@@ -275,6 +279,7 @@
             <i data-lucide="download" class="w-4 h-4 text-[#3d4146]"></i>
             <span class="hidden sm:inline">Modelo XLSX</span>
           </button>
+          <button id="btnCampanha" type="button" data-modulo="roteirizacao_campanhas" class="hidden bg-white border border-slate-300 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs">Campanha preventiva</button>
           <button id="btnNovaDemandaToggle" type="button" class="dfp-navy hover:bg-[#2d3034] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>Nova Demanda</span>
@@ -481,6 +486,71 @@
         </form>
       </dialog>
 
+    <dialog id="dlgCampanha" class="rounded-2xl p-0 w-[94vw] max-w-lg">
+      <form id="formCampanha" method="dialog" class="p-4 space-y-2 text-xs">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Campanha preventiva (sem denúncia)</h3>
+        <label class="block font-bold text-slate-700">Nome<input id="cpNome" required minlength="3" maxlength="120" placeholder="Ex.: Operação calçada livre" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+        <label class="block font-bold text-slate-700">Orientação aos fiscais<input id="cpDescricao" maxlength="500" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+        <fieldset class="space-y-1"><legend class="font-bold text-slate-700">Fiscais</legend><div id="cpFiscais" class="grid grid-cols-1 sm:grid-cols-2 gap-1"></div></fieldset>
+        <label class="block font-bold text-slate-700">Alvos — um por linha: Razão; Endereço; Bairro; CNPJ (opcional)
+          <textarea id="cpAlvos" required rows="5" placeholder="Bar Exemplo; Rua A, 10; Centro" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
+        <div class="grid grid-cols-2 gap-2"><button type="button" id="cpCancelar" class="min-h-[44px] rounded-lg border border-slate-300 font-bold">Cancelar</button>
+        <button type="submit" id="cpCriar" class="min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Criar demandas</button></div>
+      </form>
+    </dialog>
+
+    <!-- FASE 5: Pós-Campo — vistoria remota (portal), ciência/edital, custódia (apreensão e lacres), contencioso -->
+    <section id="view-pos-campo" class="view-section hidden space-y-4">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">Pós-Campo</h2>
+        <p class="text-sm text-slate-600">O que acontece depois da vistoria: respostas do contribuinte, ciência, bens apreendidos e defesas.</p>
+      </div>
+      <div data-modulo="portal_autorregularizacao" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Vistoria remota (portal do contribuinte)</h3>
+        <p class="text-[11px] text-slate-600">Comprovantes e pedidos de prorrogação enviados pelo QR Code do documento. Deferir um comprovante encerra a revistoria como cumprida, sem deslocamento.</p>
+        <div id="pcFilaRemota" class="space-y-2"></div>
+      </div>
+      <div data-modulo="ciencia_revistoria" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Ciência do contribuinte</h3>
+          <button id="pcEdital" type="button" class="hidden min-h-[44px] px-3 rounded-xl text-xs font-bold border border-slate-300 bg-white">Extrato para edital (Diário Oficial)</button>
+        </div>
+        <form id="pcFormCiencia" class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-bold text-slate-600">
+          <label>Nº do documento<input id="pcCiNumero" required placeholder="INT-2026-0001" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>Meio<select id="pcCiMeio" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="PRESENCIAL">Presencial</option><option value="RECUSA_TESTEMUNHA">Recusa com testemunha</option>
+            <option value="AR">Correio (AR)</option><option value="DOMICILIO_ELETRONICO">Domicílio eletrônico</option>
+            <option value="LEITURA_DIGITAL">Leitura digital</option><option value="DIARIO_OFICIAL">Diário Oficial (edital)</option></select></label>
+          <label>Data da ciência<input id="pcCiData" type="date" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label id="pcCiDetalheLbl">Detalhe<input id="pcCiDetalhe" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <button type="submit" class="col-span-2 lg:col-span-4 min-h-[44px] rounded-xl dfp-navy text-white text-sm font-extrabold">Registrar ciência</button>
+        </form>
+        <p id="pcCiResultado" class="text-[11px] text-slate-700"></p>
+      </div>
+      <div data-modulo="apreensao_deposito" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Apreensões, lacres e depósito</h3>
+        <form id="pcFormApreensao" class="grid grid-cols-2 gap-2 text-[11px] font-bold text-slate-600">
+          <label>Depósito<input id="pcApDeposito" required placeholder="Depósito Central" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>Prazo de guarda (dias)<input id="pcApPrazo" type="number" min="1" max="365" value="30" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label class="col-span-2">Itens — um por linha: quantidade; descrição; lacre (opcional)
+            <textarea id="pcApItens" required rows="3" placeholder="4; Mesas plásticas; L-0001" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
+          <button type="submit" class="col-span-2 min-h-[44px] rounded-xl dfp-navy text-white text-sm font-extrabold">Registrar apreensão</button>
+        </form>
+        <form id="pcFormLacre" class="grid grid-cols-3 gap-2 text-[11px] font-bold text-slate-600">
+          <label>Nº do lacre<input id="pcLaNumero" required placeholder="L-0001" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>Tipo<select id="pcLaTipo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"><option value="INTERDICAO">Interdição</option><option value="EMBARGO">Embargo</option><option value="APREENSAO">Apreensão</option></select></label>
+          <label>Endereço<input id="pcLaEndereco" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <button type="submit" class="col-span-3 min-h-[44px] rounded-xl bg-white border border-slate-300 text-sm font-extrabold">Registrar lacre</button>
+        </form>
+        <div id="pcCustodia" class="space-y-2"></div>
+      </div>
+      <div data-modulo="contencioso" id="pcContenciosoBox" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Contencioso e pós-autuação</h3>
+        <p class="text-[11px] text-slate-600">Defesa (1ª instância) e recurso (2ª) suspendem a cobrança. Auto definitivo é lançado no sistema tributário em 1 toque.</p>
+        <div id="pcContencioso" class="space-y-2"></div>
+      </div>
+    </section>
+
     <!-- VIEW 2: MINHAS DEMANDAS (FISCAL EM CAMPO) -->
     <section id="view-minhas-demandas" class="view-section hidden space-y-5">
       <dialog id="dlgAtividadeExterna" class="rounded-2xl p-0 w-[92vw] max-w-md">
@@ -506,6 +576,7 @@
             <i data-lucide="route" class="w-4 h-4 text-[#c86d11]"></i>
             <span>Rota do Dia (Maps)</span>
           </button>
+          <button id="btnPertoDeMim" type="button" data-modulo="roteirizacao_campanhas" aria-pressed="false" class="hidden bg-white border border-slate-300 text-[#3d4146] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs">📍 Perto de mim</button>
           <button id="btnNovaOficio" type="button" class="bg-gradient-to-r from-[#d9821b] to-[#c86d11] hover:from-[#c86d11] hover:to-[#a8580c] text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition">
             <i data-lucide="compass" class="w-4 h-4"></i>
             <span>Nova Fisc. de Ofício</span>
@@ -513,6 +584,7 @@
         </div>
       </div>
 
+      <div id="rotaPainel" class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-2 text-xs"></div>
       <div id="fiscalKpis" class="grid grid-cols-3 gap-3"></div>
       <div id="fiscalResumoMes" class="bg-white rounded-2xl border border-amber-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 shadow-2xs"></div>
 
@@ -657,6 +729,7 @@
         <!-- 2. DADOS DO ESTABELECIMENTO + GEORREFERENCIAMENTO -->
         <div class="space-y-4">
           <div id="sec-local" class="section-bar scroll-mt-24">2. Dados do Estabelecimento e Georreferenciamento</div>
+          <div id="dossieAlerta" class="hidden space-y-2" aria-live="polite"></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="md:col-span-2">
               <label class="block text-xs font-semibold text-slate-700 mb-1">Razão Social *</label>
@@ -1860,6 +1933,14 @@
   </div>
 
   <!-- Modal Público: Validador Online de Autenticidade (Intimação / Auto de Infração) -->
+  <div id="portalPublico" class="hidden fixed inset-0 z-[70] bg-slate-50 overflow-y-auto" role="main" aria-label="Portal do contribuinte">
+    <div class="max-w-lg mx-auto p-4 space-y-3">
+      <div class="rounded-2xl dfp-navy text-white p-4"><p class="text-[11px] uppercase font-bold text-slate-300">Portal do contribuinte</p>
+        <h1 id="ppTitulo" class="text-lg font-extrabold">Regularização</h1><p id="ppOrgao" class="text-xs text-slate-300"></p></div>
+      <div id="ppConteudo" class="space-y-3"><p class="text-sm text-slate-600">Carregando…</p></div>
+    </div>
+  </div>
+
   <div id="modalValidadorDoc" class="hidden fixed inset-0 z-[60] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden my-auto">
       <div class="dfp-navy text-white px-5 py-4 flex items-center justify-between">
@@ -2291,7 +2372,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.7.0',
+        versao: '2.8.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2481,6 +2562,7 @@
             }
           }
           try { ConfigTela.aplicar(); } catch (e) {}
+          try { MultiFisc.render(); } catch (e) {}
         }
         return { carregar, limpar, tem, plataforma, tenant, papel, config, fiscalizacoes, aplicar, legado, sandbox };
       })();
@@ -2943,6 +3025,409 @@
         return { atualizar, porFiscal, disponivel };
       })();
       window.PainelFiscal = PainelFiscal;
+
+      // =====================================================================
+      // FASE 5 — módulos estratégicos. Cada bloco só aparece com o módulo do município (o servidor confere de novo).
+      // =====================================================================
+      const erroDfp = (e) => String((e && e.message) || e || '').replace(/^DFP:\s*/, '');
+      const $id = (id) => document.getElementById(id);
+      const dataBR = (v) => (v ? formatDateBR(String(v).slice(0, 10)) : '—');
+      const baixarTexto = (nome, texto) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+        a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      };
+
+      // 1. Dossiê do alvo & reincidência — alerta em campo e auto pela hipótese A em 1 toque
+      const Dossie = (() => {
+        let timer = null, seq = 0;
+        const v = (id) => (($id(id) || {}).value || '').trim();
+        function agendar() { clearTimeout(timer); timer = setTimeout(verificar, 350); }
+        async function verificar() {
+          const box = $id('dossieAlerta');
+          if (!box) return;
+          const esconder = () => { box.classList.add('hidden'); box.innerHTML = ''; };
+          if (!Direitos.tem('dossie_reincidencia') || !cloudReady() || modoSandbox()) return esconder();
+          const c = { cnpj: v('fvCnpj'), im: v('fvInscricao'), end: v('fvEndereco') };
+          if (c.cnpj.replace(/\W/g, '').length < 11 && c.im.replace(/\W/g, '').length < 4 && c.end.length < 6) return esconder();
+          const n = ++seq;
+          const { data, error } = await sbClient.rpc('dfp_dossie', { p_alvo: null, p_cnpj: c.cnpj || null, p_inscricao: c.im || null, p_endereco: c.end || null });
+          if (n !== seq) return;
+          const lt = (data && data.linha_tempo) || [];
+          const outros = lt.filter((x) => x.id !== currentEditingId);
+          if (error || !data || !data.alvo || !outros.length) return esconder();
+          const a = data.alertas || {};
+          box.innerHTML = (a.intimacoes_vencidas || []).map((i) => `<div class="rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-xs space-y-1">
+              <p class="font-extrabold text-rose-900">Intimação ${escapeHtml(i.numero)} vencida em ${dataBR(i.prazo_vencimento)} — não cumprida</p>
+              ${i.exigencia ? `<p class="text-rose-900">${escapeHtml(i.exigencia)}</p>` : ''}
+              <button type="button" data-hip-a="${escapeHtml(i.id)}" data-num="${escapeHtml(i.numero)}" class="w-full min-h-[44px] rounded-xl bg-rose-700 text-white text-sm font-extrabold">Lavrar Auto de Infração (Hipótese A)</button></div>`).join('')
+            + (a.reincidente || Number(a.ocorrencias_12m) > 1 ? `<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">⚠ Reincidência: ${Number(a.ocorrencias_12m) || 1} ocorrência(s) neste alvo nos últimos 12 meses${a.reincidente ? ' (já intimado ou autuado)' : ''}.</div>` : '')
+            + `<details class="rounded-xl border border-slate-200 bg-white"><summary class="min-h-[44px] px-3 flex items-center text-xs font-bold text-slate-700 cursor-pointer">Linha do tempo do alvo (${lt.length})</summary>
+              <ol class="px-3 pb-3 space-y-1 text-[11px]">${lt.map((x) => `<li class="border-l-2 ${x.vencida ? 'border-rose-500' : 'border-slate-300'} pl-2">
+                <strong>${dataBR(x.data)}</strong> · ${escapeHtml(x.tipo === 'DEMANDA' ? 'Vistoria' : x.tipo)} ${escapeHtml(x.numero || '')} · ${escapeHtml(x.situacao || '')}${x.revistoria ? ` · revistoria ${escapeHtml(String(x.revistoria).toLowerCase())}` : ''}
+                ${x.detalhe ? `<span class="block text-slate-500">${escapeHtml(x.detalhe)}</span>` : ''}</li>`).join('')}</ol></details>`;
+          box.classList.remove('hidden');
+        }
+        function lavrarHipoteseA(id, numero) {
+          openEmitirDocModal(false);
+          const t = $id('edTipo');
+          t.value = 'AUTO DE INFRAÇÃO'; t.dispatchEvent(new Event('change'));
+          HipoteseAuto.vincular(id, numero);
+          showToast(`Auto pela hipótese A vinculado à intimação ${numero}. Complete o relato e a multa.`, 'info');
+        }
+        $id('dossieAlerta')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-hip-a]'); if (b) lavrarHipoteseA(b.dataset.hipA, b.dataset.num);
+        });
+        ['fvCnpj', 'fvInscricao', 'fvEndereco'].forEach((id) => $id(id)?.addEventListener('change', agendar));
+        return { agendar, verificar };
+      })();
+
+      // 2–5. Pós-Campo: vistoria remota, ciência/edital, custódia e contencioso
+      const PosCampo = (() => {
+        const MODULOS = ['portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso'];
+        const DET = { PRESENCIAL: ['Observação', ''], RECUSA_TESTEMUNHA: ['Nome da testemunha', 'testemunha_nome'], AR: ['Código do AR', 'codigo_ar'],
+          DOMICILIO_ELETRONICO: ['Protocolo', 'protocolo'], LEITURA_DIGITAL: ['Origem (e-mail, portal...)', 'origem'], DIARIO_OFICIAL: ['Edição do DO', 'edicao'] };
+        const SIT = { EM_PRAZO_DE_DEFESA: ['Em prazo de defesa', 'bg-sky-100 text-sky-900'], SUSPENSO: ['Exigibilidade suspensa', 'bg-amber-100 text-amber-950'],
+          DEFINITIVO: ['Definitivo', 'bg-rose-100 text-rose-900'], ANULADO: ['Anulado', 'bg-slate-200 text-slate-700'], LANCADO: ['Lançado no tributário', 'bg-emerald-100 text-emerald-900'] };
+        const chefia = () => isChefia(getCurrentUser());
+        function disponivel() { return MODULOS.some((m) => Direitos.tem(m)) && !modoSandbox(); }
+        async function render() {
+          if (!cloudReady()) { showToast('Pós-Campo precisa de internet.', 'warning'); return; }
+          $id('pcEdital').classList.toggle('hidden', !chefia());
+          $id('pcContenciosoBox').classList.toggle('hidden', !chefia() || !Direitos.tem('contencioso'));
+          if (!$id('pcCiData').value) $id('pcCiData').value = todayISO();
+          const tarefas = [];
+          if (Direitos.tem('portal_autorregularizacao')) tarefas.push(fila());
+          if (Direitos.tem('apreensao_deposito')) tarefas.push(custodia());
+          if (Direitos.tem('contencioso') && chefia()) tarefas.push(contencioso());
+          await Promise.all(tarefas);
+        }
+        // vistoria remota
+        async function fila() {
+          const { data, error } = await sbClient.rpc('dfp_portal_fila', { p_status: 'PENDENTE' });
+          const box = $id('pcFilaRemota');
+          if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          box.innerHTML = (data || []).map((e) => `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-envio="${escapeHtml(e.id)}">
+              <p><strong>${escapeHtml(e.doc_tipo)} ${escapeHtml(e.numero)}</strong> · ${escapeHtml(e.razao)}</p>
+              <p class="font-bold ${e.tipo === 'PRORROGACAO' ? 'text-amber-900' : 'text-emerald-900'}">${e.tipo === 'PRORROGACAO' ? `Pede prorrogação de ${Number(e.dias)} dia(s)` : 'Enviou comprovante de cumprimento'}${e.revistoria_em ? ` · revistoria em ${dataBR(e.revistoria_em)}` : ''}</p>
+              ${e.mensagem ? `<p class="text-slate-700">“${escapeHtml(e.mensagem)}”</p>` : ''}
+              ${(e.arquivos || []).map((f) => `<button type="button" data-arq="${escapeHtml(f.id)}" class="min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">📎 ${escapeHtml(f.nome)}</button>`).join(' ')}
+              <input data-parecer placeholder="Parecer (o contribuinte vê)" class="w-full min-h-[44px] rounded-lg border border-slate-300 px-2" />
+              <div class="grid grid-cols-2 gap-2"><button type="button" data-decidir="0" class="min-h-[44px] rounded-lg border border-slate-300 font-bold">Indeferir</button>
+              <button type="button" data-decidir="1" class="min-h-[44px] rounded-lg bg-emerald-700 text-white font-extrabold">Deferir</button></div></div>`).join('')
+            || '<p class="text-xs text-slate-500">Nenhum envio aguardando análise.</p>';
+        }
+        $id('pcFilaRemota').addEventListener('click', async (ev) => {
+          const arq = ev.target.closest('[data-arq]');
+          if (arq) {
+            const { data, error } = await sbClient.rpc('dfp_portal_arquivo', { p_id: arq.dataset.arq });
+            if (error) { showToast(erroDfp(error), 'error'); return; }
+            const bin = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
+            window.open(URL.createObjectURL(new Blob([bin], { type: data.mime })), '_blank', 'noopener');
+            return;
+          }
+          const b = ev.target.closest('[data-decidir]'); if (!b) return;
+          const card = b.closest('[data-envio]');
+          const { data, error } = await sbClient.rpc('dfp_portal_decidir', { p_envio: card.dataset.envio, p_deferir: b.dataset.decidir === '1', p_parecer: card.querySelector('[data-parecer]').value.trim() });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast(data.status === 'DEFERIDO' ? (data.revistoria === 'CUMPRIDA' ? 'Deferido: revistoria encerrada como cumprida.' : `Prorrogação deferida: revistoria em ${dataBR(data.revistoria_em)}.`) : 'Indeferido. O contribuinte vê o parecer no portal.', 'success');
+          fila();
+        });
+        // ciência
+        function rotuloDetalhe() {
+          const [r] = DET[$id('pcCiMeio').value] || ['Detalhe'];
+          $id('pcCiDetalheLbl').firstChild.textContent = r;
+        }
+        $id('pcCiMeio').addEventListener('change', rotuloDetalhe);
+        $id('pcFormCiencia').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const numero = $id('pcCiNumero').value.trim().toUpperCase();
+          const { data: doc } = await sbClient.from('dfp_documentos').select('id').eq('numero_doc', numero).maybeSingle();
+          if (!doc) { showToast('Documento não encontrado.', 'error'); return; }
+          const meio = $id('pcCiMeio').value; const chave = (DET[meio] || [])[1] || 'observacao';
+          const det = $id('pcCiDetalhe').value.trim();
+          const { data, error } = await sbClient.rpc('dfp_registrar_ciencia', { p_documento_id: doc.id, p_meio: meio, p_data: $id('pcCiData').value,
+            p_detalhes: det ? { [chave]: meio === 'AR' ? det.toUpperCase() : det } : {} });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          $id('pcCiResultado').textContent = `Ciência registrada (SHA-256 ${String(data.hash_sha256).slice(0, 16)}…).${data.revistoria_em ? ` Revistoria em ${dataBR(data.revistoria_em)}.` : ''}`;
+          showToast('Ciência registrada.', 'success');
+        });
+        $id('pcEdital').addEventListener('click', async () => {
+          const { data, error } = await sbClient.rpc('dfp_edital_extrato', { p_tipo: null, p_desde: null });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          if (!(data || []).length) { showToast('Nenhum ato sem ciência para publicar.', 'info'); return; }
+          const cfg = TenantCore.getActiveConfig();
+          const txt = [`EDITAL DE CIÊNCIA — ${cfg.sigla_orgao || ''} ${cfg.nome_municipio || ''}`.trim(), `Gerado em ${formatDateBR(todayISO())}`, '',
+            'Ficam cientificados os interessados abaixo dos atos fiscais emitidos, que não puderam ser entregues pessoalmente:', '',
+            ...data.map((x, i) => `${i + 1}. ${x.tipo} nº ${x.numero}, de ${dataBR(x.emitido_em)} — ${x.razao}${x.documento ? ` (${x.documento})` : ''} — ${x.endereco}${x.prazo_dias ? ` — prazo de ${x.prazo_dias} dias contado desta publicação` : ''}.`)].join('\n');
+          baixarTexto(`edital-${todayISO()}.txt`, txt);
+          showToast(`Extrato com ${data.length} ato(s) para o Diário Oficial.`, 'success');
+        });
+        // custódia
+        $id('pcFormApreensao').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const itens = $id('pcApItens').value.split('\n').map((l) => l.split(';').map((x) => x.trim())).filter((p) => p[1])
+            .map(([q, descricao, lacre]) => ({ quantidade: Number(String(q).replace(',', '.')) || 1, descricao, lacre_numero: lacre || '' }));
+          const { data, error } = await sbClient.rpc('dfp_apreensao_registrar', { p: { deposito: $id('pcApDeposito').value.trim(), prazo_guarda_dias: Number($id('pcApPrazo').value) || 30,
+            itens, demanda_id: currentEditingId || '' } });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          ev.target.reset();
+          showToast(`Apreensão ${data.numero} registrada (entrada no depósito).`, 'success');
+          custodia();
+        });
+        $id('pcFormLacre').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const { data, error } = await sbClient.rpc('dfp_lacre_registrar', { p: { numero: $id('pcLaNumero').value.trim(), tipo: $id('pcLaTipo').value, endereco: $id('pcLaEndereco').value.trim() } });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          ev.target.reset(); showToast(`Lacre ${data.numero} registrado.`, 'success'); custodia();
+        });
+        async function custodia() {
+          const { data, error } = await sbClient.rpc('dfp_custodia_painel');
+          const box = $id('pcCustodia');
+          if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          box.innerHTML = `<p class="text-[11px] font-bold ${data.cadeia_integra ? 'text-emerald-800' : 'text-rose-800'}">${data.cadeia_integra ? '✓ Cadeia de custódia íntegra (hashes encadeados)' : '✗ Cadeia de custódia com divergência — avise a administração'}</p>`
+            + (data.apreensoes || []).map((a) => `<div class="rounded-xl border ${a.alerta_prazo ? 'border-amber-400' : 'border-slate-200'} p-3 text-xs space-y-1" data-apreensao="${escapeHtml(a.id)}">
+                <p><strong>${escapeHtml(a.numero)}</strong> · ${escapeHtml(a.deposito)} · <span class="font-bold">${escapeHtml(a.status.replace('_', ' '))}</span>${a.alerta_prazo ? ` · <span class="text-amber-900 font-bold">guarda vence ${dataBR(a.prazo_guarda)}</span>` : ` · guarda até ${dataBR(a.prazo_guarda)}`}</p>
+                <p class="text-slate-600">${(a.itens || []).map((i) => `${Number(i.quantidade)} ${escapeHtml(i.unidade || '')} ${escapeHtml(i.descricao)}${i.lacre ? ` (lacre ${escapeHtml(i.lacre)})` : ''}`).join(' · ')}</p>
+                <p class="text-[10px] text-slate-500 font-mono">${(a.eventos || []).map((e) => `${escapeHtml(e.tipo)} ${String(e.hash).slice(0, 12)}…`).join(' → ')}</p>
+                ${a.status === 'EM_DEPOSITO' && chefia() ? `<div class="grid grid-cols-2 gap-1.5">
+                  <select data-dest class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="DEVOLUCAO">Devolução</option><option value="DOACAO">Doação</option><option value="DESCARTE">Descarte</option></select>
+                  <input data-receb placeholder="Quem recebeu" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <input data-termo placeholder="Termo (motivo e condições)" class="col-span-2 min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <button type="button" data-destinar class="col-span-2 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar destinação</button></div>` : ''}</div>`).join('')
+            + (data.lacres || []).map((l) => `<div class="rounded-xl border border-slate-200 p-2 text-xs flex flex-wrap items-center justify-between gap-2" data-lacre="${escapeHtml(l.id)}">
+                <span><strong>Lacre ${escapeHtml(l.numero)}</strong> · ${escapeHtml(l.tipo)} · ${escapeHtml(l.status)}${l.endereco ? ` · ${escapeHtml(l.endereco)}` : ''}</span>
+                ${l.status === 'ATIVO' ? `<span class="flex gap-1"><input data-motivo placeholder="Motivo" class="min-h-[40px] rounded-lg border border-slate-300 px-2" />
+                  <button type="button" data-remover class="min-h-[40px] px-2 rounded-lg border border-slate-300 font-bold">Remover</button></span>` : ''}</div>`).join('');
+        }
+        $id('pcCustodia').addEventListener('click', async (ev) => {
+          const d = ev.target.closest('[data-destinar]');
+          if (d) {
+            const c = d.closest('[data-apreensao]');
+            const { error } = await sbClient.rpc('dfp_custodia_registrar', { p_apreensao: c.dataset.apreensao, p_tipo: c.querySelector('[data-dest]').value,
+              p_termo: c.querySelector('[data-termo]').value.trim(), p_recebedor: c.querySelector('[data-receb]').value.trim() });
+            if (error) { showToast(erroDfp(error), 'error'); return; }
+            showToast('Destinação registrada com hash encadeado.', 'success'); custodia(); return;
+          }
+          const r = ev.target.closest('[data-remover]');
+          if (r) {
+            const c = r.closest('[data-lacre]');
+            const { error } = await sbClient.rpc('dfp_lacre_atualizar', { p_id: c.dataset.lacre, p_status: 'REMOVIDO', p_motivo: c.querySelector('[data-motivo]').value.trim() });
+            if (error) { showToast(erroDfp(error), 'error'); return; }
+            showToast('Lacre removido.', 'success'); custodia();
+          }
+        });
+        // contencioso
+        async function contencioso() {
+          const { data, error } = await sbClient.rpc('dfp_contencioso_painel');
+          const box = $id('pcContencioso');
+          if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          box.innerHTML = (data.autos || []).map((a) => {
+            const [rot, cor] = SIT[a.situacao] || [a.situacao, 'bg-slate-100'];
+            const emAnalise = (a.processos || []).find((p) => p.status === 'EM_ANALISE');
+            return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-auto="${escapeHtml(a.documento_id)}">
+              <p class="flex flex-wrap items-center gap-1.5"><strong>${escapeHtml(a.numero)}</strong> · ${escapeHtml(a.razao)} · <span class="px-1.5 rounded-full font-bold ${cor}" data-situacao>${escapeHtml(rot)}</span>${a.multa ? ` · multa ${escapeHtml(a.multa)}` : ''}</p>
+              ${(a.processos || []).map((p) => `<p class="text-[11px] text-slate-700">${p.instancia}ª instância · ${escapeHtml(p.tipo)} ${escapeHtml(p.protocolo)} · ${escapeHtml(p.status.replace('_', ' '))}${p.prescricao ? ` · <span class="font-extrabold ${p.prescricao === 'PRESCRITO' ? 'text-rose-700' : 'text-amber-800'}">${p.prescricao === 'PRESCRITO' ? 'PRESCRIÇÃO INTERCORRENTE' : 'risco de prescrição'} (${p.parado_dias} dias parado)</span>` : ''}</p>`).join('')}
+              ${emAnalise ? `<div class="grid grid-cols-2 gap-1.5" data-processo="${escapeHtml(emAnalise.id)}">
+                  <select data-resultado class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="IMPROCEDENTE">Improcedente (mantém)</option><option value="PARCIAL">Parcialmente procedente</option><option value="PROCEDENTE">Procedente (anula)</option></select>
+                  <input data-texto placeholder="Fundamentação da decisão" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <button type="button" data-decidir-proc class="col-span-2 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar decisão</button></div>`
+                : ['EM_PRAZO_DE_DEFESA', 'DEFINITIVO'].includes(a.situacao) ? `<div class="grid grid-cols-3 gap-1.5">
+                  <input data-protocolo placeholder="Nº do protocolo" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <input data-data type="date" value="${todayISO()}" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                  <button type="button" data-protocolar class="min-h-[44px] rounded-lg border border-slate-300 font-bold">${(a.processos || []).length ? 'Protocolar recurso' : 'Protocolar defesa'}</button></div>` : ''}
+              ${a.situacao === 'DEFINITIVO' ? '<button type="button" data-lancar class="w-full min-h-[44px] rounded-lg bg-rose-700 text-white font-extrabold">Lançar multa no sistema tributário</button>' : ''}</div>`;
+          }).join('') || '<p class="text-xs text-slate-500">Nenhum auto de infração.</p>';
+        }
+        $id('pcContencioso').addEventListener('click', async (ev) => {
+          const c = ev.target.closest('[data-auto]'); if (!c) return;
+          let r = null;
+          if (ev.target.closest('[data-protocolar]')) r = await sbClient.rpc('dfp_contencioso_registrar', { p_documento_id: c.dataset.auto, p_protocolo: c.querySelector('[data-protocolo]').value.trim(), p_data: c.querySelector('[data-data]').value });
+          else if (ev.target.closest('[data-decidir-proc]')) { const p = c.querySelector('[data-processo]'); r = await sbClient.rpc('dfp_contencioso_decidir', { p_id: p.dataset.processo, p_resultado: p.querySelector('[data-resultado]').value, p_texto: p.querySelector('[data-texto]').value.trim() }); }
+          else if (ev.target.closest('[data-lancar]')) r = await sbClient.rpc('dfp_contencioso_lancar', { p_documento_id: c.dataset.auto });
+          if (!r) return;
+          if (r.error) { showToast(erroDfp(r.error), 'error'); return; }
+          showToast(r.data && r.data.eventos !== undefined ? `Lançamento enviado a ${r.data.eventos} sistema(s) tributário(s).` : 'Registrado.', 'success');
+          contencioso();
+        });
+        return { disponivel, render };
+      })();
+      window.PosCampo = PosCampo;
+
+      // 3. Portal público do contribuinte (link do QR Code, sem login)
+      const PortalPublico = (() => {
+        let token = '';
+        const lerArquivo = (f) => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = falha; r.readAsDataURL(f); });
+        async function abrir(t) {
+          token = String(t || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 64);
+          $id('portalPublico').classList.remove('hidden');
+          await carregar();
+        }
+        async function carregar() {
+          const box = $id('ppConteudo');
+          if (!sbClient) { box.innerHTML = '<p class="text-sm text-rose-800">Serviço indisponível no momento.</p>'; return; }
+          const { data, error } = await sbClient.rpc('dfp_portal_consultar', { p_token: token });
+          if (error) { box.innerHTML = `<div class="rounded-2xl bg-white border border-rose-200 p-4 text-sm text-rose-900">${escapeHtml(erroDfp(error))}</div>`; return; }
+          $id('ppTitulo').textContent = `${data.tipo} nº ${data.numero}`;
+          $id('ppOrgao').textContent = [data.orgao, data.municipio].filter(Boolean).join(' — ');
+          const st = data.revistoria === 'CUMPRIDA' ? '<p class="rounded-xl bg-emerald-100 text-emerald-900 p-3 font-extrabold">✓ Exigência cumprida. Nada mais a fazer.</p>' : '';
+          box.innerHTML = `${data.demonstracao ? '<p class="rounded-xl bg-cyan-100 text-cyan-900 p-2 text-xs font-bold">Ambiente de demonstração: documento de teste.</p>' : ''}
+            <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-1 text-sm">
+              <p class="font-extrabold text-slate-900">${escapeHtml(data.razao || '')}</p><p class="text-slate-600">${escapeHtml(data.endereco || '')}</p>
+              <p class="text-xs text-slate-500">Emitido em ${dataBR(data.emitido_em)}</p>
+              ${data.exigencia ? `<p class="pt-2"><strong>O que fazer:</strong> ${escapeHtml(data.exigencia)}</p>` : ''}
+              ${data.prazo_vencimento ? `<p><strong>Prazo:</strong> até ${dataBR(data.prazo_vencimento)}</p>` : ''}
+              ${data.base_legal ? `<p class="text-xs text-slate-500">Base legal: ${escapeHtml(data.base_legal)}</p>` : ''}</div>${st}
+            ${(data.envios || []).length ? `<div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-1 text-xs"><p class="font-bold">Seus envios</p>${data.envios.map((e) => `<p>${dataBR(e.criado_em)} · ${e.tipo === 'PRORROGACAO' ? 'Prorrogação' : 'Comprovante'} · <strong>${escapeHtml(e.status)}</strong>${e.parecer ? ` — ${escapeHtml(e.parecer)}` : ''}</p>`).join('')}</div>` : ''}
+            ${data.revistoria === 'CUMPRIDA' ? '' : `<form id="ppFormComprovante" class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 text-sm">
+              <p class="font-extrabold text-[#3d4146]">Já regularizei — enviar comprovante</p>
+              <label class="block text-xs font-bold text-slate-700">Fotos ou PDF (até 3)<input id="ppArquivos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="mt-1 w-full min-h-[44px] text-sm" /></label>
+              <label class="block text-xs font-bold text-slate-700">O que foi feito<textarea id="ppMsg" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
+              <label class="block text-xs font-bold text-slate-700">Telefone ou e-mail para contato<input id="ppContato" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+              <button type="submit" class="w-full min-h-[48px] rounded-xl dfp-navy text-white font-extrabold">Enviar comprovante</button></form>
+            <form id="ppFormPrazo" class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 text-sm">
+              <p class="font-extrabold text-[#3d4146]">Preciso de mais prazo</p>
+              <label class="block text-xs font-bold text-slate-700">Quantos dias<select id="ppDias" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal"><option>5</option><option>10</option><option selected>15</option><option>30</option></select></label>
+              <label class="block text-xs font-bold text-slate-700">Motivo<textarea id="ppMotivo" rows="2" required class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
+              <button type="submit" class="w-full min-h-[48px] rounded-xl bg-white border border-slate-300 font-extrabold">Pedir prorrogação</button></form>`}
+            <p id="ppRetorno" class="text-sm font-bold" aria-live="polite"></p>`;
+          $id('ppFormComprovante')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const files = [...($id('ppArquivos').files || [])].slice(0, 3);
+            if (files.some((f) => f.size > 3 * 1024 * 1024)) { $id('ppRetorno').textContent = 'Cada arquivo pode ter até 3 MB.'; return; }
+            const arquivos = await Promise.all(files.map(async (f) => ({ nome: f.name, mime: f.type, base64: await lerArquivo(f) })));
+            enviar('COMPROVANTE', $id('ppMsg').value, $id('ppContato').value, null, arquivos);
+          });
+          $id('ppFormPrazo')?.addEventListener('submit', (ev) => { ev.preventDefault(); enviar('PRORROGACAO', $id('ppMotivo').value, '', Number($id('ppDias').value), []); });
+        }
+        async function enviar(tipo, mensagem, contato, dias, arquivos) {
+          const { data, error } = await sbClient.rpc('dfp_portal_enviar', { p_token: token, p_tipo: tipo, p_mensagem: mensagem, p_contato: contato, p_dias: dias, p_arquivos: arquivos });
+          if (error) { $id('ppRetorno').textContent = erroDfp(error); return; }
+          await carregar();
+          $id('ppRetorno').textContent = `Recebido! Protocolo ${data.protocolo}. A fiscalização vai analisar e a resposta aparece aqui.`;
+        }
+        return { abrir };
+      })();
+
+      // 6. Roteirização ("perto de mim" e rota do dia otimizada) e campanhas preventivas
+      const Rotas = (() => {
+        let pos = null, ativo = false;
+        const coords = (d) => { const la = parseFloat(d.lat), ln = parseFloat(d.lng); return Number.isFinite(la) && Number.isFinite(ln) && (la || ln) ? { la, ln } : null; };
+        const km = (a, b) => { const r = Math.PI / 180, dla = (b.la - a.la) * r, dln = (b.ln - a.ln) * r;
+          return 12742 * Math.asin(Math.sqrt(Math.sin(dla / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dln / 2) ** 2)); };
+        const localizar = () => new Promise((ok, falha) => {
+          if (!navigator.geolocation) { falha(new Error('sem GPS')); return; }
+          navigator.geolocation.getCurrentPosition((p) => ok({ la: p.coords.latitude, ln: p.coords.longitude }), falha, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+        });
+        function ordenar(lista) {
+          if (!ativo || !pos) return lista;
+          const dist = (d) => { const c = coords(d); return c ? km(pos, c) : Infinity; };
+          return [...lista].sort((a, b) => dist(a) - dist(b));
+        }
+        function badge(d) { const c = ativo && pos && coords(d); return c ? `<span class="text-[11px] font-bold text-[#3d4146] bg-slate-100 rounded px-1.5" data-distancia>${km(pos, c).toFixed(1).replace('.', ',')} km</span>` : ''; }
+        $id('btnPertoDeMim')?.addEventListener('click', async (ev) => {
+          const b = ev.currentTarget;
+          if (ativo) { ativo = false; b.setAttribute('aria-pressed', 'false'); b.classList.remove('ring-2', 'ring-[#d9821b]'); renderMinhasDemandas(); return; }
+          try { pos = await localizar(); } catch (e) { showToast('Não foi possível obter sua localização (GPS).', 'warning'); return; }
+          ativo = true; b.setAttribute('aria-pressed', 'true'); b.classList.add('ring-2', 'ring-[#d9821b]');
+          renderMinhasDemandas(); showToast('Demandas ordenadas pela distância até você.', 'info');
+        });
+        // rota do dia otimizada (vizinho mais próximo a partir da sua posição) — com o módulo; sem ele vale a rota simples do núcleo
+        $id('btnRotaDiaMaps')?.addEventListener('click', async (ev) => {
+          if (!Direitos.tem('roteirizacao_campanhas')) return;
+          ev.stopImmediatePropagation();
+          const me = getCurrentUser();
+          const pend = state.demandas.filter((d) => (modoSandbox() ? d.isTest : !d.isTest) && d.fiscalId === me.id && d.status !== 'Concluída' && (d.endereco || coords(d)));
+          if (!pend.length) { showToast('Não há demandas pendentes com endereço para a rota.', 'info'); return; }
+          try { pos = await localizar(); } catch (e) { pos = null; }
+          const com = pend.filter(coords), sem = pend.filter((d) => !coords(d));
+          const ordem = []; let atual = pos || (com[0] && coords(com[0]));
+          const resto = [...com];
+          while (resto.length && atual) { resto.sort((a, b) => km(atual, coords(a)) - km(atual, coords(b))); const p = resto.shift(); ordem.push(p); atual = coords(p); }
+          const seq = [...ordem, ...sem].slice(0, 10);
+          const cfg = TenantCore.getActiveConfig();
+          const ponto = (d) => { const c = coords(d); return c ? `${c.la},${c.ln}` : encodeURIComponent(`${d.endereco}, ${d.bairro || ''}, ${cfg.nome_municipio || ''}`); };
+          const destino = seq[seq.length - 1];
+          const maps = `https://www.google.com/maps/dir/?api=1${pos ? `&origin=${pos.la},${pos.ln}` : ''}&destination=${ponto(destino)}${seq.length > 1 ? `&waypoints=${seq.slice(0, -1).map(ponto).join('|')}` : ''}&travelmode=driving`;
+          const c0 = coords(seq[0]);
+          const waze = c0 ? `https://waze.com/ul?ll=${c0.la},${c0.ln}&navigate=yes` : `https://waze.com/ul?q=${ponto(seq[0])}&navigate=yes`;
+          const box = $id('rotaPainel');
+          box.innerHTML = `<p class="font-extrabold text-[#3d4146]">Rota do dia otimizada (${seq.length} parada${seq.length > 1 ? 's' : ''})</p>
+            <ol class="list-decimal pl-5 space-y-0.5" id="rotaOrdem">${seq.map((d) => `<li>${escapeHtml(d.razaoSocial || d.referencia || '')} — ${escapeHtml(d.bairro || '')}${pos && coords(d) ? ` (${km(pos, coords(d)).toFixed(1).replace('.', ',')} km)` : ''}</li>`).join('')}</ol>
+            <div class="grid grid-cols-2 gap-2"><a id="rotaMaps" href="${maps}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold flex items-center justify-center">Abrir no Google Maps</a>
+            <a id="rotaWaze" href="${waze}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl border border-slate-300 font-extrabold flex items-center justify-center">Waze (1ª parada)</a></div>`;
+          box.classList.remove('hidden');
+        }, true);
+        return { ordenar, badge };
+      })();
+
+      const Campanhas = (() => {
+        $id('btnCampanha')?.addEventListener('click', () => {
+          const me = getCurrentUser();
+          const fiscais = state.users.filter((u) => u.role === 'fiscal' && u.ativo !== false && !u.sandbox && (me.role !== 'coordenador' || u.coord === me.coord));
+          $id('cpFiscais').innerHTML = fiscais.map((u) => `<label class="flex items-center gap-2 min-h-[44px] px-2 rounded-lg border border-slate-200 font-bold"><input type="checkbox" value="${escapeHtml(u.id)}" checked class="w-5 h-5" /> ${escapeHtml(u.nome)}</label>`).join('')
+            || '<p class="text-slate-500">Nenhum fiscal na equipe.</p>';
+          $id('formCampanha').reset();
+          $id('cpFiscais').querySelectorAll('input').forEach((i) => { i.checked = true; });
+          $id('dlgCampanha').showModal();
+        });
+        $id('cpCancelar')?.addEventListener('click', () => $id('dlgCampanha').close());
+        $id('formCampanha')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const alvos = $id('cpAlvos').value.split('\n').map((l) => l.split(';').map((x) => x.trim())).filter((p) => p[0] && p[1])
+            .map(([razao, endereco, bairro, cnpj]) => ({ razao, endereco, bairro: bairro || '', cnpj: cnpj || '' }));
+          const fiscais = [...$id('cpFiscais').querySelectorAll('input:checked')].map((i) => i.value);
+          $id('cpCriar').disabled = true;
+          const { data, error } = await sbClient.rpc('dfp_campanha_criar', { p: { nome: $id('cpNome').value.trim(), descricao: $id('cpDescricao').value.trim(), fiscais, alvos, fiscalizacao: MultiFisc.atual() } });
+          $id('cpCriar').disabled = false;
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          $id('dlgCampanha').close();
+          showToast(`Campanha criada: ${data.demandas} demanda(s) distribuídas para ${data.fiscais} fiscal(is).`, 'success');
+          try { await syncDemandasFromCloud(); } catch (e) {}
+          renderDistribuicao();
+        });
+        return {};
+      })();
+
+      // 7. Contexto por fiscalização (Posturas, Obras, Meio Ambiente, Vigilância Sanitária; Tributos "em breve")
+      const MultiFisc = (() => {
+        const CHAVE = 'dfp_ctx_fiscalizacao';
+        let tipos = null, atual = '';
+        try { atual = localStorage.getItem(CHAVE) || ''; } catch (e) {}
+        const ativas = () => Direitos.fiscalizacoes();
+        const disponivel = () => Direitos.tem('multi_fiscalizacoes') && ativas().length > 1;
+        async function render() {
+          const bar = $id('ctxFiscalBar');
+          if (!bar) return;
+          if (!disponivel()) { bar.classList.add('hidden'); atual = ''; return; }
+          if (!tipos && cloudReady()) {
+            const { data } = await sbClient.from('fiscalizacao_tipos').select('key,nome,status,ordem').order('ordem');
+            tipos = data || [];
+          }
+          const lista = ativas();
+          if (atual && !lista.some((f) => f.tipo_key === atual)) atual = '';
+          const breve = (tipos || []).filter((t) => t.status !== 'disponivel' && !lista.some((f) => f.tipo_key === t.key));
+          const chip = (k, nome, on, extra = '') => `<button type="button" role="tab" aria-selected="${on}" data-ctx="${escapeHtml(k)}" ${extra}
+            class="shrink-0 min-h-[40px] px-3 rounded-full border text-xs font-bold ${on ? 'dfp-navy text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${nome}</button>`;
+          $id('ctxFiscalChips').innerHTML = chip('', 'Todas', !atual) + lista.map((f) => chip(f.tipo_key, escapeHtml(f.nome), atual === f.tipo_key)).join('')
+            + breve.map((t) => chip(t.key, `${escapeHtml(t.nome)} <span class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-600">Em breve / A desenvolver</span>`, false, 'data-breve="1" aria-disabled="true"')).join('');
+          bar.classList.remove('hidden');
+        }
+        $id('ctxFiscalChips')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-ctx]'); if (!b) return;
+          if (b.dataset.breve) { showToast(`${b.textContent.replace('Em breve / A desenvolver', '').trim()}: em breve / a desenvolver. A estrutura já está pronta para ativação.`, 'info'); return; }
+          atual = b.dataset.ctx;
+          try { localStorage.setItem(CHAVE, atual); } catch (e) {}
+          render();
+          const pg = $id('pgFiscalizacao'); if (pg) pg.value = atual;
+          const nd = $id('ndFiscalizacao'); if (nd && atual) nd.value = atual;
+          if (state.currentTab === 'distribuicao') renderDistribuicao();
+          if (state.currentTab === 'minhas-demandas') renderMinhasDemandas();
+        });
+        function filtrar(lista) { return atual ? lista.filter((d) => (d.fiscalizacao || 'posturas') === atual) : lista; }
+        return { render, filtrar, atual: () => atual };
+      })();
+      window.MultiFisc = MultiFisc;
 
       // Fase 1: módulo exigido por ação de IA (o servidor confere de novo; aqui só evita a chamada inútil)
       const MODULO_DA_ACAO_IA = { consulta_legislacao: 'ia_enquadramento', consultar_multa: 'ia_enquadramento', revisar_chefia: 'painel_gestor', analise_gerencial: 'painel_gestor' };
@@ -3463,6 +3948,7 @@
         }
 
         tabs = tabs.filter(t => !MODULO_DA_ABA[t.id] || Direitos.tem(MODULO_DA_ABA[t.id]));
+        if (PosCampo.disponivel()) tabs.push({ id: 'pos-campo', label: 'Pós-Campo', short: 'Processos', icon: 'gavel', badge: 0, tier: isCampoMode ? 'equal' : 'secondary' });
         if (!tabs.some(t => t.id === state.currentTab) && state.currentTab !== 'ficha') {
           state.currentTab = tabs[0].id;
         }
@@ -3560,6 +4046,7 @@
 
         if (tabId === 'distribuicao') renderDistribuicao();
         if (tabId === 'minhas-demandas') renderMinhasDemandas();
+        if (tabId === 'pos-campo') PosCampo.render();
         if (tabId === 'contribuintes') renderContribuintes();
         if (tabId === 'repositorio') renderRepositorio();
         if (tabId === 'estatisticas') { renderEstatisticas(); ProdutividadeAuto.painel(); }
@@ -3597,7 +4084,7 @@
           ? `Coordenação de ${me.coord} — sinalize processos para sua equipe e acompanhe o atendimento.`
           : `Visão geral de todas as coordenações${TenantCore.getActiveConfig().sigla_orgao ? ' — ' + TenantCore.getActiveConfig().sigla_orgao : ''}.`;
 
-        const officialDist = getOfficialDemandas();
+        const officialDist = MultiFisc.filtrar(getOfficialDemandas());
         const scoped = fCoord ? officialDist.filter(d => (d.coord || getUserById(d.fiscalId).coord) === fCoord) : officialDist;
         const total = scoped.length;
         const cad = scoped.filter(d => d.status === 'Cadastrada').length;
@@ -3741,7 +4228,7 @@
           `;
         }
 
-        const filtered = fiscalStatusFilter ? minhas.filter(d => d.status === fiscalStatusFilter) : minhas;
+        const filtered = Rotas.ordenar(MultiFisc.filtrar(fiscalStatusFilter ? minhas.filter(d => d.status === fiscalStatusFilter) : minhas));
         const listEl = document.getElementById('minhasDemandasLista');
 
         if (!filtered.length) {
@@ -3758,6 +4245,7 @@
                   ${d.numeroFicha ? `<span class="text-[11px] font-mono font-bold bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">${escapeHtml(d.numeroFicha)}</span>` : ''}
                   ${prioridadeBadge(d.prioridade)}
                   ${prazoBadge(d.prazoLimite)}
+                  ${Rotas.badge(d)}
                 </div>
                 ${statusBadge(d.status)}
               </div>
@@ -3864,6 +4352,7 @@
         const d = state.demandas.find(x => x.id === id);
         if (!d) return;
         currentEditingId = id;
+        setTimeout(() => { try { Dossie.agendar(); } catch (e) {} }, 0);   // Fase 5: alerta de reincidência / intimação vencida
         const me = getCurrentUser();
         const fiscal = getUserById(d.fiscalId);
 
@@ -8907,7 +9396,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         document.querySelectorAll('.ed-hip-btn').forEach((b) => b.addEventListener('click', () => escolher(b.dataset.hipotese)));
         document.getElementById('edFundamentoDireto')?.addEventListener('input', () => { document.getElementById('edDispositivoDireto').value = ''; });
-        return { escolher, limpar, preparar };
+        function vincular(id, numero) {
+          escolher('A');
+          const h = document.getElementById('edIntimacaoVinculada'); h.value = id; h.dataset.numero = numero;
+        }
+        return { escolher, limpar, preparar, vincular };
       })();
 
       const SIG_STORAGE_PREFIX = 'dfp_fiscal_sig_v1_';
@@ -9220,12 +9713,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function pdfPath(numero, id, sufixo = '') {
           return `${TenantCore.getActiveTenantId()}/${String(numero).split('-')[1] || new Date().getFullYear()}/${numero}_${id}${sufixo}.pdf`;
         }
-        async function sincronizar(doc, pdfBlob) {
+        async function sincronizar(docIn, pdfBlob) {
+          const { portal_token: tokenPortal, ...doc } = docIn;   // o token nunca vai para o payload do documento
           const path = doc.pdf_path || pdfPath(doc.numero_reservado, doc.id);
           const up = await sbClient.storage.from('dfp-documentos').upload(path, pdfBlob, { contentType: 'application/pdf', upsert: false });
           if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw new Error('Falha ao enviar o PDF: ' + up.error.message);
           const { data, error } = await sbClient.rpc('dfp_emitir_documento', { p_doc: { ...doc, pdf_path: path } });
           if (error) throw Object.assign(new Error(friendlyDbError(error)), { code: error.code });
+          if (tokenPortal) { try { await sbClient.rpc('dfp_portal_ativar', { p_documento_id: doc.id, p_token: tokenPortal }); } catch (e) { /* o QR fica inativo; não bloqueia a emissão */ } }
           return { ...data, pdf_path: path };
         }
         return { gerarCodigo, formatarCodigo, sha256HexBlob, sincronizar, pdfPath };
@@ -9498,6 +9993,18 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.text(`CIÊNCIA: ${x('ASSINADO')} Recebeu e assinou   ${x('RECUSOU')} Recusou-se a assinar   ${x('PREPOSTO')} Entregue a preposto   ${x('ELETRONICA')} Envio eletrônico`, 15, footY + 37, { maxWidth: 180 });
         pdf.setFont('helvetica', 'normal');
         pdf.text(`Recebido por: ${docData.cienciaNome || '______________________________'}   Em: ${dtStr} ${hrStr}   Assinatura: ____________________`, 15, footY + 43, { maxWidth: 180 });
+        if (window.qrcode && docData.portalUrl) {
+          try {
+            const qp = window.qrcode(0, 'M'); qp.addData(docData.portalUrl); qp.make();
+            const n = qp.getModuleCount(), tam = 18, cel = tam / n;
+            pdf.setFillColor(15, 23, 42);
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qp.isDark(r, c)) pdf.rect(15 + c * cel, footY + 47 + r * cel, cel + 0.05, cel + 0.05, 'F');
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(30, 41, 59);
+            pdf.text('REGULARIZE PELO CELULAR', 36, footY + 52);
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.2);
+            pdf.text('Aponte a câmera para o QR Code ao lado: envie fotos/comprovante do cumprimento ou peça prorrogação, sem ir à prefeitura.', 36, footY + 57, { maxWidth: 155 });
+          } catch (e) {}
+        }
         if (cc === 'RECUSOU') pdf.text('Recusa certificada pelo fiscal, com data, hora e local; o ato produz efeitos independentemente da assinatura.', 15, footY + 48, { maxWidth: 180 });
 
         return pdf.output('blob');
@@ -9614,6 +10121,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             docData.simulacao = modoSandbox();
             docData.fiscal_matricula = me.matricula || '';
 
+            // Fase 5: QR do portal de autorregularização (token aleatório; o servidor guarda só o SHA-256)
+            docData.portalToken = ''; docData.portalUrl = '';
+            if (Direitos.tem('portal_autorregularizacao') && !modoSandbox() && ['NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO'].includes(tipo)) {
+              docData.portalToken = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+              const basePortal = validationBase || (location.origin + location.pathname);
+              docData.portalUrl = `${basePortal}${basePortal.includes('?') ? '&' : '?'}portal=${docData.portalToken}`;
+            }
             const blob = buildTalaoPdfBlob(docData);
             const fileName = `${numero}.pdf`;
             const manifest = await DocumentIntegrityEngine.computeManifest({
@@ -9626,7 +10140,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             docData.hashManifesto = manifest.hashManifesto;
 
             const pDoc = {
-              id: docId, tipo, numero_reservado: numero, codigo_verificacao: codigo, data_fato: dfIso,
+              id: docId, tipo, numero_reservado: numero, codigo_verificacao: codigo, data_fato: dfIso, portal_token: docData.portalToken || undefined,
               razao, endereco, cnpj: docData.cnpj, inscricao: docData.inscricao, whatsapp: docData.whatsapp, email: docData.email,
               processo: docData.processo, prazo: docData.prazo, marcar: docData.marcar, exigencia: docData.exigencia,
               baseLegal: docData.baseLegal, localApres: docData.localApres, relato: docData.relato, localInfracao: docData.localInfracao,
@@ -11713,6 +12227,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         await loadBaseJuridica();
         try {
           const qp = new URLSearchParams(window.location.search);
+          const qPortal = qp.get('portal');
+          if (qPortal) { await PortalPublico.abrir(qPortal); return; }   // contribuinte: página pública, sem login
           const qConf = qp.get('confirmar');
           if (qConf) ConfirmacaoRecebimento.abrir(qConf.slice(0, 64));
           const qVal = qp.get('validar');

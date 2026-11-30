@@ -121,6 +121,9 @@ Em **Finalizar**: assine na tela (opcional) e toque em **Gerar Despacho (PDF Com
 **Como funciona minha produtividade?** _(para: fiscal)_  
 É calculada sozinha dos atos válidos do mês, com os pesos do município. Veja os pontos em Minhas Demandas. Só atividades externas sem documento são lançadas à mão (**+ Atividade externa**) e contam depois que a chefia valida.
 
+**O app avisou de intimação vencida na ficha. O que faço?** _(para: fiscal)_  
+Toque em **Lavrar Auto de Infração (Hipótese A)**: o auto abre já vinculado à intimação descumprida. Complete relato, infringência, sanção e multa e emita.
+
 ### Intimação, auto e envio
 
 **Quando é intimação e quando é auto de infração?** _(para: fiscal, admin)_  
@@ -164,6 +167,9 @@ Por segurança: um único destinatário válido por envio; no máximo 3 envios d
 
 **Por que o auto de infração não emite?** _(para: todos)_  
 Falta a **hipótese**: A (vincule a intimação vencida do mesmo contribuinte) ou B (informe o dispositivo que autoriza a autuação direta). Se o prazo da intimação ainda não venceu, o servidor recusa: aguarde a revistoria.
+
+**Para que serve o segundo QR Code do documento?** _(para: todos)_  
+É o **Portal do contribuinte**: apontando a câmera, ele vê o ato e pode enviar fotos/comprovante do cumprimento ou pedir prorrogação, sem login. O envio cai em **Pós-Campo → Vistoria remota**; deferir o comprovante encerra a revistoria sem deslocamento.
 
 ### IA e legislação
 
@@ -253,4 +259,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.7.0 — gerada de app/data/faq.json._
+_FAQ versão 2.8.0 — gerada de app/data/faq.json._

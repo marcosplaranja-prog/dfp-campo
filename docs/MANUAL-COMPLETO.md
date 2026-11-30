@@ -162,6 +162,20 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 
 ---
 
+### Módulos estratégicos (Fase 5) — aparecem só se o plano do município incluir
+- **Dossiê e reincidência:** ao abrir a ficha (ou digitar CNPJ, inscrição ou endereço), o app mostra a **linha do tempo do alvo** e alerta **reincidência** e **intimação vencida**. O botão **Lavrar Auto (Hipótese A)** abre o auto já vinculado à intimação.
+- **Pós-Campo** (nova aba):
+  - **Vistoria remota:** o que o contribuinte enviou pelo QR do documento (fotos/comprovante ou pedido de prorrogação). **Deferir** um comprovante encerra a revistoria como cumprida; deferir a prorrogação move a revistoria.
+  - **Ciência:** registre a ciência por recusa com testemunha, AR (código), domicílio eletrônico, leitura digital ou Diário Oficial. Na intimação, o prazo passa a contar da ciência. A chefia baixa o **extrato para edital** com os atos sem ciência.
+  - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior.
+  - **Contencioso (chefia):** protocolo de defesa (1ª instância) e recurso (2ª), que suspendem a cobrança; decisão fundamentada; alerta de prescrição intercorrente; **Lançar multa no sistema tributário** quando o auto fica definitivo.
+- **Portal do contribuinte:** a notificação, a intimação e o auto saem com um segundo QR (**Regularize pelo celular**). O contribuinte vê o ato, envia fotos ou pede prazo, sem login.
+- **Perto de mim / Rota do dia:** em Minhas Demandas, ordena pelo GPS e monta a rota otimizada (Google Maps com paradas e Waze).
+- **Campanha preventiva (chefia):** em Distribuição, crie demandas em lote sem denúncia, distribuídas entre os fiscais escolhidos.
+- **Fiscalizações:** com mais de uma fiscalização ativa, o seletor no topo alterna as filas (Posturas, Obras...). Tributos aparece como **Em breve / A desenvolver**.
+
+---
+
 ## 6. Assinatura digital e validação
 
 ### Assinatura eletrônica do fiscal

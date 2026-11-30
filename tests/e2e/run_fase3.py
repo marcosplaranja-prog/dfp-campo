@@ -171,6 +171,10 @@ def main():
             page.wait_for_timeout(800)
             assert R.sql("select count(*) from dfp_atividades_externas where servidor_id = 'u_f3' and status = 'PENDENTE'") == '1'
             R.ok('produtividade automática na tela do fiscal (10 pts = notificação 1 + intimação 2 + 2 autos × 3 + revistoria 1) e atividade externa como única entrada manual')
+            r = R.sql("select count(*) || '|' || count(t.*) || '|' || count(*) filter (where o.payload ? 'portal_token') from dfp_documentos o left join dfp_portal_tokens t on t.documento_id = o.id where o.tipo in ('NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO')")
+            total, com_token, vazou = r.split('|')
+            assert total == com_token and vazou == '0', r
+            R.ok(f'Fase 5: os {total} documentos emitidos levam o QR do portal ativo no servidor (só o SHA-256 do token é guardado)')
             b.close()
     finally:
         bridge.terminate()

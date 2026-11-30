@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Checkpoint da FASE 5 — módulos estratégicos ponta a ponta no navegador (celular 390x844 e computador):
+dossiê com auto pela hipótese A em 1 toque, portal público do contribuinte (sem login) → vistoria remota,
+ciência por AR, apreensão/lacre/destinação com hash, contencioso (defesa → decisão → lançamento), campanha
+preventiva, "perto de mim"/rota otimizada e seletor de fiscalização (Tributos "em breve"); módulo desligado = tela some.
+Uso: PGHOST=... PGPORT=... PGUSER=postgres python3 tests/e2e/run_fase5.py (mesmos requisitos de run_e2e.py)."""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import run_e2e as R  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+FISCAL, SENHA_F = 'fiscal5.e2e@fazenda.niteroi.rj.gov.br', 'FiscalCinco2026'
+COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'
+TOKEN = 'cd' * 16
+
+
+def preparar():
+    R.preparar_banco()
+    R.sql(f"""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
+      ('u_f5', 'niteroi-rj', 'FISCAL CINCO E2E', '1.555.000-5', 'Licenciamento', 'fiscal', '{FISCAL}');
+      insert into auth.users (email) values ('{FISCAL}');
+      -- ficha com o mesmo endereço de uma intimação vencida (dossiê) e o mesmo contribuinte (hipótese A)
+      insert into dfp_demandas (id, tenant_id, status, fiscal_id, coordenacao, razao_social, bairro, cnpj, payload) values
+        ('d5_ficha', 'niteroi-rj', 'Em atendimento', 'u_f5', 'Licenciamento', 'Bar Reincidente Ltda', 'Centro', '',
+         '{{"id": "d5_ficha", "fiscalId": "u_f5", "status": "Em atendimento", "razaoSocial": "Bar Reincidente Ltda", "endereco": "Rua da Reincidência, 50",
+           "bairro": "Centro", "lat": -22.8950, "lng": -43.1240, "canal": "Processo", "tipoAcao": "Retorno"}}'),
+        ('d5_longe', 'niteroi-rj', 'Cadastrada', 'u_f5', 'Licenciamento', 'Loja Longe', 'Centro', '',
+         '{{"id": "d5_longe", "fiscalId": "u_f5", "status": "Cadastrada", "razaoSocial": "Loja Longe", "endereco": "Estrada Distante, 900",
+           "bairro": "Centro", "lat": -22.9900, "lng": -43.0100, "canal": "Processo", "tipoAcao": "1ª Diligência"}}');
+      set session_replication_role = replica;
+      insert into dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome,
+                                  razao_social, cnpj, endereco, data_fato, emitido_em, prazo_dias, prazo_vencimento, payload, alvo_id) values
+        ('d5_int', 'niteroi-rj', 'INTIMAÇÃO', 2026, 901, 'INT-2026-0901', 'ABCDEFGH23', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
+         'Bar Reincidente Ltda', '', 'Rua da Reincidência, 50', current_date - 20, now() - interval '20 days', 5, current_date - 14,
+         '{{"exigencia": "Retirar mesas do passeio", "baseLegal": "Art. 1º"}}', app.alvo_resolver('niteroi-rj', '', '', 'Bar Reincidente Ltda', 'Rua da Reincidência, 50', null, null)),
+        ('d5_int2', 'niteroi-rj', 'INTIMAÇÃO', 2026, 902, 'INT-2026-0902', 'ABCDEFGH24', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
+         'Loja do Portal', '', 'Rua do Portal, 7', current_date - 3, now() - interval '3 days', 10, current_date + 7,
+         '{{"exigencia": "Apresentar alvará de funcionamento", "baseLegal": "Art. 2º"}}', null),
+        ('d5_auto', 'niteroi-rj', 'AUTO DE INFRAÇÃO', 2026, 903, 'AI-2026-0903', 'ABCDEFGH25', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
+         'Bar Autuado Ltda', '', 'Rua do Auto, 1', current_date - 2, now() - interval '2 days', null, null, '{{"multa": "R$ 457,25"}}', null);
+      insert into dfp_revistorias (tenant_id, documento_id, fiscal_id, numero_doc, razao_social, previsto_para, status) values
+        ('niteroi-rj', 'd5_int', 'u_f5', 'INT-2026-0901', 'Bar Reincidente Ltda', current_date - 14, 'PENDENTE'),
+        ('niteroi-rj', 'd5_int2', 'u_f5', 'INT-2026-0902', 'Loja do Portal', current_date + 7, 'PENDENTE');
+      insert into dfp_portal_tokens (token_sha256, tenant_id, documento_id, criado_por)
+        values (encode(extensions.digest('{TOKEN}', 'sha256'), 'hex'), 'niteroi-rj', 'd5_int2', 'u_f5');
+      set session_replication_role = origin;
+      insert into dfp_conectores (id, tenant_id, tipo, nome, endpoint_url, eventos, ativo)
+        values ('con_e2e', 'niteroi-rj', 'tributario', 'Tributário', 'https://tributos.exemplo.test/', array['multa.*'], true);
+      -- multi-fiscalização: Obras ativa além de Posturas (com o módulo multi_fiscalizacoes)
+      insert into tenant_fiscalizacoes (tenant_id, tipo_key, nome_exibicao, ativo)
+        select id, 'obras', 'Fiscalização de Obras', true from tenants where slug = 'niteroi-rj' on conflict do nothing;""")
+
+
+def entrar(ctx, email, senha, erros, alvo):
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.on('dialog', lambda d: d.accept())
+    page.goto('http://127.0.0.1:8765/index.html')
+    page.fill('#loginEmailInput', email)
+    page.fill('#loginSenhaInput', senha)
+    page.click('#formTelaLogin button[type=submit]')
+    page.wait_for_selector(alvo, timeout=10000)
+    return page
+
+
+def main():
+    preparar()
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge.stdout.readline()
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.8)
+    for e, s in [(FISCAL, SENHA_F), (COORD, SENHA_C)]:
+        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
+    erros = []
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
+            celular = dict(service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True,
+                           geolocation={'latitude': -22.8949, 'longitude': -43.1239}, permissions=['geolocation'])
+
+            # ---------------------------------------------------------------- portal público (sem login)
+            ctx = b.new_context(**celular)
+            R.rotas(ctx, 'http://127.0.0.1:8766')
+            page = ctx.new_page()
+            page.on('pageerror', lambda e: erros.append(str(e)))
+            page.goto(f'http://127.0.0.1:8765/index.html?portal={TOKEN}')
+            page.wait_for_selector('#portalPublico:not(.hidden) #ppFormPrazo', timeout=10000)
+            assert 'INT-2026-0902' in page.inner_text('#ppTitulo') and 'Apresentar alvará' in page.inner_text('#ppConteudo')
+            assert page.is_hidden('#telaLogin') or not page.is_visible('#loginEmailInput')
+            page.fill('#ppMotivo', 'O alvará está em análise na prefeitura')
+            page.select_option('#ppDias', '15')
+            page.click('#ppFormPrazo button[type=submit]')
+            page.wait_for_function("() => /Protocolo [0-9A-F]{10}/.test(document.getElementById('ppRetorno').textContent)", timeout=8000)
+            png = os.path.join(R.E2E, '_comprovante.png')
+            open(png, 'wb').write(bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63646060f80f0002870180eb47ba920000000049454e44ae426082'))
+            page.set_input_files('#ppArquivos', png)
+            page.fill('#ppMsg', 'Alvará emitido, segue a foto')
+            page.click('#ppFormComprovante button[type=submit]')
+            page.wait_for_function("() => (document.getElementById('ppConteudo').innerText.match(/PENDENTE/g) || []).length >= 2", timeout=8000)
+            os.remove(png)
+            assert R.sql("select count(*) from dfp_portal_envios where documento_id = 'd5_int2'") == '2'
+            R.ok('portal do contribuinte pelo QR (sem login, celular): consulta a intimação, pede prorrogação e envia foto do comprovante')
+            ctx.close()
+
+            # ---------------------------------------------------------------- fiscal no celular
+            ctx = b.new_context(**celular)
+            R.rotas(ctx, 'http://127.0.0.1:8766')
+            page = entrar(ctx, FISCAL, SENHA_F, erros, '#view-minhas-demandas:not(.hidden)')
+            page.wait_for_selector('#ctxFiscalBar:not(.hidden) [data-ctx="obras"]', timeout=8000)
+            chips = page.inner_text('#ctxFiscalChips')
+            assert 'Tributos' in chips and 'Em breve' in chips, chips
+            page.click('[data-ctx="obras"]')
+            page.wait_for_timeout(300)
+            assert 'Bar Reincidente' not in page.inner_text('#minhasDemandasLista')
+            page.click('[data-ctx=""]')
+            R.ok('seletor de fiscalização no topo (Posturas/Obras) filtra as filas; Tributos aparece como "Em breve / A desenvolver"')
+
+            page.click('#btnPertoDeMim')
+            page.wait_for_selector('#minhasDemandasLista [data-distancia]', timeout=8000)
+            textos = page.inner_text('#minhasDemandasLista')
+            assert textos.index('Bar Reincidente') < textos.index('Loja Longe'), 'ordem por distância'
+            page.click('#btnRotaDiaMaps')
+            page.wait_for_selector('#rotaPainel:not(.hidden) #rotaMaps')
+            href = page.get_attribute('#rotaMaps', 'href')
+            assert 'origin=-22.8949,-43.1239' in href and 'waypoints=' in href and page.get_attribute('#rotaWaze', 'href').startswith('https://waze.com/ul?ll=')
+            assert page.inner_text('#rotaOrdem').index('Bar Reincidente') < page.inner_text('#rotaOrdem').index('Loja Longe')
+            R.ok('"Perto de mim" ordena pela distância do GPS e a rota do dia sai otimizada (Google Maps com origem e paradas; Waze)')
+
+            page.click('[data-start-ficha="d5_ficha"]')
+            page.wait_for_selector('#dossieAlerta:not(.hidden) [data-hip-a="d5_int"]', timeout=8000)
+            assert 'INT-2026-0901 vencida' in page.inner_text('#dossieAlerta')
+            page.click('[data-hip-a="d5_int"]')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+            assert page.input_value('#edTipo') == 'AUTO DE INFRAÇÃO' and page.input_value('#edHipotese') == 'A' and page.input_value('#edIntimacaoVinculada') == 'd5_int'
+            page.click('#btnFecharEmitirDoc')
+            R.ok('dossiê na ficha: alerta de intimação vencida no mesmo alvo e Auto pela Hipótese A vinculado em 1 toque')
+
+            page.locator('[data-tab="pos-campo"]:visible').first.click()
+            page.wait_for_selector('#pcFilaRemota [data-envio]', timeout=8000)
+            cards = page.query_selector_all('#pcFilaRemota [data-envio]')
+            assert len(cards) == 2
+            prorr = [c for c in cards if 'prorrogação' in c.inner_text()][0]
+            prorr.query_selector('[data-parecer]').fill('Prorrogação concedida por 15 dias')
+            prorr.query_selector('[data-decidir="1"]').click()
+            page.wait_for_function("() => document.querySelectorAll('#pcFilaRemota [data-envio]').length === 1", timeout=8000)
+            comp = page.query_selector('#pcFilaRemota [data-envio]')
+            comp.query_selector('[data-parecer]').fill('Alvará conferido. Exigência cumprida.')
+            comp.query_selector('[data-decidir="1"]').click()
+            page.wait_for_function("() => !document.querySelector('#pcFilaRemota [data-envio]')", timeout=8000)
+            assert R.sql("select status from dfp_revistorias where documento_id = 'd5_int2'") == 'CUMPRIDA'
+            R.ok('vistoria remota: prorrogação e comprovante deferidos na fila do fiscal → revistoria cumprida sem deslocamento')
+
+            page.fill('#pcCiNumero', 'INT-2026-0901')
+            page.select_option('#pcCiMeio', 'AR')
+            page.fill('#pcCiDetalhe', 'ab123456789br')
+            page.fill('#pcCiData', time.strftime('%Y-%m-%d'))
+            page.click('#pcFormCiencia button[type=submit]')
+            page.wait_for_function("() => /SHA-256/.test(document.getElementById('pcCiResultado').textContent)", timeout=8000)
+            assert R.sql("select meio || '|' || (detalhes->>'codigo_ar') from dfp_ciencias where documento_id = 'd5_int'") == 'AR|AB123456789BR'
+            R.ok('ciência por AR registrada com hash (gravação única)')
+
+            page.fill('#pcApDeposito', 'Depósito Central')
+            page.fill('#pcApItens', '4; Mesas plásticas; L-0099\n12; Cadeiras')
+            page.click('#pcFormApreensao button[type=submit]')
+            page.wait_for_selector('#pcCustodia [data-apreensao]', timeout=8000)
+            assert 'Cadeia de custódia íntegra' in page.inner_text('#pcCustodia') and 'Mesas plásticas' in page.inner_text('#pcCustodia')
+            page.fill('#pcLaNumero', 'L-0099')
+            page.fill('#pcLaEndereco', 'Rua da Reincidência, 50')
+            page.click('#pcFormLacre button[type=submit]')
+            page.wait_for_selector('#pcCustodia [data-lacre]', timeout=8000)
+            alturas = page.eval_on_selector_all('#view-pos-campo button[type=submit]', 'els => els.map(e => e.getBoundingClientRect().height)')
+            assert min(alturas) >= 44, alturas
+            R.ok('apreensão com inventário e entrada no depósito (hash) e lacre numerado, pelo celular (botões ≥ 44 px)')
+            ctx.close()
+
+            # ---------------------------------------------------------------- coordenador no computador
+            ctx = b.new_context(service_workers='block', viewport={'width': 1366, 'height': 768})
+            R.rotas(ctx, 'http://127.0.0.1:8766')
+            page = entrar(ctx, COORD, SENHA_C, erros, '#view-distribuicao:not(.hidden)')
+            page.locator('[data-tab="pos-campo"]:visible').first.click()
+            page.wait_for_selector('#pcCustodia [data-destinar]', timeout=8000)
+            page.wait_for_timeout(600)
+            page.fill('#pcCustodia [data-apreensao] [data-receb]', 'João Proprietário')
+            page.fill('#pcCustodia [data-apreensao] [data-termo]', 'Devolução após regularização e pagamento da multa')
+            page.click('#pcCustodia [data-apreensao] [data-destinar]')
+            page.wait_for_function("() => /DEVOLVIDO/.test(document.getElementById('pcCustodia').innerText)", timeout=8000)
+            assert R.sql("select count(*) from dfp_custodia_eventos e join dfp_apreensoes a on a.id = e.apreensao_id where a.status = 'DEVOLVIDO' and e.hash_anterior is not null") == '1'
+            R.ok('chefia registra a devolução dos bens: termo com hash encadeado ao da entrada')
+
+            auto = '#pcContencioso [data-auto="d5_auto"]'
+            page.wait_for_selector(auto)
+            page.fill(f'{auto} [data-protocolo]', 'PROT-2026/777')
+            page.click(f'{auto} [data-protocolar]')
+            page.wait_for_function(f"() => /suspensa/i.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
+            page.fill(f'{auto} [data-texto]', 'Defesa improcedente: infração comprovada por fotos.')
+            page.click(f'{auto} [data-decidir-proc]')
+            page.wait_for_selector(f'{auto} [data-lancar]', timeout=8000)
+            page.click(f'{auto} [data-lancar]')
+            page.wait_for_function(f"() => /Lançado/.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
+            assert R.sql("select count(*) from dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = 'd5_auto'") == '1'
+            R.ok('contencioso: defesa protocolada suspende a cobrança → decisão → auto definitivo lançado no tributário (webhook)')
+
+            page.locator('[data-tab="distribuicao"]:visible').first.click()
+            page.click('#pgVerLista') if page.is_visible('#pgVerLista') else None
+            page.click('#btnCampanha')
+            page.wait_for_selector('#dlgCampanha[open]')
+            page.fill('#cpNome', 'Operação calçada livre')
+            page.fill('#cpAlvos', 'Quiosque Um; Orla, 1; Centro\nQuiosque Dois; Orla, 2; Centro')
+            page.click('#cpCriar')
+            page.wait_for_function("() => !document.getElementById('dlgCampanha').open", timeout=8000)
+            assert R.sql("select count(*) from dfp_demandas where campanha_id is not null and payload->>'canal' = 'Campanha preventiva'") == '2'
+            R.ok('campanha preventiva em lote pela chefia (sem denúncia), distribuída à equipe')
+
+            # módulo desligado = tela some
+            R.sql("update tenant_feature_overrides o set enabled = false from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' and o.feature_key in ('portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso')")
+            page.reload()
+            page.wait_for_selector('#view-distribuicao:not(.hidden)', timeout=10000)
+            page.wait_for_timeout(800)
+            assert page.locator('[data-tab="pos-campo"]').count() == 0
+            R.ok('módulos desligados no plano: a aba Pós-Campo desaparece (e o banco recusa as funções)')
+            ctx.close()
+            b.close()
+    finally:
+        bridge.terminate()
+        web.terminate()
+    if erros:
+        print('ERROS DE JAVASCRIPT:', erros)
+        sys.exit(1)
+    print(f'\n== RESULTADO FASE 5 (celular 390x844 e computador): {R.ok_count} verificações passaram, 0 erros de JavaScript')
+
+
+if __name__ == '__main__':
+    main()
