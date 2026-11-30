@@ -385,7 +385,7 @@ def main():
             assert 'Onde fica cada coisa na Administração' in page.inner_text('#ajudaBody')
             page.fill('#ajudaBusca', 'recusou')
             page.wait_for_timeout(200)
-            assert 'Recusou-se a assinar' in page.inner_text('#ajudaBody') and 'talão digital' not in page.inner_text('#ajudaBody')
+            assert 'Recusou-se a receber' in page.inner_text('#ajudaBody') and 'não é ciência' in page.inner_text('#ajudaBody') and 'talão digital' not in page.inner_text('#ajudaBody')
             page.click('#btnFecharAjuda')
             ok('Ajuda = FAQ única (de data/faq.json), filtrada por perfil e com busca')
             page.click('#btnVerificarCadeia')

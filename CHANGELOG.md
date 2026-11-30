@@ -19,7 +19,8 @@
 - **PDF revisado:** prazo por extenso a partir da ciência, consequência com dispositivo, seção de defesa, forma de registro da ciência e aviso de assinatura eletrônica (Lei 14.063/2020). Saíram as caixas de ciência pré-marcadas e a linha de assinatura manual.
 - **Preferências do município:** nível mínimo de assinatura do recebedor, dias do edital e da ciência tácita, prazo mínimo da intimação e WhatsApp como ciência (só com lei municipal). O fluxo de assinatura passa a ser gov.br/ICP ou SEI.
 - **Validador público:** mostra a ciência (data, meio e vencimento) e avisa quando o documento ainda não tem assinatura válida.
-- Documentação: `docs/PARAMETROS-JURIDICOS.md`.
+- **Talão:** faixas inutilizadas pela chefia (aparelho trocado ou perdido) deixam de contar no limite de 6 reservas a cada 24 h.
+- Documentação: `docs/PARAMETROS-JURIDICOS.md`. Conferência real: `tests/nuvem/checklist_entrega.py`.
 - Testes: `12_testes_entrega.sql` (21 verificações), `tests/assinatura/cpf_certificado_test.ts` e e2e atualizados.
 
 ## 2.9.1 — 2026-12-07 · Fase 7: checklist ponta a ponta

@@ -2301,6 +2301,7 @@
           <div id="edPassoAssinar" class="hidden rounded-xl bg-white text-slate-800 p-3 space-y-2">
             <div class="flex items-start justify-between gap-2"><div class="text-[11px] font-extrabold">2. Assinatura do fiscal (obrigatória) <span id="edAssinaturaSituacao" class="font-bold text-slate-500"></span></div>
               <button type="button" id="btnEdAssinaturaAtualizar" class="shrink-0 min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Atualizar</button></div>
+            <div id="edAssinarAcoes" class="space-y-2">
             <p class="text-[10px] text-slate-600">Baixe o PDF emitido, assine no assinador gov.br (ou com seu certificado ICP-Brasil) e envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold flex items-center justify-center gap-1.5 bg-slate-50">
@@ -2310,6 +2311,7 @@
                 <input id="edInputSignedPdf" type="file" accept="application/pdf,.pdf" class="hidden" /></label>
               <button id="btnEdAssinarSei" type="button" class="hidden min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Enviar para assinatura no SEI</button>
               <button id="btnEdAssinarDemo" type="button" class="hidden min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold border-cyan-400 bg-cyan-50 text-cyan-900">Assinatura simulada (só demonstração)</button>
+            </div>
             </div>
             <div id="edAssinaturaResultado" class="hidden"></div>
           </div>
@@ -10298,6 +10300,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           $e('edAssinaturaSituacao').textContent = assinado ? `— assinado (${MEIO_ASS[data.assinatura_meio] || data.assinatura_meio}) ✓`
             : data.sei_solicitado_em ? '— aguardando a assinatura no SEI' : '— pendente';
           $e('edPassoEntregar').classList.toggle('hidden', !assinado);
+          $e('edAssinarAcoes').classList.toggle('hidden', assinado);
           const ciente = data.entrega_situacao === 'CIENTE';
           $e('edEntregaSituacao').textContent = ciente
             ? `— ciente em ${dataBR(data.ciencia_em)} (${MEIO_CI[data.ciencia_meio] || data.ciencia_meio})${data.prazo_vencimento ? ` · prazo vence em ${dataBR(data.prazo_vencimento)}` : ''}`

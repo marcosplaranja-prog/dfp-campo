@@ -19,6 +19,7 @@ FASE5=../migrations/20261205000100_fase5_modulos.sql
 FASE6=../migrations/20261206000100_fase6_ferias.sql
 ENT1=../migrations/20261207000100_entrega_ciencia_parte1.sql
 ENT2=../migrations/20261207000200_entrega_ciencia_parte2.sql
+TAL=../migrations/20261207000300_talao_limite.sql
 novo_banco() { psql -q -d postgres -c "drop database if exists $1;" -c "create database $1;" >/dev/null; }
 rodar() { psql -q -v ON_ERROR_STOP=1 -d "$@" >/dev/null 2>"$DFP_ERR" || { cat "$DFP_ERR" | grep -E 'ERROR|FALHOU' | head -5; exit 1; }; }
 DFP_ERR=$(mktemp); trap 'rm -f "$DFP_ERR"' EXIT
@@ -26,7 +27,7 @@ DFP_ERR=$(mktemp); trap 'rm -f "$DFP_ERR"' EXIT
 echo "== A) Instalação nova: esquema-base + município (2x)"
 novo_banco "${DB}_novo"
 rodar "${DB}_novo" -f 00_stub_supabase.sql
-for i in 1 2; do rodar "${DB}_novo" -f "$BASE" -f "$MON" -f "$ASS" -f "$SAAS" -f "$SANDBOX" -f "$FASE3" -f "$FASE4" -f "$FASE5" -f "$FASE6" -f "$ENT1" -f "$ENT2" -f ../municipios/niteroi-rj.sql; done
+for i in 1 2; do rodar "${DB}_novo" -f "$BASE" -f "$MON" -f "$ASS" -f "$SAAS" -f "$SANDBOX" -f "$FASE3" -f "$FASE4" -f "$FASE5" -f "$FASE6" -f "$ENT1" -f "$ENT2" -f "$TAL" -f ../municipios/niteroi-rj.sql; done
 n=$(psql -tA -d "${DB}_novo" -c "select count(*) from public.dfp_tenants")
 [[ "$n" == "1" ]] && echo "  ✓ ok: banco novo sem dados herdados; 1 município cadastrado pelo arquivo do município" || { echo "FALHOU: $n municípios"; exit 1; }
 LEIS_SQL=$(mktemp --suffix=.sql); python3 ../../scripts/importar-base-juridica.py --municipio niteroi-rj --saida "$LEIS_SQL" >/dev/null

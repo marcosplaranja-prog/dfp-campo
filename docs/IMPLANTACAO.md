@@ -278,3 +278,7 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 2. **Funções:** publique de novo `ler-documento` (e-mail só de documento assinado + trilha da entrega), `confirmar-recebimento` (QR presencial, WhatsApp e gov.br do recebedor) e `verificar-assinatura`. Publique também a nova **`sei-retorno`** (`verify_jwt = false`; segredo `DFP_SEI_SEGREDO` compartilhado com o middleware do SEI).
 3. **Agendamento:** rode `supabase/nuvem/agendar-ciencia-tacita.sql` (ciência tácita dos canais eletrônicos autorizados).
 4. **Município:** revise Administração → Preferências (nível mínimo de assinatura do recebedor, prazos do edital e da ciência tácita, prazo mínimo da intimação, WhatsApp como ciência) conforme `docs/PARAMETROS-JURIDICOS.md`.
+5. **Talão:** aplique também `20261207000300_talao_limite.sql` (faixas inutilizadas pela chefia deixam de contar no limite diário de reservas).
+- 2.10.0 publicada no projeto de demonstração: as três migrações foram aplicadas, as funções `ler-documento`, `confirmar-recebimento`, `verificar-assinatura` e `sei-retorno` publicadas e o agendamento `dfp-ciencia-tacita` está ativo.
+  - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
+  - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.

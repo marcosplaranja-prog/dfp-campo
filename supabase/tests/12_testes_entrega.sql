@@ -251,3 +251,28 @@ do $$ declare s jsonb; begin
 end $$;
 reset role;
 update public.tenants set settings = settings - 'ciencia' where slug = 'niteroi-rj';
+
+-- 8. Talão: faixa inutilizada pela chefia não conta no limite diário (destrava o fiscal que trocou de aparelho) ----------
+select set_config('request.jwt.claim.sub', :'uid_fa', false);
+set role authenticated;
+do $$ declare i int; begin
+  for i in 1..10 loop
+    begin perform public.dfp_reservar_talao('TERMO DE ORIENTAÇÃO', 1, 'aparelho-' || i); exception when others then exit; end;
+  end loop;
+end $$;
+select teste.deve_falhar($q$select public.dfp_reservar_talao('TERMO DE ORIENTAÇÃO', 1, 'aparelho-novo')$q$, 'limite diário');
+reset role;
+select set_config('request.jwt.claim.sub', :'uid_coord', false);
+set role authenticated;
+do $$ begin
+  perform public.dfp_inutilizar_reserva((select r.id from public.dfp_numeracao_reservas r where r.servidor_id = 'u_fa' and r.serie = 'TO'
+    and r.inutilizada_em is null order by r.criada_em desc limit 1), 'Aparelho trocado — faixa abandonada (teste)');
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', :'uid_fa', false);
+set role authenticated;
+do $$ begin
+  if public.dfp_reservar_talao('TERMO DE ORIENTAÇÃO', 1, 'aparelho-novo') is null then raise exception 'FALHOU: reserva após inutilização'; end if;
+  raise notice 'ok: talão — limite de 6 reservas/24 h; faixa inutilizada pela chefia (com motivo) deixa de contar e destrava o fiscal';
+end $$;
+reset role;
