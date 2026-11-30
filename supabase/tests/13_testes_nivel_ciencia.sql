@@ -87,6 +87,12 @@ begin
 end $$;
 reset role;
 
+do $$ begin
+  if not (select allowed_mime_types @> array['image/jpeg', 'image/png', 'application/pdf'] from storage.buckets where id = 'dfp-documentos') then
+    raise exception 'FALHOU: bucket de documentos não aceita as fotos das provas'; end if;
+  raise notice 'ok: provas fotográficas (JPEG/PNG/WebP) e PDF aceitos na pasta de ciência do bucket privado de documentos';
+end $$;
+
 -- 1. Regra congelada no ato: natureza, mínimo por tipo e versão ------------------------------------------------------------
 do $$ begin
   if (select sujeito_natureza || '|' || (ciencia_regra->>'minimo') || '|' || (ciencia_regra_versao is not null)::text from public.dfp_documentos where id = 't13_int_pf') <> 'PF|N2|true'

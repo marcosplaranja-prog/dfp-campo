@@ -285,6 +285,8 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 
 ## v2.11 — Nível mínimo de ciência do recebedor; menu do usuário e troca de senha com código por e-mail
 
+> **Atenção (publicação da demonstração):** aplique também `supabase/migrations/20261208000300_ciencia_bucket_imagens.sql` — o bucket `dfp-documentos` aceitava só PDF e recusava as fotos das provas (via assinada, AR, tentativa, página do DO). E cadastre o **endereço público do validador** do município (Administração → Município): sem ele o envio por e-mail é bloqueado, porque o contribuinte não teria como confirmar.
+
 Regra jurídica, níveis (S1, N2, Q3) e configuração: `docs/PARAMETROS-JURIDICOS.md`. Dados pessoais: `docs/CHECKLIST-JURIDICO-LGPD.md`.
 
 1. **Backup** do banco antes de tudo (a migração converte configurações e marca ciências antigas como "a renovar").

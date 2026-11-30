@@ -26,7 +26,7 @@ CHAVE = os.environ.get('DFP_CHAVE', 'sb_publishable_9a4BYNyWeh4erRCcwu9tsw_62XNT
 def funcao(nome, corpo):
     r = urllib.request.Request(f'{URL}/functions/v1/{nome}', method='POST', data=json.dumps(corpo).encode(),
                                headers={'apikey': CHAVE, 'Authorization': 'Bearer ' + CHAVE, 'Content-Type': 'application/json',
-                                        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile (checklist DFP — recebedor fictício)'})
+                                        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile (checklist DFP - recebedor ficticio)'})
     try:
         with urllib.request.urlopen(r, timeout=90) as x:
             return json.loads(x.read())
@@ -78,10 +78,19 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get('DFP_CHROME') or None, args=['--no-sandbox'],
                               **({'proxy': {'server': proxy, 'bypass': '127.0.0.1,localhost'}} if proxy else {}))
-        ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, accept_downloads=True)
+        ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, accept_downloads=True,
+                            geolocation={'latitude': -22.8949, 'longitude': -43.1239, 'accuracy': 15}, permissions=['geolocation'])   # posição fictícia
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: erros.append(str(e)))
         pg.on('console', lambda m: print('CONSOLE', m.type, m.text[:200]) if m.type in ('error', 'warning') else None)
+
+        def _resposta(r):
+            if r.status >= 400 and 'supabase.co' in r.url:
+                try:
+                    print('RESPOSTA', r.status, r.url.split('.co')[-1][:80], r.text()[:300])
+                except Exception:
+                    pass
+        pg.on('response', _resposta)
         pg.on('dialog', lambda d: d.accept())
         pg.goto('http://127.0.0.1:8797/index.html', wait_until='domcontentloaded')
         pg.fill('#loginEmailInput', email)
@@ -92,6 +101,11 @@ def main():
         sufixo = time.strftime('%H%M%S')
 
         def emitir(tipo, razao, documento, extra=None):
+            if pg.is_visible('#modalEmitirDoc'):
+                pg.click('#btnFecharEmitirDoc')   # fecha o documento da etapa anterior
+            if not pg.is_visible('#btnNovaOficio'):
+                pg.locator('[data-tab="minhas-demandas"]:visible').first.click()   # volta à lista de demandas
+                pg.wait_for_selector('#btnNovaOficio', state='visible', timeout=15000)
             pg.click('#btnNovaOficio')
             pg.wait_for_selector('#view-ficha:not(.hidden)')
             pg.fill('#fvRazaoSocial', razao)
@@ -119,7 +133,7 @@ def main():
             return numero
 
         def sessao_fiscal():
-            return pg.evaluate("() => { const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x));"
+            return pg.evaluate("() => { const k = Object.keys(localStorage).find((x) => x === 'dfp_campo_auth_v2' || /^sb-.*-auth-token$/.test(x));"
                                " try { return k ? JSON.parse(localStorage.getItem(k)).access_token : ''; } catch (e) { return ''; } }")
 
         def documento(numero):
@@ -232,8 +246,19 @@ def main():
             chk.check()
         pg.select_option('#edRecTeor', 'VIA_IMPRESSA')
         pg.set_input_files('#edRecVia', foto)
+        # data e hora que constam da via assinada (obrigatória; aqui, 1 minuto atrás no relógio do aparelho)
+        pg.fill('#edRecDataHora', pg.evaluate("() => new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)"))
         pg.click('#edFormPresencial button[type=submit]')
-        pg.wait_for_function("() => /ciente/i.test(document.getElementById('edEntregaSituacao').textContent)", timeout=30000)
+        pg.wait_for_timeout(2500)
+        if pg.locator('#toastContainer').count() and pg.inner_text('#toastContainer').strip():
+            print('MENSAGEM DO APP:', pg.inner_text('#toastContainer').strip()[:400])
+        try:
+            pg.wait_for_function("() => /ciente/i.test(document.getElementById('edEntregaSituacao').textContent)", timeout=30000)
+        except Exception:
+            print('AVISO DA TELA:', pg.inner_text('#toastContainer') if pg.locator('#toastContainer').count() else '-',
+                  '|', pg.inner_text('#edSendFeedback') if pg.locator('#edSendFeedback').count() else '-')
+            pg.screenshot(path=os.path.join(a.saida, 'erro_via_assinada.png'))
+            raise
         sit = pg.inner_text('#edEntregaSituacao')
         ok('M2' in sit or 'via assinada' in sit.lower(), f'via assinada à mão registrada: {sit.strip()}')
         pg.screenshot(path=os.path.join(a.saida, 'B1_ciente_m2.png'), full_page=False)
