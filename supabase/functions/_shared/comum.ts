@@ -13,7 +13,7 @@ function chaveServico(): string {
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 }
 const SERVICE_ROLE_KEY = chaveServico();
-export const AMBIENTE = (Deno.env.get("DFP_AMBIENTE") ?? "producao").toLowerCase();
+export const AMBIENTE = (Deno.env.get("DFP_AMBIENTE") ?? "producao").trim().toLowerCase();
 
 /** Cliente com privilégio de serviço — nunca sai do servidor. */
 export function clienteServico(): SupabaseClient {
