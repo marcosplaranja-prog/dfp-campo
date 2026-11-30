@@ -3,6 +3,11 @@
    python3 tests/assinatura/gerar_fixtures.py <pasta_saida>
 Cria: raiz.pem, outra_raiz.pem, original.pdf, assinado_ok.pdf, adulterado.pdf, alterado_depois.pdf,
       assinante_errado.pdf, outro_documento.pdf, sem_assinatura.pdf, raiz_desconhecida.pdf
+v2.11 (nível da assinatura, campos ICP-Brasil — tudo fictício):
+      icp_raiz.pem (família ICP), govbr_raiz.pem (família GOVBR), govbr_final.pem (intermediária "AC Final do Governo Federal
+      do Brasil v1"), ecpf.pem/.key (e-CPF: otherName 2.16.76.1.3.1 + política 2.16.76.1.2.3.1), ecnpj.pem/.key (e-CNPJ:
+      2.16.76.1.3.3 CNPJ + 2.16.76.1.3.4 CPF do responsável + política 2.16.76.1.2.1.1), cidadao_govbr.pem/.key (gov.br),
+      icp_ecpf.pdf, icp_ecnpj.pdf, govbr.pdf, icp_sem_politica.pdf
 A assinatura segue o formato PAdES (CMS destacado com atributos assinados, /ByteRange + /Contents)."""
 import os, subprocess, sys
 
@@ -18,11 +23,13 @@ def ca(nome, cn):
        "-days", "3650", "-subj", f"/C=BR/O=Teste DFP/CN={cn}",
        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
 
-def cert(nome, cn, ca_nome):
+def cert(nome, cn, ca_nome, extra="", eh_ca=False):
     sh("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", P(nome + ".key"), "-out", P(nome + ".csr"),
        "-subj", f"/C=BR/O=Teste DFP/CN={cn}")
     ext = P(nome + ".ext")
-    open(ext, "w").write("basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n")
+    base = ("basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n" if eh_ca
+            else "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n")
+    open(ext, "w").write(base + extra)
     sh("openssl", "x509", "-req", "-in", P(nome + ".csr"), "-CA", P(ca_nome + ".pem"), "-CAkey", P(ca_nome + ".key"),
        "-CAcreateserial", "-out", P(nome + ".pem"), "-days", "825", "-extfile", ext)
 
@@ -78,6 +85,25 @@ open(P("alterado_depois.pdf"), "wb").write(ok + b"\n% texto acrescentado depois 
 open(P("assinante_errado.pdf"), "wb").write(assinar(orig, "intruso", "raiz"))
 open(P("outro_documento.pdf"), "wb").write(assinar(pdf_original("OUTRO DOCUMENTO QUALQUER"), "fiscal", "raiz"))
 open(P("raiz_desconhecida.pdf"), "wb").write(assinar(orig, "estranho", "outra_raiz"))
+# v2.11 — certificados no padrão ICP-Brasil (DOC-ICP-04): CPF/CNPJ no subjectAltName (otherName) e política 2.16.76.1.2.*
+NASC_CPF = "01011980" + "52998224725" + "0" * 11 + "0" * 15 + "SSPRJ0"   # nascimento + CPF + NIS + RG + órgão (fictícios)
+ca("icp_raiz", "AC RAIZ ICP TESTE DFP")
+ca("govbr_raiz", "AC Raiz do Governo Federal do Brasil v1 TESTE DFP")
+cert("govbr_final", "AC Final do Governo Federal do Brasil v1", "govbr_raiz", eh_ca=True)
+cert("ecpf", "JOAO DA SILVA TESTE", "icp_raiz",
+     f"subjectAltName=otherName:2.16.76.1.3.1;OCTETSTRING:{NASC_CPF}\ncertificatePolicies=2.16.76.1.2.3.1\n")
+cert("ecnpj", "EMPRESA FICTICIA DEMO LTDA:11444777000161", "icp_raiz",
+     "subjectAltName=otherName:2.16.76.1.3.3;PRINTABLESTRING:11444777000161,"
+     "otherName:2.16.76.1.3.2;PRINTABLESTRING:MARIA DEMONSTRACAO SOUZA,"
+     f"otherName:2.16.76.1.3.4;OCTETSTRING:{NASC_CPF}\ncertificatePolicies=2.16.76.1.2.1.1\n")
+cert("icp_sem_politica", "PESSOA SEM POLITICA:52998224725", "icp_raiz")
+cert("cidadao_govbr", "CIDADAO FICTICIO DA SILVA", "govbr_final",
+     f"subjectAltName=otherName:2.16.76.1.3.1;OCTETSTRING:{NASC_CPF}\n")
+open(P("icp_ecpf.pdf"), "wb").write(assinar(orig, "ecpf", "icp_raiz"))
+open(P("icp_ecnpj.pdf"), "wb").write(assinar(orig, "ecnpj", "icp_raiz"))
+open(P("icp_sem_politica.pdf"), "wb").write(assinar(orig, "icp_sem_politica", "icp_raiz"))
+open(P("govbr.pdf"), "wb").write(assinar(orig, "cidadao_govbr", "govbr_final"))
+
 for f in os.listdir(OUT):
     if f.startswith("_") or f.endswith((".csr", ".ext", ".srl")): os.remove(P(f))
 print("ok:", OUT)

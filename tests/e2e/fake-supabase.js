@@ -76,7 +76,20 @@
         };
       }
     };
-    return { auth, rpc, from, storage };
+    // Edge Functions com a sessão do usuário (como o supabase-js real: Authorization com o token da sessão)
+    const functions = {
+      async invoke(nome, opts) {
+        try {
+          const res = await fetch(url + '/functions/v1/' + nome, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + (session ? session.access_token : '') },
+            body: JSON.stringify({ ...((opts && opts.body) || {}), sub: session && session.user ? session.user.id : null })
+          });
+          const data = await res.json();
+          return res.ok ? { data, error: null } : { data: null, error: { message: (data && (data.error || data.message)) || ('HTTP ' + res.status) } };
+        } catch (e) { return { data: null, error: { message: String(e) } }; }
+      }
+    };
+    return { auth, rpc, from, storage, functions };
   }
   window.supabase = { createClient };
 })();

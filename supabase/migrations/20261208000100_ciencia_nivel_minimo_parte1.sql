@@ -106,9 +106,10 @@ create or replace function app.nivel_rank(p text) returns integer
 language sql immutable set search_path = ''
 as $$ select case upper(coalesce(p, '')) when 'S1' then 1 when 'N2' then 2 when 'M2' then 2 when 'A2' then 2 when 'Q3' then 3 else 0 end $$;
 
+-- natureza pelo documento do ato: CNPJ (14 alfanuméricos) = PJ; CPF (11 dígitos) = PF; sem documento = indefinida (o fiscal informa)
 create or replace function app.natureza_documento(p_doc text) returns text
 language sql immutable set search_path = ''
-as $$ select case when length(regexp_replace(upper(coalesce(p_doc, '')), '[^0-9A-Z]', '', 'g')) = 14 then 'PJ' else 'PF' end $$;
+as $$ select case length(regexp_replace(upper(coalesce(p_doc, '')), '[^0-9A-Z]', '', 'g')) when 14 then 'PJ' when 11 then 'PF' end $$;
 
 -- CPF do titular do ato (pessoa física com CPF no campo CNPJ/CPF); null quando o ato só tem inscrição/nome
 create or replace function app.cpf_do_ato(p_doc text) returns text
@@ -132,6 +133,16 @@ as $$
   select coalesce(array_length(ta, 1), 0) >= 2 and coalesce(array_length(tb, 1), 0) >= 2
      and ta[1] = tb[1] and ta[array_length(ta, 1)] = tb[array_length(tb, 1)] from x $$;
 
+-- nomes iguais (sem acentos e sem partículas), para o titular de ato SEM CPF — mais rígido que nomes_conferem
+create or replace function app.nomes_iguais(a text, b text) returns boolean
+language sql immutable set search_path = ''
+as $$
+  with x as (select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(
+                 string_to_array(app.normalizar_nome(a), ' '), 'de'), 'da'), 'do'), 'dos'), 'das'), 'e') as ta,
+                    array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(
+                 string_to_array(app.normalizar_nome(b), ' '), 'de'), 'da'), 'do'), 'dos'), 'das'), 'e') as tb)
+  select coalesce(array_length(ta, 1), 0) >= 2 and ta = tb from x $$;
+
 create or replace function app.ato_nivel_ok(p_tenant text) returns boolean
 language sql stable security definer set search_path = ''
 as $$ select coalesce((select t.demonstracao from public.dfp_tenants t where t.id = p_tenant), false)
@@ -151,6 +162,29 @@ language sql stable security definer set search_path = ''
 as $$ select coalesce((select t.demonstracao from public.dfp_tenants t where t.id = p_tenant), false) $$;
 
 -- 3. Prazos: a ciência ocorre no dia do fato; o prazo começa no 1º dia útil seguinte ------------------------------------
+-- feriados nacionais (Lei 662/1949, Lei 6.802/1980, Lei 14.759/2023) e móveis pela Páscoa (Carnaval, Sexta-feira Santa,
+-- Corpus Christi): sem expediente, não iniciam nem encerram prazo. Os municipais seguem em settings.prazos.feriados.
+create or replace function app.pascoa(p_ano integer) returns date
+language plpgsql immutable set search_path = ''
+as $$
+declare a int := p_ano % 19; b int := p_ano / 100; c int := p_ano % 100; d int := b / 4; e int := b % 4; f int := (b + 8) / 25;
+        g int := (b - f + 1) / 3; h int := (19 * a + b - d - g + 15) % 30; i int := c / 4; k int := c % 4;
+        l int := (32 + 2 * e + 2 * i - h - k) % 7; m int := (a + 11 * h + 22 * l) / 451; mes int; dia int;
+begin
+  mes := (h + l - 7 * m + 114) / 31; dia := ((h + l - 7 * m + 114) % 31) + 1;
+  return make_date(p_ano, mes, dia);
+end $$;
+
+create or replace function app.feriado_nacional(p_d date) returns boolean
+language sql immutable set search_path = ''
+as $$ select to_char(p_d, 'MM-DD') in ('01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25')
+          or p_d in (app.pascoa(extract(year from p_d)::int) - 48, app.pascoa(extract(year from p_d)::int) - 47,
+                     app.pascoa(extract(year from p_d)::int) - 2, app.pascoa(extract(year from p_d)::int) + 60) $$;
+
+create or replace function app.dia_util(p_tenant text, p_d date) returns boolean
+language sql stable security definer set search_path = ''
+as $$ select extract(isodow from p_d) < 6 and not app.feriado_nacional(p_d) and not coalesce((
+    select (t.settings->'prazos'->'feriados') ? to_char(p_d, 'YYYY-MM-DD') from public.tenants t where t.slug = p_tenant), false) $$;
 create or replace function app.prazo_inicio(p_tenant text, p_data date) returns date
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -369,6 +403,7 @@ end $$;
 drop trigger if exists dfp_ciencia_regras_versoes_unica on public.dfp_ciencia_regras_versoes;
 create trigger dfp_ciencia_regras_versoes_unica before update or delete on public.dfp_ciencia_regras_versoes
   for each row execute function app.regras_versoes_unica();
+create unique index if not exists dfp_ciencia_regras_versoes_vigente_uq on public.dfp_ciencia_regras_versoes (tenant_id) where vigente_ate is null;
 
 -- comprovante de ciência (PDF gerado no servidor, UMA vez por ciência)
 create table if not exists public.dfp_ciencia_comprovantes (
@@ -454,6 +489,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare v_cfg jsonb := app.cfg_ciencia(p_tenant); v_atual public.dfp_ciencia_regras_versoes; v_ver text;
 begin
+  perform pg_advisory_xact_lock(hashtext('dfp_ciencia_versao:' || p_tenant));
   select * into v_atual from public.dfp_ciencia_regras_versoes r where r.tenant_id = p_tenant and r.vigente_ate is null
    order by r.vigente_de desc limit 1;
   if v_atual.versao is not null and v_atual.config = v_cfg then return v_atual.versao; end if;
@@ -467,8 +503,10 @@ create or replace function app.ciencia_regra(p_tenant text, p_versao text, p_tip
 language plpgsql stable security definer set search_path = ''
 as $$
 declare v_cfg jsonb; v_ver text := p_versao; v_chave text; v_nat text := case when p_natureza = 'PJ' then 'PJ' else 'PF' end;
-        v_piso text; v_min text; v_quals jsonb; v_remoto jsonb; v_colab text;
+        v_piso text; v_min text; v_quals jsonb; v_remoto jsonb; v_colab text; v_def integer;
 begin
+  v_def := coalesce(case when (select t.canais->>'prazo_defesa_intimacao' from public.dfp_tenants t where t.id = p_tenant) ~ '^\d{1,3}$'
+                         then (select (t.canais->>'prazo_defesa_intimacao')::integer from public.dfp_tenants t where t.id = p_tenant) end, 30);
   select r.config into v_cfg from public.dfp_ciencia_regras_versoes r where r.tenant_id = p_tenant and r.versao = p_versao;
   if v_cfg is null then
     v_cfg := app.cfg_ciencia(p_tenant);
@@ -500,6 +538,7 @@ begin
     'ar_mao_propria', v_nat = 'PF' and coalesce(v_cfg->'ar_mao_propria_pf', '["AUTO DE INFRAÇÃO"]'::jsonb) ? p_tipo,
     'procurador_especifico', coalesce(v_cfg->'procurador_poderes_especificos', '["AUTO DE INFRAÇÃO"]'::jsonb) ? p_tipo,
     'pj_colaborador_auto', v_colab,
+    'defesa_dias', case when p_tipo = 'AUTO DE INFRAÇÃO' then v_def end,
     'fundamento', jsonb_build_object('lei_posturas', coalesce(v_cfg->'fundamento'->>'lei_posturas', ''),
         'artigo_ciencia', coalesce(v_cfg->'fundamento'->>'artigo_ciencia', ''),
         'ato_nivel_minimo', coalesce(v_cfg->'fundamento'->>'ato_nivel_minimo', ''),
@@ -510,7 +549,7 @@ end $$;
 create or replace function app.regra_do_documento(p_doc public.dfp_documentos) returns jsonb
 language sql stable security definer set search_path = ''
 as $$ select coalesce(p_doc.ciencia_regra, app.ciencia_regra(p_doc.tenant_id, p_doc.ciencia_regra_versao, p_doc.tipo,
-    coalesce(p_doc.sujeito_natureza, app.natureza_documento(p_doc.cnpj)), coalesce((p_doc.payload->>'notificacao_informativa')::boolean, false))) $$;
+    coalesce(p_doc.sujeito_natureza, app.natureza_documento(p_doc.cnpj), 'PF'), coalesce((p_doc.payload->>'notificacao_informativa')::boolean, false))) $$;
 
 create or replace function app.ciencia_vigente(p_doc public.dfp_documentos) returns boolean
 language sql stable set search_path = ''
@@ -527,24 +566,43 @@ as $$ select case when not p_ato_ok or p_regra->>'minimo' = 'Q3' then 'Q3'
 create or replace function app.edital_pressupostos(p_doc public.dfp_documentos) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
-declare v_regra jsonb := app.regra_do_documento(p_doc); v_recusa boolean; v_ar_frustrado boolean; v_ar_endereco boolean;
-        v_tent integer; v_dilig integer; v_falecido boolean; v_faltam text[] := '{}'; v_min integer;
+declare v_regra jsonb := app.regra_do_documento(p_doc); v_corte timestamptz; v_recusa boolean; v_ar_frustrado boolean; v_ar_endereco boolean;
+        v_tent integer; v_tent_pos integer; v_ult_dev timestamptz; v_dilig_nao integer; v_dilig_cad integer; v_falecido boolean;
+        v_faltam text[] := '{}'; v_min integer; v_novo_sem_tentativa boolean := false;
 begin
-  select bool_or(e.evento = 'RECUSA_REGISTRADA'),
-         bool_or(e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' in ('AUSENTE', 'NAO_PROCURADO', 'RECUSADO')),
-         bool_or(e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' in ('MUDOU_SE', 'DESCONHECIDO', 'ENDERECO_INSUFICIENTE', 'NAO_EXISTE_NUMERO')),
-         count(*) filter (where e.evento = 'TENTATIVA_FRUSTRADA'),
-         count(*) filter (where e.evento = 'DILIGENCIA_CADASTRAL'),
-         bool_or(e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' = 'FALECIDO')
-    into v_recusa, v_ar_frustrado, v_ar_endereco, v_tent, v_dilig, v_falecido
-    from public.dfp_entregas e where e.documento_id = p_doc.id;
-  v_recusa := coalesce(v_recusa, false); v_ar_frustrado := coalesce(v_ar_frustrado, false); v_ar_endereco := coalesce(v_ar_endereco, false);
-  v_min := (v_regra->>'edital_diligencias_minimas')::integer;
-  if coalesce(v_falecido, false) then
-    return jsonb_build_object('ok', false, 'base', null, 'faltam', jsonb_build_array('AR devolvido: falecido — a chefia decide (CF, art. 5º, XLV)'));
-  end if;
   if not ((v_regra->'meios') ? 'EDITAL') then
     return jsonb_build_object('ok', false, 'base', null, 'faltam', jsonb_build_array('o edital não é meio previsto no Código de Posturas do município'));
+  end if;
+  if exists (select 1 from public.dfp_entregas e where e.documento_id = p_doc.id and e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' = 'FALECIDO') then
+    return jsonb_build_object('ok', false, 'base', null, 'faltam', jsonb_build_array('AR devolvido: falecido — a chefia decide (CF, art. 5º, XLV)'));
+  end if;
+  -- endereço localizado por diligência: só valem os fatos posteriores; e é preciso tentar no endereço localizado
+  select max(e.registrado_em) into v_corte from public.dfp_entregas e
+   where e.documento_id = p_doc.id and e.evento = 'DILIGENCIA_CADASTRAL' and e.detalhes->>'endereco_localizado' = 'SIM';
+  if v_corte is not null and not exists (select 1 from public.dfp_entregas e where e.documento_id = p_doc.id and e.registrado_em > v_corte
+                                           and e.evento in ('TENTATIVA_FRUSTRADA', 'POSTADO', 'RECUSA_REGISTRADA')) then
+    v_novo_sem_tentativa := true;
+  end if;
+  v_corte := coalesce(v_corte, '-infinity'::timestamptz);
+  select coalesce(bool_or(e.evento = 'RECUSA_REGISTRADA'), false),
+         coalesce(bool_or(e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' in ('AUSENTE', 'NAO_PROCURADO', 'RECUSADO')), false),
+         coalesce(bool_or(e.meio = 'AR' and e.evento = 'DEVOLVIDO' and e.detalhes->>'motivo' in ('MUDOU_SE', 'DESCONHECIDO', 'ENDERECO_INSUFICIENTE', 'NAO_EXISTE_NUMERO')), false),
+         count(*) filter (where e.evento = 'TENTATIVA_FRUSTRADA'),
+         max(e.registrado_em) filter (where e.meio = 'AR' and e.evento = 'DEVOLVIDO'
+                                        and e.detalhes->>'motivo' in ('MUDOU_SE', 'DESCONHECIDO', 'ENDERECO_INSUFICIENTE', 'NAO_EXISTE_NUMERO'))
+    into v_recusa, v_ar_frustrado, v_ar_endereco, v_tent, v_ult_dev
+    from public.dfp_entregas e where e.documento_id = p_doc.id and e.registrado_em > v_corte;
+  -- diligências que NÃO localizaram endereço, depois do AR devolvido por endereço (ao menos uma em cadastro oficial)
+  select count(*), count(*) filter (where e.detalhes->>'tipo' in ('CADASTRO_MOBILIARIO', 'CADASTRO_IMOBILIARIO', 'CNPJ_RECEITA', 'CONCESSIONARIA'))
+    into v_dilig_nao, v_dilig_cad
+    from public.dfp_entregas e where e.documento_id = p_doc.id and e.evento = 'DILIGENCIA_CADASTRAL' and e.detalhes->>'endereco_localizado' = 'NAO'
+     and e.registrado_em > greatest(v_corte, coalesce(v_ult_dev, '-infinity'::timestamptz));
+  select count(*) into v_tent_pos from public.dfp_entregas e where e.documento_id = p_doc.id and e.evento = 'TENTATIVA_FRUSTRADA'
+     and e.registrado_em > greatest(v_corte, coalesce(v_ult_dev, '-infinity'::timestamptz));
+  v_min := (v_regra->>'edital_diligencias_minimas')::integer;
+  if v_novo_sem_tentativa then
+    return jsonb_build_object('ok', false, 'base', null,
+      'faltam', jsonb_build_array('a diligência localizou endereço: tente a entrega pessoal ou o AR nesse endereço antes do edital'));
   end if;
   if v_recusa and (v_regra->>'edital_pos_recusa')::boolean then
     return jsonb_build_object('ok', true, 'base', 'RECUSA_LEI_LOCAL', 'faltam', '[]'::jsonb);
@@ -552,15 +610,17 @@ begin
   if v_ar_frustrado and (v_tent > 0 or v_recusa) then
     return jsonb_build_object('ok', true, 'base', 'AR_E_PESSOAL_FRUSTRADOS', 'faltam', '[]'::jsonb);
   end if;
-  if (v_ar_endereco or v_tent > 0) and v_dilig >= 1 and v_dilig + least(v_tent, 1) >= v_min then
+  if v_ar_endereco and v_dilig_cad >= 1 and v_dilig_nao + least(v_tent_pos, 1) >= v_min then
     return jsonb_build_object('ok', true, 'base', 'ENDERECO_INCERTO', 'faltam', '[]'::jsonb);
   end if;
-  if not v_ar_frustrado and not v_ar_endereco then v_faltam := v_faltam || 'AR devolvido (ausente, não procurado ou recusado), ou por endereço inexistente/mudança'::text; end if;
-  if v_ar_frustrado and v_tent = 0 and not v_recusa then v_faltam := v_faltam || 'tentativa de entrega pessoal frustrada (com foto) ou recusa registrada'::text; end if;
-  if (v_ar_endereco or v_tent > 0) and not v_ar_frustrado and (v_dilig < 1 or v_dilig + least(v_tent, 1) < v_min) then
-    v_faltam := v_faltam || format('endereço incerto: ao menos %s diligências, uma delas em cadastro (mobiliário, imobiliário, CNPJ ou concessionária)', v_min)::text;
+  if not v_ar_frustrado and not v_ar_endereco then
+    v_faltam := v_faltam || 'AR devolvido (ausente, não procurado ou recusado) somado à entrega pessoal frustrada, ou AR devolvido por endereço inexistente/mudança'::text;
   end if;
-  if v_recusa and not (v_regra->>'edital_pos_recusa')::boolean then
+  if v_ar_frustrado and v_tent = 0 and not v_recusa then v_faltam := v_faltam || 'tentativa de entrega pessoal frustrada (com foto) ou recusa registrada'::text; end if;
+  if v_ar_endereco and (v_dilig_cad < 1 or v_dilig_nao + least(v_tent_pos, 1) < v_min) then
+    v_faltam := v_faltam || format('endereço incerto: depois do AR devolvido, ao menos %s diligências que não localizaram o sujeito, uma delas em cadastro oficial (mobiliário, imobiliário, CNPJ ou concessionária)', v_min)::text;
+  end if;
+  if v_recusa and not (v_regra->>'edital_pos_recusa')::boolean and not v_ar_frustrado then
     v_faltam := v_faltam || 'depois da recusa, envie por AR: a lei local não autoriza o edital direto'::text;
   end if;
   return jsonb_build_object('ok', false, 'base', null, 'faltam', to_jsonb(v_faltam));
@@ -629,9 +689,11 @@ as $$ begin
 end $$;
 
 -- 8. Núcleo da entrega ----------------------------------------------------------------------------------------------------
-create or replace function app.arquivo_ciencia_ok(p_tenant text, p_path text, p_sha text, p_dono text default null) returns boolean
+-- arquivo de prova: na pasta de ciência do município, com o id do documento no nome e enviado pelo próprio usuário
+create or replace function app.arquivo_ciencia_ok(p_tenant text, p_path text, p_sha text, p_dono text default null, p_documento text default null) returns boolean
 language sql stable security definer set search_path = ''
 as $$ select coalesce(p_path, '') like p_tenant || '/ciencia/%' and coalesce(p_path, '') not like '%..%' and coalesce(p_sha, '') ~ '^[0-9a-f]{64}$'
+   and (p_documento is null or position(p_documento in substr(p_path, length(p_tenant) + 10)) > 0)
    and exists (select 1 from storage.objects o where o.bucket_id = 'dfp-documentos' and o.name = p_path
                  and (p_dono is null or o.owner_id = p_dono)) $$;
 
@@ -709,9 +771,13 @@ language plpgsql security definer set search_path = ''
 as $$
 declare v public.dfp_documentos; v_regra jsonb; v_meio_regra text; v_nivel text := upper(coalesce(p_nivel, '')); v_qual text := upper(coalesce(p_qualidade, ''));
         v_renov boolean; v_ini date; v_venc date; v_def_venc date; v_def integer; v_id uuid; v_hash text; v_ant text; v_det jsonb := coalesce(p_det, '{}'::jsonb);
-        v_hoje date; v_min text;
+        v_hoje date; v_min text; v_em timestamptz := clock_timestamp(); v_emissao date;
 begin
   select * into v from public.dfp_documentos d where d.id = p_doc.id for update;
+  if v.status_doc in ('CANCELADO', 'RETIFICADO', 'RASCUNHO') or v.assinatura_meio is null then
+    raise exception 'DFP: documento cancelado/retificado ou sem assinatura juridicamente válida — não recebe ciência' using errcode = '22023';
+  end if;
+  v_emissao := (v.emitido_em at time zone app.fuso(v.tenant_id))::date;
   if v.ciencia_em is not null and v.entrega_situacao = 'CIENTE' then
     return jsonb_build_object('ja_registrada', true, 'ciencia_em', v.ciencia_em, 'prazo_vencimento', v.prazo_vencimento, 'nivel', v.ciencia_nivel);
   end if;
@@ -743,24 +809,28 @@ begin
     v_min := null;
     if v_qual = '' then v_qual := 'NAO_SE_APLICA'; end if;
   end if;
-  if p_data is null or p_data < v.emitido_em::date or (p_meio <> 'DIARIO_OFICIAL' and p_data > v_hoje) then
+  if p_data is null or p_data < v_emissao or (p_meio <> 'DIARIO_OFICIAL' and p_data > v_hoje) then
     raise exception 'DFP: data da ciência inválida (entre a emissão e hoje)' using errcode = '22023';
   end if;
   v_ini := app.prazo_inicio(v.tenant_id, p_data);
   if v.tipo = 'INTIMAÇÃO' and coalesce(v.prazo_dias, 0) > 0 then
     v_venc := app.vencimento(v.tenant_id, v_ini - 1, v.prazo_dias);
   elsif v.tipo = 'AUTO DE INFRAÇÃO' then
-    v_def := coalesce(nullif((select t.canais->>'prazo_defesa_intimacao' from public.dfp_tenants t where t.id = v.tenant_id), '')::integer, 30);
+    -- prazo de defesa congelado na regra do ato (emissão); gravado como vencimento do Auto
+    v_def := coalesce((v_regra->>'defesa_dias')::integer,
+                      case when (select t.canais->>'prazo_defesa_intimacao' from public.dfp_tenants t where t.id = v.tenant_id) ~ '^\d{1,3}$'
+                           then (select (t.canais->>'prazo_defesa_intimacao')::integer from public.dfp_tenants t where t.id = v.tenant_id) end, 30);
     v_def_venc := app.vencimento(v.tenant_id, v_ini - 1, v_def);
+    v_venc := v_def_venc;
   end if;
   select e.hash_sha256 into v_ant from public.dfp_entregas e where e.documento_id = v.id order by e.registrado_em desc, e.id desc limit 1;
   v_hash := encode(extensions.digest(convert_to(jsonb_build_object('documento', v.numero_doc, 'meio', p_meio, 'data', p_data, 'nivel', v_nivel,
               'qualidade', v_qual, 'regra_versao', coalesce(v.ciencia_regra_versao, v_regra->>'versao'), 'detalhes', v_det - 'doc_hmac',
-              'por', p_por, 'em', clock_timestamp(), 'anterior', v_ant)::text, 'UTF8'), 'sha256'), 'hex');
-  insert into public.dfp_ciencias (tenant_id, documento_id, meio, ocorrida_em, detalhes, registrado_por, hash_sha256,
+              'por', p_por, 'em', v_em, 'anterior', v_ant)::text, 'UTF8'), 'sha256'), 'hex');
+  insert into public.dfp_ciencias (tenant_id, documento_id, meio, ocorrida_em, detalhes, registrado_por, registrado_em, hash_sha256,
          nivel, nivel_minimo, natureza, qualidade, recebedor_nome, recebedor_doc_hmac, recebedor_doc_mascarado, regra_versao, fundamento_legal,
          ocorrida_ts, prazo_inicio, hash_anterior, renova_registro_id, renovacao, declaracao_versao)
-  values (v.tenant_id, v.id, p_meio, p_data, v_det - 'doc_hmac', p_por, v_hash,
+  values (v.tenant_id, v.id, p_meio, p_data, v_det - 'doc_hmac', p_por, v_em, v_hash,
           v_nivel, v_min, v_regra->>'natureza', v_qual, left(nullif(v_det->>'recebedor', ''), 160), nullif(v_det->>'doc_hmac', ''),
           nullif(v_det->>'doc_mascarado', ''), coalesce(v.ciencia_regra_versao, v_regra->>'versao'),
           (v_regra->'fundamento') || jsonb_build_object('lei_9784', 'Lei 9.784/1999, arts. 26 e 66 (subsidiária)'),
@@ -784,7 +854,7 @@ begin
     jsonb_build_object('meio', p_meio, 'data', p_data, 'nivel', v_nivel, 'minimo', v_min, 'qualidade', v_qual, 'hash', v_hash,
                        'prazo_inicio', v_ini, 'prazo_vencimento', v_venc, 'renova', case when v_renov then v.ciencia_registro_id end), v.tenant_id);
   return jsonb_build_object('ciencia_em', p_data, 'meio', p_meio, 'nivel', v_nivel, 'nivel_minimo', v_min, 'qualidade', v_qual,
-    'hash_sha256', v_hash, 'prazo_inicio', v_ini, 'prazo_vencimento', v_venc, 'revistoria_em', v_venc, 'defesa_vencimento', v_def_venc,
+    'hash_sha256', v_hash, 'prazo_inicio', v_ini, 'prazo_vencimento', v_venc, 'revistoria_em', case when v.tipo = 'INTIMAÇÃO' then v_venc end, 'defesa_vencimento', v_def_venc,
     'renovacao', v_renov, 'ciencia_id', v_id);
 end $$;
 
@@ -856,12 +926,12 @@ begin
   if v_qual = 'TITULAR' then
     if v_cpf_ato is not null then
       if v_tipo_doc <> 'CPF' or v_cpf <> v_cpf_ato then raise exception 'DFP: o CPF do recebedor não é o do titular do ato' using errcode = '22023'; end if;
-    elsif not app.nomes_conferem(v_nome, p_doc.razao_social) then
-      raise exception 'DFP: o nome do recebedor não confere com o do titular do ato — use representante legal ou procurador' using errcode = '22023';
+    elsif not app.nomes_iguais(v_nome, p_doc.razao_social) then
+      raise exception 'DFP: o nome do recebedor não é o do titular do ato (ato sem CPF: o nome completo tem de ser igual) — use representante legal ou procurador' using errcode = '22023';
     end if;
   elsif v_qual = 'REPRESENTANTE_LEGAL' then
     if v_nat = 'PF' then
-      if not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'incapaz_doc'->>'path', p->'incapaz_doc'->>'sha256', v_dono) then
+      if not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'incapaz_doc'->>'path', p->'incapaz_doc'->>'sha256', v_dono, p_doc.id) then
         raise exception 'DFP: anexe o documento que comprova a representação legal (tutela, curatela ou guarda)' using errcode = '22023';
       end if;
       v_provas := v_provas || jsonb_build_object('tipo', 'DOC_INCAPAZ', 'path', p->'incapaz_doc'->>'path', 'sha256', p->'incapaz_doc'->>'sha256');
@@ -869,18 +939,19 @@ begin
       v_qsa := case when (p->>'qsa_prova_id') ~* '^[0-9a-f-]{36}$' then (p->>'qsa_prova_id')::uuid end;
       if v_qsa is not null and exists (select 1 from public.dfp_recebedor_provas r where r.id = v_qsa and r.documento_id = p_doc.id
             and r.tipo = 'QSA_DADOS_ABERTOS' and r.resultado->>'resultado' = 'CONFERE' and r.conferido_em > now() - interval '24 hours'
+            and r.resultado->>'qualificacao' ~* '(administrador|diretor|presidente|titular|empres[aá]rio|s[oó]cio[- ]gerente|representante)'
             and r.doc_hmac = app.doc_hmac(p_doc.tenant_id, v_cpf)) then
         v_provas := v_provas || jsonb_build_object('tipo', 'QSA_DADOS_ABERTOS', 'prova_id', v_qsa);
-      elsif upper(coalesce(p->'prova'->>'tipo', '')) in ('ATO_CONSTITUTIVO', 'CARTAO_CNPJ')
-            and app.arquivo_ciencia_ok(p_doc.tenant_id, p->'prova'->>'path', p->'prova'->>'sha256', v_dono) then
+      elsif upper(coalesce(p->'prova'->>'tipo', '')) = 'ATO_CONSTITUTIVO'
+            and app.arquivo_ciencia_ok(p_doc.tenant_id, p->'prova'->>'path', p->'prova'->>'sha256', v_dono, p_doc.id) then
         v_provas := v_provas || jsonb_build_object('tipo', upper(p->'prova'->>'tipo'), 'path', p->'prova'->>'path', 'sha256', p->'prova'->>'sha256');
       else
-        raise exception 'DFP: comprove a representação legal da empresa: QSA conferido (dados abertos do CNPJ) com o CPF do recebedor, ou foto do ato constitutivo/cartão CNPJ' using errcode = '22023';
+        raise exception 'DFP: comprove a representação legal da empresa: QSA conferido (dados abertos do CNPJ) com o CPF de um administrador, ou foto do ato constitutivo (contrato social/estatuto e ata) que lhe dê poderes' using errcode = '22023';
       end if;
     end if;
   elsif v_qual = 'PROCURADOR' then
-    if not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'procuracao'->>'path', p->'procuracao'->>'sha256', v_dono)
-       or not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'outorgante_doc'->>'path', p->'outorgante_doc'->>'sha256', v_dono) then
+    if not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'procuracao'->>'path', p->'procuracao'->>'sha256', v_dono, p_doc.id)
+       or not app.arquivo_ciencia_ok(p_doc.tenant_id, p->'outorgante_doc'->>'path', p->'outorgante_doc'->>'sha256', v_dono, p_doc.id) then
       raise exception 'DFP: anexe a procuração e o documento de identidade do outorgante' using errcode = '22023';
     end if;
     if not coalesce((p->>'outorgante_assinatura_conferida')::boolean, false) then
@@ -942,7 +1013,7 @@ end $$;
 
 -- 9. Carga e transição -------------------------------------------------------------------------------------------------------
 -- natureza do sujeito passivo
-update public.dfp_documentos d set sujeito_natureza = app.natureza_documento(d.cnpj) where d.sujeito_natureza is null;
+update public.dfp_documentos d set sujeito_natureza = coalesce(app.natureza_documento(d.cnpj), 'PF') where d.sujeito_natureza is null;
 
 -- configuração legada → nova (o nível "avançada" da v2.10 sobe o Termo e a Notificação informativa para N2)
 update public.tenants t set settings = jsonb_set(t.settings, '{ciencia}',
@@ -969,7 +1040,9 @@ update public.tenants t set settings = jsonb_set(coalesce(t.settings, '{}'::json
     coalesce(case when jsonb_typeof(t.settings->'ciencia') = 'object' then t.settings->'ciencia' end, '{}'::jsonb)
     || jsonb_build_object('transicao_ate', to_char(app.hoje(d.id) + 30, 'YYYY-MM-DD')))
   from public.dfp_tenants d
- where d.id = t.slug and not d.demonstracao and coalesce(t.settings->'ciencia'->'fundamento'->>'lei_posturas', '') = ''
+ where d.id = t.slug and not d.demonstracao
+   and (coalesce(t.settings->'ciencia'->'fundamento'->>'lei_posturas', '') = '' or coalesce(t.settings->'ciencia'->'fundamento'->>'artigo_ciencia', '') = ''
+        or coalesce(t.settings->'ciencia'->'fundamento'->>'ato_nivel_minimo', '') = '')
    and coalesce(t.settings->'ciencia'->>'transicao_ate', '') = '';
 
 -- regra congelada nos atos ainda sem ciência (e nos que terão a ciência renovada)
@@ -990,19 +1063,22 @@ end $$;
 do $$
 declare r record;
 begin
-  for r in select distinct k.documento_id from public.dfp_ciencia_tokens k where k.usado_em is null and k.expira_em > now() loop
+  for r in select distinct k.documento_id from public.dfp_ciencia_tokens k where k.usado_em is null and k.expira_em > now() and k.nivel_exigido is null loop
     perform app.registrar_entrega((select d from public.dfp_documentos d where d.id = r.documento_id), 'SISTEMA', 'CONFIRMACAO_EXPIRADA',
       jsonb_build_object('motivo', 'MIGRACAO_2_11', 'explicacao', 'link de confirmação da versão anterior substituído pela confirmação identificada'), 'SISTEMA');
   end loop;
-  update public.dfp_ciencia_tokens set expira_em = now() where usado_em is null and expira_em > now();
+  update public.dfp_ciencia_tokens set expira_em = now() where usado_em is null and expira_em > now() and nivel_exigido is null;
   if to_regclass('public.dfp_comunicacoes_tokens') is not null then
     execute 'update public.dfp_comunicacoes_tokens set expira_em = now() where usado_em is null and expira_em > now()';
   end if;
-  update public.dfp_documentos set entrega_situacao = 'ELETRONICO_SEM_CONFIRMACAO'
-   where entrega_situacao = 'ENVIADO_ELETRONICO' and ciencia_em is null;
+  update public.dfp_documentos d set entrega_situacao = 'ELETRONICO_SEM_CONFIRMACAO'
+   where d.entrega_situacao = 'ENVIADO_ELETRONICO' and d.ciencia_em is null
+     and not exists (select 1 from public.dfp_ciencia_tokens k where k.documento_id = d.id and k.nivel_exigido is not null
+                       and k.usado_em is null and k.expira_em > now());
 end $$;
 
--- ciências da v2.10 por meio não vigente → a renovar (Intimação, Auto e Notificação não informativa; ainda não lançados)
+-- ciências da v2.10 por meio não vigente → a renovar: sem confirmação (tácita, WhatsApp enviado, clique no link, legado) em
+-- qualquer ato; confirmação simples (S1) antiga só onde o mínimo é N2. Autos já lançados ficam no relatório para a procuradoria.
 do $$
 declare r public.dfp_documentos;
 begin
@@ -1010,12 +1086,12 @@ begin
     select d.* from public.dfp_documentos d
       left join public.dfp_ciencias c on c.id = d.ciencia_registro_id
      where d.ciencia_em is not null and d.entrega_situacao = 'CIENTE' and d.status_doc not in ('CANCELADO', 'RETIFICADO')
-       and d.tipo in ('NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO')
-       and not coalesce((d.payload->>'notificacao_informativa')::boolean, false)
+       and d.tipo in ('TERMO DE ORIENTAÇÃO', 'NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO')
        and c.nivel is null
        and (d.ciencia_meio like 'LEGADO_%' or d.ciencia_meio in ('ELETRONICA_TACITA', 'WHATSAPP_ENVIO', 'RECUSA_TESTEMUNHA', 'LEITURA_DIGITAL',
                                                                  'EMAIL_CONFIRMADO', 'WHATSAPP_CONFIRMADO')
-            or (d.ciencia_meio = 'PRESENCIAL' and coalesce(c.detalhes->>'assinatura', '') not in ('MANUSCRITA_EM_VIA_IMPRESSA', 'GOVBR_AVANCADA', 'ICP_BRASIL_QUALIFICADA')))
+            or (d.ciencia_meio = 'PRESENCIAL' and coalesce(c.detalhes->>'assinatura', '') not in ('MANUSCRITA_EM_VIA_IMPRESSA', 'GOVBR_AVANCADA', 'ICP_BRASIL_QUALIFICADA')
+                and d.tipo <> 'TERMO DE ORIENTAÇÃO' and not coalesce((d.payload->>'notificacao_informativa')::boolean, false)))
        and not exists (select 1 from public.dfp_auditoria a where a.entidade_id = d.id and a.acao = 'MULTA_LANCADA')
   loop
     perform app.registrar_entrega(r, 'SISTEMA', 'CIENCIA_RENOVACAO_ABERTA', jsonb_build_object('motivo', 'MEIO_NAO_VIGENTE_MIGRACAO_2_11',
@@ -1047,7 +1123,7 @@ begin
       'app.registrar_ciencia(public.dfp_documentos, text, date, timestamptz, text, text, jsonb, text)',
       'app.doc_para_entrega(text, public.dfp_servidores)', 'app.validar_recebedor(public.dfp_documentos, jsonb, jsonb, text)',
       'app.registrar_provas(public.dfp_documentos, uuid, jsonb, text, text)', 'app.notificar_chefia(text, text, text, text, text)',
-      'app.arquivo_ciencia_ok(text, text, text, text)', 'app.cfg_ciencia(text)', 'app.prazo_inicio(text, date)',
+      'app.arquivo_ciencia_ok(text, text, text, text, text)', 'app.cfg_ciencia(text)', 'app.prazo_inicio(text, date)',
       'app.vencimento_da_ciencia(text, date, integer)', 'app.mais_dias_uteis(text, date, integer)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function %s from anon, authenticated', f); end if;

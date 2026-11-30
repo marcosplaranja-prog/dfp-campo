@@ -90,12 +90,31 @@ def main():
             assert page.is_visible('#edBoxInformativo') and not page.is_visible('#edPrazo') and 'Não cria obrigação' in page.inner_text('#edTipoAjuda')
             assert page.input_value('#edTextoInformativo') == 'Mesas e cadeiras ocupando todo o passeio'
             page.fill('#edTextoInformativo', 'Cientificamos que o pedido de autorização de mesas está em análise.')
+            assert page.is_visible('#emNotifInformativa')   # v2.11: marca "meramente informativa" (S1 admitido)
+            box = page.eval_on_selector('#emNotifInformativaLbl', 'e => e.getBoundingClientRect().height')
+            assert box >= 44, box
+            page.check('#emNotifInformativa')
+            # v2.11: simula a regra de ciência do município mudando entre o PDF e o registro → o app gera o PDF de novo, com o MESMO número
+            trocas = []
+            def regra_antiga(route):
+                if trocas:
+                    return route.continue_()
+                corpo = json.loads(route.request.post_data)
+                trocas.append(corpo['args']['p_doc'].get('ciencia_regra_versao'))
+                corpo['args']['p_doc']['ciencia_regra_versao'] = '19990101T000000-deadbeef'
+                route.continue_(post_data=json.dumps(corpo))
+            page.route('**/rpc/dfp_emitir_documento', regra_antiga)
             num, txt = emitir()
+            page.unroute('**/rpc/dfp_emitir_documento')
+            emis = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('rpc') == 'dfp_emitir_documento']
+            assert trocas and trocas[0] and len(emis) == 2 and 'regra de ciência do município mudou' in (emis[0]['erro'] or {}).get('message', '') and not emis[1]['erro'], emis
+            assert emis[0]['args']['p_doc']['numero_reservado'] == emis[1]['args']['p_doc']['numero_reservado'] == num
             r = R.sql(f"select tipo || '|' || coalesce(prazo_vencimento::text, '-') || '|' || (select count(*) from dfp_revistorias v where v.documento_id = d.id) from dfp_documentos d where numero_doc = '{num}'")
             assert num.startswith('NOT-') and r == 'NOTIFICAÇÃO|-|0', (num, r)
-            assert 'caráter exclusivamente informativo' in txt and 'FICA NOTIFICADO' in txt, txt[:400]
+            assert 'caráter exclusivamente informativo' in txt and 'FICA NOTIFICADO' in txt and 'não comunica decisão nem abre prazo' in txt, txt[:400]
+            assert R.sql(f"select ciencia_regra->>'tipo_regra' || '|' || (ciencia_regra->>'minimo') || '|' || (ciencia_regra_versao is not null)::text from dfp_documentos where numero_doc = '{num}'") == 'NOTIFICAÇÃO INFORMATIVA|S1|true'
             assert page.input_value('#fvNotificadoNum') == num
-            R.ok(f'notificação {num}: informativa (sem prazo, sem revistoria, PDF diz que não cria obrigação) e o número volta para a ficha')
+            R.ok(f'notificação {num}: meramente informativa (marca → regra S1 congelada com versão; sem prazo, sem revistoria); regra do município mudou no meio → PDF refeito com o mesmo número')
             page.click('#btnFecharEmitirDoc')
 
             # INTIMAÇÃO com revistoria
@@ -111,7 +130,7 @@ def main():
             assert R.sql(f"select coalesce(prazo_vencimento::text, '-') || '|' || (select count(*) from dfp_revistorias v where v.documento_id = d.id) from dfp_documentos d where numero_doc = '{num_int}'") == '-|0'
             # entrega assinada e ciência pessoal (fluxo completo coberto em run_e2e.py e 12_testes_entrega.sql)
             R.sql(f"update dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA' where numero_doc = '{num_int}'")
-            R.sql(f"select app.registrar_ciencia(d, 'PRESENCIAL', app.hoje(d.tenant_id), '{{}}'::jsonb, d.fiscal_id) from dfp_documentos d where numero_doc = '{num_int}'")
+            R.sql(f"select app.registrar_ciencia(d, 'PRESENCIAL', app.hoje(d.tenant_id), now(), 'M2', 'PREPOSTO_GERENTE', '{{}}'::jsonb, d.fiscal_id) from dfp_documentos d where numero_doc = '{num_int}'")
             r = R.sql(f"select d.prazo_vencimento || '|' || v.previsto_para || '|' || v.status from dfp_documentos d join dfp_revistorias v on v.documento_id = d.id where d.numero_doc = '{num_int}'")
             venc, prev, st = r.split('|')
             assert venc == prev and st == 'PENDENTE', r

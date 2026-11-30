@@ -1,6 +1,6 @@
 # DFP Campo — Manual completo do usuário
 
-Versão 2.3 · para fiscais, coordenadores, diretores e administradores.
+Versão 2.11 · para fiscais, coordenadores, diretores e administradores.
 Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de suporte** (`python3 scripts/gerar-base-chatbot.py`). Ao mudar o app, atualize este arquivo e gere a base de novo.
 
 ---
@@ -8,7 +8,7 @@ Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de supo
 ## 1. Visão geral
 
 ### O que é o DFP Campo
-O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele o fiscal recebe as demandas distribuídas pela chefia, faz a vistoria com fotos, mapa e GPS, emite intimação e auto de infração com número oficial, código verificador e QR Code, envia o documento ao contribuinte por e-mail (com aviso de entrega e confirmação de recebimento) ou WhatsApp, e gera o despacho para o processo no SEI. A chefia distribui, valida e acompanha os números; a administração cadastra a equipe, os parâmetros do município e a legislação. O app funciona no celular e no computador, inclusive sem internet.
+O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele o fiscal recebe as demandas distribuídas pela chefia, faz a vistoria com fotos, mapa e GPS, emite intimação e auto de infração com número oficial, código verificador e QR Code, entrega o documento ao contribuinte (pessoalmente, por AR, por edital pela chefia ou por e-mail/WhatsApp com confirmação identificada), registra a **ciência** com a prova exigida pelo Código de Posturas e gera o despacho para o processo no SEI. A chefia distribui, valida e acompanha os números; a administração cadastra a equipe, os parâmetros do município e a legislação. O app funciona no celular e no computador, inclusive sem internet.
 
 ### Perfis de acesso e o que cada um vê
 - **Fiscal:** abas **Demandas** (o que a chefia mandou para você) e **Vistoria** (a ficha). Vê só as próprias fichas e documentos.
@@ -20,7 +20,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
-- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha** (pede a senha atual; a nova precisa de 10+ caracteres com letras e números; opção de encerrar a sessão nos outros aparelhos) e **Encerrar sessão**.
+- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha** e **Encerrar sessão**.
 - **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
 - **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
 - A faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo e a faixa amarela **AMBIENTE DE TESTES** quando o login for o usuário de testes.
@@ -45,6 +45,15 @@ Digite o **E-mail Institucional** e a **Senha** e toque em **Entrar no Sistema**
 
 ### Esqueci a senha
 Na tela de login, toque em **Primeiro acesso ou esqueci minha senha**, informe o e-mail, receba o código e defina uma senha nova. Se o código não chegar em 5 minutos, confira a caixa de spam e se o e-mail está escrito igual ao cadastro; persistindo, fale com a administração.
+
+### Alterar a senha (menu do usuário)
+1. Toque no círculo com as suas iniciais → **Alterar senha** (precisa de internet).
+2. Escolha como confirmar que é você:
+   - **Com a senha atual:** digite a senha que você usa hoje;
+   - **Com código por e-mail:** toque em **Enviar código por e-mail**. O código vai para o **seu e-mail institucional** (aparece mascarado na tela; não dá para trocar o destino). Abra o e-mail (confira o spam) e digite o código. Para pedir outro, espere 60 segundos e toque em **Reenviar código**. A senha **só muda depois que o servidor confere o código**.
+3. Digite a **nova senha** duas vezes: pelo menos 10 caracteres, com letras e números, diferente da atual.
+4. Deixe marcado **Encerrar a sessão nos outros aparelhos** (recomendado) e toque em **Salvar nova senha**.
+A troca fica na auditoria com o meio de confirmação usado (senha atual ou código por e-mail). O acesso sem internet neste aparelho passa a usar a nova senha. O usuário do ambiente de testes não altera senha. Sem acesso ao app, use **Primeiro acesso ou esqueci minha senha** na tela de login.
 
 ### Como instalar no celular
 - **Android (Chrome):** abra o endereço, toque no menu ⋮ e em **Instalar app** (ou *Adicionar à tela inicial*).
@@ -107,6 +116,9 @@ Toque em **Gerar Despacho Automático** para montar o texto formal com os dados 
 
 ### Como emitir um documento oficial
 Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tipo, confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. São três passos, nesta ordem: **1. Emitir** (o número sai do seu **talão digital**, mesmo sem internet, e o PDF oficial é gerado e registrado) → **2. Assinar** com gov.br, certificado ICP-Brasil ou no SEI → **3. Entregar** ao contribuinte e registrar a **ciência**. Sem assinatura válida o documento não produz efeitos e não pode ser entregue; sem ciência, nenhum prazo corre.
+- **Natureza do sujeito:** o chip mostra **PJ (CNPJ)** ou **PF — sem CNPJ, vale a regra de pessoa física**. A natureza é definida pelo CNPJ informado (o fiscal não escolhe); se for empresa, informe o CNPJ.
+- **Formas de ciência no PDF:** o ato imprime o mínimo exigido para aquele tipo e natureza e a regra de cada meio, e traz o bloco **Recibo de entrega e ciência** (nome, CPF, qualidade, função, data e hora, declarações e assinatura) para a via assinada à mão. Essa regra fica **congelada** no ato: se a administração mudar as preferências depois, o ato já emitido não muda. Se a regra mudar entre gerar o PDF e registrar, o app pede para gerar o PDF de novo.
+- **Notificação meramente informativa:** marque a caixa só quando a notificação não comunicar decisão nem abrir prazo. O PDF sai com o aviso correspondente e a ciência pode ser a confirmação no celular (S1). Sem a marca, vale a regra mais rígida (N2).
 
 ### Campos da intimação
 - **Fato constatado** (obrigatório): o que foi visto na vistoria.
@@ -117,19 +129,59 @@ Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tip
 - O intimado precisa estar identificado por **CPF/CNPJ ou inscrição municipal**; o fato precisa de data e circunstâncias (mínimo de 20 caracteres) e a exigência deve dizer exatamente o que fazer ou deixar de fazer. O servidor recusa a emissão sem esses requisitos.
 
 ### O que sai impresso na intimação
-Qualificação do intimado; **1. Fato constatado** (com a data da diligência); **2. Exigência** (prazo em dias, por extenso, contado da data da ciência — excluído o dia do começo e incluído o do vencimento, com prorrogação para o primeiro dia útil); **3. Fundamento legal** (dispositivo infringido); **4. Onde e como cumprir**; **5. Consequência do descumprimento** (auto de infração com a penalidade e o seu dispositivo); **6. Defesa** (prazo contado da ciência, CF art. 5º, LV); a forma de registro da ciência; QR Code; código verificador; resumo SHA-256; nome e matrícula do agente e o aviso de que o documento só vale com assinatura eletrônica válida. Textos longos continuam na página seguinte.
+Qualificação do intimado; **1. Fato constatado** (com a data da diligência); **2. Exigência** (prazo em dias, por extenso, contado da ciência — começa no 1º dia útil seguinte à ciência e vence pelo motor de prazos do município, com prorrogação para o primeiro dia útil); **3. Fundamento legal** (dispositivo infringido); **4. Onde e como cumprir**; **5. Consequência do descumprimento** (auto de infração com a penalidade e o seu dispositivo); **6. Defesa** (prazo contado da ciência, CF art. 5º, LV); **Formas de ciência** (o mínimo exigido para aquele tipo e natureza e a regra de cada meio, com a lei e o artigo do Código de Posturas); o **Recibo de entrega e ciência** para a via assinada à mão; QR Code; código verificador; resumo SHA-256; nome e matrícula do agente e o aviso de que o documento só vale com assinatura eletrônica válida. Textos longos continuam na página seguinte.
 
 ### Campos do auto de infração
 **Relato**, **Local da infração**, **Infringência** (dispositivo violado), **Sanção** (artigo da penalidade) e **Multa imposta** (referência e valor vigente na data do fato). O botão **Enquadrar Valor e Base da Multa (IA)** sugere infringência, sanção e multa a partir do catálogo do município e da IA; a emissão só é liberada depois de marcar **Conferi e assumo o enquadramento**. A sugestão e as suas alterações ficam registradas. Os prazos de pagamento e de recurso impressos vêm do cadastro do município.
 
-### Entrega e ciência do contribuinte
-A ciência **não** é marcada na emissão: ela é registrada na **entrega**, depois da assinatura (passo 3 da tela de emissão, ou depois, em **Pós-Campo → Entregas pendentes**).
-- **Pessoalmente:** informe o **nome completo** e o **CPF** de quem recebe e marque se é o **responsável legal** ou **colaborador/preposto** (com a função). Ele assina a ciência de um destes modos: **no celular dele**, lendo o QR Code e confirmando com o próprio CPF (assinatura eletrônica com data, hora e conexão); com **gov.br ou certificado ICP-Brasil** (pelo QR Code; o CPF do certificado tem de ser o do recebedor); ou na **via impressa** (foto da via assinada). O município pode exigir só gov.br/ICP-Brasil.
-- **Recusou-se a receber:** descreva as circunstâncias. A recusa **não é ciência**: escolha o meio de comunicação — **AR (Correios)** ou **edital no Diário Oficial**.
-- **E-mail ou WhatsApp informados pelo contribuinte:** a mensagem leva o link de confirmação; a ciência é registrada quando ele confirma. Se ele **autorizou** o canal, a ciência tácita ocorre após o prazo do município (padrão: 15 dias do envio).
-- **AR:** registre a postagem (código) e, no retorno, a data do recebimento, quem assinou e a imagem do AR (ciência nessa data). AR devolvido leva ao edital.
-- **Edital:** só depois de recusa, AR devolvido ou endereço incerto declarado pela chefia; a ciência ocorre 15 dias após a publicação (configurável).
-Registrada a ciência, o prazo da intimação passa a correr e a revistoria é agendada para o vencimento. A ciência é de gravação única.
+### Entrega e ciência: o que vale e o que não vale
+A ciência **não** é marcada na emissão: ela é registrada na **entrega**, depois da assinatura (passo **3. Entregar** da tela de emissão, ou depois, em **Pós-Campo → Entregas pendentes**). O Código de Posturas só admite quatro meios:
+- **pessoal**, com o recebedor identificado e a assinatura no nível exigido;
+- **AR** dos Correios, na data do recebimento comprovado;
+- **edital** no Diário Oficial, registrado só pela chefia, quando os outros meios falharam;
+- **meio eletrônico com confirmação** identificada do recebedor (e-mail ou WhatsApp).
+**Não são ciência:** o envio por e-mail ou WhatsApp, a abertura do link, o aviso de entrega do provedor, a recusa, o AR sem data e a confirmação feita no aparelho do fiscal. **A ciência tácita deixou de existir** na v2.11, e o contribuinte "autorizar o canal" não substitui a confirmação. O comparecimento espontâneo (defesa ou petição que cita o ato) também vale, registrado pela chefia.
+
+### Nível mínimo de ciência (régua da entrega)
+No passo 3, a faixa do topo mostra a **régua** do ato, por exemplo: *Intimação · PJ — mínimo: via assinada à mão, gov.br ou ICP-Brasil. Recebem: representante (conferido), procurador, gerente, colaborador.* Os níveis são:
+- **S1 — confirmação no celular do recebedor:** ele abre o documento no celular dele e confirma com o CPF. Só vale no **Termo de Orientação** e na **Notificação meramente informativa**.
+- **N2 — via impressa assinada à mão** (com foto e a via original arquivada) **ou Termo de Ciência assinado com gov.br**. É o mínimo da Notificação, da Intimação e do Auto.
+- **Q3 — Termo de Ciência assinado com certificado ICP-Brasil.** Sempre aceito. Se o município fixar Q3, a via assinada à mão deixa de valer para aquele ato.
+Se o município ainda não cadastrou o **decreto do nível mínimo**, a faixa avisa *S1 e gov.br indisponíveis*: use a via assinada à mão, ICP-Brasil ou AR. O app só mostra as formas que atendem ao mínimo daquele ato.
+
+### Quem pode receber pessoalmente
+Para todos: **nome completo**, **CPF** (com dígito válido), **documento com foto conferido** (marque a caixa), **maior de 18 anos** e a **qualidade** de quem recebe. Recusar-se a informar o CPF é recusa.
+- **Pessoa física (sem CNPJ):** **titular** (o CPF tem de ser o do ato; se o ato não tem CPF, o nome tem de conferir), **representante legal** de incapaz (anexe o documento de tutela, curatela ou guarda) ou **procurador**. Familiar, empregado, vizinho ou porteiro **não** recebem documento de pessoa física: use AR, e-mail com confirmação ou volte para entregar ao titular.
+- **Pessoa jurídica (com CNPJ):**
+  - **Representante legal:** toque em **Conferir no QSA** (dados abertos do CNPJ: *confere*, *não confere* ou *não conferido*). Só vale para quem tem **poder de administração** (sócio-administrador, administrador, diretor). Se não conferir, anexe a **foto do ato constitutivo** (contrato social/estatuto e ata) — o cartão CNPJ não prova poderes; se a pessoa gerencia o local mas não administra a empresa, registre como gerente.
+  - **Procurador:** anexe a **procuração** e o **documento do outorgante** e marque que conferiu a assinatura do outorgante (não precisa de firma reconhecida). Informe se os poderes são gerais ou específicos; no **Auto**, só valem poderes **específicos** para receber a comunicação.
+  - **Gerente ou encarregado:** informe a função; ele declara que responde pelo estabelecimento naquele momento.
+  - **Colaborador** (funcionário que atende): informe a função; ele declara que recebe em nome da empresa e entregará ao responsável. No **Auto de Infração**, só se o gerente foi procurado e estava ausente: marque a caixa e informe quem foi procurado (o município pode proibir de vez).
+  - Para gerente e colaborador, o app registra a **localização** do aparelho; se ela não vier (ou o app indicar que você está longe do endereço), escreva a justificativa.
+- **Estrangeiro sem CPF:** escolha RNM ou passaporte e informe número e país; só pela **via assinada à mão**.
+
+### Entregar pessoalmente: as três formas
+- **Confirmação no celular do recebedor (S1):** toque na forma e mostre o **QR**. O recebedor lê com o celular **dele**, abre o documento e confirma digitando o CPF. O QR vale 30 minutos (padrão). Toque em **Já confirmou? Atualizar**. Se a confirmação for tentada num aparelho com sessão de servidor ou no aparelho do fiscal, ela é recusada.
+- **gov.br ou ICP-Brasil (N2/Q3):** pelo QR, o recebedor abre o documento, **baixa o Termo de Ciência**, assina no assinador gov.br (ou com certificado ICP) e **envia o termo assinado** na mesma página, em até 24 h (padrão). O CPF do certificado tem de ser o do recebedor identificado por você. Sem decreto, aparece *somente ICP-Brasil*.
+- **Via assinada à mão (N2):** o recebedor assina o **Recibo de entrega e ciência** impresso no próprio documento. Veja o item seguinte.
+
+### Via assinada à mão: checklist, foto e arquivo
+1. Confira e marque os **7 itens**: nº e código do ato, data e hora, nome legível, CPF ou documento, qualidade marcada, declaração e assinatura.
+2. Diga como entregou o inteiro teor: **via impressa** (contrafé) ou **QR para baixar** no celular do recebedor (o app espera o download).
+3. Confira a **data e a hora escritas no recibo** (padrão: agora). O registro aceita até 72 h depois; acima de 24 h, justifique.
+4. **Fotografe a via** assinada (legível).
+5. Informe o **lote do arquivo**, se já souber. Sem ele, fica a pendência **via física a arquivar** em Pós-Campo, até a chefia (ou você) informar lote e caixa.
+A via original é a prova: guarde-a conforme a tabela de temporalidade do município. A foto é só uma cópia.
+
+### Recusa e ninguém atendeu
+- **Recusou-se a receber** (a receber, a informar o CPF ou a assinar): escolha o tipo, descreva as circunstâncias (quem recusou, como se identificou, hora). **Não é ciência** e o prazo não corre. Escolha o próximo meio: **AR** (já vem marcado), **e-mail com confirmação** (se houver canal válido) ou **edital** (só aparece se a lei local autorizar o edital logo após a recusa).
+- **Ninguém atendeu** (fechado, responsável ausente): tire a **foto da fachada** (obrigatória) e descreva o que encontrou; a localização é registrada (sem ela, justifique). A tentativa conta como diligência para o edital.
+
+### Prazo depois da ciência
+Registrada a ciência, o documento mostra, por exemplo: *ciente em 14/03 (sábado) — via assinada à mão (N2; mínimo N2) · prazo começa 16/03 · vence 25/03 · Comprovante de ciência*. A data da ciência é a do **fato** (confirmação, recibo, AR ou edital); o prazo começa no **1º dia útil seguinte** e é contado pelo motor de prazos do município. Na intimação, a revistoria é agendada para o vencimento; no auto, corre o prazo de defesa. A ciência é de gravação única.
+
+### Comprovante de ciência
+O **Comprovante de Ciência e Entrega** (número do ato + **/CC**) é gerado no servidor uma única vez, com SHA-256. Traz: o ato e a assinatura do agente; o sujeito passivo; o meio, o **nível alcançado × mínimo exigido** (*atende*); a data e a regra da data (ex.: AR: vale a data mais tardia); o início e o vencimento do prazo; o recebedor (nome, **CPF mascarado**, qualidade, função) e as provas (QSA, procuração, ato constitutivo); as evidências técnicas (IP truncado, navegador, localização arredondada); a cronologia completa da entrega e a âncora do dia. Baixe pelo botão **Comprovante de ciência** (fiscal), na página de confirmação (recebedor) ou no validador público (qualquer pessoa com o número e o código). Chama-se *comprovante*, e não certidão, porque ainda não leva assinatura do órgão.
 
 ### Talão digital e numeração oficial
 Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta. Faixas antigas sem uso são inutilizadas pela administração, com registro.
@@ -141,7 +193,7 @@ Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato 
 
 ### Qual documento usar (Fase 3)
 - **Termo de Orientação:** preventivo/educativo. Registra a orientação dada; sem obrigação e sem penalidade.
-- **Notificação:** só informa (ato, fato, pendência cadastral ou decisão). **Não cria obrigação de fazer ou deixar de fazer** e não tem prazo sancionatório; o app nem mostra o campo de prazo e não agenda revistoria.
+- **Notificação:** só informa (ato, fato, pendência cadastral ou decisão). **Não cria obrigação de fazer ou deixar de fazer** e não tem prazo sancionatório; o app nem mostra o campo de prazo e não agenda revistoria. Marque **meramente informativa** só se ela não comunicar decisão (decisão abre prazo de recurso): sem a marca, a ciência exige N2 (via assinada, gov.br ou ICP).
 - **Intimação:** ordem de fazer ou deixar de fazer, com **prazo legal** contado da **ciência** pelo motor de prazos do município (dias corridos ou úteis, feriados, prorrogação para o dia útil seguinte), o dispositivo infringido e a penalidade do descumprimento. A **revistoria é agendada** quando a ciência é registrada.
 - **Auto de Infração:** só em duas hipóteses, escolhidas na tela (sem elas o servidor recusa):
   - **A — intimação descumprida:** toque na intimação vencida do mesmo contribuinte (a lista aparece sozinha). Só vale intimação **com ciência registrada** e prazo vencido. A revistoria dela é encerrada como *descumprida*.
@@ -173,7 +225,7 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 - **Dossiê e reincidência:** ao abrir a ficha (ou digitar CNPJ, inscrição ou endereço), o app mostra a **linha do tempo do alvo** e alerta **reincidência** e **intimação vencida**. O botão **Lavrar Auto (Hipótese A)** abre o auto já vinculado à intimação.
 - **Pós-Campo** (nova aba):
   - **Vistoria remota:** o que o contribuinte enviou pelo QR do documento (fotos/comprovante ou pedido de prorrogação). **Deferir** um comprovante encerra a revistoria como cumprida; deferir a prorrogação move a revistoria.
-  - **Entregas pendentes** (todos os planos): documentos que faltam assinar ou entregar, aguardando AR ou edital. Registre **AR postado / recebido (com imagem) / devolvido**, **edital publicado** e **domicílio eletrônico**; a chefia declara **endereço incerto**. A chefia baixa o **extrato para edital** com os atos que aguardam edital.
+  - **Entregas pendentes** (todos os planos): documentos que faltam assinar ou entregar, aguardando AR, confirmação ou edital, ciências a renovar e vias físicas a arquivar. Veja **Pós-Campo: entregas pendentes** (seção 7).
   - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior.
   - **Contencioso (chefia):** protocolo de defesa (1ª instância) e recurso (2ª), que suspendem a cobrança; decisão fundamentada; alerta de prescrição intercorrente; **Lançar multa no sistema tributário** quando o auto fica definitivo.
 - **Portal do contribuinte:** a notificação, a intimação e o auto saem com um segundo QR (**Regularize pelo celular**). O contribuinte vê o ato, envia fotos ou pede prazo, sem login.
@@ -197,6 +249,7 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 
 ### Assinatura eletrônica do fiscal
 A assinatura desenhada na tela foi **abolida**: não tem validade jurídica. Todo documento é assinado por meio juridicamente válido (Lei 14.063/2020): **gov.br** (assinatura avançada), **certificado ICP-Brasil** (qualificada) ou **SEI**, quando o município integra o sistema. O PDF traz nome e matrícula do agente, código verificador e SHA-256; o validador mostra quem assinou e por qual meio. Sem assinatura válida, o documento não pode ser entregue.
+**Decreto do nível mínimo:** o gov.br e o SEI dependem do decreto municipal que fixa o nível mínimo de assinatura. Se o município ainda não o cadastrou, eles são aceitos só durante a transição de 30 dias; depois, o servidor recusa (*gov.br sem decreto do nível mínimo*) e você assina com certificado **ICP-Brasil**. Em produção, a cadeia do certificado precisa ser conferida até uma raiz confiável.
 
 ### Assinar pelo SEI
 Com o SEI configurado pelo município (Administração → Integrações), toque em **Enviar para assinatura no SEI** no passo 2. O documento vai para o bloco de assinatura do processo; quando você assina no SEI, o app recebe a confirmação (protocolo e assinante) e libera a entrega. Toque em **Atualizar** para ver a situação.
@@ -224,7 +277,8 @@ Se qualquer item falhar, o arquivo é recusado e apagado. Revogação do certifi
 - *Já tem versão assinada:* a versão assinada é de gravação única.
 
 ### Validador público (QR Code)
-Qualquer pessoa pode conferir um documento: lendo o QR Code ou, na tela de login, tocando em **Validar Autenticidade de Intimação / Auto (QR Code)** e digitando o **Nº do documento** e o **Código verificador**. Se for autêntico, aparecem tipo, número, situação (emitido, assinado, enviado, cancelado, retificado), datas, contribuinte com documento mascarado, fiscal, a situação da assinatura digital, a entrega do e-mail e a ciência eletrônica, e um link de 10 minutos para baixar a via oficial. Sem o código, não valida. Muitas tentativas erradas bloqueiam a conexão por 1 hora.
+Qualquer pessoa pode conferir um documento: lendo o QR Code ou, na tela de login, tocando em **Validar Autenticidade de Intimação / Auto (QR Code)** e digitando o **Nº do documento** e o **Código verificador**. Se for autêntico, aparecem tipo, número, situação (emitido, assinado, enviado, cancelado, retificado), datas, contribuinte com documento mascarado, fiscal, a situação da assinatura digital e um link de 10 minutos para baixar a via oficial. Sem o código, não valida. Muitas tentativas erradas bloqueiam a conexão por 1 hora.
+O quadro da **ciência** mostra: *Ciência registrada em DD/MM/AAAA — meio — nível (mínimo exigido: atende) — recebido por J. S. (gerente)* (só as **iniciais** e a qualidade de quem recebeu, nunca o CPF), quando o prazo começou e vence, o SHA-256 do comprovante e o botão **Comprovante de ciência**. Sem ciência: *ainda não registrada — os prazos não começaram a correr*, com a situação (ex.: aguardando AR). Em renovação: *ciência em renovação por vício formal — os prazos dependem da nova ciência*.
 
 ### Conferir se o arquivo recebido é o original
 No validador, depois de validar o número e o código, selecione o PDF em **Verificação Criptográfica de Integridade do PDF**. O resumo SHA-256 é calculado no próprio aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada. Resultado: *Integridade confirmada* (indica se é o original ou a versão assinada) ou *Divergência detectada*.
@@ -233,20 +287,39 @@ No validador, depois de validar o número e o código, selecione o PDF em **Veri
 
 ## 7. Envio ao contribuinte
 
-### Enviar por e-mail oficial
-Depois de assinar, no passo **3. Entrega**, toque em **E-mail informado**, confira o endereço e marque se o contribuinte **autorizou** comunicações por ele. O servidor envia o PDF oficial assinado com: link para validar, **link para confirmar o recebimento** (que registra a ciência), resumo SHA-256 do anexo, endereço de atendimento e aviso de segurança contra golpes.
+### Enviar por e-mail com confirmação
+Depois de assinar, no passo **3. Entregar**, toque em **E-mail**, confira o endereço e informe a **origem** dele (*informado pelo contribuinte*, *cadastro mobiliário*, *CNPJ/Receita*, *termo de adesão* ou *petição*) e a **referência** (ex.: quem informou, nº do protocolo). O servidor recusa e-mail do domínio da prefeitura e e-mail de servidor. Ele envia o PDF oficial assinado com o resumo SHA-256, o link para validar, o **link de confirmação** (uso único; em produção o fiscal não vê o link), o endereço de atendimento e o aviso contra golpes. O texto avisa que **o envio não é ciência** e que a confirmação é identificada.
+- Termo de Orientação e Notificação meramente informativa: o contribuinte confirma com o CPF (S1).
+- Notificação, Intimação e Auto: o contribuinte assina o **Termo de Ciência** com gov.br ou ICP-Brasil (N2).
+- Se o mesmo e-mail já foi usado para outro contribuinte (**canal compartilhado**), exige-se sempre gov.br ou ICP-Brasil e a chefia é avisada.
 
-### Situação do envio e aviso de entrega
-Logo após o envio aparece a **Situação do envio**: *Aceito pelo provedor* → *Entregue na caixa do destinatário* (ou *DEVOLVIDO*, se o endereço não existe; *Entrega atrasada*; *Marcado como spam*) → *Recebimento CONFIRMADO pelo contribuinte*. Toque em **Atualizar situação** para ver novidades. A chefia e o admin veem o mesmo em Administração → Segurança → Comunicações.
+### Situação do envio e prazo de confirmação
+Logo após o envio aparece a **Situação do envio**: *Aceito pelo provedor* → *Entregue na caixa do destinatário* (ou *DEVOLVIDO*, se o endereço não existe; *Entrega atrasada*; *Marcado como spam*). **Entregue não é ciência.** A ciência só aparece quando o contribuinte **confirma** na página de confirmação. O prazo para confirmar é de **5 dias úteis** (padrão do município): sem confirmação, o documento passa a *eletrônico sem confirmação*, você recebe um aviso e deve **entregar pessoalmente ou por AR**. O link continua valendo até expirar (padrão 30 dias): se o contribuinte confirmar depois, a ciência vale da data da confirmação. A chefia e o admin veem os envios em Administração → Segurança → Comunicações.
 
-### Confirmação de recebimento pelo contribuinte
-O e-mail traz o link **Confirmar recebimento**. O contribuinte abre a página, vê qual documento é e toca em **Confirmo que recebi o documento** (pode informar o nome). Ficam registrados data, hora, conexão e navegador. Abrir o link sozinho não confirma (robôs de e-mail não confirmam). Confirmar o recebimento não é concordar com o conteúdo e não tira o direito de defesa. O link vale 60 dias e só pode ser usado uma vez.
+### Página de confirmação do recebedor
+O link do e-mail ou do WhatsApp e o QR da entrega pessoal abrem a página de confirmação, que deve ser usada **no celular de quem recebe** (com sessão de servidor aberta ela avisa e não continua). Passos:
+1. **Veja o documento:** abre o PDF oficial; o navegador fica vinculado (a confirmação só vale no mesmo navegador que abriu o documento).
+2. **Quem é você:** nome completo, CPF, qualidade (titular, representante legal...), função e maioridade. No QR presencial, os dados já vêm do fiscal e o recebedor só digita o CPF.
+3. **S1:** lê a declaração, marca a caixa e toca em **Confirmo o recebimento**. **N2/Q3:** toca em **Gerar Termo de Ciência**, abre o assinador gov.br (ou usa o certificado ICP), assina e toca em **Enviar termo assinado**.
+4. **Baixar comprovante de ciência.**
+Mensagens possíveis: documento não acessado (abra o documento antes), CPF não confere (com as tentativas restantes; 5 erros bloqueiam o link), qualidade não aceita, representação não conferida, nível insuficiente (ex.: precisa de ICP-Brasil), assinatura recusada (com o motivo), ciência já registrada por outro meio, link expirado ou substituído. A página traz o **aviso de privacidade**. Confirmar não é concordar com o conteúdo e não tira o direito de defesa.
 
 ### Limites e bloqueios do e-mail
-Por segurança: um único destinatário válido por envio; até 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 horas; documentos cancelados ou retificados não são enviados; se o PDF guardado não conferir com o hash registrado, o envio é bloqueado. No ambiente de demonstração o e-mail é simulado (não sai de verdade) e a tela mostra o link de confirmação de teste.
+Por segurança: um único destinatário válido por envio; até 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 horas; documentos cancelados ou retificados não são enviados; se o PDF guardado não conferir com o hash registrado, o envio é bloqueado; sem a origem do endereço, ou com e-mail da prefeitura ou de servidor, o envio é recusado. No ambiente de demonstração o e-mail é simulado (não sai de verdade) e a tela mostra o link de confirmação de teste.
 
-### Enviar por WhatsApp ou entregar em mãos
-**WhatsApp informado** (passo 3) abre o WhatsApp com o número do documento e o **link de confirmação**; a ciência é registrada quando o contribuinte confirma (ou, se ele autorizou o canal, após o prazo do município). Só por lei municipal expressa o envio pelo WhatsApp vale, sozinho, como ciência (Administração → Preferências). Para entrega em mãos, use **Pessoalmente** (recebedor identificado com nome, CPF e qualidade).
+### Enviar por WhatsApp
+**WhatsApp** (passo 3): informe o número, a **origem** e a referência. O app abre o WhatsApp com o número do documento e o **link de confirmação**. Como o link passa pelo seu celular, **a confirmação pelo WhatsApp exige sempre assinatura gov.br ou ICP-Brasil** do contribuinte, em qualquer tipo de ato. O envio pelo WhatsApp **nunca** vale, sozinho, como ciência. Mesmo prazo de 5 dias úteis do e-mail. Para entrega em mãos, use **Pessoalmente**.
+
+### Pós-Campo: entregas pendentes
+A aba **Pós-Campo → Entregas pendentes** lista o que falta: entregar, aguardando AR, confirmação ou edital, eletrônico sem confirmação, pesquisa de endereço, bloqueado para a chefia, **ciência a renovar** e **via física a arquivar**.
+- **AR postado:** código (ex.: AB123456789BR), serviço (AR ou **AR Mão Própria** — travado como obrigatório no Auto de pessoa física), endereço, **origem do endereço** (do ato, cadastro, CNPJ, informado pelo contribuinte ou diligência), comprovante de postagem e data.
+- **AR recebido:** **data escrita no AR** e/ou **data do rastreamento** (vale a mais tardia; sem nenhuma data o registro é recusado), nome e documento de quem assinou, **é o titular?**, imagem da frente (obrigatória), verso e print do rastreamento. AR com Mão Própria assinado por outra pessoa **não gera ciência**: faça nova entrega. Sem Mão Própria, AR recebido por outra pessoa no endereço vale.
+- **AR devolvido** (imagem obrigatória com o motivo dos Correios): *ausente, recusado ou não procurado* → se você ainda não tentou pessoalmente, tente com foto; *mudou-se, desconhecido, endereço insuficiente ou número inexistente* → **pesquisa de endereço**; *falecido* → **bloqueado** até a decisão da chefia.
+- **Diligência de endereço:** tipo (cadastro mobiliário, imobiliário, CNPJ/Receita, concessionária, vizinhança, outra), fonte, resultado, endereço novo (se achou) e arquivo. Com endereço novo, o documento volta para entrega.
+- **Edital** (só chefia): veja **Edital, comparecimento e decisões (chefia)** na seção 9.
+- **Via física a arquivar:** informe **lote** e **caixa** (e o local) onde a via assinada foi guardada.
+- **Ciência a renovar:** a ciência antiga foi registrada por meio que não vale mais (ex.: tácita, WhatsApp enviado, clique no link da versão anterior). Faça **nova entrega** por qualquer meio; a nova ciência substitui a antiga, que continua guardada.
+- **Domicílio eletrônico:** só aparece se o município tiver lei do domicílio eletrônico; registro pela chefia, com comprovante.
 
 ---
 
@@ -259,7 +332,7 @@ Ficha, fotos, talão digital, emissão e PDF funcionam sem internet. Tudo fica g
 A sessão expirou enquanto você estava sem internet. Conecte-se, saia e entre de novo com e-mail e senha; as pendências sobem em seguida. Nada se perde.
 
 ### O que precisa de internet
-Primeiro acesso, envio por e-mail, envio do PDF assinado digitalmente, IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe.
+Primeiro acesso, alterar senha, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
 
 ---
 
@@ -276,6 +349,21 @@ Aba **Dados**: concluídos x validados por fiscal, bairros mais atendidos, orige
 
 ### Histórico de empresas
 Aba **Empresas**: busque por nome, CNPJ ou inscrição e filtre por bairro, coordenação, alvará, medida e período. Aparecem todas as notificações, intimações e autos com número e data. Exporte em XLSX.
+
+### Edital, comparecimento e decisões (chefia)
+Em **Pós-Campo → Entregas pendentes**, só a chefia (coordenação, direção, administração):
+- **Autorizar o edital:** o app mostra se os pressupostos estão atendidos — AR frustrado (ausente, recusado ou não procurado) **mais** tentativa pessoal frustrada ou recusa; ou endereço incerto: AR devolvido por endereço e, depois dele, as diligências mínimas que **não localizaram** o sujeito (padrão 2, uma delas em cadastro oficial). Escreva a **fundamentação** (mínimo 30 caracteres: diligências feitas e por que os outros meios falharam) e anexe **obrigatoriamente** o **despacho assinado** (gov.br/ICP) ou informe o **protocolo SEI**. Qualquer fato novo depois da autorização exige autorizar de novo. Edital direto após recusa só se a lei local autorizar. Depois de AR devolvido por *falecido*, o edital é proibido.
+- **Registrar a publicação:** edição, página, data (igual ou posterior à autorização), URL e o arquivo da página do Diário Oficial. A ciência é a data da publicação **+ 15 dias** (padrão do município).
+- **Extrato para edital:** lista os atos que aguardam edital, com o conteúdo mínimo do art. 26, §1º, da Lei 9.784/1999 (nome, CNPJ completo ou CPF mascarado, inscrição, endereço, tipo e nº do ato, finalidade, prazo, lei e artigo do Código de Posturas). Não publique o inteiro teor.
+- **Comparecimento espontâneo:** quando o contribuinte se manifesta citando o ato (defesa, recurso, petição), registre protocolo, data e descrição. A ciência é a data do protocolo. Ao protocolar defesa de Auto ainda sem ciência, o comparecimento é registrado sozinho.
+- **Decisão em caso bloqueado** (AR devolvido por *falecido*): **Arquivar** (o documento é cancelado com o motivo; no Auto contra pessoa física a pena não passa da pessoa) ou **Nova entrega** (ex.: o endereço estava errado), sempre com fundamentação de pelo menos 30 caracteres. Em obrigação ligada ao imóvel, arquive e emita novo ato contra o sucessor, possuidor ou proprietário.
+- **Abrir renovação:** ciência vigente com vício formal (ex.: certificado do recebedor revogado) — motivo de pelo menos 30 caracteres. O fiscal é avisado para nova entrega. Auto já lançado não se renova pelo app.
+
+### Painel "Ciências a renovar" (chefia)
+Mostra três listas: **a renovar** (documentos cuja ciência antiga não vale mais e que precisam de nova entrega), **autos lançados com ciência não vigente** (não são alterados pelo sistema: leve à procuradoria) e **autos derivados** (hipótese A) de intimações sem ciência vigente. Enquanto a ciência estiver a renovar, o Auto não fica definitivo, não é lançado e não serve de base para a hipótese A; a revistoria continua.
+
+### Dados pessoais completos do recebedor (chefia)
+O CPF completo, o telefone, o e-mail, o IP e a localização de quem recebeu ficam **cifrados** no servidor. A chefia e a administração podem ler um registro informando o **motivo** (mínimo 15 caracteres); cada leitura fica na auditoria (*PII_LIDA*). Use só quando necessário (ex.: pedido da procuradoria).
 
 ---
 
@@ -301,7 +389,16 @@ O que aparece no app depende do plano contratado pelo município: **Essencial** 
 Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em **Incluir**. O servidor ativa o acesso com o código enviado ao e-mail (aparece *Aguardando 1º acesso* até lá). Na lista, troque coordenação e perfil ou toque em **Desativar** para tirar o acesso (o histórico continua). Coordenações podem ser criadas, renomeadas e removidas.
 
 ### Município: preferências de campo
-Contagem dos prazos (corridos ou úteis), se o vencimento em dia não útil passa para o próximo dia útil, feriados municipais, fluxo de assinatura (na tela ou gov.br/ICP depois de emitir), **modelo do despacho** (com campos como {{razao}}, {{irregularidades}}, {{medidas}} e {{complemento}}) e **pesos da produtividade**.
+Contagem dos prazos (corridos ou úteis), se o vencimento em dia não útil passa para o próximo dia útil, se o prazo **começa no 1º dia útil seguinte à ciência** (padrão: sim), feriados municipais, fluxo de assinatura (gov.br/ICP ou SEI), **modelo do despacho** (com campos como {{razao}}, {{irregularidades}}, {{medidas}} e {{complemento}}) e **pesos da produtividade**.
+
+### Município: preferências da ciência
+Só o administrador altera. Cada alteração fica na auditoria (antes e depois) e vale **só para atos emitidos depois** (cada ato guarda a regra da emissão).
+- **Fundamento legal:** lei do **Código de Posturas** e **artigo** que trata da ciência; **decreto do nível mínimo** de assinatura (modelo em `docs/MODELO-DECRETO-NIVEL-MINIMO.md`); lei municipal de processo administrativo (se houver); lei do domicílio eletrônico (se houver); e se a lei local autoriza o **edital logo após a recusa**. Enquanto faltar o fundamento, aparece uma **faixa vermelha** para o administrador e a chefia recebe aviso diário. Ao fim da **transição** (data mostrada, só leitura), sem lei e artigo a entrega de documentos fica bloqueada; sem o decreto, não há confirmação no celular nem gov.br do recebedor, e o fiscal só assina com ICP-Brasil.
+- **Nível mínimo:** grade com os 5 tipos (Termo de Orientação, Notificação informativa, Notificação, Intimação, Auto) × PF/PJ, com S1, N2 ou Q3. Os seletores não descem abaixo do piso legal (S1 só no Termo e na Notificação informativa). Com Q3, o app avisa: na prática a entrega pessoal exigirá certificado ICP do recebedor e os demais seguirão por AR.
+- **Quem recebe e AR:** colaborador no Auto de PJ (*exige gerente ausente* ou *não aceita*); tipos em que a procuração precisa de **poderes específicos** e em que o AR de pessoa física é **Mão Própria** (o Auto sempre fica nas duas listas).
+- **Edital:** dias depois da publicação (15 a 60) e diligências mínimas para endereço incerto (2 a 5).
+- **Eletrônico e prazos:** prazo para o contribuinte confirmar (padrão 5 dias úteis), validade do link (padrão 30 dias), validade do QR presencial (padrão 30 min), prazo para enviar o termo gov.br/ICP (padrão 24 h), prazo para arquivar a via física (padrão 5 dias) e **retenção dos dados pessoais** (padrão 8 anos).
+- Texto fixo: *Ciência tácita e envio de WhatsApp como ciência: não vigentes — o Código de Posturas exige confirmação.*
 
 ### Município: parâmetros
 Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de atendimento (vira o "responder para" dos e-mails), **endereço e horário de atendimento**, **protocolo digital**, **prazos legais** (defesa da intimação, pagamento e recurso do auto), **URL oficial do validador** (vai no QR Code e nos e-mails), **endereço do chat de suporte**, fuso horário, bairros e camada de mapa (SIGeo/WMS). Os prefixos de numeração travam depois do primeiro documento.
@@ -342,6 +439,9 @@ E-mails, CPF/CNPJ e nomes em listas aparecem borrados ou mascarados. Toque no da
 ### Quem vê os dados
 Você, a sua chefia e a administração do seu município. Fiscais não veem fichas de outros fiscais; um município nunca vê dados de outro. O chatbot de suporte não tem acesso a nenhum dado do sistema.
 
+### Dados de quem recebe o documento
+O CPF, o telefone, o e-mail, o IP e a localização do recebedor ficam **cifrados** no servidor; as telas, o comprovante e a trilha mostram só o CPF mascarado, o IP truncado e a localização arredondada, e o validador público mostra só as **iniciais** e a qualidade. Só a chefia lê o dado completo, com motivo registrado. Nenhuma foto do documento do titular é guardada (o fiscal só marca que conferiu). Os dados pessoais são apagados (anonimizados) depois do prazo de retenção do município (padrão 8 anos), salvo se houver processo em andamento. A página de confirmação e o recibo trazem o aviso de privacidade.
+
 ### Boas práticas
 Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. Perdeu o celular? Avise a administração para desativar o acesso e entre de novo em outro aparelho: os dados guardados no celular estão criptografados.
 
@@ -374,7 +474,7 @@ Tente de novo em alguns segundos. Se persistir, preencha manualmente: nada depen
 Há um limite de chamadas de IA e de e-mails por servidor a cada hora. Aguarde e tente mais tarde.
 
 ### O e-mail não foi enviado ou voltou
-Confira o endereço (um só, sem espaços). *Devolvido* = o endereço não existe ou recusou: corrija ou use WhatsApp/entrega em mãos. *Limite diário* = 3 envios por documento / 10 por endereço em 24 h. *PDF não confere com o hash* = avise a administração.
+Confira o endereço (um só, sem espaços). *Devolvido* = o endereço não existe ou recusou: corrija ou entregue pessoalmente ou por AR. *Origem obrigatória* = informe de onde veio o e-mail; e-mail da prefeitura ou de servidor não serve. *Limite diário* = 3 envios por documento / 10 por endereço em 24 h. *PDF não confere com o hash* = avise a administração.
 
 ### Ficou "Pendente" e não sobe
 Verifique a internet e se a sessão está ativa (selo do topo). Abra e feche o app. Se continuar, não saia do app (para não perder a fila) e fale com a administração informando quantos itens estão pendentes.
@@ -382,12 +482,40 @@ Verifique a internet e se a sessão está ativa (selo do topo). Abra e feche o a
 ### Documento recusado pelo servidor na sincronização
 O servidor recusa números fora do seu talão ou documentos com dados obrigatórios ausentes. Leia a mensagem, corrija com ato retificador se o documento já foi entregue, e avise a chefia.
 
+### "A regra de ciência do município mudou; gere o PDF novamente"
+A administração alterou as preferências da ciência depois que o PDF foi gerado. Gere o PDF de novo, para que ele imprima a regra vigente, e emita.
+
+### "S1 e gov.br indisponíveis: falta o decreto do nível mínimo"
+O município ainda não cadastrou o decreto. Entregue com a **via assinada à mão**, com **ICP-Brasil** ou por **AR**. A administração resolve em Preferências → Ciência → Fundamento legal.
+
+### "Cadastre o fundamento legal da ciência ... antes de entregar documentos"
+Terminou a transição e faltam a lei e o artigo do Código de Posturas sobre a ciência. Avise a administração; a entrega fica bloqueada até o cadastro.
+
+### "Nível abaixo do mínimo deste ato" ou "qualidade do recebedor não aceita"
+A forma escolhida não atende ao ato (ex.: confirmação no celular numa Intimação) ou a pessoa não pode receber (ex.: colaborador num documento de pessoa física). Escolha outra forma ou entregue a quem pode receber; se não houver ninguém, use AR.
+
+### "O recebedor ainda não baixou o documento pelo QR"
+Na via assinada com entrega do teor pelo QR, o recebedor precisa abrir o documento no celular dele antes do registro. Aguarde o download ou entregue a via impressa.
+
+### "Informe a data escrita no AR e/ou a data do rastreamento"
+Sem data não se presume a entrega. Consulte o rastreamento dos Correios, anexe o print e informe a data.
+
+### "Representante legal sem conferência"
+O QSA não confirmou, não foi consultado ou a pessoa é sócia sem poder de administração. Anexe a foto do ato constitutivo que lhe dê poderes ou, se ela gerencia o local, registre como **gerente ou encarregado**.
+
 ---
 
 ## 14. Glossário
 
 ### Termos usados no app
-- **Ciência:** registro de que o contribuinte tomou conhecimento do documento.
+- **Ciência:** registro de que o contribuinte tomou conhecimento do documento, por um dos meios do Código de Posturas (pessoal, AR, edital ou eletrônico com confirmação). O prazo começa no 1º dia útil seguinte.
+- **Nível S1 / N2 / Q3:** força da prova da ciência pessoal ou eletrônica — S1 confirmação no celular com CPF; N2 via assinada à mão (M2) ou gov.br (A2); Q3 certificado ICP-Brasil.
+- **Régua da entrega:** faixa que mostra o mínimo exigido para o ato e quem pode receber.
+- **Ciência a renovar:** ciência antiga registrada por meio que não vale mais; exige nova entrega.
+- **Comprovante de Ciência e Entrega:** PDF (nº do ato + /CC) com o resumo da ciência, gerado uma vez e conferível no validador.
+- **AR Mão Própria:** carta registrada que os Correios só entregam ao próprio destinatário.
+- **Edital:** publicação no Diário Oficial, autorizada pela chefia quando os outros meios falharam.
+- **QSA:** quadro de sócios e administradores do CNPJ (dados abertos), usado para conferir o representante legal.
 - **Código verificador:** código aleatório impresso no documento, exigido para validá-lo.
 - **Hash (SHA-256):** "impressão digital" de um arquivo; qualquer alteração muda o resumo.
 - **Talão digital:** faixa de números oficiais reservada para o fiscal.

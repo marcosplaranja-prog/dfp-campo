@@ -4,20 +4,26 @@
 //   - confere a assinatura (integridade, cobertura do arquivo, cadeia até raiz confiável, validade do certificado,
 //     se contém exatamente o documento emitido e se o assinante é o fiscal responsável);
 //   - só então registra a versão assinada (gravação única). Se recusar, apaga o arquivo enviado e explica o motivo.
-// Variáveis: DFP_RAIZES_CONFIANCA_PEM (opcional), DFP_ASSINATURA_EXIGIR_CADEIA (sim|nao; padrão: sim em produção),
+// v2.11: classifica o nível (A2 gov.br / Q3 ICP-Brasil) e o passa ao banco, que exige a cadeia em produção e o decreto do nível
+//        mínimo para a assinatura gov.br do agente (motivos 'cadeia_nao_conferida' e 'govbr_sem_decreto_nivel_minimo').
+// Variáveis: DFP_RAIZES_ICP_PEM / DFP_RAIZES_GOVBR_PEM / DFP_RAIZES_CONFIANCA_PEM (opcionais), DFP_ASSINATURA_EXIGIR_CADEIA (sim|nao; padrão: sim em produção),
 //            DFP_ASSINATURA_EXIGIR_ORIGINAL (sim|nao; padrão sim: o PDF assinado tem de conter, byte a byte, o PDF emitido).
 import {
   AMBIENTE, cabecalhosCors, clienteServico, ErroHttp, exigirModulo, exigirServidor, json, origemPermitida, sha256Hex,
 } from "../_shared/comum.ts";
-import { semCpf, verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
-import { RAIZES_CONFIANCA } from "../_shared/raizes_confianca.ts";
+import { classificarNivel, semCpf, verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
+import { raizesConfiguradas } from "../_shared/raizes.ts";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
-function raizes(): string[] {
-  const extra = Deno.env.get("DFP_RAIZES_CONFIANCA_PEM") ?? "";
-  return [...RAIZES_CONFIANCA.map((r) => r.pem), ...(extra ? [extra] : [])];
-}
+// v2.11: motivos devolvidos pelo banco (dfp_srv_registrar_assinatura) em linguagem do fiscal
+const MOTIVOS_BANCO: Record<string, string> = {
+  cadeia_nao_conferida: "A cadeia do certificado não foi conferida até uma raiz confiável (ICP-Brasil ou gov.br). Em produção isso é "
+    + "obrigatório: peça à administração para instalar as raízes oficiais (scripts/instalar-raizes.sh) e assine de novo.",
+  govbr_sem_decreto_nivel_minimo: "A assinatura gov.br do agente só vale depois que o município publicar o decreto do nível mínimo de "
+    + "assinatura (Lei 14.063/2020, art. 5º). Assine com certificado ICP-Brasil ou peça à administração o cadastro do decreto.",
+  ja_existe_versao_assinada: "Este documento já tem versão assinada registrada (gravação única).",
+};
 
 function exigirCadeia(): boolean {
   const v = (Deno.env.get("DFP_ASSINATURA_EXIGIR_CADEIA") ?? "").toLowerCase();
@@ -57,19 +63,29 @@ Deno.serve(async (req: Request) => {
     const assinado = await baixar(admin, caminho);
     const original = doc.pdf_path ? await baixar(admin, doc.pdf_path) : null;
     const hash = await sha256Hex(assinado);
-    const r = await verificarPdfAssinado(assinado, { original, nomeFiscal: doc.fiscal_nome, raizes: raizes(), exigirCadeia: exigirCadeia(),
-      exigirOriginal: (Deno.env.get("DFP_ASSINATURA_EXIGIR_ORIGINAL") ?? "sim").toLowerCase() !== "nao" });
+    const { data: ten } = await admin.from("dfp_tenants").select("demonstracao").eq("id", servidor.tenant_id).maybeSingle();
+    const demonstracao = ten?.demonstracao === true;
+    const raizes = raizesConfiguradas();
+    const r = await verificarPdfAssinado(assinado, { original, nomeFiscal: doc.fiscal_nome, raizes, exigirCadeia: exigirCadeia(),
+      exigirOriginal: (Deno.env.get("DFP_ASSINATURA_EXIGIR_ORIGINAL") ?? "sim").toLowerCase() !== "nao", demonstracao });
     const ultima = r.assinaturas.find((a) => a.cobre_arquivo_inteiro) ?? r.assinaturas[r.assinaturas.length - 1];
+    // v2.11: nível da assinatura do agente (A2 gov.br / Q3 ICP-Brasil); o banco aplica o decreto do nível mínimo e a cadeia
+    const nivel = classificarNivel(ultima, raizes, { demonstracao });
 
     const { data: reg, error } = await admin.rpc("dfp_srv_registrar_assinatura", {
       p_auth_uid: authId, p_documento_id: doc.id, p_pdf_path: caminho, p_hash_sha256: hash, p_status: r.status,
       p_resultado: semCpf(r), p_assinante: ultima?.assinante?.nome ?? "", p_data_assinatura: ultima?.data_assinatura ?? null,
+      p_nivel: nivel,
     });
     if (error) throw new ErroHttp(400, error.message.replace(/^DFP:\s*/, ""));
-    const aceito = (reg as Record<string, unknown>)?.aceito === true;
+    const regObj = (reg ?? {}) as Record<string, unknown>;
+    const aceito = regObj.aceito === true;
+    const motivoBanco = typeof regObj.motivo === "string" && regObj.motivo ? regObj.motivo : null;
+    const mensagem = motivoBanco ? (MOTIVOS_BANCO[motivoBanco] ?? `Assinatura não aceita (${motivoBanco}).`) : null;
     if (!aceito) await admin.storage.from("dfp-documentos").remove([caminho]).then(() => {}, () => {});
     return json(req, 200, {
-      ok: true, aceito, status: r.status, motivos: r.motivos, hash_sha256: hash,
+      ok: true, aceito, status: r.status, motivos: mensagem ? [...r.motivos, mensagem] : r.motivos, hash_sha256: hash,
+      motivo: motivoBanco, mensagem, nivel,
       assinante: ultima?.assinante?.nome ?? null, emissor: ultima?.assinante?.emissor ?? null,
       data_assinatura: ultima?.data_assinatura ?? null, cadeia_conferida: r.status === "VALIDA",
       revogacao_consultada: false,

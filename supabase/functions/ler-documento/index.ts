@@ -209,24 +209,49 @@ async function executarIa(acao: string, p: Record<string, unknown>, s: Servidor)
 // ------------------------------------------------------------------ e-mail oficial
 // Segurança: 1 destinatário validado; texto sem caracteres de controle; anexo = PDF oficial do servidor (assinado, se houver)
 // com SHA-256 no corpo; limites por documento e por destinatário; chave de idempotência (sem envio duplicado);
-// aviso de entrega pelo provedor (eventos assinados, função email-eventos) e link de confirmação de recebimento.
+// aviso de entrega pelo provedor (eventos assinados, função email-eventos) e link de confirmação IDENTIFICADA.
+// v2.11: o ENVIO NUNCA É CIÊNCIA (Código de Posturas: ciência pessoal, edital, AR ou meio eletrônico COM confirmação).
+//   - p.origem_canal {origem, referencia} é obrigatório (de onde veio o e-mail: informado pelo sujeito, cadastro mobiliário,
+//     CNPJ/Receita, termo de adesão ou petição);
+//   - o banco confere ANTES do envio (dfp_srv_email_destino_checar com p_por = servidor: as condições da entrega —
+//     assinatura, ciência, bloqueio, fundamento — e o destino: recusa e-mail do município e de servidor);
+//   - depois do envio, dfp_srv_entrega_email cria o token de confirmação (dfp_ciencia_tokens; não usa mais dfp_comunicacoes_tokens).
 const MAX_ENVIOS_DOC_DIA = 3;
 const MAX_ENVIOS_DESTINO_DIA = 10;
+const ORIGENS_CANAL = new Set(["INFORMADO_PELO_SUJEITO", "CADASTRO_MOBILIARIO", "CNPJ_RECEITA", "TERMO_ADESAO", "PETICAO"]);
+
+function erroBanco(e: { message?: string } | null, padrao = "Não foi possível registrar a entrega."): ErroHttp {
+  return new ErroHttp(400, String(e?.message ?? padrao).replace(/^DFP:\s*/, ""));
+}
+
+function textoNivel(nivel: string): string {
+  if (nivel === "S1") return "abra o link, veja o documento e confirme com o seu CPF (confirmação identificada)";
+  if (nivel === "Q3") return "abra o link, veja o documento e assine o Termo de Ciência com certificado digital ICP-Brasil (e-CPF ou e-CNPJ)";
+  return "abra o link, veja o documento e assine o Termo de Ciência com a sua conta gov.br (nível prata ou ouro) ou com certificado digital ICP-Brasil";
+}
 
 async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s: Servidor, p: Record<string, unknown>) {
   const docId = texto(p.documento_id, 80);
   const para = texto(p.para, 254).trim().toLowerCase();
   if (!emailValido(para)) throw new ErroHttp(400, "E-mail do destinatário inválido (informe um único endereço).");
+  // p.autorizado (ciência tácita da v2.10) foi extinto e é ignorado
+  const oc = (p.origem_canal && typeof p.origem_canal === "object" ? p.origem_canal : {}) as Record<string, unknown>;
+  const origem = { origem: texto(oc.origem, 40).trim().toUpperCase(), referencia: semControle(oc.referencia ?? "", 200) };
+  if (!ORIGENS_CANAL.has(origem.origem) || origem.referencia.length < 3) {
+    throw new ErroHttp(400, "Informe de onde veio o e-mail (informado pelo sujeito, cadastro mobiliário, CNPJ/Receita, termo de adesão ou petição) e a referência.");
+  }
 
   const { data: doc } = await admin.from("dfp_documentos")
-    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path, hash_pdf_sha256, hash_pdf_assinado_sha256, assinatura_meio, ciencia_em")
+    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path, hash_pdf_sha256, hash_pdf_assinado_sha256, assinatura_meio, ciencia_em, entrega_situacao")
     .eq("id", docId).eq("tenant_id", s.tenant_id).maybeSingle();
   if (!doc) throw new ErroHttp(404, "Documento não encontrado.");
   if (doc.fiscal_id !== s.id && s.role === "fiscal") throw new ErroHttp(403, "Sem permissão para enviar este documento.");
   if (["CANCELADO", "RETIFICADO", "RASCUNHO"].includes(doc.status_doc)) throw new ErroHttp(409, "Documento cancelado, retificado ou em rascunho não pode ser enviado.");
   // v2.10: só se entrega documento assinado por meio juridicamente válido (gov.br, ICP-Brasil ou SEI)
   if (!doc.assinatura_meio) throw new ErroHttp(409, "Assine o documento (gov.br, ICP-Brasil ou SEI) antes de enviá-lo ao contribuinte.");
-  if (doc.ciencia_em) throw new ErroHttp(409, "A ciência deste documento já foi registrada.");
+  // v2.11: ciência "a renovar" (meio não vigente ou vício formal) admite nova entrega; ciência vigente, não
+  if (doc.ciencia_em && doc.entrega_situacao === "CIENTE") throw new ErroHttp(409, "A ciência deste documento já foi registrada.");
+  if (doc.entrega_situacao === "BLOQUEADO_CHEFIA" && s.role === "fiscal") throw new ErroHttp(409, "Entrega bloqueada — aguarde a decisão da chefia.");
   const caminho = doc.pdf_assinado_path || doc.pdf_path;
   if (!caminho) throw new ErroHttp(409, "PDF oficial ainda não sincronizado.");
 
@@ -238,7 +263,21 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
     .eq("tenant_id", s.tenant_id).eq("destinatario", para).eq("canal", "EMAIL").gte("ocorrido_em", desde);
   if ((nDest ?? 0) >= MAX_ENVIOS_DESTINO_DIA) throw new ErroHttp(429, "Limite diário de e-mails para este destinatário atingido.");
 
+  // o banco confere ANTES de enviar as mesmas condições da entrega (assinatura, ciência vigente, bloqueio da chefia,
+  // fundamento legal, permissão de quem envia — p_por) e o destino (e-mail do município/servidor, origem do canal, meio
+  // previsto no Código). Erro do banco → 400 com a mensagem, e nada é enviado.
+  const { data: chk, error: eChk } = await admin.rpc("dfp_srv_email_destino_checar", {
+    p_documento_id: doc.id, p_destino: para, p_origem: origem, p_por: s.id,
+  });
+  if (eChk) throw erroBanco(eChk, "E-mail do destinatário recusado.");
+  const nivelExigido = String((chk as Record<string, unknown>)?.nivel_exigido ?? "N2");
+
   const { data: tenant } = await admin.from("dfp_tenants").select("nome_municipio, sigla_orgao, validation_base_url, canais").eq("id", s.tenant_id).maybeSingle();
+  if (!tenant?.validation_base_url) {
+    throw new ErroHttp(409, "Configure o endereço público do validador do município (Administração → Município) antes de enviar por e-mail: sem ele, o contribuinte não consegue confirmar.");
+  }
+  const { data: cfgT } = await admin.from("tenants").select("settings").eq("slug", s.tenant_id).maybeSingle();
+  const diasConf = Math.min(10, Math.max(3, Number(((cfgT?.settings ?? {}) as Record<string, Record<string, unknown>>).ciencia?.eletronico_prazo_confirmacao_dias_uteis ?? 5) || 5));
   const { data: arquivo, error: eArq } = await admin.storage.from("dfp-documentos").download(caminho);
   if (eArq || !arquivo) throw new ErroHttp(500, "Não foi possível ler o PDF oficial.");
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
@@ -251,8 +290,8 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   const base = tenant?.validation_base_url || "";
   const sep = base.includes("?") ? "&" : "?";
   const linkValidacao = base ? `${base}${sep}validar=${encodeURIComponent(doc.numero_doc)}&cod=${encodeURIComponent(doc.codigo_verificacao)}&m=${encodeURIComponent(doc.tenant_id)}` : "";
-  const conf = base ? await novoTokenConfirmacao() : null;
-  const linkConfirmacao = conf ? `${base}${sep}confirmar=${conf.token}` : "";
+  const conf = await novoTokenConfirmacao();
+  const linkConfirmacao = `${base}${sep}confirmar=${conf.token}`;
   const orgao = semControle(`${tenant?.sigla_orgao ?? ""} — ${tenant?.nome_municipio ?? ""}`, 120);
   const assunto = semControle(`${doc.tipo} Nº ${doc.numero_doc} — ${orgao}`, 160);
   const linhas = (link: string) => [
@@ -260,14 +299,18 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
     "",
     `Segue, em anexo, o documento oficial ${doc.tipo} Nº ${doc.numero_doc}, emitido pela fiscalização municipal (${orgao}).`,
     "",
-    link ? `CONFIRME O RECEBIMENTO (aviso de recebimento eletrônico): ${link}` : "",
+    "IMPORTANTE: o envio deste e-mail NÃO é ciência do documento. A ciência só é registrada com a sua confirmação IDENTIFICADA.",
+    link ? `Para confirmar, ${textoNivel(nivelExigido)}: ${link}` : "",
+    `Se a confirmação não for feita em até ${diasConf} dias úteis, a fiscalização fará a entrega pessoalmente ou por carta com aviso de recebimento (AR).`,
+    "Os prazos do documento só começam a contar a partir da ciência.",
+    "",
     linkValidacao ? `Confira a autenticidade: ${linkValidacao}` : `Código verificador: ${doc.codigo_verificacao}`,
     `Resumo SHA-256 do PDF anexo (${doc.pdf_assinado_path ? "versão assinada digitalmente" : "documento oficial"}): ${hashAnexo}`,
     "",
     canais.endereco_apresentacao ? `Atendimento e apresentação de documentos: ${semControle(canais.endereco_apresentacao, 300)}` : "",
     responderPara ? `Dúvidas: responda a este e-mail ou escreva para ${responderPara}.` : "",
     "",
-    "SEGURANÇA: a prefeitura não pede pagamento, senha ou dados bancários por link neste e-mail. Guias e boletos só pelos canais oficiais. Na dúvida, valide o documento pelo endereço acima.",
+    "SEGURANÇA: a prefeitura não pede pagamento, senha ou dados bancários por link neste e-mail. Guias e boletos só pelos canais oficiais. Na dúvida, valide o documento pelo endereço acima. A confirmação pede só o seu nome e CPF (ou a assinatura gov.br/ICP-Brasil), nunca senhas.",
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n");
   const corpo = linhas(linkConfirmacao);
 
@@ -315,35 +358,45 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
     destinatario: para, status, protocolo_provedor: protocolo, servidor_id: s.id,
     detalhes: {
       ambiente: AMBIENTE, provedor, assunto, arquivo: caminho, hash_anexo_sha256: hashAnexo,
-      versao_assinada: !!doc.pdf_assinado_path, aviso_entrega: avisoEntrega, confirmacao_recebimento: !!conf,
-      ...(provedor === "simulado" ? { corpo: linhas(conf ? "[link de confirmação de recebimento]" : "") } : {}),
+      versao_assinada: !!doc.pdf_assinado_path, aviso_entrega: avisoEntrega, confirmacao_recebimento: true,
+      nivel_exigido: nivelExigido, origem_canal: origem.origem, envio_nao_e_ciencia: true,
+      ...(provedor === "simulado" ? { corpo: linhas("[link de confirmação identificada]") } : {}),
     },
   }).select("id, hash_comprovante_sha256").single();
-  if (com && conf && status !== "FALHA") {
-    await admin.from("dfp_comunicacoes_tokens").insert({ token_sha256: conf.hash, tenant_id: s.tenant_id, comunicacao_id: com.id, documento_id: doc.id });
-  }
   if (com && status === "ENVIADO") {
     await admin.from("dfp_comunicacoes_eventos").insert({ tenant_id: s.tenant_id, comunicacao_id: com.id, documento_id: doc.id,
       tipo: "ENVIO_ACEITO", origem: "PROVEDOR", id_externo: `aceito:${protocolo}`, detalhes: { provedor } }).then(() => {}, () => {});
   }
-  if (com && status !== "FALHA") {
-    // trilha da entrega; com a autorização expressa do contribuinte, vale a ciência tácita após o prazo do município
-    await admin.rpc("dfp_srv_entrega_email", { p_documento_id: doc.id, p_comunicacao_id: com.id, p_autorizado: p.autorizado === true, p_por: s.id });
+  if (status === "FALHA") throw new ErroHttp(502, "O provedor de e-mail recusou o envio. Use o compartilhamento manual.");
+  // trilha da entrega + token de confirmação identificada (o envio não é ciência; sem confirmação em N dias úteis,
+  // o documento vai para "eletrônico sem confirmação" e deve ser entregue pessoalmente ou por AR)
+  const { data: ent, error: eEnt } = await admin.rpc("dfp_srv_entrega_email", {
+    p_documento_id: doc.id, p_comunicacao_id: com?.id ?? null, p_token_sha256: conf.hash, p_destino: para, p_origem: origem, p_por: s.id,
+  });
+  if (eEnt) {
+    console.error("ler-documento (entrega_email):", eEnt.message);
+    throw new ErroHttp(409, `O e-mail foi ${status === "ENVIADO" ? "enviado" : "processado"}, mas a entrega não foi registrada e o link de confirmação NÃO vale: `
+      + `${String(eEnt.message ?? "").replace(/^DFP:\s*/, "")}. Entregue pessoalmente ou por AR.`);
   }
   if (status === "ENVIADO" && ["EMITIDO", "ASSINADO"].includes(doc.status_doc)) {
     await admin.from("dfp_documentos").update({ status_doc: "ENVIADO" }).eq("id", doc.id);
   }
-  if (status === "FALHA") throw new ErroHttp(502, "O provedor de e-mail recusou o envio. Use o compartilhamento manual.");
+  const e = (ent ?? {}) as Record<string, unknown>;
   return {
     sent: status === "ENVIADO", sandbox: status === "SANDBOX", id: protocolo, comunicacao: com,
-    aviso_entrega: avisoEntrega, confirmacao_recebimento: !!conf, hash_anexo_sha256: hashAnexo,
+    aviso_entrega: avisoEntrega, confirmacao_recebimento: true, hash_anexo_sha256: hashAnexo,
+    situacao: e.situacao ?? "ENVIADO_ELETRONICO", nivel_exigido: e.nivel_exigido ?? nivelExigido, confirmar_ate: e.confirmar_ate ?? null,
+    compartilhado: e.compartilhado === true, envio_nao_e_ciencia: true,
     // só fora de produção e com envio simulado: o link aparece para quem está testando
-    ...(status === "SANDBOX" && AMBIENTE !== "producao" && conf ? { link_confirmacao_teste: linkConfirmacao } : {}),
+    ...(status === "SANDBOX" && AMBIENTE !== "producao" ? { link_confirmacao_teste: linkConfirmacao } : {}),
   };
 }
 
 // ------------------------------------------------------------------ servidor HTTP
-Deno.serve(async (req: Request) => {
+type Admin = ReturnType<typeof clienteServico>;
+
+/** Tratamento do pedido (exportado para os testes de integração, que injetam o cliente de serviço). */
+export async function tratar(req: Request, admin: Admin): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cabecalhosCors(req) });
   if (req.method !== "POST") return json(req, 405, { ok: false, error: "Método não permitido." });
   if (!origemPermitida(req)) return json(req, 403, { ok: false, error: "Origem não autorizada." });
@@ -351,7 +404,6 @@ Deno.serve(async (req: Request) => {
   const tamanho = Number(req.headers.get("content-length") ?? "0");
   if (tamanho > MAX_BYTES) return json(req, 413, { ok: false, error: "Arquivo muito grande (máx. 14 MB)." });
 
-  const admin = clienteServico();
   let acao = "";
   let servidor: Servidor | null = null;
   try {
@@ -383,4 +435,6 @@ Deno.serve(async (req: Request) => {
     if (!(e instanceof ErroHttp)) console.error("ler-documento:", e);
     return json(req, status, { ok: false, error: mensagem });
   }
-});
+}
+
+if (import.meta.main) Deno.serve((req: Request) => tratar(req, clienteServico()));

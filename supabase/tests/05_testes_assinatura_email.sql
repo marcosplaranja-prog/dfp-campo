@@ -78,9 +78,11 @@ select teste.deve_falhar($q$delete from public.dfp_comunicacoes_eventos$q$, 'app
 set role service_role;
 do $$ declare r jsonb; begin
   r := public.dfp_validar_documento('INT-2026-0090', 'SIGNTEST23', '10.0.0.9', 'niteroi-rj');
-  if r->>'assinatura_status' <> 'VALIDA' or r->>'assinatura_assinante' <> 'FISCAL A' or r->>'entregue_em' is null or r->>'ciencia_eletronica_em' is null then
-    raise exception 'FALHOU: validador sem assinatura/entrega/ciência: %', r; end if;
-  raise notice 'ok: validador público mostra a assinatura conferida, a entrega do e-mail e a ciência eletrônica';
+  -- v2.11: o clique no link não é ciência — o validador mostra "link acessado" e a ciência só pelo registro com nível
+  if r->>'assinatura_status' <> 'VALIDA' or r->>'assinatura_assinante' <> 'FISCAL A' or r->>'email_entregue_em' is null or r->>'link_acessado_em' is null
+     or r ? 'ciencia_eletronica_em' or r->>'ciencia_em' is not null then
+    raise exception 'FALHOU: validador sem assinatura/entrega/link: %', r; end if;
+  raise notice 'ok: validador público mostra a assinatura conferida, a entrega do e-mail e o acesso ao link (que não é ciência)';
 end $$;
 reset role;
 

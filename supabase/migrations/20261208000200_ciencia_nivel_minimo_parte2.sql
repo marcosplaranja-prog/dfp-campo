@@ -41,19 +41,22 @@ as $$ select case p_canal when 'EMAIL' then 'EMAIL' when 'WHATSAPP' then 'WHATSA
 create or replace function app.eventos_sem_pii(p_documento_id text) returns jsonb
 language sql stable security definer set search_path = ''
 as $$ select coalesce(jsonb_agg(jsonb_build_object('meio', e.meio, 'evento', e.evento, 'em', e.registrado_em,
-         'detalhes', e.detalhes - 'cpf' - 'telefone' - 'email' - 'doc_hmac' - 'ip' - 'user_agent' - 'geo' - 'doc_numero',
+         'detalhes', e.detalhes - array['cpf', 'telefone', 'email', 'doc_hmac', 'ip', 'user_agent', 'geo', 'doc_numero', 'lat', 'lng',
+                                        'doc_recebedor', 'recebedor_documento', 'checklist_bruto'],
          'hash', e.hash_sha256, 'hash_anterior', e.hash_anterior) order by e.registrado_em, e.id), '[]'::jsonb)
     from public.dfp_entregas e where e.documento_id = p_documento_id $$;
 
 -- 2. Regra prévia (para o PDF do ato) e situação da entrega ---------------------------------------------------------------
-create or replace function public.dfp_ciencia_regra_previa(p_tipo text, p_cnpj text, p_informativa boolean default false) returns jsonb
+drop function if exists public.dfp_ciencia_regra_previa(text, text, boolean);
+create or replace function public.dfp_ciencia_regra_previa(p_tipo text, p_cnpj text, p_informativa boolean default false, p_natureza text default null) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); v_ver text; v_tipo text := upper(trim(coalesce(p_tipo, '')));
+        v_nat text := coalesce(app.natureza_documento(p_cnpj), case when upper(coalesce(p_natureza, '')) in ('PF', 'PJ') then upper(p_natureza) end, 'PF');
 begin
   if v_tipo not in ('TERMO DE ORIENTAÇÃO', 'NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO') then raise exception 'DFP: tipo de documento inválido' using errcode = '22023'; end if;
   v_ver := app.ciencia_versao_atual(v_me.tenant_id);
-  return app.ciencia_regra(v_me.tenant_id, v_ver, v_tipo, app.natureza_documento(p_cnpj), coalesce(p_informativa, false))
+  return app.ciencia_regra(v_me.tenant_id, v_ver, v_tipo, v_nat, coalesce(p_informativa, false))
       || jsonb_build_object('ato_ok', app.ato_nivel_ok(v_me.tenant_id), 'demonstracao', app.demonstracao(v_me.tenant_id),
                             'transicao', app.em_transicao(v_me.tenant_id), 'declaracao_via', app.declaracao('VIA_V1'),
                             'privacidade', app.declaracao('PRIVACIDADE_V1'));
@@ -77,7 +80,7 @@ begin
   if c.nivel = 'M2' and not exists (select 1 from public.dfp_entregas e where e.documento_id = v.id and e.evento = 'VIA_ARQUIVADA'
                                      and e.registrado_em > c.registrado_em) then v_pend := v_pend || 'VIA_ARQUIVO'::text; end if;
   if v.ciencia_em is not null and v.entrega_situacao <> 'CIENTE' then v_pend := v_pend || 'CIENCIA_A_RENOVAR'::text; end if;
-  return jsonb_build_object('id', v.id, 'numero', v.numero_doc, 'tipo', v.tipo, 'status_doc', v.status_doc, 'assinatura_meio', v.assinatura_meio,
+  return jsonb_build_object('id', v.id, 'numero', v.numero_doc, 'codigo', v.codigo_verificacao, 'tipo', v.tipo, 'status_doc', v.status_doc, 'assinatura_meio', v.assinatura_meio,
     'assinatura_assinante', v.assinatura_assinante, 'entrega_situacao', v.entrega_situacao, 'ciencia_em', v.ciencia_em, 'ciencia_meio', v.ciencia_meio,
     'ciencia_vigente', app.ciencia_vigente(v), 'nivel', v.ciencia_nivel, 'prazo_inicio', v.prazo_inicio,
     'prazo_dias', v.prazo_dias, 'prazo_vencimento', v.prazo_vencimento, 'sei_solicitado_em', v.sei_solicitado_em,
@@ -104,8 +107,9 @@ declare v_me public.dfp_servidores := app.exigir_servidor();
 begin
   return coalesce((select jsonb_agg(x order by x->>'emitido_em') from (
     select jsonb_build_object('id', d.id, 'numero', d.numero_doc, 'tipo', d.tipo, 'razao', d.razao_social,
-      'emitido_em', d.emitido_em::date, 'situacao', d.entrega_situacao, 'assinatura_meio', d.assinatura_meio,
+      'emitido_em', (d.emitido_em at time zone app.fuso(d.tenant_id))::date, 'situacao', d.entrega_situacao, 'assinatura_meio', d.assinatura_meio,
       'natureza', coalesce(d.sujeito_natureza, app.natureza_documento(d.cnpj)), 'nivel_minimo', app.regra_do_documento(d)->>'minimo',
+      'edital_autorizado', exists (select 1 from public.dfp_entregas e where e.documento_id = d.id and e.evento = 'EDITAL_AUTORIZADO'),
       'pendencia', case when d.ciencia_em is not null and d.entrega_situacao <> 'CIENTE' then 'CIENCIA_A_RENOVAR'
                         when d.ciencia_em is not null then 'VIA_ARQUIVO' else 'ENTREGA' end) as x
       from public.dfp_documentos d
@@ -147,9 +151,10 @@ begin
   v_det := app.validar_recebedor(v, v_regra, p, v_forma);
 
   if v_forma = 'VIA_ASSINADA' then
-    v_chk := case when jsonb_typeof(p->'checklist') = 'object' then p->'checklist' else '{}'::jsonb end;
+    select jsonb_object_agg(x.k, case when jsonb_typeof(p->'checklist'->x.k) = 'boolean' then (p->'checklist'->>x.k)::boolean else false end)
+      into v_chk from unnest(array['numero_codigo', 'data_hora', 'nome_legivel', 'documento', 'qualidade', 'declaracao', 'assinatura']) as x(k);
     foreach v_k in array array['numero_codigo', 'data_hora', 'nome_legivel', 'documento', 'qualidade', 'declaracao', 'assinatura'] loop
-      if not coalesce((v_chk->>v_k)::boolean, false) then
+      if not (v_chk->>v_k)::boolean then
         raise exception 'DFP: confira todos os itens da via assinada antes de registrar (falta: %)', replace(v_k, '_', ' ') using errcode = '22023';
       end if;
     end loop;
@@ -166,7 +171,7 @@ begin
     if v_recibo < now() - interval '24 hours' and length(trim(coalesce(p->>'recibo_justificativa', ''))) < 15 then
       raise exception 'DFP: recibo com mais de 24 h: justifique o registro tardio (mínimo 15 caracteres)' using errcode = '22023';
     end if;
-    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'via_path', p->>'via_sha256', auth.uid()::text) then
+    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'via_path', p->>'via_sha256', auth.uid()::text, v.id) then
       raise exception 'DFP: anexe a foto/digitalização da via assinada pelo recebedor' using errcode = '22023';
     end if;
     v_det := v_det || jsonb_build_object('forma', v_forma, 'teor', v_teor, 'recibo_em', v_recibo, 'checklist', v_chk,
@@ -217,6 +222,25 @@ begin
   return jsonb_build_object('token', v_token, 'expira_minutos', 30);
 end $$;
 
+-- depois de tentativa ou diligência: se os pressupostos do edital ficaram completos, o ato vai para "edital a autorizar" (chefia)
+create or replace function app.apos_diligencia(p_documento_id text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare v public.dfp_documentos; v_ed jsonb;
+begin
+  select * into v from public.dfp_documentos d where d.id = p_documento_id;
+  v_ed := app.edital_pressupostos(v);
+  if (v_ed->>'ok')::boolean and v.entrega_situacao in ('PRONTO_PARA_ENTREGA', 'PESQUISA_ENDERECO') then
+    update public.dfp_documentos set entrega_situacao = 'AGUARDANDO_EDITAL' where id = v.id;
+    perform app.notificar_chefia(v.tenant_id, 'EDITAL_PENDENTE', v.id, 'Edital a autorizar: ' || v.numero_doc,
+      'Pressupostos do edital atendidos (' || coalesce(v_ed->>'base', '') || '). Autorize e publique.');
+  elsif not (v_ed->>'ok')::boolean and v.entrega_situacao = 'AGUARDANDO_EDITAL'
+        and not exists (select 1 from public.dfp_entregas e where e.documento_id = v.id and e.evento = 'RECUSA_REGISTRADA' and e.detalhes->>'meio_subsidiario' = 'EDITAL') then
+    update public.dfp_documentos set entrega_situacao = 'PRONTO_PARA_ENTREGA' where id = v.id;
+  end if;
+  return jsonb_build_object('situacao', (select d.entrega_situacao from public.dfp_documentos d where d.id = v.id), 'edital', v_ed);
+end $$;
+
 -- tentativa pessoal frustrada (ninguém atendeu / estabelecimento fechado): com foto e localização
 create or replace function public.dfp_entrega_tentativa(p_documento_id text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -226,7 +250,7 @@ begin
   perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
   v := app.doc_para_entrega(p_documento_id, v_me);
   if length(trim(coalesce(p->>'descricao', ''))) < 15 then raise exception 'DFP: descreva a tentativa (quem foi procurado, o que encontrou) — mínimo 15 caracteres' using errcode = '22023'; end if;
-  if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'foto_path', p->>'foto_sha256', auth.uid()::text) then
+  if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'foto_path', p->>'foto_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: anexe a foto do local (fachada/porta) da tentativa' using errcode = '22023';
   end if;
   if (p->>'lat') ~ '^-?\d+(\.\d+)?$' and (p->>'lng') ~ '^-?\d+(\.\d+)?$' then
@@ -238,8 +262,7 @@ begin
   perform app.registrar_entrega(v, 'PRESENCIAL', 'TENTATIVA_FRUSTRADA', jsonb_strip_nulls(jsonb_build_object('descricao', left(trim(p->>'descricao'), 600),
     'endereco', left(coalesce(nullif(p->>'endereco', ''), v.endereco), 300), 'foto_path', p->>'foto_path', 'foto_sha256', p->>'foto_sha256',
     'geo', v_geo, 'geo_justificativa', nullif(left(trim(coalesce(p->>'geo_justificativa', '')), 300), ''), 'em', now())), v_me.id);
-  return jsonb_build_object('situacao', (select d.entrega_situacao from public.dfp_documentos d where d.id = v.id),
-    'edital', app.edital_pressupostos((select d from public.dfp_documentos d where d.id = v.id)));
+  return app.apos_diligencia(v.id);
 end $$;
 
 -- diligência cadastral (endereço incerto): consulta a cadastro, CNPJ, concessionária ou vizinhança
@@ -247,7 +270,7 @@ create or replace function public.dfp_entrega_diligencia(p_documento_id text, p 
 language plpgsql security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); v public.dfp_documentos; v_tipo text := upper(coalesce(p->>'tipo', ''));
-        v_novo text := trim(coalesce(p->>'novo_endereco', ''));
+        v_novo text := trim(coalesce(p->>'novo_endereco', '')); v_loc text := upper(coalesce(p->>'endereco_localizado', ''));
 begin
   perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
   v := app.doc_para_entrega(p_documento_id, v_me);
@@ -257,17 +280,19 @@ begin
   if length(trim(coalesce(p->>'fonte', ''))) < 3 or length(trim(coalesce(p->>'resultado', ''))) < 10 then
     raise exception 'DFP: informe a fonte consultada e o resultado da diligência (mínimo 10 caracteres)' using errcode = '22023';
   end if;
-  if coalesce(p->>'arquivo_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'arquivo_path', p->>'arquivo_sha256', auth.uid()::text) then
+  if v_loc not in ('SIM', 'NAO') then raise exception 'DFP: informe se a diligência localizou o endereço do sujeito (sim ou não)' using errcode = '22023'; end if;
+  if v_loc = 'SIM' and length(v_novo) < 8 then raise exception 'DFP: informe o endereço localizado (ainda que seja o mesmo do ato)' using errcode = '22023'; end if;
+  if v_loc = 'NAO' then v_novo := ''; end if;
+  if coalesce(p->>'arquivo_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'arquivo_path', p->>'arquivo_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: arquivo da diligência não encontrado' using errcode = '22023';
   end if;
-  perform app.registrar_entrega(v, 'DILIGENCIA', 'DILIGENCIA_CADASTRAL', jsonb_strip_nulls(jsonb_build_object('tipo', v_tipo,
+  perform app.registrar_entrega(v, 'DILIGENCIA', 'DILIGENCIA_CADASTRAL', jsonb_strip_nulls(jsonb_build_object('tipo', v_tipo, 'endereco_localizado', v_loc,
     'fonte', left(trim(p->>'fonte'), 200), 'resultado', left(trim(p->>'resultado'), 600), 'novo_endereco', nullif(left(v_novo, 300), ''),
     'arquivo_path', nullif(p->>'arquivo_path', ''), 'arquivo_sha256', nullif(p->>'arquivo_sha256', ''))), v_me.id);
-  if length(v_novo) >= 8 then
-    update public.dfp_documentos set entrega_situacao = 'PRONTO_PARA_ENTREGA' where id = v.id and entrega_situacao in ('PESQUISA_ENDERECO', 'AGUARDANDO_AR');
+  if v_loc = 'SIM' then
+    update public.dfp_documentos set entrega_situacao = 'PRONTO_PARA_ENTREGA' where id = v.id and entrega_situacao in ('PESQUISA_ENDERECO', 'AGUARDANDO_AR', 'AGUARDANDO_EDITAL');
   end if;
-  return jsonb_build_object('situacao', (select d.entrega_situacao from public.dfp_documentos d where d.id = v.id),
-    'edital', app.edital_pressupostos((select d from public.dfp_documentos d where d.id = v.id)));
+  return app.apos_diligencia(v.id);
 end $$;
 
 -- 4. RECUSA: não é ciência ------------------------------------------------------------------------------------------------
@@ -311,7 +336,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); v public.dfp_documentos; v_ev text := upper(coalesce(p_evento, ''));
         v_hoje date; v_post public.dfp_entregas; v_data date; v_data_ar date; v_data_rast date; v_ent uuid; v_regra jsonb; v_serv text;
-        v_motivo text; v_sit text; v_titular boolean; v_ed jsonb; v_cfg_orig text;
+        v_motivo text; v_sit text; v_titular boolean; v_ed jsonb; v_cfg_orig text; v_dono text := auth.uid()::text; v_pf boolean; v_cpf_ato text;
 begin
   perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
   v := app.doc_para_entrega(p_documento_id, v_me);
@@ -324,7 +349,7 @@ begin
     v_serv := upper(coalesce(nullif(p->>'servico', ''), 'AR'));
     v_cfg_orig := upper(coalesce(p->>'endereco_origem', ''));
     if coalesce(p->>'codigo_ar', '') !~ '^[A-Z]{2}\d{9}[A-Z]{2}$' then raise exception 'DFP: código do AR inválido (ex.: AB123456789BR)' using errcode = '22023'; end if;
-    if v_data is null or v_data > v_hoje or v_data < v.emitido_em::date then raise exception 'DFP: data da postagem inválida' using errcode = '22023'; end if;
+    if v_data is null or v_data > v_hoje or v_data < (v.emitido_em at time zone app.fuso(v.tenant_id))::date then raise exception 'DFP: data da postagem inválida' using errcode = '22023'; end if;
     if v_serv not in ('AR', 'AR_MAO_PROPRIA') then raise exception 'DFP: serviço do AR inválido (AR ou AR Mão Própria)' using errcode = '22023'; end if;
     if coalesce((v_regra->>'ar_mao_propria')::boolean, false) and v_serv <> 'AR_MAO_PROPRIA' then
       raise exception 'DFP: neste ato de pessoa física o AR deve ser com Mão Própria (entregue só ao destinatário)' using errcode = '22023';
@@ -332,7 +357,7 @@ begin
     if v_cfg_orig not in ('ATO', 'CADASTRO_MOBILIARIO', 'CADASTRO_IMOBILIARIO', 'CNPJ_RECEITA', 'INFORMADO_PELO_SUJEITO', 'DILIGENCIA') then
       raise exception 'DFP: informe a origem do endereço do AR (do próprio ato, cadastro, CNPJ, informado pelo sujeito ou diligência)' using errcode = '22023';
     end if;
-    if coalesce(p->>'comprovante_postagem_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_postagem_path', p->>'comprovante_postagem_sha256') then
+    if coalesce(p->>'comprovante_postagem_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_postagem_path', p->>'comprovante_postagem_sha256', v_dono, v.id) then
       raise exception 'DFP: comprovante de postagem não encontrado' using errcode = '22023';
     end if;
     perform app.registrar_entrega(v, 'AR', 'POSTADO', jsonb_strip_nulls(jsonb_build_object('codigo_ar', p->>'codigo_ar', 'data_postagem', v_data,
@@ -342,6 +367,12 @@ begin
     return jsonb_build_object('situacao', 'AGUARDANDO_AR');
   end if;
   if v_post.id is null then raise exception 'DFP: registre antes a postagem do AR' using errcode = '22023'; end if;
+  if v_ev in ('RECEBIDO', 'DEVOLVIDO') and exists (select 1 from public.dfp_entregas e where e.documento_id = v.id and e.meio = 'AR'
+       and e.evento in ('RECEBIDO', 'DEVOLVIDO', 'AR_RECEBIDO_POR_TERCEIRO') and e.registrado_em > v_post.registrado_em) then
+    raise exception 'DFP: este AR já teve o resultado registrado — para outro envio, registre nova postagem' using errcode = '22023';
+  end if;
+  v_pf := coalesce(v.sujeito_natureza, app.natureza_documento(v.cnpj), 'PF') = 'PF';
+  v_cpf_ato := app.cpf_do_ato(v.cnpj);
   if v_ev = 'RECEBIDO' then
     v_data_ar := app.data_valida(p->>'data_ar');
     v_data_rast := app.data_valida(p->>'data_rastreamento');
@@ -355,14 +386,19 @@ begin
     end if;
     if length(trim(coalesce(p->>'recebedor', ''))) < 3 then raise exception 'DFP: informe o nome de quem assinou o AR' using errcode = '22023'; end if;
     if p->>'eh_titular' is null then raise exception 'DFP: informe se quem assinou o AR é o próprio destinatário' using errcode = '22023'; end if;
-    v_titular := (p->>'eh_titular')::boolean;
-    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_path', p->>'comprovante_sha256') then
+    -- pessoa física: "titular" só se o nome de quem assinou for o do titular (e o documento, se informado, for o CPF do ato)
+    v_titular := v_pf and (p->>'eh_titular')::boolean;
+    if v_titular and (not app.nomes_conferem(p->>'recebedor', v.razao_social)
+                      or (v_cpf_ato is not null and coalesce(p->>'recebedor_documento', '') <> '' and app.so_digitos(p->>'recebedor_documento') <> v_cpf_ato)) then
+      raise exception 'DFP: o nome (ou documento) de quem assinou o AR não é o do destinatário — marque que não é o titular' using errcode = '22023';
+    end if;
+    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_path', p->>'comprovante_sha256', v_dono, v.id) then
       raise exception 'DFP: anexe a imagem do AR assinado (frente)' using errcode = '22023';
     end if;
-    if coalesce(p->>'verso_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'verso_path', p->>'verso_sha256') then
+    if coalesce(p->>'verso_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'verso_path', p->>'verso_sha256', v_dono, v.id) then
       raise exception 'DFP: imagem do verso do AR não encontrada' using errcode = '22023';
     end if;
-    if coalesce(p->>'rastreamento_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'rastreamento_path', p->>'rastreamento_sha256') then
+    if coalesce(p->>'rastreamento_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'rastreamento_path', p->>'rastreamento_sha256', v_dono, v.id) then
       raise exception 'DFP: imagem do rastreamento não encontrada' using errcode = '22023';
     end if;
     if coalesce((v_regra->>'ar_mao_propria')::boolean, false) and not v_titular then
@@ -376,7 +412,8 @@ begin
     end if;
     v_ent := app.registrar_entrega(v, 'AR', 'RECEBIDO', jsonb_strip_nulls(jsonb_build_object('codigo_ar', v_post.detalhes->>'codigo_ar',
       'servico', v_post.detalhes->>'servico', 'data_ar', v_data_ar, 'data_rastreamento', v_data_rast, 'data_considerada', v_data,
-      'recebedor', left(trim(p->>'recebedor'), 160), 'doc_recebedor', nullif(left(coalesce(p->>'recebedor_documento', ''), 40), ''),
+      'recebedor', left(trim(p->>'recebedor'), 160), 'doc_numero', nullif(left(coalesce(p->>'recebedor_documento', ''), 40), ''),
+      'doc_tipo', case when coalesce(p->>'recebedor_documento', '') <> '' then 'OUTRO' end,
       'eh_titular', v_titular, 'comprovante_path', p->>'comprovante_path', 'comprovante_sha256', p->>'comprovante_sha256',
       'verso_path', nullif(p->>'verso_path', ''), 'verso_sha256', nullif(p->>'verso_sha256', ''),
       'rastreamento_path', nullif(p->>'rastreamento_path', ''), 'rastreamento_sha256', nullif(p->>'rastreamento_sha256', ''))), v_me.id);
@@ -391,7 +428,7 @@ begin
     if v_motivo not in ('RECUSADO', 'AUSENTE', 'MUDOU_SE', 'DESCONHECIDO', 'ENDERECO_INSUFICIENTE', 'NAO_EXISTE_NUMERO', 'NAO_PROCURADO', 'FALECIDO') then
       raise exception 'DFP: motivo da devolução do AR inválido' using errcode = '22023';
     end if;
-    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_path', p->>'comprovante_sha256') then
+    if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'comprovante_path', p->>'comprovante_sha256', v_dono, v.id) then
       raise exception 'DFP: anexe a imagem do AR devolvido (com o motivo marcado pelos Correios)' using errcode = '22023';
     end if;
     perform app.registrar_entrega(v, 'AR', 'DEVOLVIDO', jsonb_build_object('codigo_ar', v_post.detalhes->>'codigo_ar', 'motivo', v_motivo,
@@ -436,7 +473,10 @@ begin
   if length(trim(coalesce(p->>'fundamentacao', ''))) < 30 then
     raise exception 'DFP: fundamente a autorização do edital (diligências feitas e por que os demais meios falharam) — mínimo 30 caracteres' using errcode = '22023';
   end if;
-  if coalesce(p->>'despacho_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'despacho_path', p->>'despacho_sha256') then
+  if coalesce(p->>'despacho_path', '') = '' and length(trim(coalesce(p->>'sei_protocolo', ''))) < 5 then
+    raise exception 'DFP: anexe o despacho assinado que autoriza o edital ou informe o protocolo do processo no SEI' using errcode = '22023';
+  end if;
+  if coalesce(p->>'despacho_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'despacho_path', p->>'despacho_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: despacho não encontrado' using errcode = '22023';
   end if;
   perform app.registrar_entrega(v, 'EDITAL', 'EDITAL_AUTORIZADO', jsonb_strip_nulls(jsonb_build_object('base', v_ed->>'base',
@@ -451,7 +491,7 @@ create or replace function public.dfp_entrega_edital(p_documento_id text, p json
 language plpgsql security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); v public.dfp_documentos; v_pub date; v_dias integer; v_hoje date;
-        v_aut public.dfp_entregas; v_ent uuid; v_regra jsonb;
+        v_aut public.dfp_entregas; v_ent uuid; v_regra jsonb; v_ed jsonb;
 begin
   perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
   if v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: o edital é registrado pela chefia' using errcode = '42501'; end if;
@@ -459,6 +499,16 @@ begin
   v_regra := app.regra_do_documento(v);
   select * into v_aut from public.dfp_entregas e where e.documento_id = v.id and e.evento = 'EDITAL_AUTORIZADO' order by e.registrado_em desc limit 1;
   if v_aut.id is null then raise exception 'DFP: o edital precisa ser autorizado antes (pressupostos e fundamentação)' using errcode = '22023'; end if;
+  -- a autorização tem de ser a última palavra: nada de novo na entrega depois dela, e os pressupostos continuam de pé
+  if v.entrega_situacao <> 'AGUARDANDO_EDITAL' or exists (select 1 from public.dfp_entregas e where e.documento_id = v.id and e.registrado_em > v_aut.registrado_em
+       and e.evento in ('DILIGENCIA_CADASTRAL', 'POSTADO', 'RECEBIDO', 'DEVOLVIDO', 'TENTATIVA_FRUSTRADA', 'CIENCIA_RENOVACAO_ABERTA', 'RECUSA_REGISTRADA',
+                        'ENVIADO', 'RECEBEDOR_IDENTIFICADO', 'DECISAO_CHEFIA')) then
+    raise exception 'DFP: houve fatos novos na entrega depois da autorização do edital — reavalie e autorize de novo' using errcode = '22023';
+  end if;
+  v_ed := app.edital_pressupostos(v);
+  if not (v_ed->>'ok')::boolean then
+    raise exception 'DFP: pressupostos do edital não atendidos: %', (select string_agg(x, '; ') from jsonb_array_elements_text(v_ed->'faltam') x) using errcode = '22023';
+  end if;
   v_hoje := app.hoje(v_me.tenant_id);
   v_pub := app.data_valida(p->>'data_publicacao');
   if v_pub is null or v_pub > v_hoje or v_pub < (v_aut.registrado_em at time zone app.fuso(v.tenant_id))::date then
@@ -466,7 +516,7 @@ begin
   end if;
   if length(trim(coalesce(p->>'edicao', ''))) < 1 then raise exception 'DFP: informe a edição do Diário Oficial' using errcode = '22023'; end if;
   if length(trim(coalesce(p->>'pagina', ''))) < 1 then raise exception 'DFP: informe a página do Diário Oficial' using errcode = '22023'; end if;
-  if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'arquivo_path', p->>'arquivo_sha256') then
+  if not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'arquivo_path', p->>'arquivo_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: anexe a página do Diário Oficial (PDF ou imagem) com a publicação' using errcode = '22023';
   end if;
   v_dias := (v_regra->>'edital_dias')::integer;
@@ -525,13 +575,16 @@ begin
                             'compartilhado', v_comp);
 end $$;
 
-create or replace function public.dfp_srv_email_destino_checar(p_documento_id text, p_destino text, p_origem jsonb) returns jsonb
+create or replace function app.email_destino_checar(p_documento_id text, p_destino text, p_origem jsonb, p_por text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare v public.dfp_documentos; v_regra jsonb; v_dest text := lower(trim(coalesce(p_destino, ''))); v_dom text; v_hmac text; v_comp boolean; v_nivel text;
+        v_me public.dfp_servidores;
 begin
-  select * into v from public.dfp_documentos d where d.id = p_documento_id;
-  if v.id is null then raise exception 'DFP: documento não encontrado' using errcode = '22023'; end if;
+  -- as mesmas condições da entrega (assinatura, ciência, bloqueio, fundamento legal) ANTES de qualquer envio
+  select * into v_me from public.dfp_servidores s where s.id = p_por and s.ativo;
+  if v_me.id is null then raise exception 'DFP: servidor não encontrado' using errcode = '42501'; end if;
+  v := app.doc_para_entrega(p_documento_id, v_me);
   v_regra := app.regra_do_documento(v);
   if not ((v_regra->'meios') ? 'ELETRONICO_CONFIRMADO') then raise exception 'DFP: meio eletrônico não previsto no Código de Posturas do município' using errcode = '22023'; end if;
   if v_dest !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'DFP: e-mail do destinatário inválido' using errcode = '22023'; end if;
@@ -554,6 +607,11 @@ begin
   return jsonb_build_object('ok', true, 'nivel_exigido', v_nivel, 'compartilhado', v_comp, 'canal_hmac', v_hmac);
 end $$;
 
+drop function if exists public.dfp_srv_email_destino_checar(text, text, jsonb);
+create or replace function public.dfp_srv_email_destino_checar(p_documento_id text, p_destino text, p_origem jsonb, p_por text) returns jsonb
+language sql security definer set search_path = ''
+as $$ select app.email_destino_checar(p_documento_id, p_destino, p_origem, p_por) - 'canal_hmac' $$;
+
 drop function if exists public.dfp_srv_entrega_email(text, bigint, boolean, text);
 create or replace function public.dfp_srv_entrega_email(p_documento_id text, p_comunicacao_id bigint, p_token_sha256 text, p_destino text,
   p_origem jsonb, p_por text) returns jsonb
@@ -564,7 +622,7 @@ begin
   select * into v_me from public.dfp_servidores s where s.id = p_por and s.ativo;
   if v_me.id is null then raise exception 'DFP: servidor não encontrado' using errcode = '42501'; end if;
   v := app.doc_para_entrega(p_documento_id, v_me);
-  v_chk := public.dfp_srv_email_destino_checar(p_documento_id, v_dest, p_origem);
+  v_chk := app.email_destino_checar(p_documento_id, v_dest, p_origem, p_por);
   if lower(coalesce(p_token_sha256, '')) !~ '^[0-9a-f]{64}$' then raise exception 'DFP: token de confirmação inválido' using errcode = '22023'; end if;
   v_cfg := app.cfg_ciencia(v.tenant_id);
   v_ate := app.mais_dias_uteis(v.tenant_id, app.hoje(v.tenant_id), app.cfg_int(v_cfg, 'eletronico_prazo_confirmacao_dias_uteis', 5, 3, 10));
@@ -650,7 +708,7 @@ declare t public.dfp_ciencia_tokens; v public.dfp_documentos; e public.dfp_entre
 begin
   select * into t from public.dfp_ciencia_tokens k where k.token_sha256 = lower(coalesce(p_token_sha256, '')) for update;
   if t.token_sha256 is null then return jsonb_build_object('status', 'invalido'); end if;
-  select * into v from public.dfp_documentos x where x.id = t.documento_id;
+  select * into v from public.dfp_documentos x where x.id = t.documento_id for update;   -- serializa confirmações do mesmo ato
   select * into e from public.dfp_entregas x where x.id = t.entrega_id;
   v_regra := app.regra_do_documento(v);
   v_pres := t.canal in ('PRESENCIAL', 'PRESENCIAL_GOVBR');
@@ -702,28 +760,38 @@ begin
       if length(v_nome) < 5 or v_nome !~ '\S+\s+\S+' then return v_info || jsonb_build_object('status', 'nome_obrigatorio'); end if;
       if not ((v_regra->'qualidades_remoto') ? v_qual) then return v_info || jsonb_build_object('status', 'qualidade_nao_aceita'); end if;
       if v_qual in ('PREPOSTO_GERENTE', 'COLABORADOR') and length(v_cargo) < 3 then return v_info || jsonb_build_object('status', 'cargo_obrigatorio'); end if;
+      if v_qual in ('PREPOSTO_GERENTE', 'COLABORADOR') and coalesce(t.origem_canal->>'origem', '') not in ('CADASTRO_MOBILIARIO', 'CNPJ_RECEITA', 'TERMO_ADESAO', 'PETICAO') then
+        return v_info || jsonb_build_object('status', 'qualidade_nao_aceita', 'motivo', 'por este canal, só o representante legal confirma (o canal não é o cadastrado oficialmente pela empresa)');
+      end if;
       if v_qual = 'TITULAR' then
         v_cpf_ato := app.cpf_do_ato(v.cnpj);
+        if v_cpf_ato is null and v_acao = 'confirmar' then
+          -- ato sem CPF: a confirmação simples não identifica o titular; só o Termo assinado (gov.br/ICP) com o nome completo igual
+          return v_info || jsonb_build_object('status', 'exige_assinatura_digital');
+        end if;
         if v_cpf_ato is not null and v_cpf <> v_cpf_ato then
           update public.dfp_ciencia_tokens set cpf_hmac = app.doc_hmac(v.tenant_id, v_cpf_ato) where token_sha256 = t.token_sha256 and cpf_hmac is null;
           select * into t from public.dfp_ciencia_tokens k where k.token_sha256 = t.token_sha256;
           v_r := app.token_conferir_cpf(t, v, v_cpf);
           return v_info || jsonb_build_object('status', v_r, 'tentativas_restantes',
                    (select greatest(0, 5 - k.tentativas_cpf) from public.dfp_ciencia_tokens k where k.token_sha256 = t.token_sha256));
-        elsif v_cpf_ato is null and not app.nomes_conferem(v_nome, v.razao_social) then
+        elsif v_cpf_ato is null and not app.nomes_iguais(v_nome, v.razao_social) then
           return v_info || jsonb_build_object('status', 'identificacao_nao_confere');
         end if;
-      elsif v_qual = 'REPRESENTANTE_LEGAL' and v_acao = 'confirmar' and coalesce(d->'qsa'->>'resultado', '') <> 'CONFERE' then
+      elsif v_qual = 'REPRESENTANTE_LEGAL' and v_acao = 'confirmar' and not exists (select 1 from public.dfp_recebedor_provas r
+              where r.id = case when (d->>'qsa_prova_id') ~* '^[0-9a-f-]{36}$' then (d->>'qsa_prova_id')::uuid end and r.documento_id = v.id
+                and r.tipo = 'QSA_DADOS_ABERTOS' and r.resultado->>'resultado' = 'CONFERE' and r.conferido_em > now() - interval '24 hours'
+                and r.resultado->>'qualificacao' ~* '(administrador|diretor|presidente|titular|empres[aá]rio|s[oó]cio[- ]gerente|representante)'
+                and r.doc_hmac = app.doc_hmac(v.tenant_id, v_cpf)) then
         return v_info || jsonb_build_object('status', 'representacao_nao_conferida');
       end if;
     end if;
     v_ident := jsonb_strip_nulls(jsonb_build_object('nome', left(v_nome, 160), 'qualidade', v_qual, 'cargo', nullif(left(coalesce(v_cargo, ''), 80), ''),
                  'doc_mascarado', app.cpf_mascarado(v_cpf), 'maior_idade', true,
-                 'declaracao_versao', case when v_acao = 'confirmar' then 'S1_V1' else 'TERMO_V1' end,
-                 'qsa', case when jsonb_typeof(d->'qsa') = 'object' then d->'qsa' end));
+                 'declaracao_versao', case when v_acao = 'confirmar' then 'S1_V1' else 'TERMO_V1' end));
     if v_acao = 'preparar_termo' then
-      update public.dfp_ciencia_tokens set identificacao = coalesce(identificacao, '{}'::jsonb) || v_ident,
-             cpf_hmac = coalesce(cpf_hmac, app.doc_hmac(v.tenant_id, v_cpf))
+      -- no remoto, o CPF declarado não é guardado como referência: quem decide é o certificado (CPF do ato ou prova do QSA)
+      update public.dfp_ciencia_tokens set identificacao = case when v_pres then coalesce(identificacao, '{}'::jsonb) || v_ident else v_ident end
        where token_sha256 = t.token_sha256;
       return v_info || jsonb_build_object('status', 'ok', 'termo', jsonb_build_object(
         'tipo', v.tipo, 'numero', v.numero_doc, 'codigo', v.codigo_verificacao, 'emitido_em', v.emitido_em,
@@ -732,7 +800,7 @@ begin
         'natureza', v_regra->>'natureza', 'recebedor', v_nome, 'cpf_mascarado', app.cpf_mascarado(v_cpf), 'qualidade', v_qual, 'cargo', v_cargo,
         'canal', t.canal, 'nivel_exigido', t.nivel_exigido, 'declaracao', app.declaracao('TERMO_V1'), 'privacidade', app.declaracao('PRIVACIDADE_V1'),
         'fundamento', v_regra->'fundamento', 'gerado_em', now(), 'demonstracao', app.demonstracao(v.tenant_id),
-        'orgao', v_info->>'orgao'));
+        'orgao', v_info->>'orgao', 'fuso', app.fuso(v.tenant_id)));
     end if;
     -- confirmação S1
     if t.fiscal_ip is not null and t.fiscal_ip = coalesce(d->>'ip', '') and t.fiscal_ua is not null and t.fiscal_ua = coalesce(d->>'user_agent', '') then
@@ -745,7 +813,7 @@ begin
     v_ent := app.registrar_entrega(v, app.meio_do_canal(t.canal), 'CONFIRMADO', jsonb_strip_nulls(jsonb_build_object('canal', t.canal,
       'nome', v_nome, 'cpf', v_cpf, 'qualidade', v_qual, 'cargo', nullif(v_cargo, ''), 'ip', nullif(d->>'ip', ''), 'user_agent', nullif(d->>'user_agent', ''),
       'declaracao_versao', 'S1_V1', 'sinais_risco', case when jsonb_array_length(v_risco) > 0 then v_risco end,
-      'qsa', case when jsonb_typeof(d->'qsa') = 'object' then d->'qsa' end)), 'CONTRIBUINTE');
+      'qsa_prova_id', nullif(d->>'qsa_prova_id', ''))), 'CONTRIBUINTE');
     v_meio := case t.canal when 'EMAIL' then 'EMAIL_CONFIRMADO' when 'WHATSAPP' then 'WHATSAPP_CONFIRMADO' else 'PRESENCIAL' end;
     v_res := app.registrar_ciencia(v, v_meio, app.hoje(v.tenant_id), now(), 'S1', v_qual, jsonb_strip_nulls(jsonb_build_object('entrega_id', v_ent,
       'assinatura', 'ELETRONICA_SIMPLES_IDENTIFICADA', 'recebedor', v_nome, 'doc_hmac', app.doc_hmac(v.tenant_id, v_cpf),
@@ -760,7 +828,8 @@ begin
     return v_info || jsonb_build_object('status', 'confirmado', 'confirmado_em', now(), 'protocolo', v_res->>'hash_sha256',
       'nivel', 'S1', 'prazo_inicio', v_res->'prazo_inicio', 'prazo_vencimento', v_res->'prazo_vencimento');
   elsif v_acao = 'termo_gerado' then
-    if t.identificacao is null or coalesce(d->>'path', '') not like v.tenant_id || '/ciencia/%' or lower(coalesce(d->>'sha256', '')) !~ '^[0-9a-f]{64}$' then
+    if t.identificacao is null or t.pdf_acessado_em is null or t.navegador_nonce_sha256 is distinct from lower(coalesce(d->>'nonce_sha256', ''))
+       or not app.arquivo_ciencia_ok(v.tenant_id, d->>'path', lower(d->>'sha256'), null, v.id) then
       return v_info || jsonb_build_object('status', 'acao_invalida');
     end if;
     update public.dfp_ciencia_tokens set termo_path = d->>'path', termo_sha256 = lower(d->>'sha256'), termo_gerado_em = now()
@@ -783,13 +852,19 @@ declare t public.dfp_ciencia_tokens; v public.dfp_documentos; v_info jsonb; d js
 begin
   select * into t from public.dfp_ciencia_tokens k where k.token_sha256 = lower(coalesce(p_token_sha256, '')) for update;
   if t.token_sha256 is null or t.canal = 'TEOR' then return jsonb_build_object('status', 'invalido'); end if;
-  select * into v from public.dfp_documentos x where x.id = t.documento_id;
+  select * into v from public.dfp_documentos x where x.id = t.documento_id for update;
   v_info := app.token_info(t, v, null);
+  if v.status_doc in ('CANCELADO', 'RETIFICADO') then return v_info || jsonb_build_object('status', 'cancelado'); end if;
   if t.usado_em is not null then return v_info || jsonb_build_object('status', 'ja_confirmado'); end if;
   if app.ciencia_vigente(v) then return v_info || jsonb_build_object('status', 'ciencia_por_outro_meio'); end if;
   if t.expira_em < now() then return v_info || jsonb_build_object('status', 'expirado'); end if;
   if t.bloqueado_em is not null then return v_info || jsonb_build_object('status', 'token_bloqueado'); end if;
-  if t.termo_path is null or t.identificacao is null then return v_info || jsonb_build_object('status', 'termo_nao_gerado'); end if;
+  if t.termo_path is null or t.identificacao is null or t.pdf_acessado_em is null then return v_info || jsonb_build_object('status', 'termo_nao_gerado'); end if;
+  -- o arquivo assinado tem de derivar do Termo gerado para este link e estar guardado na pasta do documento
+  if lower(coalesce(d->>'termo_original_sha256', '')) is distinct from t.termo_sha256
+     or not app.arquivo_ciencia_ok(v.tenant_id, d->>'path', lower(d->>'sha256'), null, v.id) then
+    return v_info || jsonb_build_object('status', 'assinatura_recusada', 'motivos', jsonb_build_array('o arquivo assinado não corresponde ao Termo de Ciência gerado para este link'));
+  end if;
   v_regra := app.regra_do_documento(v);
   v_pres := t.canal in ('PRESENCIAL', 'PRESENCIAL_GOVBR');
   if not (v_status = 'VALIDA' or (v_status = 'VALIDA_SEM_CADEIA' and app.demonstracao(v.tenant_id))) then
@@ -810,15 +885,18 @@ begin
     if v_cpf_ato is not null and v_cpf_cert <> v_cpf_ato then
       return v_info || jsonb_build_object('status', 'assinatura_recusada', 'motivos', jsonb_build_array('o CPF do certificado não é o do titular do ato'));
     end if;
-    if v_cpf_ato is null and (app.doc_hmac(v.tenant_id, v_cpf_cert) is distinct from t.cpf_hmac or not app.nomes_conferem(coalesce(d->>'assinante', ''), v.razao_social)) then
-      return v_info || jsonb_build_object('status', 'assinatura_recusada', 'motivos', jsonb_build_array('o certificado não identifica o titular do ato'));
+    if v_cpf_ato is null and (length(v_cpf_cert) <> 11 or not app.nomes_iguais(coalesce(d->>'assinante', ''), v.razao_social)) then
+      return v_info || jsonb_build_object('status', 'assinatura_recusada', 'motivos', jsonb_build_array('o certificado não identifica o titular do ato (nome completo diferente)'));
     end if;
     v_qual := 'TITULAR';
   else
     if v_cnpj_cert <> '' and v_cnpj_cert = upper(regexp_replace(coalesce(v.cnpj, ''), '[^0-9A-Za-z]', '', 'g')) then
       v_qual := 'REPRESENTANTE_LEGAL'; v_nivel := 'Q3';
-    elsif length(v_cpf_cert) = 11 and app.doc_hmac(v.tenant_id, v_cpf_cert) = t.cpf_hmac
-          and (coalesce(d->'qsa'->>'resultado', '') = 'CONFERE' or coalesce(t.identificacao->'qsa'->>'resultado', '') = 'CONFERE') then
+    elsif length(v_cpf_cert) = 11 and exists (select 1 from public.dfp_recebedor_provas r
+            where r.id = case when (d->>'qsa_prova_id') ~* '^[0-9a-f-]{36}$' then (d->>'qsa_prova_id')::uuid end and r.documento_id = v.id
+              and r.tipo = 'QSA_DADOS_ABERTOS' and r.resultado->>'resultado' = 'CONFERE' and r.conferido_em > now() - interval '24 hours'
+              and r.resultado->>'qualificacao' ~* '(administrador|diretor|presidente|titular|empres[aá]rio|s[oó]cio[- ]gerente|representante)'
+              and r.doc_hmac = app.doc_hmac(v.tenant_id, v_cpf_cert)) then
       v_qual := 'REPRESENTANTE_LEGAL';
     elsif v_cnpj_cert <> '' then
       return v_info || jsonb_build_object('status', 'assinatura_recusada', 'motivos', jsonb_build_array('o e-CNPJ é de outra empresa'));
@@ -834,7 +912,7 @@ begin
     'nome', v_nome, 'cpf', nullif(v_cpf_cert, ''), 'qualidade', v_qual, 'assinatura_nivel', v_nivel, 'assinante', left(d->>'assinante', 160),
     'emissor', left(d->>'emissor', 200), 'serie', left(d->>'serie', 80), 'validade', left(d->>'validade', 40),
     'termo_path', d->>'path', 'termo_sha256', lower(d->>'sha256'), 'ip', nullif(d->>'ip', ''), 'user_agent', nullif(d->>'user_agent', ''),
-    'qsa', case when jsonb_typeof(d->'qsa') = 'object' then d->'qsa' end)), 'CONTRIBUINTE');
+    'qsa_prova_id', nullif(d->>'qsa_prova_id', ''))), 'CONTRIBUINTE');
   v_meio := case t.canal when 'EMAIL' then 'EMAIL_CONFIRMADO' when 'WHATSAPP' then 'WHATSAPP_CONFIRMADO' else 'PRESENCIAL' end;
   v_res := app.registrar_ciencia(v, v_meio, app.hoje(v.tenant_id), now(), v_nivel, v_qual, jsonb_strip_nulls(jsonb_build_object('entrega_id', v_ent,
     'assinatura', case when v_nivel = 'A2' then 'GOVBR_AVANCADA' else 'ICP_BRASIL_QUALIFICADA' end, 'assinatura_status', v_status,
@@ -885,7 +963,7 @@ begin
   if v.id is null then raise exception 'DFP: documento não encontrado' using errcode = '22023'; end if;
   if v.fiscal_id is distinct from v_me.id and v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: sem permissão' using errcode = '42501'; end if;
   if upper(coalesce(p_tipo, '')) <> 'QSA_DADOS_ABERTOS' then raise exception 'DFP: tipo de prova inválido' using errcode = '22023'; end if;
-  if app.natureza_documento(v.cnpj) <> 'PJ' then raise exception 'DFP: conferência de QSA vale só para ato de pessoa jurídica' using errcode = '22023'; end if;
+  if app.natureza_documento(v.cnpj) is distinct from 'PJ' then raise exception 'DFP: conferência de QSA vale só para ato de pessoa jurídica com CNPJ' using errcode = '22023'; end if;
   if length(app.so_digitos(p_cpf)) <> 11 or not app.cpf_valido(app.so_digitos(p_cpf)) then raise exception 'DFP: CPF inválido' using errcode = '22023'; end if;
   if coalesce(p_resultado->>'resultado', '') not in ('CONFERE', 'NAO_CONFERE', 'NAO_CONFERIDO') then raise exception 'DFP: resultado inválido' using errcode = '22023'; end if;
   insert into public.dfp_recebedor_provas (tenant_id, documento_id, tipo, resultado, doc_hmac, conferido_por, hash_sha256)
@@ -894,6 +972,31 @@ begin
             'nome_informado', left(p_resultado->>'nome_informado', 160), 'qualificacao', left(p_resultado->>'qualificacao', 120),
             'demonstracao', app.demonstracao(v.tenant_id))),
           app.doc_hmac(v.tenant_id, app.so_digitos(p_cpf)), v_me.id,
+          app.sha256_texto(jsonb_build_object('documento', v.numero_doc, 'resultado', p_resultado, 'em', clock_timestamp())::text))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- QSA conferido pela página pública (remoto): a prova fica ligada ao documento do link; o banco calcula o HMAC do CPF
+create or replace function public.dfp_srv_recebedor_prova_token(p_token_sha256 text, p_cpf text, p_resultado jsonb) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare t public.dfp_ciencia_tokens; v public.dfp_documentos; v_id uuid;
+begin
+  select * into t from public.dfp_ciencia_tokens k where k.token_sha256 = lower(coalesce(p_token_sha256, ''));
+  if t.token_sha256 is null or t.usado_em is not null or t.expira_em < now() or t.bloqueado_em is not null or t.canal not in ('EMAIL', 'WHATSAPP') then
+    raise exception 'DFP: link inválido' using errcode = '22023';
+  end if;
+  select * into v from public.dfp_documentos d where d.id = t.documento_id;
+  if app.natureza_documento(v.cnpj) is distinct from 'PJ' then raise exception 'DFP: conferência de QSA vale só para ato de pessoa jurídica com CNPJ' using errcode = '22023'; end if;
+  if length(app.so_digitos(p_cpf)) <> 11 or not app.cpf_valido(app.so_digitos(p_cpf)) then raise exception 'DFP: CPF inválido' using errcode = '22023'; end if;
+  if coalesce(p_resultado->>'resultado', '') not in ('CONFERE', 'NAO_CONFERE', 'NAO_CONFERIDO') then raise exception 'DFP: resultado inválido' using errcode = '22023'; end if;
+  insert into public.dfp_recebedor_provas (tenant_id, documento_id, tipo, resultado, doc_hmac, conferido_por, hash_sha256)
+  values (v.tenant_id, v.id, 'QSA_DADOS_ABERTOS', jsonb_strip_nulls(jsonb_build_object('resultado', p_resultado->>'resultado',
+            'fonte', left(p_resultado->>'fonte', 200), 'consultado_em', p_resultado->>'consultado_em', 'sha256_resposta', p_resultado->>'sha256_resposta',
+            'nome_informado', left(p_resultado->>'nome_informado', 160), 'qualificacao', left(p_resultado->>'qualificacao', 120),
+            'canal', t.canal, 'demonstracao', app.demonstracao(v.tenant_id))),
+          app.doc_hmac(v.tenant_id, app.so_digitos(p_cpf)), 'CONTRIBUINTE',
           app.sha256_texto(jsonb_build_object('documento', v.numero_doc, 'resultado', p_resultado, 'em', clock_timestamp())::text))
   returning id into v_id;
   return v_id;
@@ -938,7 +1041,10 @@ begin
   if not coalesce((p->>'cita_ato')::boolean, false) or length(trim(coalesce(p->>'descricao', ''))) < 15 then
     raise exception 'DFP: o comparecimento só supre a intimação se a manifestação citar o ato — descreva (mínimo 15 caracteres)' using errcode = '22023';
   end if;
-  if coalesce(p->>'manifestacao_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'manifestacao_path', p->>'manifestacao_sha256') then
+  if v.assinatura_meio is null or v.status_doc in ('CANCELADO', 'RETIFICADO') then
+    raise exception 'DFP: documento sem assinatura válida ou cancelado — não recebe ciência' using errcode = '22023';
+  end if;
+  if coalesce(p->>'manifestacao_path', '') <> '' and not app.arquivo_ciencia_ok(v_me.tenant_id, p->>'manifestacao_path', p->>'manifestacao_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: arquivo da manifestação não encontrado' using errcode = '22023';
   end if;
   v_ent := app.registrar_entrega(v, 'COMPARECIMENTO', 'COMPARECEU', jsonb_strip_nulls(jsonb_build_object('protocolo', left(trim(p->>'protocolo'), 60),
@@ -965,6 +1071,7 @@ begin
     update public.dfp_documentos set status_doc = 'CANCELADO', cancelado_em = now(), cancelado_por = v_me.id,
            motivo_cancelamento = left('Arquivado por decisão da chefia na entrega: ' || v_fund, 1000)
      where id = v.id;
+    update public.dfp_ciencia_tokens set expira_em = now() where documento_id = v.id and usado_em is null and expira_em > now();
     return jsonb_build_object('situacao', 'ARQUIVADO');
   end if;
   update public.dfp_documentos set entrega_situacao = 'PRONTO_PARA_ENTREGA' where id = v.id;
@@ -985,6 +1092,12 @@ begin
     raise exception 'DFP: auto já lançado — a renovação depende de decisão no processo (procuradoria)' using errcode = '22023';
   end if;
   if length(trim(coalesce(p_motivo, ''))) < 30 then raise exception 'DFP: descreva o vício formal da ciência (mínimo 30 caracteres)' using errcode = '22023'; end if;
+  if v.tipo = 'INTIMAÇÃO' and exists (select 1 from public.dfp_documentos a where a.intimacao_vinculada_id = v.id and a.auto_hipotese = 'A'
+                                         and a.status_doc not in ('CANCELADO', 'RETIFICADO')) then
+    raise exception 'DFP: já há Auto de Infração (hipótese A) lavrado com base nesta intimação (%) — cancele ou retifique o auto, ou leve o caso à procuradoria, antes de renovar a ciência',
+      (select string_agg(a.numero_doc, ', ') from public.dfp_documentos a where a.intimacao_vinculada_id = v.id and a.auto_hipotese = 'A'
+         and a.status_doc not in ('CANCELADO', 'RETIFICADO')) using errcode = '22023';
+  end if;
   perform app.registrar_entrega(v, 'CHEFIA', 'CIENCIA_RENOVACAO_ABERTA', jsonb_build_object('motivo', left(trim(p_motivo), 1000),
     'meio_anterior', v.ciencia_meio, 'ciencia_registro_id', v.ciencia_registro_id, 'aberta_por', v_me.nome), v_me.id);
   update public.dfp_documentos set entrega_situacao = 'CIENCIA_A_RENOVAR' where id = v.id;
@@ -1013,7 +1126,8 @@ begin
         'situacao_intimacao', i.entrega_situacao) order by a.emitido_em)
       from public.dfp_documentos a join public.dfp_documentos i on i.id = a.intimacao_vinculada_id
      where a.tenant_id = v_me.tenant_id and a.auto_hipotese = 'A' and a.status_doc not in ('CANCELADO', 'RETIFICADO')
-       and (i.entrega_situacao <> 'CIENTE' or (select c.nivel from public.dfp_ciencias c where c.id = i.ciencia_registro_id) is null)), '[]'::jsonb));
+       and (i.entrega_situacao <> 'CIENTE' or (select c.nivel from public.dfp_ciencias c where c.id = i.ciencia_registro_id) is null
+            or exists (select 1 from public.dfp_ciencias c where c.documento_id = i.id and c.renovacao and c.registrado_em > a.emitido_em))), '[]'::jsonb));
 end $$;
 
 -- leitura dos dados pessoais completos (chefia/administrador, com motivo, auditada)
@@ -1092,6 +1206,16 @@ language plpgsql security definer set search_path = ''
 as $$
 declare r record; n integer := 0;
 begin
+  -- via física (M2) sem lote/caixa depois do prazo de arquivo: aviso ao fiscal e à chefia
+  for r in select d.id, d.tenant_id, d.fiscal_id, d.numero_doc from public.dfp_documentos d join public.dfp_ciencias c on c.id = d.ciencia_registro_id
+            where d.ciencia_nivel = 'M2' and d.entrega_situacao = 'CIENTE'
+              and coalesce(c.ocorrida_ts, c.registrado_em) < now() - make_interval(days => app.cfg_int(app.cfg_ciencia(d.tenant_id), 'via_fisica_prazo_arquivo_dias', 5, 1, 30))
+              and not exists (select 1 from public.dfp_entregas e where e.documento_id = d.id and e.evento = 'VIA_ARQUIVADA' and e.registrado_em > c.registrado_em) loop
+    perform app.notificar(r.tenant_id, r.fiscal_id, 'VIA_FISICA_PENDENTE', r.id, 'VIA_FISICA_PENDENTE:' || r.id || ':' || to_char(app.hoje(r.tenant_id), 'YYYYMMDD'),
+      'Via física a arquivar: ' || r.numero_doc, 'A via assinada do ' || r.numero_doc || ' ainda não foi arquivada (lote e caixa).');
+    n := n + app.notificar_chefia(r.tenant_id, 'VIA_FISICA_PENDENTE', r.id, 'Via física a arquivar: ' || r.numero_doc,
+      'A via assinada do ' || r.numero_doc || ' ainda não foi arquivada (lote e caixa).');
+  end loop;
   for r in select d.id from public.dfp_tenants d where not d.demonstracao loop
     if not app.fundamento_ciencia_ok(r.id) or not app.ato_nivel_ok(r.id) then
       n := n + app.notificar_chefia(r.id, 'CONFIG_CIENCIA_PENDENTE', 'fundamento', 'Fundamento legal da ciência pendente',
@@ -1118,7 +1242,7 @@ begin
   select * into v_anc from public.dfp_ancoras a where a.tenant_id = v.tenant_id and a.dia = (c.registrado_em at time zone app.fuso(v.tenant_id))::date;
   v_regra := app.regra_do_documento(v);
   return jsonb_build_object('status', 'ok', 'ciencia_id', c.id, 'documento_id', v.id, 'tenant_id', v.tenant_id,
-    'numero_comprovante', v.numero_doc || '/CC', 'demonstracao', coalesce(v_t.demonstracao, false),
+    'numero_comprovante', v.numero_doc || '/CC', 'demonstracao', coalesce(v_t.demonstracao, false), 'fuso', app.fuso(v.tenant_id),
     'existente', case when v_comp.ciencia_id is not null then jsonb_build_object('path', v_comp.path, 'sha256', v_comp.sha256, 'gerado_em', v_comp.gerado_em) end,
     'orgao', coalesce(v_t.sigla_orgao, ''), 'municipio', coalesce(v_t.nome_municipio, ''), 'fundamento', v_regra->'fundamento',
     'regra_versao', c.regra_versao,
@@ -1149,7 +1273,7 @@ begin
   select * into c from public.dfp_ciencias k where k.id = p_ciencia_id;
   if c.id is null then raise exception 'DFP: ciência não encontrada' using errcode = '22023'; end if;
   select * into v from public.dfp_documentos d where d.id = c.documento_id;
-  if coalesce(p_path, '') not like v.tenant_id || '/ciencia/%' or lower(coalesce(p_sha256, '')) !~ '^[0-9a-f]{64}$' then
+  if not app.arquivo_ciencia_ok(v.tenant_id, p_path, lower(coalesce(p_sha256, '')), null, v.id) then
     raise exception 'DFP: arquivo do comprovante inválido' using errcode = '22023';
   end if;
   insert into public.dfp_ciencia_comprovantes (ciencia_id, tenant_id, documento_id, numero, path, sha256, modelo_versao)
@@ -1189,7 +1313,8 @@ declare
   v_ano integer; v_seq integer; v_reserva uuid; v_erros text[] := '{}'; v_prazo integer; v_venc date;
   v_exist public.dfp_documentos; v_ret public.dfp_documentos; v_int public.dfp_documentos; v_owner text; v_dp record;
   -- v2.11: regra de ciência congelada no ato (natureza do sujeito, mínimo por tipo e versão da regra do município)
-  v_nat text := app.natureza_documento(coalesce(p_doc->>'cnpj', ''));
+  v_nat text := coalesce(app.natureza_documento(coalesce(p_doc->>'cnpj', '')),
+                         case when upper(coalesce(p_doc->>'sujeito_natureza', '')) in ('PF', 'PJ') then upper(p_doc->>'sujeito_natureza') end);
   v_inf boolean := upper(trim(coalesce(p_doc->>'tipo', ''))) = 'NOTIFICAÇÃO' and coalesce((p_doc->>'notificacao_informativa')::boolean, false);
   v_ver_cli text := nullif(trim(coalesce(p_doc->>'ciencia_regra_versao', '')), ''); v_ver text; v_regra jsonb; v_vr public.dfp_ciencia_regras_versoes;
   v_em_disp timestamptz;
@@ -1280,6 +1405,7 @@ begin
     end if;
   end if;
   if v_tipo <> 'AUTO DE INFRAÇÃO' then v_hip := null; v_int_id := null; v_disp := null; v_fund := null; end if;
+  if v_nat is null then v_erros := v_erros || 'sem CPF/CNPJ: informe se o sujeito passivo é pessoa física ou jurídica'::text; end if;
   if coalesce(p_doc->'ia_sugestao', 'null'::jsonb) <> 'null'::jsonb and coalesce(p_doc->>'ia_revisao', '') = '' then
     v_erros := v_erros || 'enquadramento sugerido pela IA sem confirmação do fiscal'::text;
   end if;
@@ -1518,8 +1644,8 @@ begin
     'assinatura_assinante', v_d.assinatura_assinante,
     'assinatura_data', v_d.assinatura_data,
     'assinatura_verificada_em', v_d.assinatura_verificada_em,
-    'entregue_em', v_entregue,
-    'ciencia_eletronica_em', v_ciencia,
+    'email_entregue_em', v_entregue,
+    'link_acessado_em', v_ciencia,
     'retificado_por', v_novo,
     'assinatura_meio', v_d.assinatura_meio,
     'entrega_situacao', v_d.entrega_situacao,
@@ -1560,10 +1686,13 @@ begin
        or (p->'prazos' ? 'feriados' and (jsonb_typeof(p->'prazos'->'feriados') <> 'array' or jsonb_array_length(p->'prazos'->'feriados') > 80
            or exists (select 1 from jsonb_array_elements_text(p->'prazos'->'feriados') f where f !~ '^\d{4}-\d{2}-\d{2}$')))
        or (p->'prazos' ? 'minimo_intimacao_dias' and coalesce(p->'prazos'->>'minimo_intimacao_dias', '') !~ '^([1-9]|[1-5]\d|60)$')
-       or (p->'prazos' ? 'inicio_dia_util' and jsonb_typeof(p->'prazos'->'inicio_dia_util') <> 'boolean') then
+       or (p->'prazos' ? 'inicio_dia_util' and jsonb_typeof(p->'prazos'->'inicio_dia_util') <> 'boolean')
+       or exists (select 1 from jsonb_object_keys(p->'prazos') x where x not in ('contagem', 'feriados', 'minimo_intimacao_dias', 'inicio_dia_util', 'prorrogar_dia_util'))
+       or (p->'prazos' ? 'prorrogar_dia_util' and coalesce(p->'prazos'->>'prorrogar_dia_util', '') <> 'true') then
       raise exception 'DFP: configuração de prazos inválida';
     end if;
-    v_novo := v_novo || jsonb_build_object('prazos', p->'prazos');
+    v_novo := v_novo || jsonb_build_object('prazos', coalesce((select case when jsonb_typeof(t.settings->'prazos') = 'object' then t.settings->'prazos' end
+                                                                  from public.tenants t where t.slug = v_me.tenant_id), '{}'::jsonb) || (p->'prazos'));
   end if;
   if p ? 'ciencia' then
     -- v2.11: Código de Posturas — pessoal, edital no DO, AR e eletrônico COM confirmação; nada de tácita
@@ -1638,6 +1767,9 @@ begin
         v_cfg := v_cfg || jsonb_build_object(k, (c->>k)::integer);
       end if;
     end loop;
+    if coalesce((v_cfg->>'eletronico_link_validade_dias')::integer, 30) < 2 * coalesce((v_cfg->>'eletronico_prazo_confirmacao_dias_uteis')::integer, 5) then
+      raise exception 'DFP: a validade do link (dias) deve ser pelo menos o dobro do prazo de confirmação (dias úteis)';
+    end if;
     v_cfg := v_cfg - 'eletronica_tacita_dias' - 'whatsapp_envio_gera_ciencia' - 'nivel_minimo_recebedor' - 'otp';
     v_novo := v_novo || jsonb_build_object('ciencia', v_cfg);
   end if;
@@ -1667,7 +1799,7 @@ begin
   else raise exception 'DFP: não cabe nova instância para este auto' using errcode = '22023';
   end if;
   -- v2.11: defesa protocolada sem ciência vigente = comparecimento espontâneo (Lei 9.784/1999, art. 26, §5º)
-  if not app.ciencia_vigente(v_doc) then
+  if not app.ciencia_vigente(v_doc) and v_doc.assinatura_meio is not null and v_doc.status_doc not in ('CANCELADO', 'RETIFICADO', 'RASCUNHO') then
     perform app.registrar_entrega(v_doc, 'COMPARECIMENTO', 'COMPARECEU', jsonb_build_object('protocolo', left(trim(p_protocolo), 60), 'data', p_data,
       'origem', 'DEFESA_PROTOCOLADA'), v_me.id);
     perform app.registrar_ciencia(v_doc, 'COMPARECIMENTO', p_data, null, 'COMPARECIMENTO', 'NAO_SE_APLICA', jsonb_build_object('protocolo',
@@ -1691,7 +1823,7 @@ as $$ select case
   when exists (select 1 from public.dfp_contencioso c where c.documento_id = p_doc.id) then 'DEFINITIVO'
   when p_doc.ciencia_em is null then 'AGUARDANDO_CIENCIA'
   when p_doc.entrega_situacao <> 'CIENTE' then 'CIENCIA_A_RENOVAR'
-  when app.vencimento(p_doc.tenant_id, coalesce(p_doc.prazo_inicio, app.prazo_inicio(p_doc.tenant_id, p_doc.ciencia_em)) - 1, p_prazo_defesa) < p_hoje then 'DEFINITIVO'
+  when coalesce(p_doc.prazo_vencimento, app.vencimento(p_doc.tenant_id, coalesce(p_doc.prazo_inicio, app.prazo_inicio(p_doc.tenant_id, p_doc.ciencia_em)) - 1, p_prazo_defesa)) < p_hoje then 'DEFINITIVO'
   else 'EM_PRAZO_DE_DEFESA' end $$;
 
 -- extrato do edital: conteúdo mínimo do art. 26, §1º, da Lei 9.784/1999 (sem o inteiro teor; LAI, art. 31)
@@ -1703,7 +1835,7 @@ begin
   perform app.exigir_modulo(v_me.tenant_id, 'ciencia_revistoria', 'Ciência, Prazos e Revistoria');
   if v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: extrato de edital é atribuição da chefia' using errcode = '42501'; end if;
   v_cfg := app.cfg_ciencia(v_me.tenant_id);
-  return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'tipo', o.tipo, 'numero', o.numero_doc, 'emitido_em', o.emitido_em::date,
+  return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'tipo', o.tipo, 'numero', o.numero_doc, 'emitido_em', (o.emitido_em at time zone app.fuso(o.tenant_id))::date,
       'razao', o.razao_social, 'natureza', coalesce(o.sujeito_natureza, app.natureza_documento(o.cnpj)),
       'documento', case when app.natureza_documento(o.cnpj) = 'PJ' then o.cnpj else app.cpf_mascarado(o.cnpj) end,
       'inscricao', o.inscricao, 'endereco', o.endereco, 'prazo_dias', o.prazo_dias,
@@ -1718,7 +1850,8 @@ begin
    where o.tenant_id = v_me.tenant_id and o.status_doc not in ('CANCELADO', 'RETIFICADO', 'RASCUNHO')
      and o.tipo in ('NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO')
      and (p_tipo is null or o.tipo = p_tipo) and (p_desde is null or o.emitido_em >= p_desde)
-     and (o.ciencia_em is null or o.entrega_situacao <> 'CIENTE') and o.entrega_situacao = 'AGUARDANDO_EDITAL'), '[]'::jsonb);
+     and (o.ciencia_em is null or o.entrega_situacao <> 'CIENTE') and o.entrega_situacao = 'AGUARDANDO_EDITAL'
+     and exists (select 1 from public.dfp_entregas e where e.documento_id = o.id and e.evento = 'EDITAL_AUTORIZADO')), '[]'::jsonb);
 end $$;
 
 -- registro avulso (Pós-Campo): só o Domicílio Eletrônico, e só com lei; os demais meios seguem a trilha da entrega
@@ -1733,12 +1866,12 @@ begin
   end if;
   if v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: a ciência pelo domicílio eletrônico é registrada pela chefia' using errcode = '42501'; end if;
   v_cfg := app.cfg_ciencia(v_me.tenant_id);
-  if not ((v_cfg->'meios') ? 'DOMICILIO_ELETRONICO') or coalesce(v_cfg->'fundamento'->>'lei_dte', '') = '' then
+  if not coalesce((v_cfg->'meios') ? 'DOMICILIO_ELETRONICO', false) or coalesce(v_cfg->'fundamento'->>'lei_dte', '') = '' then
     raise exception 'DFP: domicílio eletrônico não instituído por lei neste município' using errcode = '22023';
   end if;
   v := app.doc_para_entrega(p_documento_id, v_me);
   if length(coalesce(v_det->>'protocolo', '')) < 4 then raise exception 'DFP: informe o protocolo do Domicílio Eletrônico'; end if;
-  if not app.arquivo_ciencia_ok(v_me.tenant_id, v_det->>'comprovante_path', v_det->>'comprovante_sha256') then
+  if not app.arquivo_ciencia_ok(v_me.tenant_id, v_det->>'comprovante_path', v_det->>'comprovante_sha256', auth.uid()::text, v.id) then
     raise exception 'DFP: anexe o comprovante de leitura do Domicílio Eletrônico' using errcode = '22023';
   end if;
   if p_data is null or p_data > app.hoje(v_me.tenant_id) then raise exception 'DFP: data da ciência inválida' using errcode = '22023'; end if;
@@ -1752,7 +1885,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['public.dfp_ciencia_regra_previa(text, text, boolean)', 'public.dfp_ciencia_declaracoes_vigentes()',
+  foreach f in array array['public.dfp_ciencia_regra_previa(text, text, boolean, text)', 'public.dfp_ciencia_declaracoes_vigentes()',
       'public.dfp_entrega_situacao(text)', 'public.dfp_entregas_pendentes()', 'public.dfp_entrega_presencial(text, jsonb)',
       'public.dfp_entrega_teor_qr(text)', 'public.dfp_entrega_tentativa(text, jsonb)', 'public.dfp_entrega_diligencia(text, jsonb)',
       'public.dfp_entrega_recusa(text, text, text, text)', 'public.dfp_entrega_ar(text, text, jsonb)',
@@ -1764,11 +1897,11 @@ begin
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated, service_role', f);
   end loop;
-  foreach f in array array['public.dfp_srv_email_destino_checar(text, text, jsonb)',
+  foreach f in array array['public.dfp_srv_email_destino_checar(text, text, jsonb, text)',
       'public.dfp_srv_entrega_email(text, bigint, text, text, jsonb, text)', 'public.dfp_srv_ciencia_email(text, bigint)',
       'public.dfp_srv_ciencias_tacitas(date)', 'public.dfp_srv_ciencia_eletronica(text, text, jsonb)', 'public.dfp_srv_ciencia_assinada(text, jsonb)',
       'public.dfp_srv_token_ciencia_dados(text)', 'public.dfp_srv_ciencia_acesso(text, text, text)',
-      'public.dfp_srv_recebedor_prova(uuid, text, text, text, jsonb)', 'public.dfp_srv_qsa_demo(text, text)',
+      'public.dfp_srv_recebedor_prova(uuid, text, text, text, jsonb)', 'public.dfp_srv_recebedor_prova_token(text, text, jsonb)', 'public.dfp_srv_qsa_demo(text, text)',
       'public.dfp_srv_eletronico_sem_confirmacao(date)', 'public.dfp_srv_ancora_diaria(date)', 'public.dfp_srv_pii_anonimizar()',
       'public.dfp_srv_config_ciencia_pendente()', 'public.dfp_srv_comprovante_dados(text, text, text)',
       'public.dfp_srv_comprovante_registrar(uuid, text, text, text)', 'public.dfp_validar_documento(text, text, text, text)',
@@ -1779,7 +1912,8 @@ begin
   end loop;
   foreach f in array array['app.req_header(text)', 'app.req_ip()', 'app.declaracao(text)', 'app.token_info(public.dfp_ciencia_tokens, public.dfp_documentos, public.dfp_entregas)',
       'app.token_recusa(public.dfp_ciencia_tokens, public.dfp_documentos, text, jsonb)', 'app.token_conferir_cpf(public.dfp_ciencia_tokens, public.dfp_documentos, text)',
-      'app.eventos_sem_pii(text)', 'app.situacao_auto(public.dfp_documentos, date, int)'] loop
+      'app.eventos_sem_pii(text)', 'app.situacao_auto(public.dfp_documentos, date, int)', 'app.email_destino_checar(text, text, jsonb, text)',
+      'app.apos_diligencia(text)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
   end loop;
 end $$;

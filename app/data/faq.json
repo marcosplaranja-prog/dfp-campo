@@ -1,5 +1,5 @@
 {
- "versao": "2.10.0",
+ "versao": "2.11.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -204,13 +204,13 @@
     "fiscal",
     "admin"
    ],
-   "p": "O contribuinte recusou-se a assinar. E agora?",
-   "r": "Na entrega (passo 3), toque em <strong>Recusou-se a receber</strong> e descreva as circunstâncias (quem recusou, como se identificou, hora). A recusa <strong>não é ciência</strong> e o prazo não corre: escolha o meio de comunicação — <strong>AR (Correios)</strong> ou <strong>edital no Diário Oficial</strong> — e registre o andamento em <strong>Pós-Campo → Entregas pendentes</strong>."
+   "p": "O contribuinte recusou-se a receber ou a assinar. E agora?",
+   "r": "Na entrega (passo 3), toque em <strong>Recusou-se a receber</strong>, escolha o tipo (receber, informar o CPF ou assinar) e descreva as circunstâncias (quem recusou, como se identificou, hora). A recusa <strong>não é ciência</strong> e o prazo não corre. Escolha o próximo meio: <strong>AR (Correios)</strong>, que já vem marcado, <strong>e-mail com confirmação</strong> (se houver canal com origem comprovada) ou <strong>edital</strong> (só se a lei local autorizar o edital logo após a recusa). Acompanhe em <strong>Pós-Campo → Entregas pendentes</strong>."
   },
   {
    "cat": "documentos",
    "p": "Quando começa a contar o prazo da intimação?",
-   "r": "Da <strong>ciência</strong> do contribuinte, nunca da emissão: excluído o dia do começo e incluído o do vencimento; se vencer em dia sem expediente, passa para o primeiro dia útil. A ciência é registrada na entrega (pessoal com recebedor identificado, AR, edital ou e-mail/WhatsApp confirmados). Sem ciência não há prazo vencido e não cabe auto pela hipótese A.",
+   "r": "Da <strong>ciência</strong>, nunca da emissão. A ciência fica com a data do fato (confirmação, recibo assinado, AR ou edital) e o prazo <strong>começa no 1º dia útil seguinte</strong>, que já conta como o 1º dia; o vencimento sai do motor de prazos do município (corridos ou úteis, feriados, prorrogação). Exemplo: ciência no sábado 14/03, prazo de 10 dias corridos → começa 16/03 e vence 25/03. Sem ciência vigente não há prazo vencido e não cabe auto pela hipótese A.",
    "perfis": [
     "fiscal",
     "admin"
@@ -219,7 +219,7 @@
   {
    "cat": "documentos",
    "p": "Quem pode receber a intimação pessoalmente?",
-   "r": "O <strong>responsável legal</strong> ou um <strong>colaborador/preposto</strong> do estabelecimento (informe a função). Registre o nome completo e o CPF de quem recebe. Ele assina a ciência no próprio celular (QR Code + CPF), com gov.br/ICP-Brasil, ou na via impressa (foto da via assinada). O município pode exigir só gov.br/ICP-Brasil.",
+   "r": "Depende de quem é o intimado. <strong>Pessoa física</strong> (sem CNPJ): só o <strong>titular</strong> (CPF igual ao do ato), o <strong>representante legal</strong> de incapaz ou o <strong>procurador</strong> (procuração e documento do outorgante; não precisa de firma reconhecida) — familiar, empregado, vizinho ou porteiro <strong>não</strong>. <strong>Pessoa jurídica</strong> (com CNPJ): <strong>representante legal</strong> (sócio administrador conferido no QSA, ou com o ato constitutivo que lhe dê poderes — cartão CNPJ não basta), <strong>procurador</strong>, <strong>gerente ou encarregado</strong> e <strong>colaborador</strong> (com a função; no Auto, só se o gerente foi procurado e estava ausente). Sempre: nome completo, CPF, documento com foto conferido e maior de 18 anos. A faixa da entrega mostra quem pode receber aquele ato.",
    "perfis": [
     "fiscal",
     "admin"
@@ -228,7 +228,7 @@
   {
    "cat": "documentos",
    "p": "O envio por e-mail ou WhatsApp já vale como ciência?",
-   "r": "Não sozinho. A ciência é registrada quando o contribuinte <strong>confirma</strong> pelo link. Se ele informou o e-mail/número e <strong>autorizou</strong> receber comunicações por ali, a ciência tácita ocorre após o prazo do município (padrão: 15 dias do envio). Só uma lei municipal expressa pode fazer o envio pelo WhatsApp valer, sozinho, como ciência (opção em Administração → Preferências).",
+   "r": "<strong>Não.</strong> O envio, a abertura do link e o aviso de entrega do provedor <strong>não são ciência</strong>, e a ciência tácita deixou de existir. A ciência só vale quando o contribuinte <strong>confirma identificado</strong> na página de confirmação: com o CPF (só no Termo de Orientação e na Notificação meramente informativa, por e-mail) ou assinando o Termo de Ciência com <strong>gov.br ou ICP-Brasil</strong> (Notificação, Intimação e Auto; pelo WhatsApp, sempre). Sem confirmação em <strong>5 dias úteis</strong> (padrão), entregue pessoalmente ou por AR.",
    "perfis": [
     "fiscal",
     "admin"
@@ -241,7 +241,7 @@
     "admin"
    ],
    "p": "Como envio o documento ao contribuinte?",
-   "r": "Primeiro assine (gov.br, ICP-Brasil ou SEI). Depois, no passo <strong>3. Entrega</strong>: <strong>Pessoalmente</strong> (nome, CPF e se é responsável legal ou colaborador; ele assina a ciência no celular dele com o CPF, com gov.br/ICP-Brasil ou na via impressa), <strong>E-mail</strong> ou <strong>WhatsApp</strong> informados pelo contribuinte (com link de confirmação de recebimento) ou, se ele recusar, <strong>AR</strong> ou <strong>edital</strong>. Todo passo fica registrado e não pode ser alterado."
+   "r": "Primeiro assine (gov.br, ICP-Brasil ou SEI). Depois, no passo <strong>3. Entregar</strong>: <strong>Pessoalmente</strong> (identifique quem recebe; conforme o mínimo do ato, ele confirma no celular dele, assina o Termo de Ciência com gov.br/ICP ou assina a via impressa), <strong>E-mail</strong> ou <strong>WhatsApp</strong> (informe a origem do endereço ou do número; vale só a confirmação identificada), <strong>Ninguém atendeu</strong> (foto da fachada) ou <strong>Recusou-se a receber</strong> (segue por AR). AR e edital ficam em <strong>Pós-Campo → Entregas pendentes</strong>. Todo passo fica registrado e não pode ser alterado."
   },
   {
    "cat": "documentos",
@@ -476,7 +476,7 @@
     "admin"
    ],
    "p": "Como sei se o e-mail chegou e se o contribuinte recebeu?",
-   "r": "Depois de enviar, a tela mostra a <strong>Situação do envio</strong>: aceito pelo provedor → <strong>entregue</strong> (ou <strong>devolvido</strong>, se o endereço não existe) → <strong>recebimento confirmado</strong>, quando o contribuinte toca no link de confirmação do e-mail. Tudo fica gravado com data e hora, sem poder ser alterado, e também aparece no validador público."
+   "r": "A tela mostra a <strong>Situação do envio</strong>: aceito pelo provedor → <strong>entregue</strong> (ou <strong>devolvido</strong>, se o endereço não existe). <strong>Entregue não é ciência.</strong> A ciência aparece só quando o contribuinte <strong>confirma</strong> na página de confirmação (com o CPF ou com o Termo de Ciência assinado). Sem confirmação no prazo (padrão 5 dias úteis), o documento passa a <strong>eletrônico sem confirmação</strong> e você recebe um aviso: entregue pessoalmente ou por AR. Tudo fica gravado e aparece no validador público."
   },
   {
    "cat": "documentos",
@@ -486,7 +486,7 @@
     "admin"
    ],
    "p": "Por que o e-mail foi bloqueado?",
-   "r": "Por segurança: um único destinatário válido por envio; no máximo 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 h; e o PDF precisa conferir com o hash registrado. Se o e-mail voltar como <strong>devolvido</strong>, confira o endereço ou use WhatsApp/entrega em mãos."
+   "r": "Por segurança: falta a <strong>origem</strong> do endereço (informado pelo contribuinte, cadastro mobiliário, CNPJ/Receita, termo de adesão ou petição); o e-mail é do domínio da prefeitura ou de um servidor; há mais de um destinatário; passou de 3 envios do mesmo documento ou 10 para o mesmo endereço em 24 h; ou o PDF não confere com o hash registrado. Se voltar como <strong>devolvido</strong>, confira o endereço ou entregue pessoalmente ou por AR."
   },
   {
    "cat": "admin",
@@ -551,7 +551,7 @@
     "todos"
    ],
    "p": "Notificação, intimação ou auto: qual usar?",
-   "r": "<strong>Notificação</strong> só informa (não cria obrigação nem prazo). <strong>Intimação</strong> manda fazer ou deixar de fazer, com prazo e revistoria agendada. <strong>Auto</strong> só em duas hipóteses: (A) intimação anterior descumprida — toque nela na lista — ou (B) infração que a lei não deixa intimar antes — informe o artigo. Para orientar sem obrigação, use o <strong>Termo de Orientação</strong>."
+   "r": "<strong>Notificação</strong> só informa (não cria obrigação nem prazo); marque <strong>meramente informativa</strong> só quando ela não comunicar decisão — sem a marca, a ciência exige via assinada, gov.br ou ICP. <strong>Intimação</strong> manda fazer ou deixar de fazer, com prazo e revistoria agendada. <strong>Auto</strong> só em duas hipóteses: (A) intimação anterior descumprida, com ciência vigente — toque nela na lista — ou (B) infração que a lei não deixa intimar antes — informe o artigo. Para orientar sem obrigação, use o <strong>Termo de Orientação</strong>."
   },
   {
    "cat": "documentos",
@@ -632,6 +632,100 @@
    ],
    "p": "Por que o pedido de férias foi recusado pelo sistema?",
    "r": "O período está <strong>bloqueado</strong> pela chefia (o motivo aparece no calendário) ou a <strong>lotação</strong> da equipe já atingiu o limite. A chefia pode aprovar acima do limite registrando a justificativa da quebra."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "O que é o nível mínimo de ciência (S1, N2, Q3)?",
+   "r": "É a força da prova exigida de quem recebe, mostrada na faixa da entrega. <strong>S1</strong>: confirmação no celular do recebedor com o CPF — só no <strong>Termo de Orientação</strong> e na <strong>Notificação meramente informativa</strong>. <strong>N2</strong>: <strong>via impressa assinada à mão</strong> (com foto e via arquivada) ou <strong>Termo de Ciência assinado com gov.br</strong> — mínimo da Notificação, da Intimação e do Auto. <strong>Q3</strong>: Termo assinado com <strong>certificado ICP-Brasil</strong>, sempre aceito. O app só mostra as formas que atendem ao mínimo do ato. AR, edital e comparecimento são meios próprios, fora dessa escala."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Apareceu “S1 e gov.br indisponíveis”. Por quê?",
+   "r": "O município ainda não cadastrou o <strong>decreto do nível mínimo</strong> de assinatura (Lei 14.063/2020, art. 5º). Sem ele, a confirmação no celular e o gov.br do recebedor não valem. Entregue com a <strong>via assinada à mão</strong>, com <strong>ICP-Brasil</strong> ou por <strong>AR</strong>. A administração resolve em Preferências → Ciência → Fundamento legal."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Como registro a via assinada à mão?",
+   "r": "Escolha <strong>Via assinada à mão</strong>. O recebedor assina o <strong>Recibo de entrega e ciência</strong> impresso no documento. Marque os <strong>7 itens</strong> do checklist (nº e código, data e hora, nome legível, CPF ou documento, qualidade, declaração, assinatura), diga como entregou o inteiro teor (<strong>via impressa</strong> ou <strong>QR para baixar</strong> no celular dele), confira a data e a hora escritas no recibo (registro até 72 h depois; acima de 24 h, justifique) e <strong>fotografe a via</strong>. Guarde a via original e informe o lote e a caixa do arquivo; até lá, fica a pendência <strong>via física a arquivar</strong>."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como o recebedor confirma no celular dele?",
+   "r": "Ele lê o QR (ou abre o link do e-mail ou do WhatsApp) <strong>no celular dele</strong> — no aparelho do fiscal a confirmação é recusada. Passos: <strong>1. Veja o documento</strong> → <strong>2. Quem é você</strong> (nome, CPF, qualidade, maioridade) → <strong>3.</strong> declaração e <strong>Confirmo o recebimento</strong> ou, quando o ato exige, <strong>Gerar Termo de Ciência</strong>, assinar no gov.br (ou com ICP-Brasil) e <strong>Enviar termo assinado</strong> → <strong>4. Baixar comprovante de ciência</strong>. Cinco CPFs errados bloqueiam o link. Confirmar não é concordar com o conteúdo nem tira o direito de defesa."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Ninguém atendeu no endereço. O que faço?",
+   "r": "No passo 3, toque em <strong>Ninguém atendeu</strong>, tire a <strong>foto da fachada</strong> (obrigatória) e descreva o que encontrou; a localização é registrada (sem ela, justifique). Não é ciência. Tente outro dia ou envie por <strong>AR</strong>. A tentativa conta como diligência se depois for preciso edital."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Como registro o AR dos Correios?",
+   "r": "Em <strong>Pós-Campo → Entregas pendentes</strong>: <strong>AR postado</strong> (código como AB123456789BR, serviço, endereço e origem do endereço; no <strong>Auto de pessoa física</strong>, o AR é <strong>Mão Própria</strong>). No retorno, <strong>AR recebido</strong>: data escrita no AR e/ou data do rastreamento (<strong>vale a mais tardia</strong>; sem data não há ciência), quem assinou, se é o titular e a imagem do AR. AR com Mão Própria assinado por outra pessoa não vale. <strong>AR devolvido</strong>: anexe a imagem com o motivo; o app indica o próximo passo (tentativa pessoal, pesquisa de endereço ou decisão da chefia)."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Quando cabe edital e quem registra?",
+   "r": "Só a <strong>chefia</strong> autoriza e registra. Cabe quando os outros meios falharam: <strong>AR frustrado</strong> (ausente, recusado ou não procurado) <strong>mais</strong> tentativa pessoal frustrada ou recusa; ou <strong>endereço incerto</strong>: AR devolvido por endereço e, depois, diligências que não localizaram o sujeito (uma em cadastro oficial). \"Ninguém atendeu\" sozinho não é endereço incerto. Nunca depois de AR devolvido por falecimento. A chefia autoriza com fundamentação <strong>e</strong> despacho assinado ou protocolo SEI, e registra a publicação (edição, página, data e arquivo da página); a ciência é a <strong>publicação + 15 dias</strong> (padrão do município)."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "todos"
+   ],
+   "p": "O que é o comprovante de ciência?",
+   "r": "É o <strong>Comprovante de Ciência e Entrega</strong> (número do ato + /CC), gerado pelo servidor uma única vez, com resumo SHA-256. Mostra o meio, o <strong>nível alcançado e o mínimo exigido</strong>, a data da ciência, quando o prazo começa e vence, quem recebeu (CPF mascarado e qualidade), as provas e a cronologia da entrega. Baixe pelo botão <strong>Comprovante de ciência</strong> no app, na página de confirmação ou no validador público (com o número e o código verificador)."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "O que significa “ciência a renovar”?",
+   "r": "A ciência antiga foi registrada por um meio que <strong>não vale mais</strong> (ciência tácita, WhatsApp enviado, clique no link da versão anterior, confirmação simples numa Intimação ou num Auto). Nada foi apagado, mas os prazos dependem de uma <strong>nova entrega</strong>, por qualquer meio. Enquanto isso, o Auto não fica definitivo e a intimação não serve para a hipótese A. A lista está em <strong>Pós-Campo → Entregas pendentes</strong> e, para a chefia, no painel <strong>Ciências a renovar</strong>."
+  },
+  {
+   "cat": "admin",
+   "perfis": [
+    "admin"
+   ],
+   "p": "O que preciso cadastrar em Preferências → Ciência?",
+   "r": "No <strong>Fundamento legal</strong>: a <strong>lei do Código de Posturas e o artigo</strong> sobre a ciência e o <strong>decreto do nível mínimo</strong> de assinatura (há uma minuta no pacote: docs/MODELO-DECRETO-NIVEL-MINIMO.md). Há <strong>30 dias de transição</strong>: depois, sem lei e artigo, a entrega de documentos é bloqueada; sem o decreto, não há confirmação no celular nem gov.br do recebedor, e o fiscal só assina com ICP-Brasil. Confira também a grade de <strong>nível mínimo</strong> (nunca abaixo do piso legal), os dias do edital e os prazos do meio eletrônico. As mudanças valem só para atos emitidos depois."
   }
  ]
 }

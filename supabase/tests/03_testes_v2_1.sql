@@ -62,14 +62,14 @@ begin
   r := public.dfp_emitir_documento(jsonb_build_object(
     'id', 'docM_0000001', 'tipo', 'INTIMAÇÃO', 'numero_reservado', v_num, 'codigo_verificacao', 'MNPQRSTU23',
     'data_fato', to_char(app.hoje('manaus-am'), 'YYYY-MM-DD'), 'razao', 'Comércio Teste', 'endereco', 'Av. Teste, 10',
-    'exigencia', 'Apresentar alvará de funcionamento', 'baseLegal', 'Art. 1º da Lei Teste', 'prazo', '10', 'inscricao', '998877',
+    'exigencia', 'Apresentar alvará de funcionamento', 'baseLegal', 'Art. 1º da Lei Teste', 'prazo', '10', 'inscricao', '998877', 'sujeito_natureza', 'PJ',
     'fato', 'Estabelecimento funcionando sem alvará visível', 'sancaoPrevista', 'Art. 9º da Lei Teste',
     'pdf_path', 'manaus-am/2026/' || v_num || '_docM.pdf', 'hash_pdf_sha256', repeat('c', 64)));
   if r->>'status' <> 'emitido' then raise exception 'FALHOU: emissão em Manaus %', r; end if;
   raise notice 'ok: emissão em Manaus com número %', v_num;
 end $$;
 -- número com prefixo de outro município / fora do padrão
-select teste.deve_falhar(format($q$select public.dfp_emitir_documento('{"id":"docM_0000002","tipo":"INTIMAÇÃO","numero_reservado":"INT-%s-0001","codigo_verificacao":"ABCDEFGH23","data_fato":"%s","razao":"X","endereco":"Y","inscricao":"1","fato":"Fato constatado com detalhes suficientes","exigencia":"Apresentar o alvará exigido","baseLegal":"Art. 1 da Lei","sancaoPrevista":"Art. 9 da Lei","prazo":"5","pdf_path":"manaus-am/x.pdf","hash_pdf_sha256":"%s"}'::jsonb)$q$,
+select teste.deve_falhar(format($q$select public.dfp_emitir_documento('{"id":"docM_0000002","tipo":"INTIMAÇÃO","numero_reservado":"INT-%s-0001","codigo_verificacao":"ABCDEFGH23","data_fato":"%s","razao":"X","endereco":"Y","inscricao":"1","sujeito_natureza":"PJ","fato":"Fato constatado com detalhes suficientes","exigencia":"Apresentar o alvará exigido","baseLegal":"Art. 1 da Lei","sancaoPrevista":"Art. 9 da Lei","prazo":"5","pdf_path":"manaus-am/x.pdf","hash_pdf_sha256":"%s"}'::jsonb)$q$,
   extract(year from app.hoje('manaus-am'))::int, to_char(app.hoje('manaus-am'), 'YYYY-MM-DD'), repeat('a', 64)), 'incompatível');
 reset role;
 

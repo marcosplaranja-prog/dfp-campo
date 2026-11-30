@@ -32,7 +32,7 @@ begin
   insert into storage.objects (bucket_id, name, owner_id) values ('dfp-documentos', p, '33333333-3333-3333-3333-333333333333');
   return jsonb_build_object('id', 'doc3_' || replace(n, '-', ''), 'tipo', p_tipo, 'numero_reservado', n, 'codigo_verificacao', 'ABCDEFGH23',
     'data_fato', to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), 'razao', 'Padaria Fase Três Ltda', 'endereco', 'Rua Três, 3', 'cnpj', '', 'inscricao', '777.888-9',
-    'pdf_path', p, 'hash_pdf_sha256', repeat('c', 64)) || p_extra;
+    'pdf_path', p, 'hash_pdf_sha256', repeat('c', 64), 'sujeito_natureza', 'PF') || p_extra;
 end $$;
 -- v2.10: a ciência é registrada depois da entrega do documento assinado (aqui, direto pelo núcleo do banco)
 create or replace function teste.dar_ciencia(p_id text, p_data date default null) returns jsonb

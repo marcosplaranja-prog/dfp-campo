@@ -96,7 +96,7 @@ Para outra prefeitura, siga `docs/NOVO-MUNICIPIO.md`.
 ## 4. Edge Functions
 
 ```bash
-npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento leis-ia
+npx supabase functions deploy ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento leis-ia sei-retorno ferias conferir-qsa
 npx supabase secrets set \
   DFP_AMBIENTE=producao DFP_ALLOWED_ORIGINS="https://dfp.niteroi.rj.gov.br" \
   DFP_IA_PROVEDOR=anthropic ANTHROPIC_API_KEY=... ANTHROPIC_MODEL=claude-opus-5-5 \
@@ -276,9 +276,56 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 1. **Banco:** aplique, nesta ordem, `supabase/migrations/20261207000100_entrega_ciencia_parte1.sql` e `20261207000200_entrega_ciencia_parte2.sql`.
    Documentos antigos são preservados: a ciência marcada no modelo anterior fica identificada como `LEGADO_*`.
 2. **Funções:** publique de novo `ler-documento` (e-mail só de documento assinado + trilha da entrega), `confirmar-recebimento` (QR presencial, WhatsApp e gov.br do recebedor) e `verificar-assinatura`. Publique também a nova **`sei-retorno`** (`verify_jwt = false`; segredo `DFP_SEI_SEGREDO` compartilhado com o middleware do SEI).
-3. **Agendamento:** rode `supabase/nuvem/agendar-ciencia-tacita.sql` (ciência tácita dos canais eletrônicos autorizados).
-4. **Município:** revise Administração → Preferências (nível mínimo de assinatura do recebedor, prazos do edital e da ciência tácita, prazo mínimo da intimação, WhatsApp como ciência) conforme `docs/PARAMETROS-JURIDICOS.md`.
+3. **Agendamento:** na v2.10 era `supabase/nuvem/agendar-ciencia-tacita.sql`. **Substituído na v2.11** por `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql` (a ciência tácita foi extinta; veja a seção v2.11).
+4. **Município:** revise Administração → Preferências conforme `docs/PARAMETROS-JURIDICOS.md` (na v2.11 as opções de ciência tácita e de WhatsApp como ciência deixaram de existir).
 5. **Talão:** aplique também `20261207000300_talao_limite.sql` (faixas inutilizadas pela chefia deixam de contar no limite diário de reservas).
-- 2.10.0 publicada no projeto de demonstração: as três migrações foram aplicadas, as funções `ler-documento`, `confirmar-recebimento`, `verificar-assinatura` e `sei-retorno` publicadas e o agendamento `dfp-ciencia-tacita` está ativo.
+- 2.10.0 publicada no projeto de demonstração: as três migrações foram aplicadas, as funções `ler-documento`, `confirmar-recebimento`, `verificar-assinatura` e `sei-retorno` publicadas e o agendamento `dfp-ciencia-tacita` ficou ativo (removido pela migração da v2.11).
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
+
+## v2.11 — Nível mínimo de ciência do recebedor; menu do usuário e troca de senha com código por e-mail
+
+Regra jurídica, níveis (S1, N2, Q3) e configuração: `docs/PARAMETROS-JURIDICOS.md`. Dados pessoais: `docs/CHECKLIST-JURIDICO-LGPD.md`.
+
+1. **Backup** do banco antes de tudo (a migração converte configurações e marca ciências antigas como "a renovar").
+2. **Banco:** aplique, nesta ordem, `supabase/migrations/20261208000100_ciencia_nivel_minimo_parte1.sql` e `20261208000200_ciencia_nivel_minimo_parte2.sql` (`npx supabase db push` aplica as duas). Elas usam a extensão `pgcrypto` no esquema `extensions` (padrão do Supabase). O que fazem, uma única vez:
+   - criam os **segredos no próprio banco** (item 3);
+   - congelam a regra de ciência nos atos ainda sem regra;
+   - retiram as chaves extintas (`eletronica_tacita_dias`, `whatsapp_envio_gera_ciencia`, `nivel_minimo_recebedor`, `otp`);
+   - expiram os links de confirmação pendentes da v2.10 e passam os envios eletrônicos sem resposta para "eletrônico sem confirmação";
+   - marcam como **ciência a renovar** as ciências antigas por meio não vigente (Notificação, Intimação e Auto ainda não lançados) e avisam a chefia;
+   - gravam `transicao_ate` = hoje **+ 30 dias** nos municípios de produção sem o fundamento legal cadastrado; municípios de demonstração recebem fundamentos fictícios;
+   - removem a tarefa `dfp-ciencia-tacita` do pg_cron, se existir.
+3. **Segredos gerados no banco** — tabela `app.segredos`, sem acesso para nenhum papel do app (`anon`, `authenticated`, `service_role`):
+   - `dfp_cpf_pepper`: chave do HMAC que identifica CPF, telefone e e-mail nas tabelas de trabalho;
+   - `dfp_pii_chave`: chave que cifra o CPF, o telefone e o e-mail completos em `dfp_entrega_pii`.
+   - São criados com 32 bytes aleatórios na primeira chamada e **nunca** saem do banco: não exporte, não copie para homologação, não registre em documento, chamado ou repositório. Homologação e produção têm segredos diferentes, de propósito.
+   - **Não apague nem recrie** a tabela: sem os valores originais, os dados cifrados ficam ilegíveis e as comparações de CPF deixam de conferir. Os backups do banco contêm os segredos: proteja-os como dado sigiloso (cifrados, acesso restrito).
+   - Em produção, os segredos podem migrar para o **Supabase Vault** numa migração futura que troque `app.segredo()` para ler do Vault, **mantendo os mesmos valores**.
+4. **Edge Functions** (`npx supabase functions deploy ...`):
+   - **nova** `conferir-qsa` (`verify_jwt = true`; exige sessão de servidor e o módulo de campo): confere o representante legal no QSA do CNPJ por dados abertos e grava a prova. Em município de demonstração usa o QSA fictício e nunca consulta a rede;
+   - **alteradas:** `confirmar-recebimento` (reescrita: página de confirmação identificada, Termo de Ciência gov.br/ICP, comprovante, limite de 30 requisições por hora por link e 60 por IP), `ler-documento` (e-mail exige a origem do endereço, recusa e-mail da prefeitura e de servidor e não grava mais o link antigo), `validar-documento` (nova ação `comprovante`: gera o Comprovante de Ciência e Entrega uma única vez e depois devolve o mesmo arquivo) e `verificar-assinatura` (classifica o nível da assinatura e aplica a regra do decreto);
+   - `sei-retorno` não muda de código: o banco recusa SEI sem decreto depois da transição.
+   - **`DFP_QSA_URL`** (opcional): endereço do serviço público de dados abertos do CNPJ usado pela `conferir-qsa` (sem chave). O serviço precisa ser alcançável pelas funções e responder em até 5 s; se falhar, o resultado é *não conferido* e o fiscal usa a alternativa (foto do ato constitutivo). O CNPJ consultado vai a um terceiro: registre o serviço no inventário LGPD.
+5. **Raízes de confiança com família:** cada raiz passa a ter a família **ICP** (cadeia ICP-Brasil → assinatura qualificada, Q3) ou **GOVBR** (AC final do Governo Federal → gov.br, A2). Gere de novo `supabase/functions/_shared/raizes_confianca.ts` com `scripts/instalar-raizes.sh`, informando a família de cada certificado (opção `--familia`; rode o script sem argumentos para ver o uso), confira a impressão digital SHA-256 com a publicada pelo ITI e publique de novo `confirmar-recebimento` e `verificar-assinatura`. Em produção a cadeia é obrigatória: sem a raiz GOVBR, nenhuma assinatura gov.br é aceita; sem as raízes ICP, nenhuma ICP-Brasil. Alternativa sem republicar o código: segredos `DFP_RAIZES_ICP_PEM` e `DFP_RAIZES_GOVBR_PEM` (PEM concatenados de cada família). A revogação (LCR/OCSP) do certificado do recebedor ainda **não** é consultada — o comprovante registra isso e a chefia pode renovar a ciência se a revogação for provada.
+6. **Agendamento (pg_cron):** rode `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`. Ele **substitui** o antigo `agendar-ciencia-tacita.sql` (não rode mais o antigo) e:
+   - remove `dfp-ciencia-tacita`;
+   - agenda **diariamente** `dfp-eletronico-sem-confirmacao` (`dfp_srv_eletronico_sem_confirmacao(null)`: envio sem confirmação no prazo → avisa o fiscal), `dfp-ancora-diaria` (`dfp_srv_ancora_diaria(current_date - 1)`: âncora SHA-256 do dia por município) e `dfp-config-ciencia-pendente` (`dfp_srv_config_ciencia_pendente()`: avisa a chefia enquanto faltar o fundamento ou o decreto);
+   - agenda **mensalmente** `dfp-pii-anonimizar` (`dfp_srv_pii_anonimizar()`: apaga os dados pessoais vencidos, salvo retenção suspensa).
+   - O pg_cron do Supabase usa **UTC**. Confira que a âncora roda **depois da meia-noite no fuso do município** (para Brasília, UTC−3, a partir de 03:00 UTC); senão, os registros das últimas horas do dia ficam fora da âncora daquele dia.
+   - Servidor próprio sem pg_cron: agende as mesmas chamadas com `psql` no crontab do servidor.
+7. **Fundamento legal — obrigatório antes do fim da transição (30 dias):** o administrador cadastra em **Administração → Preferências → Ciência → Fundamento legal**:
+   - a **lei do Código de Posturas** e o **artigo** que trata da ciência (sem eles, ao fim da transição, **a entrega de documentos é bloqueada**);
+   - o **decreto do nível mínimo** de assinatura (Lei 14.063/2020, art. 5º; minuta em `docs/MODELO-DECRETO-NIVEL-MINIMO.md`). Sem ele: sem confirmação no celular nem gov.br do recebedor e, depois da transição, sem gov.br e SEI do fiscal (só ICP-Brasil);
+   - se houver: lei municipal de processo administrativo, lei do domicílio eletrônico e autorização legal de edital logo após a recusa.
+   - Município implantado **depois** da v2.11 não tem transição: cadastre tudo antes do primeiro documento.
+8. **Revisão com a procuradoria:** nível mínimo por tipo e natureza, dias do edital, prazo de confirmação eletrônica, retenção dos dados e a lista de decisões de `docs/PARAMETROS-JURIDICOS.md`, item 7. Depois da migração, a chefia confere o painel **Ciências a renovar** (autos já lançados com ciência não vigente não são alterados: decisão da procuradoria).
+9. **Menu do usuário e troca de senha:** sem banco novo. A troca com **código por e-mail** usa o mesmo envio de código do primeiro acesso (template `supabase/templates/codigo-acesso.html` e SMTP próprio do §3); o código só vai para conta que já existe. Confira se o template está aplicado e se o SMTP entrega no domínio institucional.
+10. **Teste de aceite (homologação):**
+    - [ ] Intimação de PF: a entrega pessoal não oferece colaborador; a via assinada com checklist, foto e data do recibo registra a ciência N2 e mostra "prazo começa no 1º dia útil seguinte".
+    - [ ] Termo de Orientação (com o decreto cadastrado): confirmação no celular de **outro** aparelho com o CPF certo; no aparelho do fiscal, é recusada. Sem o decreto, a forma nem aparece.
+    - [ ] E-mail sem origem é recusado; e-mail da prefeitura é recusado; envio sem confirmação passa a "eletrônico sem confirmação" no prazo.
+    - [ ] AR sem data é recusado; com data do AR e do rastreamento, vale a mais tardia.
+    - [ ] Edital pelo fiscal é recusado; pela chefia, só com os pressupostos.
+    - [ ] Validador mostra nível × mínimo, iniciais do recebedor e baixa o comprovante de ciência.
+    - [ ] Alterar senha com código por e-mail: o código chega, a senha muda e a auditoria registra *codigo_email*.

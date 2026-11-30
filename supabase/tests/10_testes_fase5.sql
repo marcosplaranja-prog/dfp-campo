@@ -56,7 +56,8 @@ end $$;
 select teste.deve_falhar($q$select public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4))$q$, 'não foi assinado');
 reset role;
 update public.dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA' where id in ('doc5_ciencia', 'doc5_edital');
-insert into storage.objects (bucket_id, name, owner_id) values ('dfp-documentos', 'niteroi-rj/ciencia/ar_doc5.jpg', '33333333-3333-3333-3333-333333333333');
+insert into storage.objects (bucket_id, name, owner_id) values ('dfp-documentos', 'niteroi-rj/ciencia/doc5_ciencia_ar.jpg', '33333333-3333-3333-3333-333333333333'),
+  ('dfp-documentos', 'niteroi-rj/ciencia/doc5_edital_ar.jpg', '33333333-3333-3333-3333-333333333333');
 select set_config('request.jwt.claim.sub', :'uid_fa', false);
 set role authenticated;
 select teste.deve_falhar($q$select public.dfp_registrar_ciencia('doc5_ciencia', 'RECUSA_TESTEMUNHA', current_date, '{}')$q$, 'pela entrega do documento');
@@ -66,7 +67,7 @@ declare r jsonb;
 begin
   perform public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4, 'endereco_origem', 'ATO'));
   r := public.dfp_entrega_ar('doc5_ciencia', 'RECEBIDO', jsonb_build_object('data_ar', current_date - 2, 'recebedor', 'Maria Recebedora', 'eh_titular', false,
-         'comprovante_path', 'niteroi-rj/ciencia/ar_doc5.jpg', 'comprovante_sha256', repeat('e', 64)));
+         'comprovante_path', 'niteroi-rj/ciencia/doc5_ciencia_ar.jpg', 'comprovante_sha256', repeat('e', 64)));
   if length(r->>'hash_sha256') <> 64 or r->>'nivel' <> 'AR' or r->>'qualidade' <> 'TERCEIRO_NO_DOMICILIO' then raise exception 'FALHOU: ciência por AR %', r; end if;
   -- v2.11: o prazo começa no 1º dia útil seguinte à ciência
   if (r->>'prazo_inicio')::date <= current_date - 2 or extract(isodow from (r->>'prazo_inicio')::date) > 5
@@ -75,7 +76,7 @@ begin
   -- recusa não é ciência: segue por AR; AR frustrado (ausente) + recusa pessoal = pressupostos do edital
   perform public.dfp_entrega_recusa('doc5_edital', 'AR', 'Responsável recusou receber às 10h, identificou-se como gerente');
   perform public.dfp_entrega_ar('doc5_edital', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456780BR', 'data_postagem', current_date, 'endereco_origem', 'ATO'));
-  r := public.dfp_entrega_ar('doc5_edital', 'DEVOLVIDO', jsonb_build_object('motivo', 'AUSENTE', 'comprovante_path', 'niteroi-rj/ciencia/ar_doc5.jpg', 'comprovante_sha256', repeat('e', 64)));
+  r := public.dfp_entrega_ar('doc5_edital', 'DEVOLVIDO', jsonb_build_object('motivo', 'AUSENTE', 'comprovante_path', 'niteroi-rj/ciencia/doc5_edital_ar.jpg', 'comprovante_sha256', repeat('e', 64)));
   if r->>'situacao' <> 'AGUARDANDO_EDITAL' then raise exception 'FALHOU: AR frustrado após recusa %', r; end if;
   raise notice 'ok: ciência por AR (terceiro no domicílio) com hash e prazo do 1º dia útil seguinte; recusa → AR frustrado → edital';
 end $$;
@@ -85,8 +86,11 @@ select teste.deve_falhar($q$update public.dfp_ciencias set meio = 'PRESENCIAL'$q
 select set_config('request.jwt.claim.sub', :'uid_coord', false);
 set role authenticated;
 do $$
-declare r jsonb := public.dfp_edital_extrato(null, null);
+declare r jsonb;
 begin
+  -- v2.11: o extrato só lista edital AUTORIZADO pela chefia (pressupostos + fundamentação + despacho ou SEI)
+  perform public.dfp_entrega_edital_autorizar('doc5_edital', '{"fundamentacao": "Recusa pessoal registrada e AR devolvido por ausência do destinatário", "sei_protocolo": "0099887/2026"}');
+  r := public.dfp_edital_extrato(null, null);
   if exists (select 1 from jsonb_array_elements(r) x where x->>'id' in ('doc5_ciencia', 'doc5_dossie')) then raise exception 'FALHOU: ato com ciência não vai para edital'; end if;
   if not exists (select 1 from jsonb_array_elements(r) x where x->>'id' = 'doc5_edital') then raise exception 'FALHOU: ato recusado (aguardando edital) deveria ir para o extrato'; end if;
   raise notice 'ok: extrato para edital no Diário Oficial só com atos aguardando edital (recusa ou AR frustrado)';

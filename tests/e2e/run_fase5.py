@@ -23,6 +23,10 @@ TOKEN = 'cd' * 16
 
 def preparar():
     R.preparar_banco()
+    # v2.11: município de produção com o fundamento legal da ciência cadastrado (FICTÍCIO) — sem ele a entrega é bloqueada
+    R.sql("""update tenants set settings = jsonb_set(settings, '{ciencia}', coalesce(settings->'ciencia', '{}'::jsonb) || jsonb_build_object('fundamento',
+      jsonb_build_object('lei_posturas', 'Lei nº 0000/0000 — fictícia (teste)', 'artigo_ciencia', 'art. 0º — fictício (teste)', 'ato_nivel_minimo', 'Decreto nº 0000/0000 — fictício (teste)')))
+      where slug = 'niteroi-rj'""")
     R.sql(f"""insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values
       ('u_f5', 'niteroi-rj', 'FISCAL CINCO E2E', '1.555.000-5', 'Licenciamento', 'fiscal', '{FISCAL}');
       insert into auth.users (email) values ('{FISCAL}');
@@ -167,16 +171,23 @@ def main():
             page.wait_for_selector('#pcEntregas [data-ent="AR_POSTADO"][data-doc="d5_ar"]', timeout=8000)
             page.click('#pcEntregas [data-ent="AR_POSTADO"][data-doc="d5_ar"]')
             page.fill('#pcEntCodigo', 'ab123456789br')
+            page.wait_for_function("() => document.getElementById('pcEntEndereco').value.includes('Recusa')", timeout=8000)
+            page.click('#pcFormEntrega button[type=submit]')     # sem a origem do endereço: não envia
+            page.wait_for_timeout(300)
+            assert not page.evaluate("() => document.getElementById('pcFormEntrega').classList.contains('hidden')")
+            page.select_option('#pcEntEnderecoOrigem', 'ATO')
             page.click('#pcFormEntrega button[type=submit]')
             page.wait_for_function("() => document.getElementById('pcFormEntrega').classList.contains('hidden')", timeout=8000)
             page.click('#pcEntregas [data-ent="AR_RECEBIDO"][data-doc="d5_ar"]')
             page.fill('#pcEntRecebedor', 'Carlos Porteiro')
+            page.fill('#pcEntDataAr', R.sql("select current_date::text"))
+            page.select_option('#pcEntEhTitular', 'false')
             png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
             page.set_input_files('#pcEntArquivo', files=[{'name': 'ar.png', 'mimeType': 'image/png', 'buffer': png}])
             page.click('#pcFormEntrega button[type=submit]')
             page.wait_for_function("() => !document.querySelector('#pcEntregas [data-doc=\"d5_ar\"]')", timeout=8000)
-            assert R.sql("select c.meio || '|' || (c.detalhes->>'codigo_ar') || '|' || d.entrega_situacao || '|' || (d.prazo_vencimento is not null)::text from dfp_ciencias c join dfp_documentos d on d.id = c.documento_id where c.documento_id = 'd5_ar'") == 'AR|AB123456789BR|CIENTE|true'
-            R.ok('entregas pendentes: AR postado → AR recebido com imagem → ciência por AR (hash, gravação única) e prazo contado dela')
+            assert R.sql("select c.meio || '|' || (c.detalhes->>'codigo_ar') || '|' || c.qualidade || '|' || d.entrega_situacao || '|' || (d.prazo_vencimento is not null)::text from dfp_ciencias c join dfp_documentos d on d.id = c.documento_id where c.documento_id = 'd5_ar'") == 'AR|AB123456789BR|TERCEIRO_NO_DOMICILIO|CIENTE|true'
+            R.ok('entregas pendentes: AR postado (origem do endereço obrigatória) → AR recebido com imagem, data e "é o titular?" → ciência por AR (terceiro no domicílio, PF na Intimação) e prazo')
 
             page.fill('#pcApDeposito', 'Depósito Central')
             page.fill('#pcApItens', '4; Mesas plásticas; L-0099\n12; Cadeiras')

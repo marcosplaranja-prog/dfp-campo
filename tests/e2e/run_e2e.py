@@ -197,7 +197,8 @@ def main():
             page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
             for trecho in ['1. FATO CONSTATADO', '2. EXIGÊNCIA', 'contados da data da ciência', '3. FUNDAMENTO LEGAL', 'Dispositivo(s) infringido(s)', '4. ONDE E COMO CUMPRIR',
-                           '5. CONSEQUÊNCIA DO DESCUMPRIMENTO', 'Art. 150 da Lei 2.624/2008', '6. DEFESA', 'CIÊNCIA:', 'Registrada em termo próprio', 'Lei 14.063/2020', 'Retirar mesas e cadeiras']:
+                           '5. CONSEQUÊNCIA DO DESCUMPRIMENTO', 'Art. 150 da Lei 2.624/2008', '6. DEFESA', 'CIÊNCIA:', 'recibo de entrega e ciência', 'Lei 14.063/2020', 'Retirar mesas e cadeiras',
+                           '7. FORMAS DE CIÊNCIA', 'o simples envio por e-mail ou WhatsApp não é ciência', 'RECIBO DE ENTREGA E CIÊNCIA', 'Gerente ou encarregado', 'Assinatura do recebedor']:
                 assert trecho in txt, (trecho, txt[:600])
             assert 'Recusou-se' not in txt and 'Assinatura: ____' not in txt
             ok('PDF da intimação rígido: prazo contado da ciência, artigo infringido, penalidade com dispositivo, defesa; sem ciência pré-marcada nem assinatura manual')
@@ -209,29 +210,35 @@ def main():
             page.wait_for_selector('#btnEdAssinarDemo:not(.hidden)', timeout=8000)
             page.click('#btnEdAssinarDemo')
             page.wait_for_selector('#edPassoEntregar:not(.hidden)', timeout=8000)
+            assert 'Intimação · PJ — mínimo: via assinada à mão, gov.br ou ICP-Brasil' in page.inner_text('#edReguaCiencia'), page.inner_text('#edReguaCiencia')
             page.click('[data-entrega="presencial"]')
+            assert page.query_selector('[name="edRecForma"][value="CONFIRMACAO_CELULAR"]') is None   # Intimação: mínimo N2 — sem S1
             page.fill('#edRecNome', 'João Responsável da Silva')
             page.fill('#edRecCpf', '529.982.247-25')
             page.check('[name="edRecQualidade"][value="COLABORADOR"]')
-            page.check('[name="edRecForma"][value="CONFIRMACAO_CELULAR"]')
+            page.check('[name="edRecForma"][value="VIA_ASSINADA"]')
             page.click('#edFormPresencial button[type=submit]')
             page.wait_for_timeout(400)
-            assert not page.is_visible('#edEntregaQr')   # colaborador sem cargo: recusado antes de enviar
+            assert 'ciente' not in page.inner_text('#edEntregaSituacao') and sql("select ciencia_em is null from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 't'
+            page.check('[name="edRecQualidade"][value="PREPOSTO_GERENTE"]')
             page.fill('#edRecCargo', 'Gerente')
+            page.wait_for_selector('#edRecGeoJustificativa', state='visible', timeout=12000)   # sem GPS no teste: justificativa
+            page.fill('#edRecGeoJustificativa', 'Aparelho sem sinal de GPS dentro da loja')
+            page.check('#edRecMaior18'); page.check('#edRecDocConferido')
+            page.set_input_files('#edRecVia', files=[{'name': 'via.png', 'mimeType': 'image/png', 'buffer': b'\x89PNG via assinada e2e'}])
+            page.click('#edFormPresencial button[type=submit]')     # checklist incompleto: nada é enviado
+            page.wait_for_timeout(400)
+            assert sql("select ciencia_em is null from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 't'
+            for c in page.query_selector_all('#edRecViaChecklist [data-chk]'):
+                c.check()
             page.click('#edFormPresencial button[type=submit]')
-            page.wait_for_selector('#edEntregaQr:not(.hidden)', timeout=8000)
-            link = page.get_attribute('#edEntregaQrImg', 'data-link')
-            token = link.split('confirmar=')[1]
-            import hashlib
-            h = hashlib.sha256(token.encode()).hexdigest()
-            assert sql(f"select public.dfp_srv_ciencia_token('{h}', true, '00000000000', '{{}}')->>'status'") == 'cpf_nao_confere'
-            assert sql(f"select public.dfp_srv_ciencia_token('{h}', true, '52998224725', '{{}}')->>'status'") == 'confirmado'
-            page.click('#btnEdEntregaAtualizar')
-            page.wait_for_function("() => /ciente em/.test(document.getElementById('edEntregaSituacao').textContent)", timeout=8000)
-            assert 'prazo vence em' in page.inner_text('#edEntregaSituacao')
-            assert sql("select ciencia_meio || '|' || (prazo_vencimento is not null)::text || '|' || (select count(*) from dfp_revistorias r where r.documento_id = d.id) from dfp_documentos d where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 'PRESENCIAL|true|1'
+            page.wait_for_function("() => /ciente em/.test(document.getElementById('edEntregaSituacao').textContent)", timeout=10000)
+            sit_txt = page.inner_text('#edEntregaSituacao')
+            assert 'via assinada à mão (N2; mínimo N2)' in sit_txt and 'prazo começa' in sit_txt and 'vence' in sit_txt, sit_txt
+            assert page.is_visible('#btnEdComprovante')
+            assert sql("select ciencia_meio || '|' || ciencia_nivel || '|' || (prazo_vencimento is not null)::text || '|' || (select count(*) from dfp_revistorias r where r.documento_id = d.id) from dfp_documentos d where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 'PRESENCIAL|M2|true|1'
             sql("update dfp_tenants set demonstracao = false where id = 'niteroi-rj'")
-            ok('assinado → entrega pessoal: recebedor (nome, CPF, colaborador com cargo) confirma no celular com o CPF dele; só então ciência, prazo e revistoria')
+            ok('assinado → entrega pessoal (Intimação de PJ, mínimo N2, sem S1): gerente com cargo e justificativa de localização, checklist de 7 itens e foto da via → ciência M2, prazo e revistoria')
             row = sql("select numero_doc || '|' || codigo_verificacao || '|' || status_doc || '|' || origem || '|' || coalesce(pdf_path,'') from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
             numero, codigo, status, origem, path = row.split('|')
             assert numero.startswith('INT-') and len(codigo) == 10 and origem == 'ONLINE' and path.startswith('niteroi-rj/')
@@ -538,6 +545,7 @@ def main():
             page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008')
             page.click('#edMaisDados summary')
             page.fill('#edInscricao', '123.456-7')
+            page.check('[name="emSujeitoNat"][value="PJ"]')   # v2.11 r2: sem CPF/CNPJ, o fiscal informa PF/PJ (também na simulação)
             page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():
                 page.click('#btnEdGerarPdf')

@@ -230,7 +230,7 @@ begin
   r := public.dfp_emitir_documento(jsonb_build_object(
     'id', 'docB_0000001', 'tipo', 'INTIMAÇÃO', 'numero_reservado', v_num, 'codigo_verificacao', 'QWERTYUP23',
     'data_fato', to_char(now(), 'YYYY-MM-DD'), 'razao', 'Bar do Teste', 'endereco', 'Rua A, 1',
-    'exigencia', 'Retirar mesas e cadeiras do passeio', 'baseLegal', 'Art. 121 da Lei 2.624/2008', 'prazo', '15', 'inscricao', '123.456-7',
+    'exigencia', 'Retirar mesas e cadeiras do passeio', 'baseLegal', 'Art. 121 da Lei 2.624/2008', 'prazo', '15', 'inscricao', '123.456-7', 'sujeito_natureza', 'PJ',
     'fato', 'Mesas e cadeiras ocupando o passeio sem autorização', 'sancaoPrevista', 'Art. 150 da Lei 2.624/2008',
     'retifica_documento_id', 'docA_0000001',
     'pdf_path', 'niteroi-rj/2026/' || v_num || '_docB.pdf', 'hash_pdf_sha256', repeat('b', 64)));

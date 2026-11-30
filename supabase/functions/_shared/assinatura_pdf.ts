@@ -15,11 +15,25 @@ pkijs.setEngine("dfp", new pkijs.CryptoEngine({ name: "dfp", crypto: globalThis.
 
 export type StatusAssinatura = "VALIDA" | "VALIDA_SEM_CADEIA" | "INVALIDA" | "SEM_ASSINATURA";
 
+/** Nível da assinatura do recebedor/agente (Lei 14.063/2020): A2 = avançada gov.br; Q3 = qualificada ICP-Brasil. */
+export type NivelAssinatura = "A2" | "Q3";
+export type FamiliaRaiz = "ICP" | "GOVBR";
+/** Raiz de confiança com a família (ICP-Brasil ou gov.br), usada para classificar o nível da assinatura. */
+export interface RaizRotulada { nome?: string; familia: FamiliaRaiz; pem: string }
+
 export interface Assinante {
   nome: string;
   cpf_mascarado: string;
   /** CPF completo (só para conferência no servidor; NUNCA é gravado — use semCpf() antes de guardar o resultado). */
   cpf?: string;
+  /** e-CNPJ: CNPJ da empresa (otherName 2.16.76.1.3.3). CNPJ não é dado pessoal e pode ser gravado. */
+  cnpj?: string;
+  /** e-CNPJ: CPF do responsável (otherName 2.16.76.1.3.4) — também removido por semCpf(). */
+  cpf_responsavel?: string;
+  /** OIDs das políticas de certificado ICP-Brasil (2.16.76.1.2.*) presentes no certificado. */
+  politicas: string[];
+  /** Nível reconhecido (A2/Q3) ou null quando a assinatura não alcança nenhum nível aceito. */
+  nivel: NivelAssinatura | null;
   emissor: string;
   serie: string;
   valido_de: string;
@@ -32,6 +46,8 @@ export interface DetalheAssinatura {
   cobre_arquivo_inteiro: boolean;
   integridade: boolean;
   cadeia_confiavel: boolean | null; // null = raízes não configuradas
+  /** Raiz em que a cadeia terminou (quando conferida): nome e nº de série, para saber a família (ICP/GOVBR). */
+  cadeia_raiz?: { nome: string; serie: string } | null;
   certificado_valido_na_data: boolean | null;
   data_assinatura: string | null;
   carimbo_tempo: boolean;
@@ -116,26 +132,169 @@ export function cpfDoCertificadoDer(der: Uint8Array): string {
   return "";
 }
 
+/** Remove o CPF completo (do titular e do responsável do e-CNPJ) de qualquer nível antes de gravar o resultado. */
 export function semCpf<T>(r: T): T {
-  return JSON.parse(JSON.stringify(r, (k, v) => (k === "cpf" ? undefined : v)));
+  return JSON.parse(JSON.stringify(r, (k, v) => (k === "cpf" || k === "cpf_responsavel" ? undefined : v)));
 }
+
+const OID_SAN = "2.5.29.17";
+const OID_POLITICAS = "2.5.29.32";
+const OID_ICP_CPF_TITULAR = "2.16.76.1.3.1";
+const OID_ICP_CNPJ = "2.16.76.1.3.3";
+const OID_ICP_CPF_RESPONSAVEL = "2.16.76.1.3.4";
+const PREFIXO_POLITICA_ICP = "2.16.76.1.2.";
+
+export interface DadosIcp {
+  /** CPF do titular (e-CPF / gov.br): otherName 2.16.76.1.3.1 = nascimento DDMMAAAA + CPF + ... */
+  cpfTitular: string;
+  /** CNPJ (e-CNPJ): otherName 2.16.76.1.3.3 — 14 caracteres (aceita o CNPJ alfanumérico). */
+  cnpj: string;
+  /** CPF do responsável pelo e-CNPJ: otherName 2.16.76.1.3.4 = nascimento + CPF + ... */
+  cpfResponsavel: string;
+  /** OIDs de certificatePolicies (2.5.29.32) com prefixo ICP-Brasil 2.16.76.1.2 */
+  politicas: string[];
+}
+
+// deno-lint-ignore no-explicit-any
+function bytesDoValor(el: any): Uint8Array {
+  // OCTET STRING → bytes; strings (Printable/UTF8/IA5/Visible) → texto
+  if (el instanceof asn1js.OctetString) return new Uint8Array(el.valueBlock.valueHexView);
+  const v = el?.valueBlock?.value;
+  if (typeof v === "string") return new TextEncoder().encode(v);
+  const hex = el?.valueBlock?.valueHexView;
+  return hex ? new Uint8Array(hex) : new Uint8Array();
+}
+
+function digitosIcp(bytes: Uint8Array): string {
+  return new TextDecoder("latin1").decode(bytes).replace(/[^0-9A-Za-z]/g, "");
+}
+
+/** Lê do certificado (DER) os campos ICP-Brasil: CPF do titular, CNPJ, CPF do responsável e políticas. */
+export function dadosIcp(der: Uint8Array): DadosIcp {
+  const out: DadosIcp = { cpfTitular: "", cnpj: "", cpfResponsavel: "", politicas: [] };
+  let cert: pkijs.Certificate;
+  try {
+    cert = pkijs.Certificate.fromBER(der.slice().buffer);
+  } catch {
+    out.cpfTitular = cpfDoCertificadoDer(der);
+    return out;
+  }
+  for (const ext of cert.extensions ?? []) {
+    try {
+      const interno = asn1js.fromBER(new Uint8Array(ext.extnValue.valueBlock.valueHexView).slice().buffer);
+      if (interno.offset === -1) continue;
+      // deno-lint-ignore no-explicit-any
+      const itens: any[] = (interno.result as any).valueBlock?.value ?? [];
+      if (ext.extnID === OID_SAN) {
+        for (const nome of itens) {
+          // GeneralName otherName = [0] IMPLICIT SEQUENCE { type-id OID, value [0] EXPLICIT ANY }
+          if (nome.idBlock?.tagClass !== 3 || nome.idBlock?.tagNumber !== 0) continue;
+          const partes = nome.valueBlock?.value ?? [];
+          const oid = partes[0] instanceof asn1js.ObjectIdentifier ? partes[0].valueBlock.toString() : "";
+          const valor = partes[1]?.valueBlock?.value?.[0] ?? partes[1];
+          if (!oid || !valor) continue;
+          const txt = digitosIcp(bytesDoValor(valor));
+          if (oid === OID_ICP_CPF_TITULAR || oid === OID_ICP_CPF_RESPONSAVEL) {
+            const m = /^\d{8}(\d{11})/.exec(txt);
+            if (m) {
+              if (oid === OID_ICP_CPF_TITULAR) out.cpfTitular = m[1];
+              else out.cpfResponsavel = m[1];
+            }
+          } else if (oid === OID_ICP_CNPJ) {
+            const m = /^([0-9A-Z]{12}\d{2})/.exec(txt.toUpperCase());
+            if (m) out.cnpj = m[1];
+          }
+        }
+      } else if (ext.extnID === OID_POLITICAS) {
+        for (const pol of itens) {
+          const id = pol?.valueBlock?.value?.[0];
+          if (id instanceof asn1js.ObjectIdentifier) {
+            const oid = id.valueBlock.toString();
+            if (oid.startsWith(PREFIXO_POLITICA_ICP) && !out.politicas.includes(oid)) out.politicas.push(oid);
+          }
+        }
+      }
+    } catch { /* extensão em formato inesperado: ignora */ }
+  }
+  if (!out.cpfTitular) out.cpfTitular = cpfDoCertificadoDer(der);
+  return out;
+}
+
+const mascararCpf = (d: string) => (d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "");
 
 function assinanteDe(cert: pkijs.Certificate): Assinante {
   const cn = valorRdn(cert.subject, OID_CN);
   const [nome, doc] = cn.includes(":") ? [cn.split(":")[0], cn.split(":").slice(1).join(":")] : [cn, ""];
-  let dig = doc.replace(/\D/g, "");
-  if (dig.length !== 11) {
-    try { dig = cpfDoCertificadoDer(new Uint8Array(cert.toSchema().toBER(false))); } catch { dig = ""; }
-  }
+  let icp: DadosIcp = { cpfTitular: "", cnpj: "", cpfResponsavel: "", politicas: [] };
+  try { icp = dadosIcp(new Uint8Array(cert.toSchema().toBER(false))); } catch { /* sem dados ICP */ }
+  const docCn = doc.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const cpf = /^\d{11}$/.test(docCn) ? docCn : icp.cpfTitular;
+  const cnpj = /^[0-9A-Z]{12}\d{2}$/.test(docCn) ? docCn : icp.cnpj;
   return {
     nome: nome.trim(),
-    ...(dig.length === 11 ? { cpf: dig } : {}),
-    cpf_mascarado: dig.length === 11 ? `***.${dig.slice(3, 6)}.${dig.slice(6, 9)}-**` : "",
+    ...(cpf.length === 11 ? { cpf } : {}),
+    ...(cnpj ? { cnpj } : {}),
+    ...(icp.cpfResponsavel ? { cpf_responsavel: icp.cpfResponsavel } : {}),
+    cpf_mascarado: mascararCpf(cpf) || mascararCpf(icp.cpfResponsavel),
+    politicas: icp.politicas,
+    nivel: null,
     emissor: valorRdn(cert.issuer, OID_CN),
     serie: hexDeBytes(cert.serialNumber.valueBlock.valueHexView.slice().buffer),
     valido_de: cert.notBefore.value.toISOString(),
     valido_ate: cert.notAfter.value.toISOString(),
   };
+}
+
+/** Separa blocos PEM e rotula a família de cada raiz (informada ou deduzida pelo nome: "Governo Federal"/gov.br → GOVBR). */
+export function raizesRotuladas(lista: (string | { pem: string; familia?: FamiliaRaiz; nome?: string })[]): RaizRotulada[] {
+  const out: RaizRotulada[] = [];
+  for (const item of lista) {
+    const pem = typeof item === "string" ? item : item.pem;
+    const familia = typeof item === "string" ? undefined : item.familia;
+    for (const bloco of pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? []) {
+      const [c] = carregarRaizes([bloco]);
+      if (!c) continue;
+      const nome = valorRdn(c.subject, OID_CN);
+      out.push({ nome, pem: bloco, familia: familia ?? (/governo federal|gov\.?br/i.test(nome) ? "GOVBR" : "ICP") });
+    }
+  }
+  return out;
+}
+
+function familiaDaRaiz(raiz: { nome: string; serie: string }, raizes: RaizRotulada[]): FamiliaRaiz | null {
+  for (const r of raizes) {
+    const [c] = carregarRaizes([r.pem]);
+    if (!c) continue;
+    const serie = hexDeBytes(c.serialNumber.valueBlock.valueHexView.slice().buffer);
+    if (serie === raiz.serie && valorRdn(c.subject, OID_CN) === raiz.nome) return r.familia;
+  }
+  return null;
+}
+
+const EMISSOR_GOVBR = /AC Final do Governo Federal do Brasil|governo federal do brasil|gov\.?br/i;
+
+/** Classifica o nível da assinatura (Lei 14.063/2020):
+ *  - 'Q3' (qualificada): política ICP-Brasil (2.16.76.1.2.*) e cadeia conferida até uma raiz da família ICP;
+ *  - 'A2' (avançada gov.br): cadeia conferida até uma raiz da família GOVBR;
+ *  - só em DEMONSTRAÇÃO e sem raízes configuradas: emissor "AC Final do Governo Federal do Brasil"/gov.br → 'A2';
+ *    política ICP-Brasil → 'Q3' (a cadeia não é conferida; o banco aceita VALIDA_SEM_CADEIA só em demonstração);
+ *  - null nos demais casos (assinatura sem nível reconhecido: recusa). */
+export function classificarNivel(detalhe: DetalheAssinatura | null | undefined, raizes: (string | RaizRotulada)[] = [],
+  opts: { demonstracao?: boolean } = {}): NivelAssinatura | null {
+  if (!detalhe || !detalhe.assinante || detalhe.integridade !== true) return null;
+  const rot = raizesRotuladas(raizes);
+  const politicaIcp = (detalhe.assinante.politicas ?? []).some((p) => p.startsWith(PREFIXO_POLITICA_ICP));
+  if (detalhe.cadeia_confiavel === true && detalhe.cadeia_raiz) {
+    const familia = familiaDaRaiz(detalhe.cadeia_raiz, rot);
+    if (familia === "ICP") return politicaIcp ? "Q3" : null;
+    if (familia === "GOVBR") return "A2";
+    return null;
+  }
+  if (!rot.length && opts.demonstracao === true) {
+    if (EMISSOR_GOVBR.test(detalhe.assinante.emissor ?? "")) return "A2";
+    if (politicaIcp) return "Q3";
+  }
+  return null;
 }
 
 function dataPdf(m: string | undefined): Date | null {
@@ -224,6 +383,11 @@ async function verificarUma(bytes: Uint8Array, s: Bruta, i: number, raizes: pkij
         });
         const cadeia = await motor.verify({ passedWhenNotRevValues: true });
         base.cadeia_confiavel = cadeia.result === true;
+        const caminho = (cadeia as { certificatePath?: pkijs.Certificate[] }).certificatePath ?? [];
+        const raiz = base.cadeia_confiavel ? caminho[caminho.length - 1] : null;
+        base.cadeia_raiz = raiz
+          ? { nome: valorRdn(raiz.subject, OID_CN), serie: hexDeBytes(raiz.serialNumber.valueBlock.valueHexView.slice().buffer) }
+          : null;
       }
     }
   } catch (e) {
@@ -233,9 +397,12 @@ async function verificarUma(bytes: Uint8Array, s: Bruta, i: number, raizes: pkij
 }
 
 export async function verificarPdfAssinado(bytes: Uint8Array, opts: {
-  original?: Uint8Array | null; nomeFiscal?: string; raizes?: string[]; exigirCadeia?: boolean; exigirOriginal?: boolean;
+  original?: Uint8Array | null; nomeFiscal?: string; raizes?: (string | RaizRotulada)[]; exigirCadeia?: boolean; exigirOriginal?: boolean;
+  /** município de demonstração: sem raízes configuradas, o nível pode ser reconhecido pelo emissor/política (ver classificarNivel) */
+  demonstracao?: boolean;
 }): Promise<ResultadoVerificacao> {
-  const raizes = carregarRaizes(opts.raizes ?? []);
+  const rotuladas = raizesRotuladas(opts.raizes ?? []);
+  const raizes = carregarRaizes(rotuladas.map((r) => r.pem));
   const motivos: string[] = [];
   const brutas = localizarAssinaturas(bytes);
   const res: ResultadoVerificacao = {
@@ -243,7 +410,11 @@ export async function verificarPdfAssinado(bytes: Uint8Array, opts: {
   };
   if (opts.original) res.contem_original = iguaisPrefixo(bytes, opts.original);
   if (!brutas.length) { motivos.push("O arquivo não tem assinatura digital."); return res; }
-  for (let i = 0; i < brutas.length; i++) res.assinaturas.push(await verificarUma(bytes, brutas[i], i, raizes));
+  for (let i = 0; i < brutas.length; i++) {
+    const d = await verificarUma(bytes, brutas[i], i, raizes);
+    if (d.assinante) d.assinante.nivel = classificarNivel(d, rotuladas, { demonstracao: opts.demonstracao });
+    res.assinaturas.push(d);
+  }
 
   const ultima = res.assinaturas.find((a) => a.cobre_arquivo_inteiro);
   if (res.assinaturas.some((a) => !a.integridade)) motivos.push("Há assinatura que não confere: o conteúdo foi alterado depois de assinado.");
