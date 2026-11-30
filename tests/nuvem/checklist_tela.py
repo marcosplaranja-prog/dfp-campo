@@ -14,7 +14,7 @@ VIEWS = {'celular': dict(viewport={'width': 390, 'height': 844}, is_mobile=True,
 # o que cada papel deve ver conforme o plano
 ESPERADO = {
     'todos': {'coord': {'ferias', 'pos-campo', 'estatisticas', '#painelFiscal'}, 'fiscal': {'ferias', 'pos-campo'}},
-    'essencial': {'coord': set(), 'fiscal': set()},
+    'essencial': {'coord': {'pos-campo'}, 'fiscal': {'pos-campo'}},   # v2.10: entregas pendentes são do núcleo
 }
 CONTROLADOS = {'ferias', 'pos-campo', 'estatisticas', '#painelFiscal'}
 

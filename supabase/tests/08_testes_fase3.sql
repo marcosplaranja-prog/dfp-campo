@@ -31,10 +31,19 @@ declare n text := teste.proximo_numero(p_tipo); p text := 'niteroi-rj/f3/' || n 
 begin
   insert into storage.objects (bucket_id, name, owner_id) values ('dfp-documentos', p, '33333333-3333-3333-3333-333333333333');
   return jsonb_build_object('id', 'doc3_' || replace(n, '-', ''), 'tipo', p_tipo, 'numero_reservado', n, 'codigo_verificacao', 'ABCDEFGH23',
-    'data_fato', to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), 'razao', 'Padaria Fase Três Ltda', 'endereco', 'Rua Três, 3', 'cnpj', '',
+    'data_fato', to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), 'razao', 'Padaria Fase Três Ltda', 'endereco', 'Rua Três, 3', 'cnpj', '', 'inscricao', '777.888-9',
     'pdf_path', p, 'hash_pdf_sha256', repeat('c', 64)) || p_extra;
 end $$;
-grant execute on function teste.proximo_numero(text), teste.doc(text, jsonb) to authenticated;
+-- v2.10: a ciência é registrada depois da entrega do documento assinado (aqui, direto pelo núcleo do banco)
+create or replace function teste.dar_ciencia(p_id text, p_data date default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA'
+   where id = p_id and assinatura_meio is null;
+  return app.registrar_ciencia((select d from public.dfp_documentos d where d.id = p_id), 'PRESENCIAL',
+    coalesce(p_data, app.hoje((select d.tenant_id from public.dfp_documentos d where d.id = p_id))), '{"teste": true}'::jsonb, 'u_fa');
+end $$;
+grant execute on function teste.proximo_numero(text), teste.doc(text, jsonb), teste.dar_ciencia(text, date) to authenticated;
 
 -- motor de prazos
 do $$ begin
@@ -72,22 +81,40 @@ do $$ declare r jsonb; begin
   raise notice 'ok: termo de orientação preventivo emitido (nº %)', r->>'numero';
 end $$;
 
--- INTIMAÇÃO: ordem com prazo do motor do município + revistoria agendada
+-- INTIMAÇÃO: ordem com prazo do motor do município, contado da CIÊNCIA; revistoria agendada na ciência
 create temp table f3 (chave text primary key, valor text);
 grant all on f3 to authenticated;
-select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar mesas", "baseLegal": "Art. 1º da Lei teste"}'))$q$, 'prazo deve estar');
-do $$ declare r jsonb; v date; begin
-  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "10", "fato": "Mesas no passeio"}'));
-  v := (public.dfp_calcular_vencimento(10)->>'vencimento')::date;   -- mesma regra do motor (app.vencimento)
-  if (r->>'prazo_vencimento')::date <> v then raise exception 'FALHOU: vencimento da intimação % <> %', r->>'prazo_vencimento', v; end if;
-  if (select status || '|' || previsto_para from public.dfp_revistorias where documento_id = r->>'id') <> 'PENDENTE|' || v then raise exception 'FALHOU: revistoria agendada'; end if;
+select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar mesas do passeio", "baseLegal": "Art. 1º da Lei teste", "fato": "Mesas ocupando o passeio público", "sancaoPrevista": "Art. 2º da Lei teste"}'))$q$, 'prazo deve estar');
+-- requisitos de validade (rígidos): sujeito passivo identificado, fato, exigência determinada, artigo infringido e artigo da penalidade
+select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"inscricao": "", "exigencia": "Regularizar", "baseLegal": "Lei 1", "prazo": "10", "fato": "Irregular"}'))$q$,
+  'sujeito passivo');
+select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Lei de posturas", "prazo": "10", "fato": "Mesas ocupando o passeio público", "sancaoPrevista": "Art. 2º"}'))$q$,
+  'artigo e a norma infringidos');
+select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "10", "fato": "Mesas ocupando o passeio público"}'))$q$,
+  'dispositivo da penalidade');
+do $$ declare r jsonb; c jsonb; v date; begin
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "10", "fato": "Mesas e cadeiras ocupando todo o passeio", "sancaoPrevista": "Art. 2º da Lei 9999/2020"}'));
+  if r->>'prazo_vencimento' is not null or exists (select 1 from public.dfp_revistorias where documento_id = r->>'id') then
+    raise exception 'FALHOU: a emissão fixou vencimento/revistoria antes da ciência %', r; end if;
+  if (select status_doc || '|' || entrega_situacao from public.dfp_documentos where id = r->>'id') <> 'EMITIDO|AGUARDANDO_ASSINATURA' then
+    raise exception 'FALHOU: situação após emitir'; end if;
   insert into f3 values ('int1', r->>'id');
-  raise notice 'ok: intimação com prazo do motor do município (vence %) e revistoria agendada para o fim do prazo', to_char(v, 'DD/MM/YYYY');
+  raise notice 'ok: intimação emitida SEM vencimento e SEM revistoria (o prazo só corre da ciência); aguarda assinatura válida';
 end $$;
 
 -- AUTO DE INFRAÇÃO: exige hipótese
 select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "R", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2"}'))$q$, 'escolha a hipótese');
-select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "R", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
+select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "Mesas continuam no passeio após o prazo", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
+  (select valor from f3 where chave = 'int1')), 'não tem ciência registrada');
+do $$ declare c jsonb; v date; begin
+  c := teste.dar_ciencia((select valor from f3 where chave = 'int1'));
+  v := (public.dfp_calcular_vencimento(10)->>'vencimento')::date;   -- mesma regra do motor (app.vencimento), a partir de hoje
+  if (c->>'prazo_vencimento')::date <> v or (select prazo_vencimento from public.dfp_documentos where id = (select valor from f3 where chave = 'int1')) <> v then
+    raise exception 'FALHOU: vencimento contado da ciência % <> %', c->>'prazo_vencimento', v; end if;
+  if (select status || '|' || previsto_para from public.dfp_revistorias where documento_id = (select valor from f3 where chave = 'int1')) <> 'PENDENTE|' || v then raise exception 'FALHOU: revistoria agendada na ciência'; end if;
+  raise notice 'ok: na ciência, o prazo passa a correr (vence %, motor do município) e a revistoria é agendada', to_char(v, 'DD/MM/YYYY');
+end $$;
+select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "Mesas continuam no passeio após o prazo", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
   (select valor from f3 where chave = 'int1')), 'só vence em');
 reset role;
 -- o tempo "passa": o prazo da intimação vence (gatilho de imutabilidade suspenso só neste teste)
@@ -96,7 +123,7 @@ update public.dfp_documentos set prazo_vencimento = app.hoje('niteroi-rj') - 1 w
 set session_replication_role = origin;
 select set_config('request.jwt.claim.sub', :'uid_fa', false);
 set role authenticated;
-select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"razao": "Outra Empresa SA", "relato": "R", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
+select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"razao": "Outra Empresa SA", "inscricao": "", "cnpj": "11.444.777/0001-61", "relato": "Mesas continuam no passeio após o prazo", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
   (select valor from f3 where chave = 'int1')), 'outro contribuinte');
 do $$ declare r jsonb; l jsonb; begin
   l := public.dfp_intimacoes_do_alvo('', '', 'Padaria Fase Três Ltda');
@@ -125,7 +152,7 @@ select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('AUTO D
 select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "R", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "B", "fundamento_autuacao_direta": "Art. 1º da Lei 9999/2020", "dispositivo_autuacao_id": "%s"}'))$q$,
   (select valor from f3 where chave = 'disp_intima')), 'admite intimação prévia');
 do $$ declare r jsonb; begin
-  r := public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', jsonb_build_object('relato', 'Saída de emergência obstruída', 'infringencia', 'Art. 90',
+  r := public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', jsonb_build_object('relato', 'Saída de emergência obstruída por mercadorias empilhadas', 'infringencia', 'Art. 90',
          'sancao', 'Art. 91', 'multa', 'M5', 'auto_hipotese', 'B', 'fundamento_autuacao_direta', 'Art. 90 da Lei 9999/2020 (autuação independente de intimação)',
          'dispositivo_autuacao_id', (select valor from f3 where chave = 'disp_direto'))));
   if (select auto_hipotese || '|' || coalesce(dispositivo_autuacao_id::text, '') from public.dfp_documentos where id = r->>'id') <> 'B|' || (select valor from f3 where chave = 'disp_direto') then
@@ -140,7 +167,8 @@ select teste.deve_falhar(format($q$update public.dfp_documentos set prazo_vencim
 select set_config('request.jwt.claim.sub', :'uid_fa', false);
 set role authenticated;
 do $$ declare r jsonb; begin
-  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Apresentar alvará", "baseLegal": "Art. 5º", "prazo": "15"}'));
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Apresentar alvará de funcionamento", "baseLegal": "Art. 5º da Lei 9999/2020", "prazo": "15", "fato": "Estabelecimento em funcionamento sem alvará", "sancaoPrevista": "Art. 6º da Lei 9999/2020"}'));
+  perform teste.dar_ciencia(r->>'id');
   perform public.dfp_registrar_revistoria(r->>'id', 'CUMPRIDA');
   if (select status from public.dfp_revistorias where documento_id = r->>'id') <> 'CUMPRIDA' then raise exception 'FALHOU: revistoria cumprida'; end if;
   raise notice 'ok: fiscal registra revistoria cumprida (o descumprimento só pelo auto da hipótese A)';
@@ -173,8 +201,8 @@ set role authenticated;
 select teste.deve_falhar($q$select public.dfp_admin_salvar_preferencias('{"prazos": {"contagem": "uteis", "feriados": ["25/12/2026"]}}')$q$, 'prazos inválida');
 select teste.deve_falhar($q$select public.dfp_admin_salvar_preferencias('{"produtividade_pesos": {"QUALQUER": 9}}')$q$, 'peso inválido');
 do $$ declare s jsonb; begin
-  s := public.dfp_admin_salvar_preferencias('{"produtividade_pesos": {"AUTO DE INFRAÇÃO": 4}, "fluxo_assinatura": "tela", "despacho_template": "Em {{data}}, vistoria em {{razao}}: {{irregularidades}}. {{medidas}}"}');
-  if s->'produtividade_pesos'->>'AUTO DE INFRAÇÃO' <> '4' or s->>'fluxo_assinatura' <> 'tela' or s->>'despacho_template' not like 'Em {{data}}%' then raise exception 'FALHOU: preferências %', s; end if;
+  s := public.dfp_admin_salvar_preferencias('{"produtividade_pesos": {"AUTO DE INFRAÇÃO": 4}, "fluxo_assinatura": "sei", "despacho_template": "Em {{data}}, vistoria em {{razao}}: {{irregularidades}}. {{medidas}}"}');
+  if s->'produtividade_pesos'->>'AUTO DE INFRAÇÃO' <> '4' or s->>'fluxo_assinatura' <> 'sei' or s->>'despacho_template' not like 'Em {{data}}%' then raise exception 'FALHOU: preferências %', s; end if;
   raise notice 'ok: admin ajusta pesos, fluxo de assinatura e modelo do despacho do município (com validação)';
 end $$;
 reset role;

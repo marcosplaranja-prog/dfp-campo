@@ -449,7 +449,10 @@ verify_jwt = false   # autenticada pela assinatura do aviso do provedor (RESEND_
 verify_jwt = false   # confere a sessão do servidor (emitir_ci) ou o x-dfp-cron-secret (alertas) dentro da função
 
 [functions.confirmar-recebimento]
-verify_jwt = false   # pública: o token de 256 bits do e-mail é a credencial (uso único)
+verify_jwt = false   # pública: o token de 256 bits (e-mail, QR da entrega pessoal ou WhatsApp) é a credencial (uso único)
+
+[functions.sei-retorno]
+verify_jwt = false   # middleware do SEI do município; autenticado por HMAC (DFP_SEI_SEGREDO)
 
 [functions.leis-ia]
 verify_jwt = true    # Central de Legislação: só admin do município ou da plataforma; tudo entra pendente de revisão

@@ -21,15 +21,17 @@ select public.dfp_reservar_talao('INTIMAÇÃO', 3) is not null;
 do $$
 declare r jsonb;
 begin
-  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"id": "doc5_dossie", "razao": "Oficina Dossiê", "endereco": "Rua Dossiê, 5", "cnpj": "", "exigencia": "Retirar a oficina do passeio", "baseLegal": "Art. 1º", "prazo": "5"}'));
-  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"id": "doc5_ciencia", "razao": "Loja Ciência", "endereco": "Rua Ciência, 9", "cnpj": "", "exigencia": "Apresentar alvará", "baseLegal": "Art. 2º", "prazo": "10"}'));
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"id": "doc5_dossie", "razao": "Oficina Dossiê", "endereco": "Rua Dossiê, 5", "cnpj": "", "inscricao": "555.001-1", "exigencia": "Retirar a oficina do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "5", "fato": "Oficina mecânica funcionando no passeio", "sancaoPrevista": "Art. 3º da Lei 9999/2020"}'));
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"id": "doc5_ciencia", "razao": "Loja Ciência", "endereco": "Rua Ciência, 9", "cnpj": "", "inscricao": "555.002-2", "exigencia": "Apresentar alvará de funcionamento", "baseLegal": "Art. 2º da Lei 9999/2020", "prazo": "10", "fato": "Loja funcionando sem alvará visível", "sancaoPrevista": "Art. 3º da Lei 9999/2020"}'));
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"id": "doc5_edital", "razao": "Bar Edital", "endereco": "Rua Edital, 1", "cnpj": "", "inscricao": "555.003-3", "exigencia": "Retirar a churrasqueira do passeio", "baseLegal": "Art. 2º da Lei 9999/2020", "prazo": "10", "fato": "Churrasqueira instalada no passeio público", "sancaoPrevista": "Art. 3º da Lei 9999/2020"}'));
 end $$;
 reset role;
 set session_replication_role = replica;
-update public.dfp_documentos set emitido_em = now() - interval '20 days', prazo_vencimento = current_date - 10 where id = 'doc5_dossie';
-update public.dfp_revistorias set previsto_para = current_date - 10 where documento_id = 'doc5_dossie';
+update public.dfp_documentos set emitido_em = now() - interval '20 days' where id = 'doc5_dossie';
 update public.dfp_documentos set emitido_em = now() - interval '5 days' where id = 'doc5_ciencia';
 set session_replication_role = origin;
+-- a intimação do dossiê foi entregue há 15 dias (prazo de 5): já venceu
+select teste.dar_ciencia('doc5_dossie', current_date - 15) is not null;
 
 -- ---------------------------------------------------------------- 1. Dossiê do alvo & reincidência
 select set_config('request.jwt.claim.sub', :'uid_fa', false);
@@ -50,16 +52,26 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- 2. Ciência, prazos & revistoria
-select teste.deve_falhar($q$select public.dfp_registrar_ciencia('doc5_ciencia', 'AR', current_date - 2, '{"codigo_ar": "123"}')$q$, 'código do AR');
-select teste.deve_falhar($q$select public.dfp_registrar_ciencia('doc5_ciencia', 'RECUSA_TESTEMUNHA', current_date, '{}')$q$, 'testemunha');
+-- v2.10: ciência só pela entrega do documento ASSINADO; recusa não é ciência (o registro avulso aceita só o Domicílio Eletrônico)
+select teste.deve_falhar($q$select public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4))$q$, 'não foi assinado');
+reset role;
+update public.dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA' where id in ('doc5_ciencia', 'doc5_edital');
+insert into storage.objects (bucket_id, name, owner_id) values ('dfp-documentos', 'niteroi-rj/ciencia/ar_doc5.jpg', '33333333-3333-3333-3333-333333333333');
+select set_config('request.jwt.claim.sub', :'uid_fa', false);
+set role authenticated;
+select teste.deve_falhar($q$select public.dfp_registrar_ciencia('doc5_ciencia', 'RECUSA_TESTEMUNHA', current_date, '{}')$q$, 'pela entrega do documento');
+select teste.deve_falhar($q$select public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', '123', 'data_postagem', current_date - 4))$q$, 'código do AR');
 do $$
 declare r jsonb;
 begin
-  r := public.dfp_registrar_ciencia('doc5_ciencia', 'AR', current_date - 2, '{"codigo_ar": "AB123456789BR"}');
+  perform public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4));
+  r := public.dfp_entrega_ar('doc5_ciencia', 'RECEBIDO', jsonb_build_object('data_recebimento', current_date - 2, 'recebedor', 'Maria Recebedora',
+         'comprovante_path', 'niteroi-rj/ciencia/ar_doc5.jpg', 'comprovante_sha256', repeat('e', 64)));
   if length(r->>'hash_sha256') <> 64 then raise exception 'FALHOU: hash da ciência'; end if;
   if (r->>'revistoria_em')::date <> (public.dfp_calcular_vencimento(10, current_date - 2)->>'vencimento')::date then
     raise exception 'FALHOU: prazo da intimação recontado da ciência por AR (% x %)', r->>'revistoria_em', (public.dfp_calcular_vencimento(10, current_date - 2)->>'vencimento')::date; end if;
-  raise notice 'ok: ciência por AR registrada (hash) e prazo recontado a partir da ciência';
+  perform public.dfp_entrega_recusa('doc5_edital', 'EDITAL', 'Responsável recusou receber às 10h, identificou-se como gerente');
+  raise notice 'ok: ciência por AR registrada (hash) e prazo contado a partir da ciência; recusa leva ao edital';
 end $$;
 select teste.deve_falhar($q$update public.dfp_ciencias set meio = 'PRESENCIAL'$q$, null);
 reset role;
@@ -69,9 +81,9 @@ set role authenticated;
 do $$
 declare r jsonb := public.dfp_edital_extrato(null, null);
 begin
-  if exists (select 1 from jsonb_array_elements(r) x where x->>'id' = 'doc5_ciencia') then raise exception 'FALHOU: ato com ciência não vai para edital'; end if;
-  if not exists (select 1 from jsonb_array_elements(r) x where x->>'id' = 'doc5_dossie') then raise exception 'FALHOU: ato sem ciência deveria ir para o extrato do edital'; end if;
-  raise notice 'ok: extrato para edital no Diário Oficial só com atos sem ciência';
+  if exists (select 1 from jsonb_array_elements(r) x where x->>'id' in ('doc5_ciencia', 'doc5_dossie')) then raise exception 'FALHOU: ato com ciência não vai para edital'; end if;
+  if not exists (select 1 from jsonb_array_elements(r) x where x->>'id' = 'doc5_edital') then raise exception 'FALHOU: ato recusado (aguardando edital) deveria ir para o extrato'; end if;
+  raise notice 'ok: extrato para edital no Diário Oficial só com atos aguardando edital (recusa ou AR frustrado)';
 end $$;
 reset role;
 
@@ -88,7 +100,7 @@ do $$
 declare r jsonb;
 begin
   r := public.dfp_portal_consultar(repeat('ab', 16));
-  if r->>'tipo' <> 'INTIMAÇÃO' or r->>'exigencia' <> 'Apresentar alvará' then raise exception 'FALHOU: consulta pública %', r; end if;
+  if r->>'tipo' <> 'INTIMAÇÃO' or r->>'exigencia' <> 'Apresentar alvará de funcionamento' then raise exception 'FALHOU: consulta pública %', r; end if;
   r := public.dfp_portal_enviar(repeat('ab', 16), 'PRORROGACAO', 'O alvará está em análise na prefeitura', 'contato@exemplo.test', 15, '[]');
   r := public.dfp_portal_enviar(repeat('ab', 16), 'COMPROVANTE', 'Alvará emitido, segue foto', '', null,
          '[{"nome": "alvara.png", "mime": "image/png", "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="}]');

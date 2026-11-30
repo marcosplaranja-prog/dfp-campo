@@ -184,21 +184,54 @@ def main():
             page.fill('#edBaseLegal', 'Art. 121, II c/c Art. 113 da Lei 2.624/2008')
             page.fill('#edPrazo', '10')
             assert page.input_value('#edFato') == 'Mesas no passeio sem autorização'
-            assert 'Vence em' in page.inner_text('#edPrazoFinal')
+            assert 'Conta da ciência' in page.inner_text('#edPrazoFinal')
+            assert page.query_selector('[data-ciencia]') is None and page.query_selector('#edSigCanvas') is None
             page.click('#btnEdGerarPdf')
             page.wait_for_selector('#edValidationAlert:not(.hidden)')
-            assert 'Ciência' in page.inner_text('#edValidationAlert')
-            ok('intimação: fato vem da ficha, vencimento calculado e emissão bloqueada sem a ciência do contribuinte')
-            page.click('#edContingencia summary')
-            page.click('[data-ciencia="RECUSOU"]')
+            assert 'Penalidade se descumprir' in page.inner_text('#edValidationAlert'), page.inner_text('#edValidationAlert')
+            ok('intimação: fato vem da ficha; sem marcar ciência nem assinatura desenhada; emissão bloqueada sem o artigo da penalidade')
+            page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008 (multa)')
             page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():
                 page.click('#btnEdGerarPdf')
-            page.wait_for_function("() => /Registrado/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+            page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
-            for trecho in ['1. FATO CONSTATADO', '2. EXIGÊNCIA', '3. FUNDAMENTO LEGAL', '4. ONDE E COMO CUMPRIR', '5. CONSEQUÊNCIAS E DEFESA', '[X] Recusou-se a assinar', 'Retirar mesas e cadeiras']:
+            for trecho in ['1. FATO CONSTATADO', '2. EXIGÊNCIA', 'contados da data da ciência', '3. FUNDAMENTO LEGAL', 'Dispositivo(s) infringido(s)', '4. ONDE E COMO CUMPRIR',
+                           '5. CONSEQUÊNCIA DO DESCUMPRIMENTO', 'Art. 150 da Lei 2.624/2008', '6. DEFESA', 'CIÊNCIA:', 'Registrada em termo próprio', 'Lei 14.063/2020', 'Retirar mesas e cadeiras']:
                 assert trecho in txt, (trecho, txt[:600])
-            ok('PDF da intimação no modelo novo: fato, exigência com vencimento, fundamento, onde cumprir, consequências/defesa e ciência marcada')
+            assert 'Recusou-se' not in txt and 'Assinatura: ____' not in txt
+            ok('PDF da intimação rígido: prazo contado da ciência, artigo infringido, penalidade com dispositivo, defesa; sem ciência pré-marcada nem assinatura manual')
+            assert sql("select status_doc || '|' || entrega_situacao || '|' || coalesce(prazo_vencimento::text, '-') from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 'EMITIDO|AGUARDANDO_ASSINATURA|-'
+            assert page.is_visible('#edPassoAssinar') and not page.is_visible('#edPassoEntregar') and not page.is_visible('#btnEdGerarPdf')
+            ok('emitida: aguarda assinatura válida (gov.br/ICP/SEI); sem vencimento antes da ciência; entrega bloqueada até assinar')
+            sql("update dfp_tenants set demonstracao = true where id = 'niteroi-rj'")
+            page.click('#btnEdAssinaturaAtualizar')
+            page.wait_for_selector('#btnEdAssinarDemo:not(.hidden)', timeout=8000)
+            page.click('#btnEdAssinarDemo')
+            page.wait_for_selector('#edPassoEntregar:not(.hidden)', timeout=8000)
+            page.click('[data-entrega="presencial"]')
+            page.fill('#edRecNome', 'João Responsável da Silva')
+            page.fill('#edRecCpf', '529.982.247-25')
+            page.check('[name="edRecQualidade"][value="COLABORADOR"]')
+            page.check('[name="edRecForma"][value="CONFIRMACAO_CELULAR"]')
+            page.click('#edFormPresencial button[type=submit]')
+            page.wait_for_timeout(400)
+            assert not page.is_visible('#edEntregaQr')   # colaborador sem cargo: recusado antes de enviar
+            page.fill('#edRecCargo', 'Gerente')
+            page.click('#edFormPresencial button[type=submit]')
+            page.wait_for_selector('#edEntregaQr:not(.hidden)', timeout=8000)
+            link = page.get_attribute('#edEntregaQrImg', 'data-link')
+            token = link.split('confirmar=')[1]
+            import hashlib
+            h = hashlib.sha256(token.encode()).hexdigest()
+            assert sql(f"select public.dfp_srv_ciencia_token('{h}', true, '00000000000', '{{}}')->>'status'") == 'cpf_nao_confere'
+            assert sql(f"select public.dfp_srv_ciencia_token('{h}', true, '52998224725', '{{}}')->>'status'") == 'confirmado'
+            page.click('#btnEdEntregaAtualizar')
+            page.wait_for_function("() => /ciente em/.test(document.getElementById('edEntregaSituacao').textContent)", timeout=8000)
+            assert 'prazo vence em' in page.inner_text('#edEntregaSituacao')
+            assert sql("select ciencia_meio || '|' || (prazo_vencimento is not null)::text || '|' || (select count(*) from dfp_revistorias r where r.documento_id = d.id) from dfp_documentos d where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'") == 'PRESENCIAL|true|1'
+            sql("update dfp_tenants set demonstracao = false where id = 'niteroi-rj'")
+            ok('assinado → entrega pessoal: recebedor (nome, CPF, colaborador com cargo) confirma no celular com o CPF dele; só então ciência, prazo e revistoria')
             row = sql("select numero_doc || '|' || codigo_verificacao || '|' || status_doc || '|' || origem || '|' || coalesce(pdf_path,'') from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
             numero, codigo, status, origem, path = row.split('|')
             assert numero.startswith('INT-') and len(codigo) == 10 and origem == 'ONLINE' and path.startswith('niteroi-rj/')
@@ -209,8 +242,8 @@ def main():
             ordem = page.evaluate("() => ['sec-irreg','sec-anexos','sec-medidas','sec-despacho','sec-finalizar'].map(id => document.getElementById(id).getBoundingClientRect().top + window.scrollY)")
             assert ordem == sorted(ordem), ordem
             assert page.query_selector('#btnEnviarWpp') is None and page.query_selector('#btnFloatDespacho') is None and page.query_selector('#btnGerarLegendasAuto') is None
-            assert page.query_selector('#sec-finalizar #sigCanvas') and page.query_selector('#sec-medidas ~ * #btnEmitirDocFicha, #btnEmitirDocFicha')
-            ok('ficha: irregularidades → fotos → medidas (com emitir) → despacho → finalizar (assinatura); botões duplicados removidos')
+            assert page.query_selector('#sigCanvas') is None and page.query_selector('#sec-medidas ~ * #btnEmitirDocFicha, #btnEmitirDocFicha')
+            ok('ficha: irregularidades → fotos → medidas (com emitir) → despacho → finalizar; sem assinatura desenhada (sem validade jurídica)')
             page.click('#btnFecharEmitirDoc')
 
             # Emissão OFFLINE de auto de infração (talão digital), com confirmação obrigatória do enquadramento
@@ -241,8 +274,6 @@ def main():
             ok('auto de infração sem hipótese (A: intimação descumprida / B: sem intimação prévia) é recusado antes de emitir')
             page.click('[data-hipotese="B"]')
             page.fill('#edFundamentoDireto', 'Art. 121, II da Lei 2.624/2008 — autuação direta (flagrante sem intimação prévia)')
-            page.click('[data-ciencia="ASSINADO"]')
-            page.fill('#edCienciaNome', 'João Responsável')
             with page.expect_download():
                 page.click('#btnEdGerarPdf')
             page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=8000)
@@ -504,8 +535,9 @@ def main():
             page.fill('#edExigencia', 'Retirar as mercadorias do passeio')
             page.fill('#edBaseLegal', 'Art. 121 da Lei 2.624/2008')
             page.fill('#edPrazo', '5')
-            page.click('#edContingencia summary')
-            page.click('[data-ciencia="RECUSOU"]')
+            page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008')
+            page.click('#edMaisDados summary')
+            page.fill('#edInscricao', '123.456-7')
             page.evaluate("() => { window.__pdfTextos = []; }")
             with page.expect_download():
                 page.click('#btnEdGerarPdf')

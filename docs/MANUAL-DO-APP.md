@@ -18,14 +18,14 @@ No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo 
 **Ficha (na ordem do trabalho em campo)** — a barra numerada no topo leva a cada seção:
 1. **Origem** e processo · 2. **Local** (estabelecimento, contatos, quem acompanhou, mapa/GPS) · 3. **Licenças** · 4. **Irregularidades** (frases prontas com um toque, botão Falar) · 5. **Fotos** (provas, logo depois das irregularidades; **Legendar fotos**) · 6. **Medidas** (notificação, intimação, auto, prazo de retorno e o botão **Emitir Intimação / Auto**) · 7. **Despacho** (**Gerar Despacho Automático** → **Copiar p/ SEI**).
 
-**Finalizar:** assinatura na tela (opcional) → **Gerar Despacho (PDF Completo)** → numeração, repositório e PDF único (ficha, mapa, relatório, fotos e anexos) → **Enviar pelo WhatsApp / compartilhar**. A situação da ficha (em atendimento / concluída) e o nome do fiscal são preenchidos sozinhos.
+**Finalizar:** **Gerar Despacho (PDF Completo)** → numeração, repositório e PDF único (ficha, mapa, relatório, fotos e anexos) → **Enviar pelo WhatsApp / compartilhar**. Sem assinatura desenhada (não tem validade jurídica): o despacho é assinado no SEI ou com gov.br/ICP-Brasil. A situação da ficha (em atendimento / concluída) e o nome do fiscal são preenchidos sozinhos.
 
 ## 4. Emitir intimação ou auto de infração
 Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e o número oficial volta para a ficha depois de emitir.
 
-**Intimação** — o modelo traz, nesta ordem: qualificação do intimado · **1. Fato constatado** · **2. Exigência** (o que fazer, com prazo em dias e a **data de vencimento** calculada) · **3. Fundamento legal** · **4. Onde e como cumprir** (endereço, horário e protocolo do cadastro do município) · **5. Consequências e defesa** (lavratura de auto se não cumprir; prazo de defesa do município) · ciência · QR Code e código verificador · assinatura do fiscal.
+**Intimação** — o modelo traz, nesta ordem: qualificação do intimado · **1. Fato constatado** · **2. Exigência** (o que fazer, com prazo em dias **contado da ciência**) · **3. Fundamento legal** (dispositivo infringido) · **4. Onde e como cumprir** · **5. Consequência do descumprimento** (com o artigo da penalidade) · **6. Defesa** · forma de registro da ciência · QR Code e código verificador · identificação do agente.
 
-Um toque: prazos prontos **5 / 10 / 15 / 30**; ciência por botão: **Recebeu e assinou**, **Recusou-se a assinar**, **Entregue a preposto** ou **Envio eletrônico** (informe o nome de quem recebeu). O app não emite sem fato, exigência, base legal, prazo e ciência.
+Três passos: **1. Emitir** (prazos prontos **5 / 10 / 15 / 30**; o app não emite sem intimado identificado por CPF/CNPJ ou inscrição, fato, exigência, artigo infringido, artigo da penalidade e prazo) → **2. Assinar** (gov.br, ICP-Brasil ou SEI — obrigatório) → **3. Entregar**: pessoalmente (nome, CPF, responsável legal ou colaborador; ele confirma no celular com o CPF, assina com gov.br/ICP-Brasil ou na via impressa), e-mail ou WhatsApp informados (com link de confirmação) ou, se recusar, AR ou edital. A ciência é registrada na entrega e o prazo conta dela.
 
 **Auto de infração** — relato, data e local do fato, infringência, sanção e multa (valor da tabela vigente na data do fato). A sugestão da IA só entra depois de **Conferi e assumo o enquadramento**. Prazos de pagamento e de recurso vêm do cadastro do município.
 
@@ -87,7 +87,7 @@ Sim. Toque em **A+** no topo. Toque de novo para voltar ao tamanho normal.
 Toque em **Ajuda** → **Falar com o suporte** (ou, antes de entrar, em **Dúvidas? Falar com o suporte** na tela de login). Abre o atendente do seu município em outra aba: ele explica o uso do app e consulta a legislação municipal. Nunca envie senha, código de acesso ou dados de contribuintes no chat. Bloqueios de acesso e cadastro são resolvidos pela administração.
 
 **Como treinar sem gravar nada no sistema oficial?** _(para: todos)_  
-Use o **usuário de testes** do município (ex.: login **mplaranja**, sem o domínio). Ele entra com a faixa amarela AMBIENTE DE TESTES: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. **Resetar Simulação** recomeça do zero. O antigo "Modo Teste" do administrador foi retirado.
+Use o **usuário de testes** do município (ex.: login **mplaranja**, sem o domínio). Ele entra com a faixa amarela AMBIENTE DE TESTES: fichas, intimações, autos e fotos ficam só no aparelho, com numeração TESTE e selo de simulação no PDF; o banco oficial recusa qualquer gravação. **Resetar Simulação** recomeça do zero. O administrador não simula mais o trabalho de campo: o treino é sempre pelo usuário de testes.
 
 **A tela de login diz que o município está suspenso. E agora?** _(para: todos)_  
 O contrato do município está suspenso, cancelado ou a avaliação terminou. Os dados continuam guardados, mas ninguém do município opera até a regularização. Fale com a administração do município.
@@ -116,7 +116,7 @@ Sim: use o botão **Falar** das seções de irregularidades e despacho, ou o mic
 Na seção **7. Despacho**, toque em **Gerar Despacho Automático**: o texto sai com os dados da ficha. Revise e toque em **Copiar p/ SEI** para colar no processo.
 
 **Como finalizo e envio a ficha?** _(para: fiscal, admin)_  
-Em **Finalizar**: assine na tela (opcional) e toque em **Gerar Despacho (PDF Completo)**. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Logo abaixo aparece **Enviar pelo WhatsApp / compartilhar**.
+Em **Finalizar**, toque em **Gerar Despacho (PDF Completo)**. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Não há assinatura desenhada (ela não tem validade jurídica): o despacho é assinado no SEI ou com gov.br/ICP-Brasil. Logo abaixo aparece **Enviar pelo WhatsApp / compartilhar**.
 
 **Como funciona minha produtividade?** _(para: fiscal)_  
 É calculada sozinha dos atos válidos do mês, com os pesos do município. Veja os pontos em Minhas Demandas. Só atividades externas sem documento são lançadas à mão (**+ Atividade externa**) e contam depois que a chefia valida.
@@ -130,16 +130,25 @@ Toque em **Lavrar Auto de Infração (Hipótese A)**: o auto abre já vinculado 
 Em regra, na 1ª vistoria sem risco imediato, **intima-se** (dá prazo para regularizar). O **auto de infração** vem no retorno, se a exigência não foi cumprida, ou de imediato quando a lei permite (risco, reincidência). Na dúvida, use a aba **Leis** → Consultar com IA, que responde com base nos artigos cadastrados.
 
 **O que a intimação precisa ter?** _(para: fiscal, admin)_  
-Identificação do intimado (razão social, CNPJ/CPF, endereço), o fato constatado, o que deve ser feito (exigência), a base legal, o prazo em dias, onde e como apresentar, a consequência se não cumprir, o direito de defesa e a ciência (assinatura, recusa ou envio). O modelo do app já traz todos esses campos e não deixa emitir sem os obrigatórios.
+Intimado identificado (razão social e CPF/CNPJ ou inscrição municipal, endereço); o fato constatado com data e circunstâncias; a exigência determinada (o que fazer ou deixar de fazer); o dispositivo infringido (artigo e lei); o prazo em dias, **contado da ciência**; onde e como cumprir; a consequência do descumprimento com o artigo da penalidade; o direito de defesa; e a assinatura eletrônica válida do agente. O app e o servidor não deixam emitir sem esses requisitos.
 
 **De onde vem o número oficial do documento?** _(para: fiscal, admin)_  
 Do **talão digital**: ao entrar online, o app reserva uma faixa de números só sua. Assim você emite com número oficial mesmo sem internet, e não há número repetido entre fiscais.
 
 **O contribuinte recusou-se a assinar. E agora?** _(para: fiscal, admin)_  
-Marque **Recusou-se a assinar** na ciência. O documento continua válido; o app registra data, hora e local da recusa. Se possível, envie também por WhatsApp ou e-mail para comprovar a entrega.
+Na entrega (passo 3), toque em **Recusou-se a receber** e descreva as circunstâncias (quem recusou, como se identificou, hora). A recusa **não é ciência** e o prazo não corre: escolha o meio de comunicação — **AR (Correios)** ou **edital no Diário Oficial** — e registre o andamento em **Pós-Campo → Entregas pendentes**.
+
+**Quando começa a contar o prazo da intimação?** _(para: fiscal, admin)_  
+Da **ciência** do contribuinte, nunca da emissão: excluído o dia do começo e incluído o do vencimento; se vencer em dia sem expediente, passa para o primeiro dia útil. A ciência é registrada na entrega (pessoal com recebedor identificado, AR, edital ou e-mail/WhatsApp confirmados). Sem ciência não há prazo vencido e não cabe auto pela hipótese A.
+
+**Quem pode receber a intimação pessoalmente?** _(para: fiscal, admin)_  
+O **responsável legal** ou um **colaborador/preposto** do estabelecimento (informe a função). Registre o nome completo e o CPF de quem recebe. Ele assina a ciência no próprio celular (QR Code + CPF), com gov.br/ICP-Brasil, ou na via impressa (foto da via assinada). O município pode exigir só gov.br/ICP-Brasil.
+
+**O envio por e-mail ou WhatsApp já vale como ciência?** _(para: fiscal, admin)_  
+Não sozinho. A ciência é registrada quando o contribuinte **confirma** pelo link. Se ele informou o e-mail/número e **autorizou** receber comunicações por ali, a ciência tácita ocorre após o prazo do município (padrão: 15 dias do envio). Só uma lei municipal expressa pode fazer o envio pelo WhatsApp valer, sozinho, como ciência (opção em Administração → Preferências).
 
 **Como envio o documento ao contribuinte?** _(para: fiscal, admin)_  
-Depois de emitir: **2. Enviar E-mail Direto** (enviado pelo servidor, com aviso de entrega e link de confirmação de recebimento), **2. Enviar WhatsApp** (anexa o PDF) ou entrega em mãos. Todo envio fica registrado na trilha de auditoria.
+Primeiro assine (gov.br, ICP-Brasil ou SEI). Depois, no passo **3. Entrega**: **Pessoalmente** (nome, CPF e se é responsável legal ou colaborador; ele assina a ciência no celular dele com o CPF, com gov.br/ICP-Brasil ou na via impressa), **E-mail** ou **WhatsApp** informados pelo contribuinte (com link de confirmação de recebimento) ou, se ele recusar, **AR** ou **edital**. Todo passo fica registrado e não pode ser alterado.
 
 **Como o contribuinte confere se o documento é verdadeiro?** _(para: todos)_  
 Pelo QR Code impresso no documento, ou digitando o número e o código verificador na página de validação. Se for autêntico, ele pode baixar a via oficial em PDF.
@@ -151,7 +160,7 @@ Não: documento emitido não se apaga. Use **Ato retificador** (corrige e manté
 Na seção **6. Medidas**, botão **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação).
 
 **Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?** _(para: fiscal, admin)_  
-Depois de emitir: baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** na tela de emissão. O **servidor** confere: se a assinatura é íntegra, se o arquivo não foi mexido depois de assinado, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se algo não conferir, o arquivo é recusado e o motivo aparece na tela.
+A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** no passo 2. O **servidor** confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Com o SEI configurado, use **Enviar para assinatura no SEI**.
 
 **Como alguém confere a assinatura digital de um documento?** _(para: todos)_  
 No validador (QR Code ou número + código), aparece **Assinatura digital VÁLIDA** com o nome de quem assinou e a data. Para conferir o próprio arquivo recebido, selecione o PDF na verificação de integridade: o resumo SHA-256 é calculado no aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada registrada.
@@ -259,4 +268,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.9.0 — gerada de app/data/faq.json._
+_FAQ versão 2.10.0 — gerada de app/data/faq.json._

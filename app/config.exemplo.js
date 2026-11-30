@@ -19,7 +19,7 @@ window.DFP_CONFIG = {
   },
   suporteChatUrl: '',                                // página do chatbot de suporte (aparece na tela de login); cada município pode ter a sua em Administração → Município
   iaAudio: false,                                    // true só se o servidor tiver GEMINI_API_KEY (ditado que preenche a ficha)
-  versao: '2.9.1',
+  versao: '2.10.0',
   libs: {},
   sri: {}
 };

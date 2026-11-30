@@ -59,6 +59,7 @@ def main():
             page.wait_for_selector('#view-ficha:not(.hidden)')
             page.fill('#fvRazaoSocial', 'Café Herança Ltda')
             page.fill('#fvEndereco', 'Rua da Herança, 30')
+            page.fill('#fvCnpj', '12.ABC.345/01DE-35')
             page.fill('#fvIrregularidades', 'Mesas e cadeiras ocupando todo o passeio')
             page.fill('#fvRecebedor', 'Maria Souza (gerente)')
             page.click('#btnSalvarRascunho')
@@ -72,17 +73,17 @@ def main():
                 page.evaluate("() => { window.__pdfTextos = []; }")
                 with page.expect_download():
                     page.click('#btnEdGerarPdf')
-                page.wait_for_function("() => /Registrado/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+                page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
                 return page.input_value('#edNumero'), page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
 
             abrir()
             assert page.input_value('#edRazao') == 'Café Herança Ltda' and page.input_value('#edEndereco').startswith('Rua da Herança, 30')
-            assert page.input_value('#edFato') == 'Mesas e cadeiras ocupando todo o passeio' and page.input_value('#edCienciaNome') == 'Maria Souza (gerente)'
+            assert page.input_value('#edFato') == 'Mesas e cadeiras ocupando todo o passeio'
             caixa = page.eval_on_selector('#btnEdGerarPdf', 'e => [e.innerText, e.getBoundingClientRect().height]')
-            assert caixa[0].strip() == 'Assinar e Emitir' and caixa[1] >= 44, caixa
-            assert not page.is_visible('[data-ciencia="RECUSOU"]') and page.is_visible('#edContingencia summary')
+            assert caixa[0].strip().startswith('Emitir documento') and caixa[1] >= 44, caixa
+            assert page.query_selector('[data-ciencia]') is None and page.query_selector('#edSigCanvas') is None
             assert not page.is_visible('#edInscricao')   # dado secundário recolhido
-            R.ok('celular 390x844: ficha → documento sem redigitar (contribuinte, endereço, fato, quem recebeu); 1 botão primário "Assinar e Emitir" (≥ 44 px); recusa/contingência discreta')
+            R.ok('celular 390x844: ficha → documento sem redigitar (contribuinte, endereço, fato); 1 botão primário "Emitir" (≥ 44 px); a ciência não é marcada na emissão')
 
             # NOTIFICAÇÃO
             page.select_option('#edTipo', 'NOTIFICAÇÃO')
@@ -102,15 +103,20 @@ def main():
             page.select_option('#edTipo', 'INTIMAÇÃO')
             page.fill('#edExigencia', 'Retirar as mesas e cadeiras do passeio')
             page.fill('#edBaseLegal', 'Art. 121, II da Lei 2.624/2008')
+            page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008')
             page.fill('#edPrazo', '10')
             page.dispatch_event('#edPrazo', 'input')
-            assert 'revistoria agendada' in page.inner_text('#edPrazoFinal')
+            assert 'Conta da ciência' in page.inner_text('#edPrazoFinal')
             num_int, txt = emitir()
+            assert R.sql(f"select coalesce(prazo_vencimento::text, '-') || '|' || (select count(*) from dfp_revistorias v where v.documento_id = d.id) from dfp_documentos d where numero_doc = '{num_int}'") == '-|0'
+            # entrega assinada e ciência pessoal (fluxo completo coberto em run_e2e.py e 12_testes_entrega.sql)
+            R.sql(f"update dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA' where numero_doc = '{num_int}'")
+            R.sql(f"select app.registrar_ciencia(d, 'PRESENCIAL', app.hoje(d.tenant_id), '{{}}'::jsonb, d.fiscal_id) from dfp_documentos d where numero_doc = '{num_int}'")
             r = R.sql(f"select d.prazo_vencimento || '|' || v.previsto_para || '|' || v.status from dfp_documentos d join dfp_revistorias v on v.documento_id = d.id where d.numero_doc = '{num_int}'")
             venc, prev, st = r.split('|')
             assert venc == prev and st == 'PENDENTE', r
-            assert 'multa, embargo, interdição ou apreensão' in txt, txt[:500]
-            R.ok(f'intimação {num_int}: prazo do motor do município (vence {venc}), revistoria agendada e advertência de sanção no PDF')
+            assert 'penalidade prevista em Art. 150 da Lei 2.624/2008' in txt and 'embargo, interdição ou apreensão' in txt, txt[:500]
+            R.ok(f'intimação {num_int}: sem prazo na emissão; na ciência, prazo do motor do município (vence {venc}) e revistoria; penalidade com dispositivo no PDF')
             page.click('#btnFecharEmitirDoc')
 
             # AUTO — hipótese A (prazo da intimação vencido)

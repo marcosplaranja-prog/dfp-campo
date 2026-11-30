@@ -18,6 +18,8 @@ export type StatusAssinatura = "VALIDA" | "VALIDA_SEM_CADEIA" | "INVALIDA" | "SE
 export interface Assinante {
   nome: string;
   cpf_mascarado: string;
+  /** CPF completo (só para conferência no servidor; NUNCA é gravado — use semCpf() antes de guardar o resultado). */
+  cpf?: string;
   emissor: string;
   serie: string;
   valido_de: string;
@@ -101,12 +103,33 @@ function hexDeBytes(b: ArrayBuffer): string {
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+/** ICP-Brasil: o CPF do titular está no subjectAltName (otherName 2.16.76.1.3.1 = nascimento DDMMAAAA + CPF + ...). */
+export function cpfDoCertificadoDer(der: Uint8Array): string {
+  const oid = [0x06, 0x05, 0x60, 0x4c, 0x01, 0x03, 0x01];
+  for (let i = 0; i + oid.length < der.length; i++) {
+    if (!oid.every((b, k) => der[i + k] === b)) continue;
+    // depois do OID: [0] explícito e uma string (OCTET/Printable/UTF8) com os dígitos
+    const resto = new TextDecoder("latin1").decode(der.subarray(i + oid.length, Math.min(der.length, i + oid.length + 80)));
+    const m = /(\d{8})(\d{11})/.exec(resto);
+    if (m) return m[2];
+  }
+  return "";
+}
+
+export function semCpf<T>(r: T): T {
+  return JSON.parse(JSON.stringify(r, (k, v) => (k === "cpf" ? undefined : v)));
+}
+
 function assinanteDe(cert: pkijs.Certificate): Assinante {
   const cn = valorRdn(cert.subject, OID_CN);
   const [nome, doc] = cn.includes(":") ? [cn.split(":")[0], cn.split(":").slice(1).join(":")] : [cn, ""];
-  const dig = doc.replace(/\D/g, "");
+  let dig = doc.replace(/\D/g, "");
+  if (dig.length !== 11) {
+    try { dig = cpfDoCertificadoDer(new Uint8Array(cert.toSchema().toBER(false))); } catch { dig = ""; }
+  }
   return {
     nome: nome.trim(),
+    ...(dig.length === 11 ? { cpf: dig } : {}),
     cpf_mascarado: dig.length === 11 ? `***.${dig.slice(3, 6)}.${dig.slice(6, 9)}-**` : "",
     emissor: valorRdn(cert.issuer, OID_CN),
     serie: hexDeBytes(cert.serialNumber.valueBlock.valueHexView.slice().buffer),

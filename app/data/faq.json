@@ -1,5 +1,5 @@
 {
- "versao": "2.9.0",
+ "versao": "2.10.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -153,7 +153,7 @@
     "admin"
    ],
    "p": "Como finalizo e envio a ficha?",
-   "r": "Em <strong>Finalizar</strong>: assine na tela (opcional) e toque em <strong>Gerar Despacho (PDF Completo)</strong>. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Logo abaixo aparece <strong>Enviar pelo WhatsApp / compartilhar</strong>."
+   "r": "Em <strong>Finalizar</strong>, toque em <strong>Gerar Despacho (PDF Completo)</strong>. O app numera a ficha, guarda no repositório e baixa o PDF único (ficha, mapa, relatório, fotos e anexos). Não há assinatura desenhada (ela não tem validade jurídica): o despacho é assinado no SEI ou com gov.br/ICP-Brasil. Logo abaixo aparece <strong>Enviar pelo WhatsApp / compartilhar</strong>."
   },
   {
    "cat": "documentos",
@@ -171,7 +171,7 @@
     "admin"
    ],
    "p": "O que a intimação precisa ter?",
-   "r": "Identificação do intimado (razão social, CNPJ/CPF, endereço), o fato constatado, o que deve ser feito (exigência), a base legal, o prazo em dias, onde e como apresentar, a consequência se não cumprir, o direito de defesa e a ciência (assinatura, recusa ou envio). O modelo do app já traz todos esses campos e não deixa emitir sem os obrigatórios."
+   "r": "Intimado identificado (razão social e CPF/CNPJ ou inscrição municipal, endereço); o fato constatado com data e circunstâncias; a exigência determinada (o que fazer ou deixar de fazer); o dispositivo infringido (artigo e lei); o prazo em dias, <strong>contado da ciência</strong>; onde e como cumprir; a consequência do descumprimento com o artigo da penalidade; o direito de defesa; e a assinatura eletrônica válida do agente. O app e o servidor não deixam emitir sem esses requisitos."
   },
   {
    "cat": "documentos",
@@ -189,7 +189,34 @@
     "admin"
    ],
    "p": "O contribuinte recusou-se a assinar. E agora?",
-   "r": "Marque <strong>Recusou-se a assinar</strong> na ciência. O documento continua válido; o app registra data, hora e local da recusa. Se possível, envie também por WhatsApp ou e-mail para comprovar a entrega."
+   "r": "Na entrega (passo 3), toque em <strong>Recusou-se a receber</strong> e descreva as circunstâncias (quem recusou, como se identificou, hora). A recusa <strong>não é ciência</strong> e o prazo não corre: escolha o meio de comunicação — <strong>AR (Correios)</strong> ou <strong>edital no Diário Oficial</strong> — e registre o andamento em <strong>Pós-Campo → Entregas pendentes</strong>."
+  },
+  {
+   "cat": "documentos",
+   "p": "Quando começa a contar o prazo da intimação?",
+   "r": "Da <strong>ciência</strong> do contribuinte, nunca da emissão: excluído o dia do começo e incluído o do vencimento; se vencer em dia sem expediente, passa para o primeiro dia útil. A ciência é registrada na entrega (pessoal com recebedor identificado, AR, edital ou e-mail/WhatsApp confirmados). Sem ciência não há prazo vencido e não cabe auto pela hipótese A.",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ]
+  },
+  {
+   "cat": "documentos",
+   "p": "Quem pode receber a intimação pessoalmente?",
+   "r": "O <strong>responsável legal</strong> ou um <strong>colaborador/preposto</strong> do estabelecimento (informe a função). Registre o nome completo e o CPF de quem recebe. Ele assina a ciência no próprio celular (QR Code + CPF), com gov.br/ICP-Brasil, ou na via impressa (foto da via assinada). O município pode exigir só gov.br/ICP-Brasil.",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ]
+  },
+  {
+   "cat": "documentos",
+   "p": "O envio por e-mail ou WhatsApp já vale como ciência?",
+   "r": "Não sozinho. A ciência é registrada quando o contribuinte <strong>confirma</strong> pelo link. Se ele informou o e-mail/número e <strong>autorizou</strong> receber comunicações por ali, a ciência tácita ocorre após o prazo do município (padrão: 15 dias do envio). Só uma lei municipal expressa pode fazer o envio pelo WhatsApp valer, sozinho, como ciência (opção em Administração → Preferências).",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ]
   },
   {
    "cat": "documentos",
@@ -198,7 +225,7 @@
     "admin"
    ],
    "p": "Como envio o documento ao contribuinte?",
-   "r": "Depois de emitir: <strong>2. Enviar E-mail Direto</strong> (enviado pelo servidor, com aviso de entrega e link de confirmação de recebimento), <strong>2. Enviar WhatsApp</strong> (anexa o PDF) ou entrega em mãos. Todo envio fica registrado na trilha de auditoria."
+   "r": "Primeiro assine (gov.br, ICP-Brasil ou SEI). Depois, no passo <strong>3. Entrega</strong>: <strong>Pessoalmente</strong> (nome, CPF e se é responsável legal ou colaborador; ele assina a ciência no celular dele com o CPF, com gov.br/ICP-Brasil ou na via impressa), <strong>E-mail</strong> ou <strong>WhatsApp</strong> informados pelo contribuinte (com link de confirmação de recebimento) ou, se ele recusar, <strong>AR</strong> ou <strong>edital</strong>. Todo passo fica registrado e não pode ser alterado."
   },
   {
    "cat": "documentos",
@@ -415,7 +442,7 @@
     "admin"
    ],
    "p": "Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?",
-   "r": "Depois de emitir: baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> na tela de emissão. O <strong>servidor</strong> confere: se a assinatura é íntegra, se o arquivo não foi mexido depois de assinado, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se algo não conferir, o arquivo é recusado e o motivo aparece na tela."
+   "r": "A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> no passo 2. O <strong>servidor</strong> confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Com o SEI configurado, use <strong>Enviar para assinatura no SEI</strong>."
   },
   {
    "cat": "documentos",

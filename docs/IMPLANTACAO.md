@@ -270,3 +270,11 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 
 Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização abaixo do menu e limpeza de textos). Relatório e roteiros de conferência na nuvem: `docs/RELATORIO-FASE7.md` e `tests/nuvem/`.
 - 2.9.1 publicada; checklist da Fase 7 aprovado no Supabase de demonstração (Niterói com Obras, Meio Ambiente e Vigilância Sanitária ativas; Tributos "a desenvolver").
+
+## v2.10 — Entrega e ciência depois da emissão; assinatura juridicamente válida
+
+1. **Banco:** aplique, nesta ordem, `supabase/migrations/20261207000100_entrega_ciencia_parte1.sql` e `20261207000200_entrega_ciencia_parte2.sql`.
+   Documentos antigos são preservados: a ciência marcada no modelo anterior fica identificada como `LEGADO_*`.
+2. **Funções:** publique de novo `ler-documento` (e-mail só de documento assinado + trilha da entrega), `confirmar-recebimento` (QR presencial, WhatsApp e gov.br do recebedor) e `verificar-assinatura`. Publique também a nova **`sei-retorno`** (`verify_jwt = false`; segredo `DFP_SEI_SEGREDO` compartilhado com o middleware do SEI).
+3. **Agendamento:** rode `supabase/nuvem/agendar-ciencia-tacita.sql` (ciência tácita dos canais eletrônicos autorizados).
+4. **Município:** revise Administração → Preferências (nível mínimo de assinatura do recebedor, prazos do edital e da ciência tácita, prazo mínimo da intimação, WhatsApp como ciência) conforme `docs/PARAMETROS-JURIDICOS.md`.

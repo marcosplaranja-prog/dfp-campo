@@ -96,7 +96,7 @@ Marque **Notificado**, **Intimado** ou **Autuado (A.I.)** e informe os números.
 Toque em **Gerar Despacho Automático** para montar o texto formal com os dados da ficha (com IA quando há internet; sem ela, um modelo padrão). Revise, complete e toque em **Copiar p/ SEI** para colar no processo. O botão **Falar** também funciona aqui.
 
 ### Finalizar a ficha
-1. Assine com o dedo na área **Assinatura do Fiscal na Tela** (opcional; sai no PDF; **Limpar** apaga).
+1. O despacho sai **sem assinatura desenhada** (ela não tem validade jurídica): a assinatura válida é a eletrônica, no SEI ou com gov.br/ICP-Brasil.
 2. Toque em **Gerar Despacho (PDF Completo)**: a ficha recebe número sequencial, vai para o repositório e o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado.
 3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF.
 **Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois.
@@ -106,23 +106,30 @@ Toque em **Gerar Despacho Automático** para montar o texto formal com os dados 
 ## 5. Emissão de intimação e auto de infração
 
 ### Como emitir um documento oficial
-Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tipo, confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. O número é atribuído só na emissão, a partir do seu **talão digital**, e funciona mesmo sem internet. Ao final, assine na tela e toque em **1. Gerar PDF Assinado**: o documento recebe o número e o PDF oficial é gerado e registrado.
+Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tipo, confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. São três passos, nesta ordem: **1. Emitir** (o número sai do seu **talão digital**, mesmo sem internet, e o PDF oficial é gerado e registrado) → **2. Assinar** com gov.br, certificado ICP-Brasil ou no SEI → **3. Entregar** ao contribuinte e registrar a **ciência**. Sem assinatura válida o documento não produz efeitos e não pode ser entregue; sem ciência, nenhum prazo corre.
 
 ### Campos da intimação
 - **Fato constatado** (obrigatório): o que foi visto na vistoria.
 - **Marcar no talão:** Alvará, Publicidade, Ocupação de solo, PTA, Outras exigências.
 - **O que o contribuinte deve fazer (exigência)** (obrigatório).
-- **Prazo em dias corridos** (obrigatório): botões **5, 10, 15, 30**; o app mostra **Vence em dd/mm/aaaa**.
-- **Base legal** (obrigatória) e **Local para apresentação** (vem do cadastro do município).
+- **Prazo em dias** (obrigatório; corridos ou úteis, conforme o município): botões **5, 10, 15, 30**. O prazo **conta da ciência**, nunca da emissão; o app mostra quando venceria se a ciência fosse hoje.
+- **Dispositivo infringido** (obrigatório: artigo e lei), **Penalidade se descumprir** (obrigatória: artigo e lei da sanção) e **Local para apresentação** (vem do cadastro do município).
+- O intimado precisa estar identificado por **CPF/CNPJ ou inscrição municipal**; o fato precisa de data e circunstâncias (mínimo de 20 caracteres) e a exigência deve dizer exatamente o que fazer ou deixar de fazer. O servidor recusa a emissão sem esses requisitos.
 
 ### O que sai impresso na intimação
-Qualificação do intimado; **1. Fato constatado** (com a data da diligência); **2. Exigência** (com prazo e data de vencimento); **3. Fundamento legal**; **4. Onde e como cumprir** (endereço, horário de atendimento e protocolo digital do município); **5. Consequências e defesa** (lavratura de auto se não cumprir; prazo de defesa definido pelo município); ciência; QR Code; código verificador; resumo SHA-256 e assinatura do fiscal. Textos longos continuam na página seguinte.
+Qualificação do intimado; **1. Fato constatado** (com a data da diligência); **2. Exigência** (prazo em dias, por extenso, contado da data da ciência — excluído o dia do começo e incluído o do vencimento, com prorrogação para o primeiro dia útil); **3. Fundamento legal** (dispositivo infringido); **4. Onde e como cumprir**; **5. Consequência do descumprimento** (auto de infração com a penalidade e o seu dispositivo); **6. Defesa** (prazo contado da ciência, CF art. 5º, LV); a forma de registro da ciência; QR Code; código verificador; resumo SHA-256; nome e matrícula do agente e o aviso de que o documento só vale com assinatura eletrônica válida. Textos longos continuam na página seguinte.
 
 ### Campos do auto de infração
 **Relato**, **Local da infração**, **Infringência** (dispositivo violado), **Sanção** (artigo da penalidade) e **Multa imposta** (referência e valor vigente na data do fato). O botão **Enquadrar Valor e Base da Multa (IA)** sugere infringência, sanção e multa a partir do catálogo do município e da IA; a emissão só é liberada depois de marcar **Conferi e assumo o enquadramento**. A sugestão e as suas alterações ficam registradas. Os prazos de pagamento e de recurso impressos vêm do cadastro do município.
 
-### Ciência do contribuinte
-Obrigatória. Toque em uma opção: **Recebeu e assinou**, **Recusou-se a assinar**, **Entregue a preposto** ou **Envio eletrônico**, e informe o nome de quem recebeu. Na recusa, o PDF certifica que o ato produz efeitos independentemente da assinatura, com data, hora e local.
+### Entrega e ciência do contribuinte
+A ciência **não** é marcada na emissão: ela é registrada na **entrega**, depois da assinatura (passo 3 da tela de emissão, ou depois, em **Pós-Campo → Entregas pendentes**).
+- **Pessoalmente:** informe o **nome completo** e o **CPF** de quem recebe e marque se é o **responsável legal** ou **colaborador/preposto** (com a função). Ele assina a ciência de um destes modos: **no celular dele**, lendo o QR Code e confirmando com o próprio CPF (assinatura eletrônica com data, hora e conexão); com **gov.br ou certificado ICP-Brasil** (pelo QR Code; o CPF do certificado tem de ser o do recebedor); ou na **via impressa** (foto da via assinada). O município pode exigir só gov.br/ICP-Brasil.
+- **Recusou-se a receber:** descreva as circunstâncias. A recusa **não é ciência**: escolha o meio de comunicação — **AR (Correios)** ou **edital no Diário Oficial**.
+- **E-mail ou WhatsApp informados pelo contribuinte:** a mensagem leva o link de confirmação; a ciência é registrada quando ele confirma. Se ele **autorizou** o canal, a ciência tácita ocorre após o prazo do município (padrão: 15 dias do envio).
+- **AR:** registre a postagem (código) e, no retorno, a data do recebimento, quem assinou e a imagem do AR (ciência nessa data). AR devolvido leva ao edital.
+- **Edital:** só depois de recusa, AR devolvido ou endereço incerto declarado pela chefia; a ciência ocorre 15 dias após a publicação (configurável).
+Registrada a ciência, o prazo da intimação passa a correr e a revistoria é agendada para o vencimento. A ciência é de gravação única.
 
 ### Talão digital e numeração oficial
 Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta. Faixas antigas sem uso são inutilizadas pela administração, com registro.
@@ -135,13 +142,13 @@ Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato 
 ### Qual documento usar (Fase 3)
 - **Termo de Orientação:** preventivo/educativo. Registra a orientação dada; sem obrigação e sem penalidade.
 - **Notificação:** só informa (ato, fato, pendência cadastral ou decisão). **Não cria obrigação de fazer ou deixar de fazer** e não tem prazo sancionatório; o app nem mostra o campo de prazo e não agenda revistoria.
-- **Intimação:** ordem de fazer ou deixar de fazer, com **prazo legal** calculado pelo motor de prazos do município (dias corridos ou úteis, feriados, prorrogação para o dia útil seguinte) e advertência de sanção (multa, embargo, interdição ou apreensão). A **revistoria fica agendada** para o dia do vencimento.
+- **Intimação:** ordem de fazer ou deixar de fazer, com **prazo legal** contado da **ciência** pelo motor de prazos do município (dias corridos ou úteis, feriados, prorrogação para o dia útil seguinte), o dispositivo infringido e a penalidade do descumprimento. A **revistoria é agendada** quando a ciência é registrada.
 - **Auto de Infração:** só em duas hipóteses, escolhidas na tela (sem elas o servidor recusa):
-  - **A — intimação descumprida:** toque na intimação vencida do mesmo contribuinte (a lista aparece sozinha). A revistoria dela é encerrada como *descumprida*.
+  - **A — intimação descumprida:** toque na intimação vencida do mesmo contribuinte (a lista aparece sozinha). Só vale intimação **com ciência registrada** e prazo vencido. A revistoria dela é encerrada como *descumprida*.
   - **B — não admite intimação prévia:** informe (ou toque no chip do) dispositivo legal que autoriza a autuação direta. Se o dispositivo escolhido admitir intimação, o servidor recusa.
 
-### Assinar e Emitir
-Os dados da ficha (contribuinte, endereço, CNPJ, fato, quem recebeu) já vêm preenchidos — não redigite. Dados secundários (inscrição, contatos) ficam em **Mais dados do contribuinte**. A ciência padrão é *Recebeu e assinou* (informe quem recebeu); recusa, preposto e envio eletrônico ficam em **Recusa de assinatura / Contingência**. Um só botão: **Assinar e Emitir**. WhatsApp e e-mail aparecem depois, como opções.
+### Emitir, assinar e entregar
+Os dados da ficha (contribuinte, endereço, CNPJ, fato) já vêm preenchidos — não redigite. Dados secundários (inscrição, contatos) ficam em **Mais dados do contribuinte**. Um só botão primário: **Emitir documento**. Depois aparecem, na mesma tela, o passo **2. Assinatura** (gov.br/ICP-Brasil, SEI quando configurado; no ambiente de demonstração, uma assinatura simulada) e o passo **3. Entrega e ciência**.
 
 ### Despacho em 1 toque
 Ao concluir a ficha, o despacho é gerado sozinho pelo **modelo do município** (Administração → Município → Preferências de campo), com as medidas adotadas. Escreva só o **complemento técnico**, se precisar. O botão **Gerar despacho (1 toque)** refaz o texto a qualquer momento.
@@ -166,7 +173,7 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 - **Dossiê e reincidência:** ao abrir a ficha (ou digitar CNPJ, inscrição ou endereço), o app mostra a **linha do tempo do alvo** e alerta **reincidência** e **intimação vencida**. O botão **Lavrar Auto (Hipótese A)** abre o auto já vinculado à intimação.
 - **Pós-Campo** (nova aba):
   - **Vistoria remota:** o que o contribuinte enviou pelo QR do documento (fotos/comprovante ou pedido de prorrogação). **Deferir** um comprovante encerra a revistoria como cumprida; deferir a prorrogação move a revistoria.
-  - **Ciência:** registre a ciência por recusa com testemunha, AR (código), domicílio eletrônico, leitura digital ou Diário Oficial. Na intimação, o prazo passa a contar da ciência. A chefia baixa o **extrato para edital** com os atos sem ciência.
+  - **Entregas pendentes** (todos os planos): documentos que faltam assinar ou entregar, aguardando AR ou edital. Registre **AR postado / recebido (com imagem) / devolvido**, **edital publicado** e **domicílio eletrônico**; a chefia declara **endereço incerto**. A chefia baixa o **extrato para edital** com os atos que aguardam edital.
   - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior.
   - **Contencioso (chefia):** protocolo de defesa (1ª instância) e recurso (2ª), que suspendem a cobrança; decisão fundamentada; alerta de prescrição intercorrente; **Lançar multa no sistema tributário** quando o auto fica definitivo.
 - **Portal do contribuinte:** a notificação, a intimação e o auto saem com um segundo QR (**Regularize pelo celular**). O contribuinte vê o ato, envia fotos ou pede prazo, sem login.
@@ -189,12 +196,15 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 ## 6. Assinatura digital e validação
 
 ### Assinatura eletrônica do fiscal
-A assinatura feita com o dedo na tela vai impressa no PDF, junto com o nome, a matrícula, o código verificador e o resumo SHA-256 do conteúdo. É uma assinatura eletrônica simples, vinculada ao login do fiscal.
+A assinatura desenhada na tela foi **abolida**: não tem validade jurídica. Todo documento é assinado por meio juridicamente válido (Lei 14.063/2020): **gov.br** (assinatura avançada), **certificado ICP-Brasil** (qualificada) ou **SEI**, quando o município integra o sistema. O PDF traz nome e matrícula do agente, código verificador e SHA-256; o validador mostra quem assinou e por qual meio. Sem assinatura válida, o documento não pode ser entregue.
+
+### Assinar pelo SEI
+Com o SEI configurado pelo município (Administração → Integrações), toque em **Enviar para assinatura no SEI** no passo 2. O documento vai para o bloco de assinatura do processo; quando você assina no SEI, o app recebe a confirmação (protocolo e assinante) e libera a entrega. Toque em **Atualizar** para ver a situação.
 
 ### Assinar digitalmente com gov.br ou ICP-Brasil
 1. Emita o documento e baixe o PDF.
 2. Assine no assinador gov.br (assinador.iti.br) ou com o seu certificado ICP-Brasil.
-3. Na tela de emissão, abra **Opcional: assinatura digital gov.br / ICP-Brasil** e toque em **Enviar PDF assinado**.
+3. No passo **2. Assinatura** da tela de emissão (ou em Pós-Campo → Entregas pendentes → **Assinar e entregar**), toque em **Enviar PDF assinado**.
 4. O **servidor** confere a assinatura e mostra o resultado: *Assinatura digital conferida ✓* com o nome do assinante e a data, ou *Assinatura recusada* com o motivo.
 É preciso estar online e com o documento original já sincronizado.
 
@@ -224,7 +234,7 @@ No validador, depois de validar o número e o código, selecione o PDF em **Veri
 ## 7. Envio ao contribuinte
 
 ### Enviar por e-mail oficial
-Depois de emitir, com o documento já registrado no servidor (online), toque em **2. Enviar E-mail Direto**. O servidor envia o PDF oficial (ou a versão assinada digitalmente) com: link para validar, **link para confirmar o recebimento**, resumo SHA-256 do anexo, endereço de atendimento e aviso de segurança contra golpes. O e-mail do contribuinte vem da ficha.
+Depois de assinar, no passo **3. Entrega**, toque em **E-mail informado**, confira o endereço e marque se o contribuinte **autorizou** comunicações por ele. O servidor envia o PDF oficial assinado com: link para validar, **link para confirmar o recebimento** (que registra a ciência), resumo SHA-256 do anexo, endereço de atendimento e aviso de segurança contra golpes.
 
 ### Situação do envio e aviso de entrega
 Logo após o envio aparece a **Situação do envio**: *Aceito pelo provedor* → *Entregue na caixa do destinatário* (ou *DEVOLVIDO*, se o endereço não existe; *Entrega atrasada*; *Marcado como spam*) → *Recebimento CONFIRMADO pelo contribuinte*. Toque em **Atualizar situação** para ver novidades. A chefia e o admin veem o mesmo em Administração → Segurança → Comunicações.
@@ -236,7 +246,7 @@ O e-mail traz o link **Confirmar recebimento**. O contribuinte abre a página, v
 Por segurança: um único destinatário válido por envio; até 3 envios do mesmo documento e 10 para o mesmo endereço a cada 24 horas; documentos cancelados ou retificados não são enviados; se o PDF guardado não conferir com o hash registrado, o envio é bloqueado. No ambiente de demonstração o e-mail é simulado (não sai de verdade) e a tela mostra o link de confirmação de teste.
 
 ### Enviar por WhatsApp ou entregar em mãos
-**2. Enviar WhatsApp** anexa o PDF pelo compartilhamento do celular (ou abre o WhatsApp com o resumo e o link de validação). O registro fica como *compartilhado pelo fiscal* (não é prova de leitura). Para entrega em papel, registre a ciência na própria emissão.
+**WhatsApp informado** (passo 3) abre o WhatsApp com o número do documento e o **link de confirmação**; a ciência é registrada quando o contribuinte confirma (ou, se ele autorizou o canal, após o prazo do município). Só por lei municipal expressa o envio pelo WhatsApp vale, sozinho, como ciência (Administração → Preferências). Para entrega em mãos, use **Pessoalmente** (recebedor identificado com nome, CPF e qualidade).
 
 ---
 

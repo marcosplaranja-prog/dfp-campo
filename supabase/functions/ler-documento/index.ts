@@ -71,6 +71,7 @@ const ESQ_LEGAL = S.obj({
   comparativo: S.str(),
   intimacao: S.obj({
     exigencia: S.str(), base_legal: S.str(), prazo_dias: S.int(), local_apresentacao: S.str(),
+    sancao_prevista: S.str("Artigo e lei da penalidade aplicável se a intimação for descumprida (dos trechos fornecidos); vazio se não houver"),
     marcar: S.obj({ alvara: S.bool(), publicidade: S.bool(), ocupacao_solo: S.bool(), pta: S.bool(), outras: S.bool() }),
   }),
   auto_infracao: S.obj({ relato: S.str(), infringencia: S.str(), sancao: S.str(), multa_imposta: S.str() }),
@@ -89,7 +90,10 @@ const NATUREZA_DOCUMENTOS = `Natureza jurídica dos documentos fiscais (aplique 
 - INTIMAÇÃO: ordem formal de fazer ou deixar de fazer, com prazo legal e advertência de sanção posterior (multa, embargo, interdição ou apreensão) se descumprida. É a regra na 1ª vistoria.
 - AUTO DE INFRAÇÃO: punitivo, SOMENTE em duas hipóteses: (A) irregularidade já intimada e não sanada no prazo; (B) irregularidade que, pelos trechos legais fornecidos, NÃO admite intimação prévia — nesse caso cite em dispositivo_autuacao_direta o artigo que autoriza a autuação direta.
 Se não houver intimação descumprida nem dispositivo que dispense a intimação, NÃO sugira Auto de Infração: sugira Intimação.
-Preencha hipotese_auto ("A", "B" ou vazio) e admite_intimacao_previa conforme os trechos.`;
+Preencha hipotese_auto ("A", "B" ou vazio) e admite_intimacao_previa conforme os trechos.
+Requisitos de validade da INTIMAÇÃO: sujeito passivo identificado; fato com data e local; exigência determinada; dispositivo infringido (artigo e lei);
+prazo contado da CIÊNCIA (nunca da emissão); e a penalidade do descumprimento com o seu dispositivo (preencha intimacao.sancao_prevista).
+A ciência só existe com entrega pessoal ao recebedor identificado, AR, edital ou meio eletrônico informado pelo contribuinte; a recusa não é ciência.`;
 
 // ------------------------------------------------------------------ helpers
 function texto(v: unknown, max = 4000): string {
@@ -215,11 +219,14 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   if (!emailValido(para)) throw new ErroHttp(400, "E-mail do destinatário inválido (informe um único endereço).");
 
   const { data: doc } = await admin.from("dfp_documentos")
-    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path, hash_pdf_sha256, hash_pdf_assinado_sha256")
+    .select("id, tenant_id, tipo, numero_doc, codigo_verificacao, razao_social, fiscal_id, status_doc, pdf_path, pdf_assinado_path, hash_pdf_sha256, hash_pdf_assinado_sha256, assinatura_meio, ciencia_em")
     .eq("id", docId).eq("tenant_id", s.tenant_id).maybeSingle();
   if (!doc) throw new ErroHttp(404, "Documento não encontrado.");
   if (doc.fiscal_id !== s.id && s.role === "fiscal") throw new ErroHttp(403, "Sem permissão para enviar este documento.");
   if (["CANCELADO", "RETIFICADO", "RASCUNHO"].includes(doc.status_doc)) throw new ErroHttp(409, "Documento cancelado, retificado ou em rascunho não pode ser enviado.");
+  // v2.10: só se entrega documento assinado por meio juridicamente válido (gov.br, ICP-Brasil ou SEI)
+  if (!doc.assinatura_meio) throw new ErroHttp(409, "Assine o documento (gov.br, ICP-Brasil ou SEI) antes de enviá-lo ao contribuinte.");
+  if (doc.ciencia_em) throw new ErroHttp(409, "A ciência deste documento já foi registrada.");
   const caminho = doc.pdf_assinado_path || doc.pdf_path;
   if (!caminho) throw new ErroHttp(409, "PDF oficial ainda não sincronizado.");
 
@@ -318,6 +325,10 @@ async function enviarEmailDocumento(admin: ReturnType<typeof clienteServico>, s:
   if (com && status === "ENVIADO") {
     await admin.from("dfp_comunicacoes_eventos").insert({ tenant_id: s.tenant_id, comunicacao_id: com.id, documento_id: doc.id,
       tipo: "ENVIO_ACEITO", origem: "PROVEDOR", id_externo: `aceito:${protocolo}`, detalhes: { provedor } }).then(() => {}, () => {});
+  }
+  if (com && status !== "FALHA") {
+    // trilha da entrega; com a autorização expressa do contribuinte, vale a ciência tácita após o prazo do município
+    await admin.rpc("dfp_srv_entrega_email", { p_documento_id: doc.id, p_comunicacao_id: com.id, p_autorizado: p.autorizado === true, p_por: s.id });
   }
   if (status === "ENVIADO" && ["EMITIDO", "ASSINADO"].includes(doc.status_doc)) {
     await admin.from("dfp_documentos").update({ status_doc: "ENVIADO" }).eq("id", doc.id);

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.10.0 — 2026-12-08 · Entrega e ciência depois da emissão; assinatura juridicamente válida; intimação rígida
+
+- **A ciência não é mais marcada na emissão.** O fluxo é **1. Emitir → 2. Assinar → 3. Entregar**, e a ciência é registrada na entrega:
+  - **pessoal:** recebedor identificado com **nome, CPF e responsável legal ou colaborador** (com função); ele confirma no próprio celular pelo QR Code com o CPF, assina com **gov.br/ICP-Brasil** (o CPF do certificado precisa conferir) ou assina a via impressa (foto + SHA-256);
+  - **recusa:** **não é ciência** — obriga escolher **AR** ou **edital no Diário Oficial**;
+  - **e-mail/WhatsApp** informados pelo contribuinte, com link de confirmação; ciência tácita só com o canal autorizado (padrão 15 dias);
+  - **AR** (postagem, recebimento com imagem, devolução) e **edital** (só após recusa, AR frustrado ou endereço incerto declarado pela chefia), em **Pós-Campo → Entregas pendentes**, agora em todos os planos.
+- **Assinatura desenhada na tela abolida** (emissão e ficha), por não ter validade jurídica. O fiscal assina com **gov.br**, **ICP-Brasil** ou **SEI**; sem assinatura válida, o documento não é entregue.
+  - SEI preparado: conector do tipo SEI, evento `documento.assinatura_sei_solicitada` e Edge Function `sei-retorno` (HMAC).
+  - No município de demonstração há uma assinatura simulada.
+- **Intimação com requisitos rígidos**, conferidos no servidor:
+  - intimado identificado por CPF/CNPJ ou inscrição; fato com circunstâncias; exigência determinada;
+  - artigo infringido e **artigo da penalidade**;
+  - **prazo contado da ciência**, nunca da emissão: o vencimento e a revistoria só nascem com a ciência;
+  - defesa com prazo contado da ciência (CF, art. 5º, LV).
+  - O **auto pela hipótese A** só vale para intimação **com ciência** e vencida.
+- **PDF revisado:** prazo por extenso a partir da ciência, consequência com dispositivo, seção de defesa, forma de registro da ciência e aviso de assinatura eletrônica (Lei 14.063/2020). Saíram as caixas de ciência pré-marcadas e a linha de assinatura manual.
+- **Preferências do município:** nível mínimo de assinatura do recebedor, dias do edital e da ciência tácita, prazo mínimo da intimação e WhatsApp como ciência (só com lei municipal). O fluxo de assinatura passa a ser gov.br/ICP ou SEI.
+- **Validador público:** mostra a ciência (data, meio e vencimento) e avisa quando o documento ainda não tem assinatura válida.
+- Documentação: `docs/PARAMETROS-JURIDICOS.md`.
+- Testes: `12_testes_entrega.sql` (21 verificações), `tests/assinatura/cpf_certificado_test.ts` e e2e atualizados.
+
 ## 2.9.1 — 2026-12-07 · Fase 7: checklist ponta a ponta
 
 - **Barra de fiscalização** abaixo do menu, com rótulos curtos (Posturas, Obras, Meio Ambiente…) e nome completo no título.

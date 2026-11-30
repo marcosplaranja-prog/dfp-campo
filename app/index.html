@@ -578,22 +578,33 @@
         <p class="text-[11px] text-slate-600">Comprovantes e pedidos de prorrogação enviados pelo QR Code do documento. Deferir um comprovante encerra a revistoria como cumprida, sem deslocamento.</p>
         <div id="pcFilaRemota" class="space-y-2"></div>
       </div>
-      <div data-modulo="ciencia_revistoria" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+      <div id="pcEntregasBox" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-extrabold text-[#3d4146]">Ciência do contribuinte</h3>
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Entregas pendentes (assinatura, AR, edital)</h3>
           <button id="pcEdital" type="button" class="hidden min-h-[44px] px-3 rounded-xl text-xs font-bold border border-slate-300 bg-white">Extrato para edital (Diário Oficial)</button>
         </div>
-        <form id="pcFormCiencia" class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-bold text-slate-600">
-          <label>Nº do documento<input id="pcCiNumero" required placeholder="INT-2026-0001" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
-          <label>Meio<select id="pcCiMeio" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
-            <option value="PRESENCIAL">Presencial</option><option value="RECUSA_TESTEMUNHA">Recusa com testemunha</option>
-            <option value="AR">Correio (AR)</option><option value="DOMICILIO_ELETRONICO">Domicílio eletrônico</option>
-            <option value="LEITURA_DIGITAL">Leitura digital</option><option value="DIARIO_OFICIAL">Diário Oficial (edital)</option></select></label>
-          <label>Data da ciência<input id="pcCiData" type="date" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
-          <label id="pcCiDetalheLbl">Detalhe<input id="pcCiDetalhe" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
-          <button type="submit" class="col-span-2 lg:col-span-4 min-h-[44px] rounded-xl dfp-navy text-white text-sm font-extrabold">Registrar ciência</button>
+        <p class="text-[11px] text-slate-600">Sem ciência, o prazo não corre. Cada documento só é entregue depois de assinado (gov.br, ICP-Brasil ou SEI); a recusa leva ao AR ou ao edital.</p>
+        <div id="pcEntregas" class="space-y-2"></div>
+        <form id="pcFormEntrega" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-bold text-slate-600 rounded-xl border-2 border-slate-800 p-3">
+          <p id="pcEntTitulo" class="col-span-2 lg:col-span-4 text-xs font-extrabold text-[#3d4146]"></p>
+          <input id="pcEntDoc" type="hidden" /><input id="pcEntAcao" type="hidden" />
+          <label data-campo="codigo_ar">Código do AR<input id="pcEntCodigo" placeholder="AB123456789BR" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal uppercase" /></label>
+          <label data-campo="data">Data<input id="pcEntData" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label data-campo="recebedor">Quem assinou o AR<input id="pcEntRecebedor" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label data-campo="arquivo" class="col-span-2">Imagem do AR assinado<input id="pcEntArquivo" type="file" accept="image/*,application/pdf" capture="environment" class="mt-1 w-full text-xs font-normal" /></label>
+          <label data-campo="motivo">Motivo da devolução<select id="pcEntMotivo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="RECUSADO">Recusado</option><option value="AUSENTE">Ausente</option><option value="MUDOU_SE">Mudou-se</option>
+            <option value="DESCONHECIDO">Desconhecido</option><option value="ENDERECO_INSUFICIENTE">Endereço insuficiente</option>
+            <option value="NAO_PROCURADO">Não procurado</option><option value="FALECIDO">Falecido</option></select></label>
+          <label data-campo="edicao">Edição do Diário Oficial<input id="pcEntEdicao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label data-campo="pagina">Página<input id="pcEntPagina" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label data-campo="protocolo">Protocolo do domicílio eletrônico<input id="pcEntProtocolo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label data-campo="justificativa" class="col-span-2 lg:col-span-4">Diligências feitas (endereço incerto — só a chefia)<textarea id="pcEntJustificativa" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
+          <div class="col-span-2 lg:col-span-4 grid grid-cols-2 gap-2">
+            <button type="button" id="pcEntCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+            <button type="submit" class="min-h-[44px] rounded-xl dfp-navy text-white text-sm font-extrabold">Registrar</button>
+          </div>
         </form>
-        <p id="pcCiResultado" class="text-[11px] text-slate-700"></p>
       </div>
       <div data-modulo="apreensao_deposito" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <h3 class="text-sm font-extrabold text-[#3d4146]">Apreensões, lacres e depósito</h3>
@@ -1135,17 +1146,7 @@
         <!-- BOTÕES FINAIS -->
         <div id="sec-finalizar" class="pt-4 border-t border-slate-200 space-y-3 scroll-mt-24">
           <div class="section-bar">Finalizar</div>
-          <!-- Assinatura Digital na Tela (Dedo / Mouse) -->
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-[#3d4146] flex items-center gap-1.5">
-                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
-                Assinatura do Fiscal na Tela (Opcional — sai no PDF)
-              </span>
-              <button id="btnLimparAssinatura" type="button" class="text-[11px] font-bold text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 bg-white">Limpar</button>
-            </div>
-            <canvas id="sigCanvas" width="520" height="120" class="sig-pad w-full h-28 bg-white rounded-lg border border-dashed border-slate-300"></canvas>
-          </div>
+          <p class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">O despacho sai sem assinatura desenhada: a assinatura válida é a eletrônica, no SEI ou com gov.br/ICP-Brasil (Lei 14.063/2020).</p>
           <div id="fichaFinalResultado" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 p-3 text-xs"></div>
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <button id="btnSalvarRascunho" type="button" class="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2 transition">
@@ -1517,7 +1518,17 @@
           <label class="font-bold text-slate-700">Vence em dia não útil
             <select id="prefProrrogar" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal"><option value="true">Passa ao próximo dia útil</option><option value="false">Mantém a data</option></select></label>
           <label class="col-span-2 font-bold text-slate-700">Fluxo de assinatura
-            <select id="prefFluxo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal"><option value="tela">Assinatura na tela (padrão)</option><option value="govbr">Assinatura digital gov.br/ICP depois de emitir</option></select></label>
+            <select id="prefFluxo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal"><option value="govbr">gov.br / ICP-Brasil (padrão)</option><option value="sei">SEI (bloco de assinatura)</option></select></label>
+          <label class="font-bold text-slate-700">Prazo mínimo da intimação (dias)
+            <input id="prefPrazoMin" type="number" min="1" max="60" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+          <label class="font-bold text-slate-700">Assinatura do recebedor (mínimo)
+            <select id="prefNivelRecebedor" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 bg-white font-normal"><option value="simples">Confirmação no celular com CPF ou gov.br/ICP</option><option value="avancada">Só gov.br/ICP-Brasil (ou via impressa assinada)</option></select></label>
+          <label class="font-bold text-slate-700">Edital: ciência após (dias)
+            <input id="prefEditalDias" type="number" min="1" max="60" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+          <label class="font-bold text-slate-700">E-mail/WhatsApp autorizados: ciência tácita após (dias)
+            <input id="prefTacitaDias" type="number" min="1" max="60" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+          <label class="col-span-2 sm:col-span-4 flex items-start gap-2 font-bold text-slate-700"><input id="prefWppCiencia" type="checkbox" class="w-4 h-4 mt-0.5" />
+            O envio por WhatsApp (canal autorizado pelo contribuinte) vale como ciência — marque só se houver lei municipal expressa</label>
           <label class="col-span-2 sm:col-span-4 font-bold text-slate-700">Feriados municipais (um por linha, AAAA-MM-DD)
             <textarea id="prefFeriados" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-normal"></textarea></label>
           <label class="col-span-2 sm:col-span-4 font-bold text-slate-700">Modelo do despacho — campos: {{data}} {{hora}} {{razao}} {{endereco}} {{bairro}} {{referencia}} {{canal}} {{tipo_acao}} {{irregularidades}} {{medidas}} {{fiscal}} {{matricula}} {{complemento}}
@@ -2191,12 +2202,16 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Base Legal *</label>
-              <input id="edBaseLegal" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+              <label for="edBaseLegal" class="block text-[11px] font-bold text-slate-700 mb-1">Dispositivo infringido (artigo e lei) *</label>
+              <input id="edBaseLegal" type="text" placeholder="Ex.: Art. 121 da Lei 2.624/2008" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-700 mb-1">Local para Apresentação</label>
               <input id="edLocalApres" type="text" value="" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="edSancaoPrevista" class="block text-[11px] font-bold text-slate-700 mb-1">Penalidade se descumprir (artigo e lei) *</label>
+              <input id="edSancaoPrevista" type="text" placeholder="Ex.: Art. 150 da Lei 2.624/2008 (multa)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
             </div>
           </div>
         </div>
@@ -2261,64 +2276,20 @@
           </div>
         </div>
 
-        <!-- Ciência do contribuinte (um toque) -->
-        <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2">
-          <span class="block text-[11px] font-bold text-slate-700">Ciência do contribuinte *</span>
-          <div id="edCienciaOpcoes" class="space-y-1.5" role="radiogroup">
-            <button type="button" data-ciencia="ASSINADO" class="ed-ciencia-btn w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Recebeu e assinou</button>
-            <details id="edContingencia" class="rounded-lg">
-              <summary class="cursor-pointer min-h-[36px] flex items-center text-[11px] font-semibold text-slate-500 underline">Recusa de assinatura / Contingência</summary>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1.5">
-                <button type="button" data-ciencia="RECUSOU" class="ed-ciencia-btn min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Recusou-se a assinar</button>
-                <button type="button" data-ciencia="PREPOSTO" class="ed-ciencia-btn min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Entregue a preposto</button>
-                <button type="button" data-ciencia="ELETRONICA" class="ed-ciencia-btn min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Envio eletrônico</button>
-              </div>
-            </details>
-          </div>
-          <input id="edCienciaNome" type="text" placeholder="Nome de quem recebeu (e documento, se houver)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs lgpd-sensitive" />
-          <input id="edCiencia" type="hidden" value="" />
-        </div>
-
         <!-- Alerta Acessível de Validação Jurídica Pré-Emissão (WCAG 2.1 AA) -->
         <div id="edValidationAlert" role="alert" aria-live="assertive" class="hidden rounded-xl border-2 border-rose-500 bg-rose-50 p-3 text-xs text-rose-950 space-y-1"></div>
 
-        <!-- Assinatura Eletrônica Direta do Fiscal + Emissão e Envio -->
+        <!-- v2.10: 1. Emitir · 2. Assinar (gov.br, ICP-Brasil ou SEI) · 3. Entregar e registrar a ciência -->
         <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-amber-300">Assinatura Direta do Fiscal, Emissão e Envio</span>
+            <span class="text-xs font-extrabold text-amber-300">1. Emitir · 2. Assinar · 3. Entregar</span>
             <span id="edStatusBadge" class="px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[10px] font-bold">Aguardando emissão</span>
           </div>
-
-          <!-- Canvas de assinatura direta -->
-          <div class="bg-white rounded-xl p-2.5 text-slate-800 space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-slate-700">Assine abaixo com o dedo ou mouse (já sai gravada no PDF):</span>
-              <div class="flex items-center gap-2">
-                <label class="flex items-center gap-1 text-[10px] font-semibold text-slate-600 cursor-pointer">
-                  <input id="edChkSaveSig" type="checkbox" checked class="accent-[#3d4146]" />
-                  Salvar assinatura neste aparelho
-                </label>
-                <button id="btnEdClearSig" type="button" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">Limpar</button>
-              </div>
-            </div>
-            <canvas id="edSigCanvas" width="560" height="110" class="w-full h-24 rounded-lg border border-dashed border-slate-300 bg-slate-50 touch-none cursor-crosshair"></canvas>
-          </div>
-
           <button id="btnEdGerarPdf" type="button" class="w-full min-h-[52px] bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition">
             <i data-lucide="file-check-2" class="w-5 h-5"></i>
-            <span>Assinar e Emitir</span>
+            <span>Emitir documento (número oficial + PDF)</span>
           </button>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btnEdEnviarWpp" type="button" class="min-h-[44px] bg-transparent border border-emerald-400 text-emerald-300 hover:bg-emerald-900/40 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="message-circle" class="w-4 h-4"></i>
-              <span>Enviar por WhatsApp</span>
-            </button>
-            <button id="btnEdEnviarEmail" type="button" class="min-h-[44px] bg-transparent border border-sky-400 text-sky-300 hover:bg-sky-900/40 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="mail" class="w-4 h-4"></i>
-              <span>Enviar por e-mail</span>
-            </button>
-          </div>
-          <div id="edSendFeedback" class="hidden rounded-xl bg-slate-800 border border-slate-600 p-2.5 text-[11px] text-slate-200 space-y-1.5"></div>
+          <p class="text-[10px] text-slate-300 leading-snug">O documento só produz efeitos depois de <strong>assinado</strong> com gov.br, certificado ICP-Brasil ou no SEI, e só pode ser entregue depois disso. A <strong>ciência</strong> do contribuinte é registrada na entrega — nunca antes — e o prazo conta a partir dela.</p>
           <div id="edImmutabilityBox" class="hidden rounded-xl bg-amber-950/60 border border-amber-400/50 p-2.5 text-[11px] text-amber-100 flex flex-wrap items-center justify-between gap-2">
             <div class="space-y-0.5">
               <div class="font-extrabold text-amber-300">🔒 Documento Imutável (Integridade SHA-256 Travada)</div>
@@ -2326,26 +2297,76 @@
             </div>
             <button id="btnEdAtoRetificador" type="button" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] shrink-0">Emitir Ato Retificador</button>
           </div>
+
+          <div id="edPassoAssinar" class="hidden rounded-xl bg-white text-slate-800 p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2"><div class="text-[11px] font-extrabold">2. Assinatura do fiscal (obrigatória) <span id="edAssinaturaSituacao" class="font-bold text-slate-500"></span></div>
+              <button type="button" id="btnEdAssinaturaAtualizar" class="shrink-0 min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Atualizar</button></div>
+            <p class="text-[10px] text-slate-600">Baixe o PDF emitido, assine no assinador gov.br (ou com seu certificado ICP-Brasil) e envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold flex items-center justify-center gap-1.5 bg-slate-50">
+                <i data-lucide="shield-check" class="w-4 h-4 text-blue-700"></i><span>Abrir assinador gov.br</span></a>
+              <label class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer bg-slate-50">
+                <i data-lucide="upload" class="w-4 h-4 text-emerald-700"></i><span>Enviar PDF assinado</span>
+                <input id="edInputSignedPdf" type="file" accept="application/pdf,.pdf" class="hidden" /></label>
+              <button id="btnEdAssinarSei" type="button" class="hidden min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Enviar para assinatura no SEI</button>
+              <button id="btnEdAssinarDemo" type="button" class="hidden min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold border-cyan-400 bg-cyan-50 text-cyan-900">Assinatura simulada (só demonstração)</button>
+            </div>
+            <div id="edAssinaturaResultado" class="hidden"></div>
+          </div>
+
+          <div id="edPassoEntregar" class="hidden rounded-xl bg-white text-slate-800 p-3 space-y-2">
+            <div class="text-[11px] font-extrabold">3. Entrega e ciência <span id="edEntregaSituacao" class="font-bold text-slate-500"></span></div>
+            <div id="edEntregaOpcoes" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="tablist" aria-label="Meio de entrega">
+              <button type="button" data-entrega="presencial" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Pessoalmente</button>
+              <button type="button" data-entrega="recusa" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">Recusou-se a receber</button>
+              <button type="button" data-entrega="email" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">E-mail informado</button>
+              <button type="button" data-entrega="wpp" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold">WhatsApp informado</button>
+            </div>
+            <form id="edFormPresencial" data-form-entrega="presencial" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-bold text-slate-700">
+              <label class="sm:col-span-2">Nome completo de quem recebe *<input id="edRecNome" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white lgpd-sensitive" /></label>
+              <label>CPF de quem recebe *<input id="edRecCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white lgpd-sensitive" /></label>
+              <fieldset class="space-y-1"><legend>Quem recebe é *</legend>
+                <label class="flex items-center gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecQualidade" value="RESPONSAVEL" class="w-4 h-4" /> Responsável legal</label>
+                <label class="flex items-center gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecQualidade" value="COLABORADOR" class="w-4 h-4" /> Colaborador / preposto</label>
+              </fieldset>
+              <label id="edRecCargoLbl" class="hidden sm:col-span-2">Função / cargo do colaborador *<input id="edRecCargo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
+              <fieldset class="sm:col-span-2 space-y-1"><legend>Como o recebedor assina a ciência *</legend>
+                <label class="flex items-start gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecForma" value="CONFIRMACAO_CELULAR" class="w-4 h-4 mt-0.5" /> No celular dele: lê o QR Code e confirma com o próprio CPF</label>
+                <label class="flex items-start gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecForma" value="GOVBR_ICP" class="w-4 h-4 mt-0.5" /> Assina com gov.br ou certificado ICP-Brasil (pelo QR Code)</label>
+                <label class="flex items-start gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecForma" value="VIA_ASSINADA" class="w-4 h-4 mt-0.5" /> Assinou a via impressa (foto da via assinada)</label>
+              </fieldset>
+              <label id="edRecViaLbl" class="hidden sm:col-span-2">Foto/digitalização da via assinada *<input id="edRecVia" type="file" accept="image/*,application/pdf" capture="environment" class="mt-1 w-full text-xs" /></label>
+              <button type="submit" class="sm:col-span-2 min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar entrega pessoal</button>
+            </form>
+            <form id="edFormRecusa" data-form-entrega="recusa" class="hidden space-y-2 text-[11px] font-bold text-slate-700">
+              <p class="rounded-lg bg-amber-50 border border-amber-300 p-2 font-semibold text-amber-950">A recusa <strong>não</strong> é ciência. O documento seguirá por AR (Correios) ou por edital no Diário Oficial, e o prazo só correrá da ciência obtida por esses meios.</p>
+              <label>Circunstâncias da recusa (quem recusou, como se identificou, hora) *<textarea id="edRecusaCirc" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs font-normal"></textarea></label>
+              <fieldset class="space-y-1"><legend>Meio de comunicação *</legend>
+                <label class="flex items-center gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecusaMeio" value="AR" class="w-4 h-4" /> Enviar por AR (Correios)</label>
+                <label class="flex items-center gap-2 min-h-[36px] font-semibold"><input type="radio" name="edRecusaMeio" value="EDITAL" class="w-4 h-4" /> Publicar edital no Diário Oficial</label>
+              </fieldset>
+              <button type="submit" class="w-full min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar recusa</button>
+            </form>
+            <form id="edFormEmail" data-form-entrega="email" class="hidden space-y-2 text-[11px] font-bold text-slate-700">
+              <label>E-mail informado pelo contribuinte *<input id="edEntEmail" type="email" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
+              <label class="flex items-start gap-2 font-semibold"><input id="edEntEmailAut" type="checkbox" class="w-4 h-4 mt-0.5" /> O contribuinte informou este e-mail e autorizou receber as comunicações por ele (sem confirmação, ciência após o prazo do município)</label>
+              <button type="submit" class="w-full min-h-[44px] rounded-lg bg-sky-700 text-white font-extrabold">Enviar e-mail oficial (com confirmação de recebimento)</button>
+            </form>
+            <form id="edFormWpp" data-form-entrega="wpp" class="hidden space-y-2 text-[11px] font-bold text-slate-700">
+              <label>WhatsApp informado pelo contribuinte *<input id="edEntWpp" type="tel" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2.5 text-xs bg-white" /></label>
+              <label class="flex items-start gap-2 font-semibold"><input id="edEntWppAut" type="checkbox" class="w-4 h-4 mt-0.5" /> O contribuinte informou este número e autorizou receber as comunicações por ele (sem confirmação, ciência após o prazo do município)</label>
+              <button type="submit" class="w-full min-h-[44px] rounded-lg bg-emerald-700 text-white font-extrabold">Enviar por WhatsApp (com link de confirmação)</button>
+            </form>
+            <div id="edEntregaQr" class="hidden rounded-lg border-2 border-slate-800 p-3 text-center space-y-2">
+              <p id="edEntregaQrTexto" class="text-[11px] font-bold"></p>
+              <div id="edEntregaQrImg" class="mx-auto w-44 h-44"></div>
+              <button type="button" id="btnEdEntregaAtualizar" class="w-full min-h-[44px] rounded-lg border border-slate-300 font-bold">Já confirmou? Atualizar</button>
+            </div>
+            <div id="edSendFeedback" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-700 space-y-1.5"></div>
+          </div>
+
           <div id="edAvisoLegalLgpd" class="rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-2 text-[10px] text-slate-300 leading-snug">
             <strong>Aviso Legal (Notificação Eletrônica &amp; LGPD — Lei 13.709/2018):</strong> A comunicação oficial registra comprovante e hash SHA-256 na trilha de auditoria. Atendimento e apresentação: <span id="avisoLegalEndereco"></span></div>
-
-          <!-- Opção Gov.br ICP-Brasil caso queira assinar externamente -->
-          <details class="pt-1 border-t border-slate-700/80 text-[11px]">
-            <summary class="cursor-pointer text-slate-300 hover:text-white font-semibold">Opcional: assinatura digital gov.br / ICP-Brasil (conferida pelo servidor)</summary>
-            <p class="pt-2 text-[10px] text-slate-400">1) Baixe o PDF emitido · 2) assine no assinador gov.br (ou com seu certificado ICP-Brasil) · 3) envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você; se algo não conferir, o arquivo é recusado.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-              <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="shield-check" class="w-4 h-4 text-blue-300"></i>
-                <span>Abrir Assinador Gov.br</span>
-              </a>
-              <label class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
-                <i data-lucide="upload" class="w-4 h-4 text-emerald-300"></i>
-                <span>Enviar PDF assinado</span>
-                <input id="edInputSignedPdf" type="file" accept="application/pdf,.pdf" class="hidden" />
-              </label>
-            </div>
-            <div id="edAssinaturaResultado" class="hidden mt-2"></div>
-          </details>
         </div>
       </div>
     </div>
@@ -2440,7 +2461,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.9.1',
+        versao: '2.10.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2816,7 +2837,13 @@
           document.getElementById('prefContagem').value = pr.contagem || 'corridos';
           document.getElementById('prefProrrogar').value = pr.prorrogar_dia_util === false ? 'false' : 'true';
           document.getElementById('prefFeriados').value = (pr.feriados || []).join('\n');
-          document.getElementById('prefFluxo').value = Direitos.config('fluxo_assinatura', 'tela');
+          document.getElementById('prefFluxo').value = Direitos.config('fluxo_assinatura', 'govbr') === 'sei' ? 'sei' : 'govbr';
+          document.getElementById('prefPrazoMin').value = pr.minimo_intimacao_dias || 1;
+          const ci = Direitos.config('ciencia', {}) || {};
+          document.getElementById('prefNivelRecebedor').value = ci.nivel_minimo_recebedor === 'avancada' ? 'avancada' : 'simples';
+          document.getElementById('prefEditalDias').value = ci.edital_dias || 15;
+          document.getElementById('prefTacitaDias').value = ci.eletronica_tacita_dias || 15;
+          document.getElementById('prefWppCiencia').checked = ci.whatsapp_envio_gera_ciencia === true;
           document.getElementById('prefDespacho').value = Direitos.config('despacho_template', '');
           const pesos = Object.assign({}, PADRAO, Direitos.config('produtividade_pesos', {}) || {});
           document.getElementById('prefPesos').innerHTML = Object.entries(PESOS).map(([k, r]) => `<label class="font-bold text-slate-700">${r}
@@ -2828,7 +2855,12 @@
           const feriados = document.getElementById('prefFeriados').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
           const pesos = {}; document.querySelectorAll('[data-peso]').forEach((i) => { pesos[i.dataset.peso] = Number(i.value) || 0; });
           const { error } = await sbClient.rpc('dfp_admin_salvar_preferencias', { p: {
-            prazos: { contagem: document.getElementById('prefContagem').value, prorrogar_dia_util: document.getElementById('prefProrrogar').value === 'true', feriados },
+            prazos: { contagem: document.getElementById('prefContagem').value, prorrogar_dia_util: document.getElementById('prefProrrogar').value === 'true', feriados,
+              minimo_intimacao_dias: Math.min(60, Math.max(1, parseInt(document.getElementById('prefPrazoMin').value, 10) || 1)) },
+            ciencia: { nivel_minimo_recebedor: document.getElementById('prefNivelRecebedor').value,
+              edital_dias: Math.min(60, Math.max(1, parseInt(document.getElementById('prefEditalDias').value, 10) || 15)),
+              eletronica_tacita_dias: Math.min(60, Math.max(1, parseInt(document.getElementById('prefTacitaDias').value, 10) || 15)),
+              whatsapp_envio_gera_ciencia: document.getElementById('prefWppCiencia').checked },
             fluxo_assinatura: document.getElementById('prefFluxo').value, despacho_template: document.getElementById('prefDespacho').value.trim(), produtividade_pesos: pesos } });
           if (error) { showToast(String(error.message).replace(/^DFP:\s*/, ''), 'error'); return; }
           await Direitos.carregar(); preencher();
@@ -3167,18 +3199,16 @@
       // 2–5. Pós-Campo: vistoria remota, ciência/edital, custódia e contencioso
       const PosCampo = (() => {
         const MODULOS = ['portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso'];
-        const DET = { PRESENCIAL: ['Observação', ''], RECUSA_TESTEMUNHA: ['Nome da testemunha', 'testemunha_nome'], AR: ['Código do AR', 'codigo_ar'],
-          DOMICILIO_ELETRONICO: ['Protocolo', 'protocolo'], LEITURA_DIGITAL: ['Origem (e-mail, portal...)', 'origem'], DIARIO_OFICIAL: ['Edição do DO', 'edicao'] };
         const SIT = { EM_PRAZO_DE_DEFESA: ['Em prazo de defesa', 'bg-sky-100 text-sky-900'], SUSPENSO: ['Exigibilidade suspensa', 'bg-amber-100 text-amber-950'],
           DEFINITIVO: ['Definitivo', 'bg-rose-100 text-rose-900'], ANULADO: ['Anulado', 'bg-slate-200 text-slate-700'], LANCADO: ['Lançado no tributário', 'bg-emerald-100 text-emerald-900'] };
         const chefia = () => isChefia(getCurrentUser());
-        function disponivel() { return MODULOS.some((m) => Direitos.tem(m)) && !modoSandbox(); }
+        // v2.10: as entregas pendentes (assinatura, AR, edital) são do núcleo — a aba existe em todos os planos
+        function disponivel() { return (Direitos.tem('campo_core') || MODULOS.some((m) => Direitos.tem(m))) && !modoSandbox(); }
         async function render() {
           if (!cloudReady()) { showToast('Pós-Campo precisa de internet.', 'warning'); return; }
           $id('pcEdital').classList.toggle('hidden', !chefia());
           $id('pcContenciosoBox').classList.toggle('hidden', !chefia() || !Direitos.tem('contencioso'));
-          if (!$id('pcCiData').value) $id('pcCiData').value = todayISO();
-          const tarefas = [];
+          const tarefas = [entregas()];
           if (Direitos.tem('portal_autorregularizacao')) tarefas.push(fila());
           if (Direitos.tem('apreensao_deposito')) tarefas.push(custodia());
           if (Direitos.tem('contencioso') && chefia()) tarefas.push(contencioso());
@@ -3215,33 +3245,81 @@
           showToast(data.status === 'DEFERIDO' ? (data.revistoria === 'CUMPRIDA' ? 'Deferido: revistoria encerrada como cumprida.' : `Prorrogação deferida: revistoria em ${dataBR(data.revistoria_em)}.`) : 'Indeferido. O contribuinte vê o parecer no portal.', 'success');
           fila();
         });
-        // ciência
-        function rotuloDetalhe() {
-          const [r] = DET[$id('pcCiMeio').value] || ['Detalhe'];
-          $id('pcCiDetalheLbl').firstChild.textContent = r;
+        // v2.10: entregas pendentes (assinatura, AR, edital, domicílio eletrônico) — núcleo, todos os planos
+        const SIT_ENT = { AGUARDANDO_ASSINATURA: ['Falta assinar', 'bg-rose-100 text-rose-900'], PRONTO_PARA_ENTREGA: ['Assinado — falta entregar', 'bg-amber-100 text-amber-950'],
+          ENVIADO_ELETRONICO: ['Enviado — aguardando confirmação', 'bg-sky-100 text-sky-900'], AGUARDANDO_AR: ['Aguardando AR', 'bg-amber-100 text-amber-950'],
+          AGUARDANDO_EDITAL: ['Aguardando edital', 'bg-amber-100 text-amber-950'] };
+        const CAMPOS_ENT = { AR_POSTADO: ['codigo_ar', 'data'], AR_RECEBIDO: ['data', 'recebedor', 'arquivo'], AR_DEVOLVIDO: ['motivo'],
+          EDITAL: ['edicao', 'pagina', 'data'], EDITAL_INCERTO: ['edicao', 'pagina', 'data', 'justificativa'], DOMICILIO: ['protocolo', 'data'] };
+        const TIT_ENT = { AR_POSTADO: 'Postagem do AR', AR_RECEBIDO: 'AR recebido (ciência na data do recebimento)', AR_DEVOLVIDO: 'AR devolvido (segue para edital)',
+          EDITAL: 'Edital publicado (ciência após o prazo do município)', EDITAL_INCERTO: 'Edital por endereço incerto (chefia)', DOMICILIO: 'Ciência pelo domicílio eletrônico' };
+        let pendentes = [];
+        async function entregas() {
+          const { data, error } = await sbClient.rpc('dfp_entregas_pendentes');
+          const box = $id('pcEntregas');
+          if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          pendentes = data || [];
+          const B = 'min-h-[40px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold';
+          box.innerHTML = pendentes.map((d) => {
+            const [rot, cor] = SIT_ENT[d.situacao] || [d.situacao, 'bg-slate-100'];
+            const acoes = d.situacao === 'AGUARDANDO_ASSINATURA' || d.situacao === 'PRONTO_PARA_ENTREGA' || d.situacao === 'ENVIADO_ELETRONICO'
+              ? `<button type="button" data-ent-abrir="${escapeHtml(d.id)}" class="${B} bg-[#3d4146] text-white">${d.situacao === 'AGUARDANDO_ASSINATURA' ? 'Assinar e entregar' : 'Entregar'}</button>
+                 <button type="button" data-ent="DOMICILIO" data-doc="${escapeHtml(d.id)}" class="${B}">Domicílio eletrônico</button>${chefia() ? `<button type="button" data-ent="EDITAL_INCERTO" data-doc="${escapeHtml(d.id)}" class="${B}">Endereço incerto</button>` : ''}`
+              : d.situacao === 'AGUARDANDO_AR'
+                ? `<button type="button" data-ent="AR_POSTADO" data-doc="${escapeHtml(d.id)}" class="${B}">AR postado</button><button type="button" data-ent="AR_RECEBIDO" data-doc="${escapeHtml(d.id)}" class="${B}">AR recebido</button><button type="button" data-ent="AR_DEVOLVIDO" data-doc="${escapeHtml(d.id)}" class="${B}">AR devolvido</button>`
+                : `<button type="button" data-ent="EDITAL" data-doc="${escapeHtml(d.id)}" class="${B}">Edital publicado</button>`;
+            return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5"><p><strong>${escapeHtml(d.tipo)} ${escapeHtml(d.numero)}</strong> · ${escapeHtml(d.razao || '')} · ${dataBR(d.emitido_em)}
+              <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${cor}">${rot}</span></p><div class="flex flex-wrap gap-1.5">${acoes}</div></div>`;
+          }).join('') || '<p class="text-xs text-slate-500">Nenhuma entrega pendente.</p>';
         }
-        $id('pcCiMeio').addEventListener('change', rotuloDetalhe);
-        $id('pcFormCiencia').addEventListener('submit', async (ev) => {
+        $id('pcEntregas').addEventListener('click', (ev) => {
+          const ab = ev.target.closest('[data-ent-abrir]');
+          if (ab) { const d = pendentes.find((x) => x.id === ab.dataset.entAbrir); if (d) EntregaDoc.abrirExistente(d); return; }
+          const b = ev.target.closest('[data-ent]'); if (!b) return;
+          const f = $id('pcFormEntrega'); f.reset();
+          $id('pcEntDoc').value = b.dataset.doc; $id('pcEntAcao').value = b.dataset.ent;
+          const d = pendentes.find((x) => x.id === b.dataset.doc) || {};
+          $id('pcEntTitulo').textContent = `${TIT_ENT[b.dataset.ent]} — ${d.tipo || ''} ${d.numero || ''}`;
+          f.querySelectorAll('[data-campo]').forEach((l) => l.classList.toggle('hidden', !CAMPOS_ENT[b.dataset.ent].includes(l.dataset.campo)));
+          $id('pcEntData').value = todayISO();
+          f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        $id('pcEntCancelar').addEventListener('click', () => $id('pcFormEntrega').classList.add('hidden'));
+        $id('pcFormEntrega').addEventListener('submit', async (ev) => {
           ev.preventDefault();
-          const numero = $id('pcCiNumero').value.trim().toUpperCase();
-          const { data: doc } = await sbClient.from('dfp_documentos').select('id').eq('numero_doc', numero).maybeSingle();
-          if (!doc) { showToast('Documento não encontrado.', 'error'); return; }
-          const meio = $id('pcCiMeio').value; const chave = (DET[meio] || [])[1] || 'observacao';
-          const det = $id('pcCiDetalhe').value.trim();
-          const { data, error } = await sbClient.rpc('dfp_registrar_ciencia', { p_documento_id: doc.id, p_meio: meio, p_data: $id('pcCiData').value,
-            p_detalhes: det ? { [chave]: meio === 'AR' ? det.toUpperCase() : det } : {} });
-          if (error) { showToast(erroDfp(error), 'error'); return; }
-          $id('pcCiResultado').textContent = `Ciência registrada (SHA-256 ${String(data.hash_sha256).slice(0, 16)}…).${data.revistoria_em ? ` Revistoria em ${dataBR(data.revistoria_em)}.` : ''}`;
-          showToast('Ciência registrada.', 'success');
+          const docId = $id('pcEntDoc').value; const acao = $id('pcEntAcao').value; const data = $id('pcEntData').value;
+          let r;
+          try {
+            if (acao === 'AR_POSTADO') r = await sbClient.rpc('dfp_entrega_ar', { p_documento_id: docId, p_evento: 'POSTADO', p: { codigo_ar: $id('pcEntCodigo').value.trim().toUpperCase(), data_postagem: data } });
+            else if (acao === 'AR_DEVOLVIDO') r = await sbClient.rpc('dfp_entrega_ar', { p_documento_id: docId, p_evento: 'DEVOLVIDO', p: { motivo: $id('pcEntMotivo').value } });
+            else if (acao === 'AR_RECEBIDO') {
+              const arq = $id('pcEntArquivo').files && $id('pcEntArquivo').files[0];
+              if (!arq) { showToast('Anexe a imagem do AR assinado.', 'warning'); return; }
+              const sha = (await DocumentIntegrityEngine.sha256Buffer(await arq.arrayBuffer())).toLowerCase();
+              const ext = /pdf/i.test(arq.type) ? 'pdf' : (arq.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5);
+              const caminho = `${TenantCore.getActiveTenantId()}/ciencia/${docId}_ar_${sha.slice(0, 16)}.${ext}`;
+              const up = await sbClient.storage.from('dfp-documentos').upload(caminho, arq, { contentType: arq.type || 'image/jpeg', upsert: false });
+              if (up.error && !/exist|duplicate|409/i.test(`${up.error.message} ${up.error.statusCode || ''}`)) throw new Error(up.error.message);
+              r = await sbClient.rpc('dfp_entrega_ar', { p_documento_id: docId, p_evento: 'RECEBIDO', p: { data_recebimento: data, recebedor: $id('pcEntRecebedor').value.trim(), comprovante_path: caminho, comprovante_sha256: sha } });
+            } else if (acao === 'EDITAL' || acao === 'EDITAL_INCERTO') r = await sbClient.rpc('dfp_entrega_edital', { p_documento_id: docId, p: { edicao: $id('pcEntEdicao').value.trim(),
+                pagina: $id('pcEntPagina').value.trim(), data_publicacao: data, ...(acao === 'EDITAL_INCERTO' ? { motivo: 'ENDERECO_INCERTO', justificativa: $id('pcEntJustificativa').value.trim() } : {}) } });
+            else if (acao === 'DOMICILIO') r = await sbClient.rpc('dfp_registrar_ciencia', { p_documento_id: docId, p_meio: 'DOMICILIO_ELETRONICO', p_data: data, p_detalhes: { protocolo: $id('pcEntProtocolo').value.trim() } });
+          } catch (e) { showToast(String(e.message || e), 'error'); return; }
+          if (r.error) { showToast(erroDfp(r.error), 'error'); return; }
+          const v = r.data || {};
+          $id('pcFormEntrega').classList.add('hidden');
+          showToast(v.ciencia_em ? `Ciência registrada em ${dataBR(v.ciencia_em)}.${v.prazo_vencimento ? ` Prazo vence em ${dataBR(v.prazo_vencimento)}.` : ''}` : 'Registrado.', 'success');
+          entregas();
         });
         $id('pcEdital').addEventListener('click', async () => {
           const { data, error } = await sbClient.rpc('dfp_edital_extrato', { p_tipo: null, p_desde: null });
           if (error) { showToast(erroDfp(error), 'error'); return; }
-          if (!(data || []).length) { showToast('Nenhum ato sem ciência para publicar.', 'info'); return; }
+          if (!(data || []).length) { showToast('Nenhum ato aguardando edital (recusa ou AR devolvido).', 'info'); return; }
           const cfg = TenantCore.getActiveConfig();
           const txt = [`EDITAL DE CIÊNCIA — ${cfg.sigla_orgao || ''} ${cfg.nome_municipio || ''}`.trim(), `Gerado em ${formatDateBR(todayISO())}`, '',
-            'Ficam cientificados os interessados abaixo dos atos fiscais emitidos, que não puderam ser entregues pessoalmente:', '',
-            ...data.map((x, i) => `${i + 1}. ${x.tipo} nº ${x.numero}, de ${dataBR(x.emitido_em)} — ${x.razao}${x.documento ? ` (${x.documento})` : ''} — ${x.endereco}${x.prazo_dias ? ` — prazo de ${x.prazo_dias} dias contado desta publicação` : ''}.`)].join('\n');
+            'Ficam intimados os interessados abaixo dos atos fiscais emitidos, que não puderam ser entregues pessoalmente nem por via postal (recusa ou AR devolvido).',
+            `Considera-se feita a ciência ${Number((Direitos.config('ciencia', {}) || {}).edital_dias) || 15} dias após a data desta publicação; os prazos indicados em cada ato contam a partir da ciência. A íntegra dos atos está à disposição no órgão emissor.`, '',
+            ...data.map((x, i) => `${i + 1}. ${x.tipo} nº ${x.numero}, de ${dataBR(x.emitido_em)} — ${x.razao}${x.documento ? ` (${x.documento})` : ''} — ${x.endereco}${x.prazo_dias ? ` — prazo de ${x.prazo_dias} dias contado da ciência` : ''}.`)].join('\n');
           baixarTexto(`edital-${todayISO()}.txt`, txt);
           showToast(`Extrato com ${data.length} ato(s) para o Diário Oficial.`, 'success');
         });
@@ -5352,16 +5430,9 @@
           y += 12;
         }
 
-        // Assinatura do Fiscal (com imagem da assinatura digital se desenhada na tela)
-        ensureSpace(d.assinaturaDataUrl ? 30 : 22);
-        if (d.assinaturaDataUrl) {
-          try {
-            doc.addImage(d.assinaturaDataUrl, 'PNG', 73, y + 1, 64, 15, undefined, 'FAST');
-          } catch (err) {}
-          y += 17;
-        } else {
-          y += 10;
-        }
+        // Assinatura do fiscal: eletrônica, no SEI ou com gov.br/ICP-Brasil (a desenhada na tela foi abolida)
+        ensureSpace(22);
+        y += 10;
         doc.setDrawColor(80, 90, 105);
         doc.line(65, y, 145, y);
         doc.setFont('helvetica', 'bold');
@@ -8004,66 +8075,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         scheduleAutoSave();
       });
 
-      // --- 7. ASSINATURA DIGITAL NA TELA (CANVAS TOUCH/MOUSE) ---
-      const sigCanvas = document.getElementById('sigCanvas');
-      const sigCtx = sigCanvas.getContext('2d');
-      let sigDrawing = false;
-      let sigHasStroke = false;
-
-      function getSigPos(e) {
-        const rect = sigCanvas.getBoundingClientRect();
-        const scaleX = sigCanvas.width / rect.width;
-        const scaleY = sigCanvas.height / rect.height;
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
-      }
-
-      function clearSignatureCanvas() {
-        sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
-        sigHasStroke = false;
-      }
-
-      function loadSignatureToCanvas(dataUrl) {
-        clearSignatureCanvas();
-        if (!dataUrl) return;
-        const img = new Image();
-        img.onload = () => {
-          sigCtx.drawImage(img, 0, 0, sigCanvas.width, sigCanvas.height);
-          sigHasStroke = true;
-        };
-        img.src = dataUrl;
-      }
-
-      function getSignatureDataUrlIfSigned() {
-        return sigHasStroke ? sigCanvas.toDataURL('image/png') : '';
-      }
-
-      sigCanvas.addEventListener('pointerdown', (e) => {
-        sigDrawing = true;
-        sigHasStroke = true;
-        const p = getSigPos(e);
-        sigCtx.beginPath();
-        sigCtx.moveTo(p.x, p.y);
-        sigCtx.lineWidth = 2.4;
-        sigCtx.lineCap = 'round';
-        sigCtx.strokeStyle = '#3d4146';
-      });
-      sigCanvas.addEventListener('pointermove', (e) => {
-        if (!sigDrawing) return;
-        const p = getSigPos(e);
-        sigCtx.lineTo(p.x, p.y);
-        sigCtx.stroke();
-      });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
-        sigCanvas.addEventListener(ev, () => {
-          if (sigDrawing) { sigDrawing = false; scheduleAutoSave(); }
-        });
-      });
-      document.getElementById('btnLimparAssinatura').addEventListener('click', () => {
-        clearSignatureCanvas();
-        scheduleAutoSave();
-      });
+      // --- 7. Assinatura: a desenhada na tela foi abolida (v2.10). O despacho é assinado no SEI ou com gov.br/ICP-Brasil.
+      function loadSignatureToCanvas() {}
+      function getSignatureDataUrlIfSigned() { return ''; }
 
       // --- 8. SALVAMENTO AUTOMÁTICO CONTÍNUO NA FICHA ---
       let autoSaveTimer = null;
@@ -9593,7 +9607,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const el = document.getElementById('edPrazoFinal'); if (!el) return;
           const f = dataFinal(document.getElementById('edPrazo').value);
           const lbl = document.getElementById('edPrazoLbl'); if (lbl) lbl.textContent = `Prazo (${rotuloContagem()}) *`;
-          el.textContent = f ? `Vence em ${f} (${rotuloContagem()}) — revistoria agendada para essa data` : '';
+          el.textContent = f ? `Conta da ciência. Se a ciência for hoje, vence em ${f} (${rotuloContagem()}); a revistoria é agendada na ciência.` : '';
           document.querySelectorAll('.ed-prazo-chip').forEach((b) => b.classList.toggle('bg-amber-200', b.dataset.prazo === String(document.getElementById('edPrazo').value)));
         }
         function definirCiencia(v) {
@@ -9697,89 +9711,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return { escolher, limpar, preparar, vincular };
       })();
 
-      const SIG_STORAGE_PREFIX = 'dfp_fiscal_sig_v1_';
-      let edSigDrawing = false;
-      let edSigHasStroke = false;
-
-      function initEdSigCanvas() {
-        const canvas = document.getElementById('edSigCanvas');
-        if (!canvas || canvas.dataset.wired) return;
-        canvas.dataset.wired = '1';
-        const ctx = canvas.getContext('2d');
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.2;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        const getPos = (ev) => {
-          const r = canvas.getBoundingClientRect();
-          const pt = ev.touches ? ev.touches[0] : ev;
-          return {
-            x: ((pt.clientX - r.left) / r.width) * canvas.width,
-            y: ((pt.clientY - r.top) / r.height) * canvas.height
-          };
-        };
-
-        const start = (ev) => {
-          ev.preventDefault();
-          edSigDrawing = true;
-          const p = getPos(ev);
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-        };
-        const move = (ev) => {
-          if (!edSigDrawing) return;
-          ev.preventDefault();
-          edSigHasStroke = true;
-          const p = getPos(ev);
-          ctx.lineTo(p.x, p.y);
-          ctx.stroke();
-        };
-        const end = () => {
-          if (!edSigDrawing) return;
-          edSigDrawing = false;
-          if (edSigHasStroke && document.getElementById('edChkSaveSig')?.checked) {
-            const me = getCurrentUser();
-            if (me) localStorage.setItem(SIG_STORAGE_PREFIX + me.id, canvas.toDataURL('image/png'));
-          }
-        };
-
-        canvas.addEventListener('mousedown', start);
-        canvas.addEventListener('mousemove', move);
-        window.addEventListener('mouseup', end);
-        canvas.addEventListener('touchstart', start, { passive: false });
-        canvas.addEventListener('touchmove', move, { passive: false });
-        canvas.addEventListener('touchend', end);
-
-        const btnClear = document.getElementById('btnEdClearSig');
-        if (btnClear) {
-          btnClear.addEventListener('click', () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            edSigHasStroke = false;
-            const me = getCurrentUser();
-            if (me) localStorage.removeItem(SIG_STORAGE_PREFIX + me.id);
-          });
-        }
-      }
-
-      function loadSavedFiscalSig() {
-        initEdSigCanvas();
-        const canvas = document.getElementById('edSigCanvas');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        edSigHasStroke = false;
-        const me = getCurrentUser();
-        const saved = me ? localStorage.getItem(SIG_STORAGE_PREFIX + me.id) : null;
-        if (saved) {
-          const img = new Image();
-          img.onload = () => {
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            edSigHasStroke = true;
-          };
-          img.src = saved;
-        }
-      }
+      // v2.10: a assinatura desenhada na tela foi abolida (sem validade jurídica). Apaga cópias antigas guardadas no aparelho.
+      try { Object.keys(localStorage).filter((k) => k.startsWith('dfp_fiscal_sig_v1_')).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 
       // Regras "irregularidade → exigência + base legal + prazo": DADOS do município (base jurídica, "regras_exigencia").
       let REGRAS_EXIGENCIA = { regras: [], padrao: { exigencia_modelo: 'Sanar integralmente as irregularidades constatadas ({irregularidades}) e comprovar a regularização junto ao órgão.', base_legal: '', prazo_dias: 10 }, sem_texto: { base_legal: '', prazo_dias: 10 } };
@@ -9828,7 +9761,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const avEl = document.getElementById('edAvisoLegalLgpd'); if (avEl && typeof LgpdComplianceEngine !== 'undefined') avEl.textContent = LgpdComplianceEngine.getAvisoLegal();
         document.getElementById('edStatusBadge').textContent = 'Aguardando emissão';
         document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[10px] font-bold';
-        loadSavedFiscalSig();
+        EntregaDoc.limpar();
 
         const fvRef = (document.getElementById('fvReferencia') && document.getElementById('fvReferencia').value) || '';
         const fvRaz = (document.getElementById('fvRazaoSocial') && document.getElementById('fvRazaoSocial').value) || '';
@@ -9850,10 +9783,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edFato').value = fvIrreg;
         document.getElementById('edTextoInformativo').value = fvIrreg;
         document.getElementById('edBaseInformativa').value = '';
-        document.getElementById('edCienciaNome').value = (document.getElementById('fvRecebedor') && document.getElementById('fvRecebedor').value) || '';
-        document.getElementById('edContingencia')?.removeAttribute('open');
+        document.getElementById('edSancaoPrevista').value = '';
         HipoteseAuto.limpar();
-        EmissaoUmToque.definirCiencia('ASSINADO');
 
         if (fromIa && lastLegisAiData) {
           const d = lastLegisAiData;
@@ -9872,6 +9803,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           document.getElementById('edChkOutras').checked = !!(mk.outras || autoCmd.checks.outras);
           document.getElementById('edExigencia').value = intim.exigencia || autoCmd.exigencia || fvIrreg || '';
           document.getElementById('edBaseLegal').value = intim.base_legal || d.base_legal || autoCmd.baseLegal || '';
+          document.getElementById('edSancaoPrevista').value = intim.sancao_prevista || auto.sancao || '';
           if (intim.local_apresentacao) document.getElementById('edLocalApres').value = intim.local_apresentacao;
 
           document.getElementById('edRelato').value = auto.relato || d.relato_auto || fvIrreg || '';
@@ -10091,6 +10023,20 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }, 600);
       }
 
+      function numeroPorExtenso(n) {
+        const u = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze',
+          'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+        const d = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+        const c = ['', 'cento', 'duzentos', 'trezentos'];
+        n = parseInt(n, 10);
+        if (!Number.isFinite(n) || n < 0 || n > 399) return String(n);
+        if (n === 100) return 'cem';
+        const partes = [];
+        if (n >= 100) { partes.push(c[Math.floor(n / 100)]); n %= 100; if (!n) return partes.join(''); }
+        if (n < 20) partes.push(u[n]); else partes.push(d[Math.floor(n / 10)] + (n % 10 ? ' e ' + u[n % 10] : ''));
+        return partes.join(' e ');
+      }
+
       function buildTalaoPdfBlob(docData) {
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -10192,7 +10138,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                           : 'NATUREZA: termo de caráter preventivo e educativo, sem imposição de penalidade.', 8.5, false, [71, 85, 105]);
         } else if (!isAuto) {
           const prazoN = parseInt(docData.prazo, 10) || 10;
-          const vence = EmissaoUmToque.dataFinal(prazoN, todayISO());
           const contagem = EmissaoUmToque.rotuloContagem();
           const defesa = EmissaoUmToque.prazoLegal('prazo_defesa_intimacao', 10);
           const cfgCanais = TenantCore.getActiveConfig().canais || {};
@@ -10203,11 +10148,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           paragrafo('2. EXIGÊNCIA', 9.5, true);
           const mk = docData.marcar || {};
           paragrafo(`${mk.alvara ? '[X]' : '[ ]'} Alvará de localização/autorização   ${mk.publicidade ? '[X]' : '[ ]'} Publicidade e projeto aprovado   ${mk.ocupacao_solo ? '[X]' : '[ ]'} Ocupação de solo   ${mk.pta ? '[X]' : '[ ]'} PTA aprovado   ${mk.outras ? '[X]' : '[ ]'} Outra(s) exigência(s)`, 8.5);
-          paragrafo(`Fica o(a) intimado(a) obrigado(a) a, no prazo de ${prazoN} ${contagem} contados da ciência — até ${vence} —, cumprir o seguinte:`, 9, true);
+          paragrafo(`Fica o(a) intimado(a) obrigado(a) a cumprir o seguinte, no prazo de ${prazoN} (${numeroPorExtenso(prazoN)}) ${contagem}, contados da data da ciência desta intimação — excluído o dia do começo e incluído o do vencimento; se o vencimento cair em dia sem expediente no órgão, o prazo se prorroga para o primeiro dia útil seguinte:`, 9, true);
           paragrafo(docData.exigencia);
 
           paragrafo('3. FUNDAMENTO LEGAL', 9.5, true);
-          paragrafo(docData.baseLegal);
+          paragrafo(`Dispositivo(s) infringido(s): ${docData.baseLegal || '—'}.`);
 
           paragrafo('4. ONDE E COMO CUMPRIR', 9.5, true);
           paragrafo([docData.localApres || cfgCanais.endereco_apresentacao || 'No órgão emissor.',
@@ -10215,8 +10160,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             cfgCanais.protocolo_digital ? `Protocolo digital: ${cfgCanais.protocolo_digital}.` : '',
             `Informe o número desta intimação (${docData.numero}).`].filter(Boolean).join(' '));
 
-          paragrafo('5. CONSEQUÊNCIAS E DEFESA', 9.5, true);
-          paragrafo(`ADVERTÊNCIA: o não cumprimento no prazo sujeita o(a) intimado(a) à lavratura de Auto de Infração e às sanções previstas na legislação indicada — multa, embargo, interdição ou apreensão —, sem prejuízo de outras medidas cabíveis. Haverá revistoria ao fim do prazo. No prazo de ${defesa === 10 ? '10 (dez)' : defesa} dias, se assim desejar, poderá apresentar defesa ou pedido de prorrogação fundamentado, no local indicado acima.`, 8.5, false, [71, 85, 105]);
+          paragrafo('5. CONSEQUÊNCIA DO DESCUMPRIMENTO', 9.5, true);
+          paragrafo(`O não cumprimento integral no prazo sujeita o(a) intimado(a) à lavratura de Auto de Infração, com a penalidade prevista em ${docData.sancaoPrevista || '—'}, sem prejuízo das demais medidas previstas na legislação (embargo, interdição ou apreensão, quando cabíveis). Vencido o prazo, haverá revistoria.`, 8.5, false, [71, 85, 105]);
+          paragrafo('6. DEFESA', 9.5, true);
+          paragrafo(`No prazo de ${defesa} (${numeroPorExtenso(defesa)}) dias, contados da ciência, o(a) intimado(a) poderá apresentar impugnação ou pedido de prorrogação fundamentado (Constituição Federal, art. 5º, LV), no local indicado acima, mencionando o número desta intimação. O pedido não suspende o prazo, salvo decisão expressa da autoridade competente.`, 8.5, false, [71, 85, 105]);
         } else {
           const pagar = EmissaoUmToque.prazoLegal('prazo_pagamento_auto', 30);
           const recurso = EmissaoUmToque.prazoLegal('prazo_recurso_auto', 30);
@@ -10232,7 +10179,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           paragrafo(docData.hipotese === 'A'
             ? `Hipótese A — descumprimento da Intimação nº ${docData.intimacaoVinculadaNumero || '—'}, não atendida no prazo legal.`
             : `Hipótese B — infração que não admite intimação prévia: ${docData.fundamentoDireto || '—'}.`);
-          paragrafo(`O(a) autuado(a) deverá pagar a multa no prazo de ${pagar} dias ou, no mesmo período, apresentar recurso/impugnação no prazo de ${recurso} dias ao órgão competente, indicando o número deste auto. A defesa não exime do cumprimento da obrigação que originou a autuação.`, 8.5, false, [71, 85, 105]);
+          paragrafo(`O(a) autuado(a) deverá recolher a multa no prazo de ${pagar} (${numeroPorExtenso(pagar)}) dias contados da ciência deste auto ou, no prazo de ${recurso} (${numeroPorExtenso(recurso)}) dias contados da ciência, apresentar impugnação ao órgão competente (Constituição Federal, art. 5º, LV), indicando o número deste auto. A impugnação não exime do cumprimento da obrigação que originou a autuação.`, 8.5, false, [71, 85, 105]);
         }
         if (y > LIMITE_Y + 6) garantirEspaco(999);
 
@@ -10261,9 +10208,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           } catch (e) {}
         }
 
-        if (docData.sigDataUrl) {
-          try { pdf.addImage(docData.sigDataUrl, 'PNG', 124, footY + 2, 65, 16); } catch (e) {}
-        }
 
         pdf.setTextColor(30, 41, 59);
         pdf.setFont('helvetica', 'bold');
@@ -10275,18 +10219,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.text(`Código Verificador: ${docData.codigoVerificacao || '—'}`, 40, footY + 18.5);
         pdf.text(`Hash do conteúdo (SHA-256): ${(docData.hashSha256 || '').slice(0, 24)}...`, 40, footY + 23);
 
-        pdf.line(122, footY + 19, 193, footY + 19);
-        pdf.setFontSize(7);
-        pdf.text('Assinatura Eletrônica do Fiscal de Posturas', 134, footY + 23);
+        pdf.setFontSize(6.5);
+        pdf.text('Assinatura eletrônica do agente (gov.br, ICP-Brasil ou SEI — Lei 14.063/2020): sem ela, o documento não produz efeitos.', 40, footY + 27);
+        pdf.setFontSize(7.2);
 
         pdf.setTextColor(71, 85, 105);
         pdf.text(`Valide online pelo QR Code ou em: ${docData.validationBase || '(configure a URL oficial do validador)'}`, 15, footY + 30.5, { maxWidth: 180 });
-        const cc = docData.ciencia || '';
-        const x = (v) => (cc === v ? '[X]' : '[ ]');
         pdf.setFont('helvetica', 'bold');
-        pdf.text(`CIÊNCIA: ${x('ASSINADO')} Recebeu e assinou   ${x('RECUSOU')} Recusou-se a assinar   ${x('PREPOSTO')} Entregue a preposto   ${x('ELETRONICA')} Envio eletrônico`, 15, footY + 37, { maxWidth: 180 });
+        pdf.text('CIÊNCIA:', 15, footY + 37);
         pdf.setFont('helvetica', 'normal');
-        pdf.text(`Recebido por: ${docData.cienciaNome || '______________________________'}   Em: ${dtStr} ${hrStr}   Assinatura: ____________________`, 15, footY + 43, { maxWidth: 180 });
+        pdf.text('Registrada em termo próprio, vinculado a este documento pelo código verificador: entrega pessoal com identificação do recebedor (nome, CPF e qualidade), AR, edital ou meio eletrônico informado pelo contribuinte. Os prazos contam da ciência.', 30, footY + 37, { maxWidth: 165 });
         if (window.qrcode && docData.portalUrl) {
           try {
             const qp = window.qrcode(0, 'M'); qp.addData(docData.portalUrl); qp.make();
@@ -10299,10 +10241,193 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             pdf.text('Aponte a câmera para o QR Code ao lado: envie fotos/comprovante do cumprimento ou peça prorrogação, sem ir à prefeitura.', 36, footY + 57, { maxWidth: 155 });
           } catch (e) {}
         }
-        if (cc === 'RECUSOU') pdf.text('Recusa certificada pelo fiscal, com data, hora e local; o ato produz efeitos independentemente da assinatura.', 15, footY + 48, { maxWidth: 180 });
 
         return pdf.output('blob');
       }
+
+      // =====================================================================
+      // v2.10 — ENTREGA DO DOCUMENTO: 2. assinatura válida (gov.br / ICP-Brasil / SEI) · 3. entrega e ciência
+      // (pessoal com recebedor identificado, recusa → AR/edital, e-mail ou WhatsApp informados). Regras no servidor.
+      // =====================================================================
+      const EntregaDoc = (() => {
+        const $e = (id) => document.getElementById(id);
+        const MEIO_ASS = { GOVBR: 'gov.br', ICP: 'ICP-Brasil', SEI: 'SEI', SIMULADA_DEMO: 'simulada — demonstração' };
+        const SIT = { AGUARDANDO_ASSINATURA: 'aguardando assinatura', PRONTO_PARA_ENTREGA: 'pronto para entregar', ENVIADO_ELETRONICO: 'enviado — aguardando confirmação',
+          AGUARDANDO_AR: 'aguardando AR (Correios)', AGUARDANDO_EDITAL: 'aguardando edital no Diário Oficial', CIENTE: 'ciente' };
+        const MEIO_CI = { PRESENCIAL: 'pessoal', AR: 'AR', DIARIO_OFICIAL: 'edital', EMAIL_CONFIRMADO: 'e-mail confirmado', WHATSAPP_CONFIRMADO: 'WhatsApp confirmado',
+          WHATSAPP_ENVIO: 'WhatsApp (envio)', ELETRONICA_TACITA: 'eletrônica tácita', DOMICILIO_ELETRONICO: 'domicílio eletrônico' };
+        let sit = null;
+        const doc = () => currentEmittedDoc;
+        const linkConfirmar = (token) => { const b = TenantCore.getValidationBase() || (location.origin + location.pathname); return `${b}${b.includes('?') ? '&' : '?'}confirmar=${token}`; };
+        const CORES = { slate: 'bg-slate-50 border-slate-200 text-slate-900', emerald: 'bg-emerald-50 border-emerald-200 text-emerald-900', amber: 'bg-amber-50 border-amber-300 text-amber-950' };
+        function feedback(html, cor = 'slate') {
+          const f = $e('edSendFeedback'); if (!f) return;
+          f.className = `rounded-xl border p-2.5 text-[11px] space-y-1.5 ${CORES[cor] || CORES.slate}`;
+          f.innerHTML = html; f.classList.remove('hidden');
+        }
+        function limpar() {
+          sit = null;
+          $e('btnEdGerarPdf')?.classList.remove('hidden');
+          ['edPassoAssinar', 'edPassoEntregar', 'edEntregaQr', 'edSendFeedback'].forEach((id) => $e(id)?.classList.add('hidden'));
+          document.querySelectorAll('[data-form-entrega]').forEach((f) => { f.classList.add('hidden'); f.reset?.(); });
+          document.querySelectorAll('[data-entrega]').forEach((b) => b.classList.remove('bg-[#3d4146]', 'text-white'));
+          const r = $e('edAssinaturaResultado'); if (r) { r.classList.add('hidden'); r.innerHTML = ''; }
+        }
+        function qr(texto, el) {
+          try { const q = window.qrcode(0, 'M'); q.addData(texto); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+          catch (e) { el.textContent = texto; }
+        }
+        async function atualizar() {
+          const d = doc(); if (!d) return;
+          $e('btnEdGerarPdf')?.classList.add('hidden');   // o mesmo ato não é emitido duas vezes
+          $e('edPassoAssinar').classList.remove('hidden');
+          if (d.simulacao) {
+            $e('edAssinaturaSituacao').textContent = '— simulação: no ambiente de testes a assinatura e a entrega não são registradas';
+            return;
+          }
+          if (!cloudReady() || !d.sincronizado) {
+            $e('edAssinaturaSituacao').textContent = '— disponível quando o documento estiver registrado no servidor (online)';
+            return;
+          }
+          const { data, error } = await sbClient.rpc('dfp_entrega_situacao', { p_documento_id: d.id });
+          if (error) { $e('edAssinaturaSituacao').textContent = '— ' + erroDfp(error); return; }
+          sit = data;
+          const assinado = !!data.assinatura_meio;
+          $e('btnEdAssinarDemo').classList.toggle('hidden', !data.demonstracao || assinado);
+          $e('btnEdAssinarSei').classList.toggle('hidden', !data.sei_ativo || assinado || !!data.sei_solicitado_em);
+          $e('edAssinaturaSituacao').textContent = assinado ? `— assinado (${MEIO_ASS[data.assinatura_meio] || data.assinatura_meio}) ✓`
+            : data.sei_solicitado_em ? '— aguardando a assinatura no SEI' : '— pendente';
+          $e('edPassoEntregar').classList.toggle('hidden', !assinado);
+          const ciente = data.entrega_situacao === 'CIENTE';
+          $e('edEntregaSituacao').textContent = ciente
+            ? `— ciente em ${dataBR(data.ciencia_em)} (${MEIO_CI[data.ciencia_meio] || data.ciencia_meio})${data.prazo_vencimento ? ` · prazo vence em ${dataBR(data.prazo_vencimento)}` : ''}`
+            : `— ${SIT[data.entrega_situacao] || data.entrega_situacao}`;
+          $e('edEntregaOpcoes').classList.toggle('hidden', ciente || ['AGUARDANDO_AR', 'AGUARDANDO_EDITAL'].includes(data.entrega_situacao));
+          if (ciente || ['AGUARDANDO_AR', 'AGUARDANDO_EDITAL'].includes(data.entrega_situacao)) {
+            document.querySelectorAll('[data-form-entrega]').forEach((f) => f.classList.add('hidden'));
+            if (ciente) $e('edEntregaQr').classList.add('hidden');
+          }
+          if (['AGUARDANDO_AR', 'AGUARDANDO_EDITAL'].includes(data.entrega_situacao)) {
+            feedback(`Registre a ${data.entrega_situacao === 'AGUARDANDO_AR' ? 'postagem e o retorno do AR' : 'publicação do edital'} em <strong>Pós-Campo → Entregas pendentes</strong>.`, 'amber');
+          }
+          const b = $e('edStatusBadge');
+          b.textContent = `${d.numero} · ${ciente ? 'ciente ✓' : assinado ? 'assinado — falta entregar' : 'falta assinar'}`;
+          b.className = `px-2.5 py-0.5 rounded-full ${ciente ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
+        }
+        // 2. assinatura: SEI (quando configurado) e simulação (só demonstração); gov.br/ICP pelo envio do PDF assinado
+        $e('btnEdAssinarDemo')?.addEventListener('click', async () => {
+          const { error } = await sbClient.rpc('dfp_assinatura_demo', { p_documento_id: doc().id });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast('Assinatura simulada (demonstração, sem validade jurídica).', 'info'); atualizar();
+        });
+        $e('btnEdAssinarSei')?.addEventListener('click', async () => {
+          const { error } = await sbClient.rpc('dfp_sei_solicitar_assinatura', { p_documento_id: doc().id });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast('Documento enviado ao SEI. Assine no bloco de assinatura; o app atualiza quando o SEI confirmar.', 'success'); atualizar();
+        });
+        // 3. entrega
+        document.querySelectorAll('[data-entrega]').forEach((b) => b.addEventListener('click', () => {
+          document.querySelectorAll('[data-entrega]').forEach((x) => x.classList.toggle('bg-[#3d4146]', x === b));
+          document.querySelectorAll('[data-entrega]').forEach((x) => x.classList.toggle('text-white', x === b));
+          document.querySelectorAll('[data-form-entrega]').forEach((f) => f.classList.toggle('hidden', f.dataset.formEntrega !== b.dataset.entrega));
+          $e('edEntregaQr').classList.add('hidden');
+          if (b.dataset.entrega === 'email' && !$e('edEntEmail').value) $e('edEntEmail').value = ($e('edEmail') || {}).value || '';
+          if (b.dataset.entrega === 'wpp' && !$e('edEntWpp').value) $e('edEntWpp').value = ($e('edWhatsapp') || {}).value || '';
+        }));
+        $e('edFormPresencial')?.addEventListener('change', () => {
+          const q = (document.querySelector('[name="edRecQualidade"]:checked') || {}).value;
+          const f = (document.querySelector('[name="edRecForma"]:checked') || {}).value;
+          $e('edRecCargoLbl').classList.toggle('hidden', q !== 'COLABORADOR');
+          $e('edRecViaLbl').classList.toggle('hidden', f !== 'VIA_ASSINADA');
+        });
+        $e('edFormPresencial')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const nome = $e('edRecNome').value.trim().replace(/\s+/g, ' ');
+          const cpf = $e('edRecCpf').value.replace(/\D/g, '');
+          const qualidade = (document.querySelector('[name="edRecQualidade"]:checked') || {}).value || '';
+          const forma = (document.querySelector('[name="edRecForma"]:checked') || {}).value || '';
+          const cargo = $e('edRecCargo').value.trim();
+          const erros = [];
+          if (!/\S+\s+\S+/.test(nome)) erros.push('nome completo de quem recebe');
+          if (!(window.DFP_VALIDADORES && DFP_VALIDADORES.validarCPF(cpf))) erros.push('CPF válido');
+          if (!qualidade) erros.push('responsável legal ou colaborador');
+          if (qualidade === 'COLABORADOR' && cargo.length < 3) erros.push('função/cargo do colaborador');
+          if (!forma) erros.push('como o recebedor assina');
+          if (erros.length) { showToast('Informe: ' + erros.join(', ') + '.', 'warning'); return; }
+          const p = { nome, cpf, qualidade, cargo, forma };
+          try {
+            if (forma === 'VIA_ASSINADA') {
+              const arq = $e('edRecVia').files && $e('edRecVia').files[0];
+              if (!arq) { showToast('Anexe a foto da via assinada pelo recebedor.', 'warning'); return; }
+              if (arq.size > 10 * 1024 * 1024) { showToast('Arquivo acima de 10 MB.', 'warning'); return; }
+              const sha = (await DocumentIntegrityEngine.sha256Buffer(await arq.arrayBuffer())).toLowerCase();
+              const ext = /pdf/i.test(arq.type) ? 'pdf' : (arq.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5);
+              const caminho = `${TenantCore.getActiveTenantId()}/ciencia/${doc().id}_via_${sha.slice(0, 16)}.${ext}`;
+              const up = await sbClient.storage.from('dfp-documentos').upload(caminho, arq, { contentType: arq.type || 'image/jpeg', upsert: false });
+              if (up.error && !/exist|duplicate|409/i.test(`${up.error.message} ${up.error.statusCode || ''}`)) throw new Error(up.error.message);
+              p.via_path = caminho; p.via_sha256 = sha;
+            }
+            const { data, error } = await sbClient.rpc('dfp_entrega_presencial', { p_documento_id: doc().id, p });
+            if (error) throw new Error(erroDfp(error));
+            if (data.token) {
+              $e('edEntregaQr').classList.remove('hidden');
+              $e('edEntregaQrTexto').textContent = forma === 'GOVBR_ICP'
+                ? `${nome}: aponte a câmera do seu celular, baixe o documento, assine com gov.br (ou certificado ICP-Brasil) e envie o arquivo assinado. Válido por 24 horas.`
+                : `${nome}: aponte a câmera do seu celular e confirme o recebimento com o seu CPF. Válido por ${data.expira_minutos} minutos.`;
+              qr(linkConfirmar(data.token), $e('edEntregaQrImg'));
+              $e('edEntregaQrImg').dataset.link = linkConfirmar(data.token);
+              showToast('Recebedor identificado. A ciência é registrada quando ele confirmar no celular dele.', 'info');
+            } else showToast('Entrega pessoal registrada: ciência com a via assinada.', 'success');
+            atualizar();
+          } catch (e) { showToast(String(e.message || e), 'error'); }
+        });
+        $e('btnEdEntregaAtualizar')?.addEventListener('click', atualizar);
+        $e('btnEdAssinaturaAtualizar')?.addEventListener('click', atualizar);
+        $e('edFormRecusa')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const meio = (document.querySelector('[name="edRecusaMeio"]:checked') || {}).value || '';
+          const { data, error } = await sbClient.rpc('dfp_entrega_recusa', { p_documento_id: doc().id, p_subsidiario: meio, p_circunstancias: $e('edRecusaCirc').value.trim() });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast(`Recusa registrada (não é ciência). Próximo passo: ${data.situacao === 'AGUARDANDO_AR' ? 'AR pelos Correios' : 'edital no Diário Oficial'}.`, 'info');
+          atualizar();
+        });
+        $e('edFormEmail')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const para = $e('edEntEmail').value.trim();
+          const btn = ev.target.querySelector('[type="submit"]'); btn.disabled = true;
+          try {
+            const resp = await callGeminiEdge({ action: 'enviar_email_doc', documento_id: doc().id, para, autorizado: $e('edEntEmailAut').checked });
+            if (!(resp.ok && resp.data && (resp.data.sent || resp.data.sandbox))) throw new Error(resp.error || 'serviço de e-mail indisponível');
+            const comp = resp.data.comunicacao && resp.data.comunicacao.hash_comprovante_sha256;
+            feedback(`<strong>✓ E-mail ${resp.data.sandbox ? 'simulado (fora de produção)' : 'enviado'} para ${escapeHtml(para)}</strong> com o PDF oficial e o link de confirmação de recebimento. A ciência é registrada quando o contribuinte confirmar${$e('edEntEmailAut').checked ? ' (ou, por ter autorizado o canal, após o prazo do município)' : ''}.${comp ? `<div class="font-mono text-[10px] break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div>Teste: <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link que o contribuinte receberia</a></div>` : ''}`, 'emerald');
+            atualizar();
+          } catch (e) { showToast('E-mail não enviado: ' + (e.message || e), 'error'); }
+          finally { btn.disabled = false; }
+        });
+        $e('edFormWpp')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const tel = $e('edEntWpp').value.replace(/\D/g, '');
+          const { data, error } = await sbClient.rpc('dfp_entrega_whatsapp', { p_documento_id: doc().id, p_telefone: tel, p_autorizado: $e('edEntWppAut').checked });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          const d = doc(); const cfg = TenantCore.getActiveConfig();
+          const msg = [`Prefeitura de ${cfg.nome_municipio || ''} — ${cfg.sigla_orgao || ''}`, `${d.tipo} Nº ${d.numero} — ${d.razao || ''}`,
+            `Confirme o recebimento e veja o documento: ${linkConfirmar(data.token)}`, d.validationUrl ? `Autenticidade: ${d.validationUrl}` : `Código verificador: ${d.codigoVerificacao}`,
+            'A prefeitura não pede pagamento, senha ou dados bancários por mensagem.'].join('\n');
+          const destino = tel.length <= 11 ? '55' + tel : tel;
+          window.open(`https://wa.me/${destino}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+          feedback(`<strong>WhatsApp aberto</strong> com o link de confirmação. ${data.situacao === 'CIENTE' ? 'Pela regra do município, o envio vale como ciência.' : 'A ciência é registrada quando o contribuinte confirmar' + ($e('edEntWppAut').checked ? ' (ou, por ter autorizado o canal, após o prazo do município).' : '.')}`, 'emerald');
+          atualizar();
+        });
+        // documento já emitido (Pós-Campo → Entregas pendentes): abre só os passos 2 e 3
+        function abrirExistente(r) {
+          openEmitirDocModal(false);
+          currentEmittedDoc = { id: r.id, numero: r.numero, tipo: r.tipo, razao: r.razao, sincronizado: true, codigoVerificacao: r.codigo || '', validationUrl: '' };
+          $e('edTipo').value = r.tipo; $e('edRazao').value = r.razao || ''; $e('edNumero').value = r.numero;
+          DocumentIntegrityEngine.setModalLocked(true, null);
+          atualizar();
+        }
+        return { atualizar, limpar, abrirExistente };
+      })();
 
       const btnEdFecha = document.getElementById('btnFecharEmitirDoc');
       if (btnEdFecha) btnEdFecha.addEventListener('click', () => document.getElementById('modalEmitirDoc').classList.add('hidden'));
@@ -10322,13 +10447,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const endereco = val('edEndereco');
           const preCheck = {
             tipo, dataFato: val('edDataFato'), razao, endereco, cnpj: val('edCnpj'),
-            prazo: val('edPrazo'), exigencia: val('edExigencia'), baseLegal: val('edBaseLegal'), fato: val('edFato'), ciencia: val('edCiencia'),
+            prazo: val('edPrazo'), exigencia: val('edExigencia'), baseLegal: val('edBaseLegal'), fato: val('edFato'),
+            sancaoPrevista: val('edSancaoPrevista'), inscricao: val('edInscricao'),
             relato: val('edRelato'), infringencia: val('edInfringencia'), sancao: val('edSancao'), multa: val('edMulta'),
-            textoInformativo: val('edTextoInformativo'), cienciaNome: val('edCienciaNome'),
+            textoInformativo: val('edTextoInformativo'),
             hipotese: val('edHipotese'), intimacaoVinculada: val('edIntimacaoVinculada'), fundamentoDireto: val('edFundamentoDireto')
           };
           const informativo = tipo === 'NOTIFICAÇÃO' || tipo === 'TERMO DE ORIENTAÇÃO';
-          if (informativo) { preCheck.prazo = ''; preCheck.exigencia = ''; preCheck.baseLegal = val('edBaseInformativa'); preCheck.fato = preCheck.textoInformativo; }
+          if (informativo) { preCheck.prazo = ''; preCheck.exigencia = ''; preCheck.sancaoPrevista = ''; preCheck.baseLegal = val('edBaseInformativa'); preCheck.fato = preCheck.textoInformativo; }
+          if (tipo === 'AUTO DE INFRAÇÃO') preCheck.sancaoPrevista = '';
           const valErrs = validateLegalDocumentBeforeEmission(preCheck);
           const ia = IaEnquadramento.estadoParaEmissao(tipo);
           if (ia.erro) valErrs.push(ia.erro);
@@ -10392,15 +10519,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 outras: document.getElementById('edChkOutras').checked
               },
               exigencia: preCheck.exigencia, baseLegal: preCheck.baseLegal, localApres: val('edLocalApres'),
-              fato: preCheck.fato, dataFato: preCheck.dataFato, ciencia: preCheck.ciencia, cienciaNome: val('edCienciaNome'),
+              fato: preCheck.fato, dataFato: preCheck.dataFato, sancaoPrevista: preCheck.sancaoPrevista,
               relato: preCheck.relato, localInfracao: val('edLocalInfracao'), infringencia: preCheck.infringencia,
-              sancao: preCheck.sancao, multa: preCheck.multa,
-              sigDataUrl: (edSigHasStroke && document.getElementById('edSigCanvas')) ? document.getElementById('edSigCanvas').toDataURL('image/png') : ''
+              sancao: preCheck.sancao, multa: preCheck.multa
             };
 
             // Hash do CONTEÚDO (impresso no PDF) e código verificador aleatório (não derivável do conteúdo)
             const conteudo = JSON.stringify({ numero, tipo, razao, cnpj: docData.cnpj, endereco, exigencia: docData.exigencia, fato: docData.fato, relato: docData.relato,
-              infringencia: docData.infringencia, sancao: docData.sancao, multa: docData.multa, prazo: docData.prazo, data_fato: dfIso, matricula: me.matricula || '' });
+              infringencia: docData.infringencia, sancao: docData.sancao, multa: docData.multa, prazo: docData.prazo, sancao_prevista: docData.sancaoPrevista,
+              data_fato: dfIso, matricula: me.matricula || '' });
             docData.hashSha256 = await DocumentIntegrityEngine.sha256String(conteudo);
             docData.codigoVerificacao = DocumentoEmissor.formatarCodigo(codigo);
             const validationBase = TenantCore.getValidationBase();
@@ -10437,7 +10564,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               id: docId, tipo, numero_reservado: numero, codigo_verificacao: codigo, data_fato: dfIso, portal_token: docData.portalToken || undefined,
               razao, endereco, cnpj: docData.cnpj, inscricao: docData.inscricao, whatsapp: docData.whatsapp, email: docData.email,
               processo: docData.processo, prazo: docData.prazo, marcar: docData.marcar, exigencia: docData.exigencia,
-              baseLegal: docData.baseLegal, localApres: docData.localApres, relato: docData.relato, localInfracao: docData.localInfracao,
+              baseLegal: docData.baseLegal, sancaoPrevista: docData.sancaoPrevista, localApres: docData.localApres, relato: docData.relato, localInfracao: docData.localInfracao,
               infringencia: docData.infringencia, sancao: docData.sancao, multa: docData.multa,
               fato: docData.fato, orientacao: docData.orientacao,
               auto_hipotese: docData.hipotese || null, intimacao_vinculada_id: docData.intimacaoVinculadaId || null,
@@ -10448,11 +10575,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               hash_pdf_sha256: String(docData.hashPdf).toLowerCase(),
               hash_manifesto_sha256: String(docData.hashManifesto).toLowerCase(),
               hashes_anexos: docData.hashesAnexos,
-              assinado: !!docData.sigDataUrl,
+              assinado: false,
               retifica_documento_id: docData.retificaDocumentoId,
               ia_sugestao: ia.sugestao, ia_revisao: ia.revisao,
-              emitido_em_dispositivo: new Date().toISOString(),
-              sigDataUrl: docData.sigDataUrl
+              emitido_em_dispositivo: new Date().toISOString()
             };
 
             // Fila segura ANTES de qualquer envio: se a rede cair no meio, nada se perde
@@ -10496,15 +10622,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               scheduleAutoSave();
             }
 
-            document.getElementById('edStatusBadge').textContent = `${sincronizado ? 'Registrado' : 'Emitido (fila)'}: ${numero}${docData.sigDataUrl ? ' · assinado' : ''}`;
+            document.getElementById('edStatusBadge').textContent = `${sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
             document.getElementById('edStatusBadge').className = `px-2.5 py-0.5 rounded-full ${sincronizado ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
             DocumentIntegrityEngine.setModalLocked(true, docData);
-            AuditTrailEngine.log(docData.sigDataUrl ? 'ASSINAR' : 'CRIAR', 'documento', numero, {
+            AuditTrailEngine.log('CRIAR', 'documento', numero, {
               tipo, hash_pdf_sha256: docData.hashPdf, hash_manifesto_sha256: docData.hashManifesto,
               retifica: docData.retificaDocumentoId, ia_revisao: ia.revisao, sincronizado
             });
             IaEnquadramento.limpar();
-            if (sincronizado) showToast(`${tipo} ${numero} registrado oficialmente (PDF íntegro, SHA-256).`, 'success');
+            if (sincronizado) showToast(`${tipo} ${numero} emitido. Agora assine (gov.br, ICP-Brasil ou SEI) para poder entregar.`, 'success');
+            EntregaDoc.atualizar();
           } catch (err) {
             showToast('Erro ao gerar documento: ' + (err.message || err), 'error');
           } finally {
@@ -10555,7 +10682,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             mostrar('rounded-lg p-2 text-[11px] bg-emerald-100 text-emerald-950', `<strong>Assinatura digital conferida ✓</strong> ${escapeHtml(r.assinante || '')} · ${escapeHtml(quando)}${r.emissor ? ' · ' + escapeHtml(r.emissor) : ''}${r.cadeia_conferida ? '' : '<br><span class="font-bold">Cadeia do certificado não conferida (raízes de confiança não configuradas).</span>'}${motivos ? `<ul class="list-disc pl-4 mt-1">${motivos}</ul>` : ''}`);
             document.getElementById('edStatusBadge').textContent = `${currentEmittedDoc.numero} · Assinatura digital ✓`;
             document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold';
-            showToast('PDF assinado conferido e registrado (gravação única).', 'success');
+            showToast('PDF assinado conferido e registrado (gravação única). Agora faça a entrega.', 'success');
+            EntregaDoc.atualizar();
           } catch (err) {
             mostrar('rounded-lg p-2 text-[11px] bg-rose-100 text-rose-900', 'Não foi possível conferir o PDF assinado: ' + escapeHtml(err.message || String(err)));
           }
@@ -10572,113 +10700,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return btoa(bin);
       }
 
-      async function shareOrSendDoc(channel) {
-        if (typeof EnvironmentGuard !== 'undefined' && !EnvironmentGuard.isProducao()) {
-          const amb = EnvironmentGuard.getAmbiente().toUpperCase();
-          AuditTrailEngine.log('BLOQUEAR_ENVIO', 'comunicacao_externa', currentEmittedDoc ? currentEmittedDoc.numero : 'doc', { motivo: 'ambiente_' + amb, canal: channel });
-          showToast(`[${amb}] Envio externo bloqueado fora de Produção.`, 'warning');
-          return;
-        }
-        if (!currentEmittedDoc) {
-          showToast('Gere o PDF oficial primeiro (Passo 1).', 'warning');
-          return;
-        }
-        const doc = currentEmittedDoc;
-        const cfg = TenantCore.getActiveConfig();
-        const orgao = `${cfg.sigla_orgao || (cfg.identidade && cfg.identidade.subtitulo) || ''} — ${cfg.nome_municipio || ''}`;
-        const msg = `Prefeitura de ${cfg.nome_municipio || ''} — ${orgao}\n` +
-          `Documento: ${doc.tipo} Nº ${doc.numero}${doc.assinadoGovbr ? ' (Assinado Gov.br)' : ''}\n` +
-          `Contribuinte: ${doc.razao || '—'}\n` +
-          (doc.validationUrl ? `Confira a autenticidade: ${doc.validationUrl}` : `Código verificador: ${doc.codigoVerificacao}`);
-
-        if (channel === 'email') {
-          const emailEl = document.getElementById('edEmail');
-          const email = (emailEl && emailEl.value || '').trim();
-          const fbBox = document.getElementById('edSendFeedback');
-          if (!email) {
-            showToast('Informe o e-mail do contribuinte acima antes de enviar.', 'warning');
-            if (emailEl) emailEl.focus();
-            return;
-          }
-          const subj = `${doc.tipo} Nº ${doc.numero} — ${orgao}`;
-          const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(msg)}`;
-          if (!cloudReady() || !doc.sincronizado) {
-            if (fbBox) {
-              fbBox.classList.remove('hidden');
-              fbBox.innerHTML = `<div class="text-amber-300 font-bold">O envio oficial por e-mail exige o documento já registrado no servidor (online).</div>
-                <a href="${mailtoUrl}" target="_blank" rel="noopener noreferrer" class="inline-block mt-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">Abrir no app de e-mail (sem comprovante)</a>`;
-            }
-            return;
-          }
-          const btnMail = document.getElementById('btnEdEnviarEmail');
-          const origHtml = btnMail ? btnMail.innerHTML : '';
-          if (btnMail) { btnMail.disabled = true; btnMail.textContent = 'Enviando...'; }
-          if (fbBox) fbBox.classList.add('hidden');
-          try {
-            const resp = await callGeminiEdge({ action: 'enviar_email_doc', documento_id: doc.id, para: email });
-            if (resp.ok && resp.data && (resp.data.sent || resp.data.sandbox)) {
-              const comp = resp.data.comunicacao && resp.data.comunicacao.hash_comprovante_sha256;
-              document.getElementById('edStatusBadge').textContent = resp.data.sandbox ? 'Envio simulado (homologação)' : `Enviado p/ ${email} ✓`;
-              document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold';
-              if (fbBox) {
-                fbBox.classList.remove('hidden');
-                fbBox.innerHTML = `<span class="text-emerald-300 font-bold">✓ E-mail ${resp.data.sandbox ? 'simulado' : 'enviado'} para ${escapeHtml(email)} com o PDF oficial do servidor.</span>${comp ? `<div class="font-mono text-[10px] text-slate-400 break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div class="text-cyan-300">Teste (demonstração): <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link de confirmação que o contribuinte receberia</a></div>` : ''}<div id="edSituacaoEnvio" class="hidden mt-1"></div>`;
-                setTimeout(() => SituacaoEnvio.mostrar(doc.id, document.getElementById('edSituacaoEnvio')), 1500);
-              }
-              ComunicacaoOficialEngine.record({ documentoId: doc.id, numeroDoc: doc.numero, canal: 'EMAIL', destinatario: email, status: resp.data.sandbox ? 'SANDBOX' : 'ENVIADO', protocolo: resp.data.id || '', detalhes: { registrado_pelo_servidor: true } });
-              return;
-            }
-            if (fbBox) {
-              fbBox.classList.remove('hidden');
-              fbBox.innerHTML = `<div class="text-amber-300 font-bold">Envio automático não concluído: ${escapeHtml(resp.error || 'serviço indisponível')}</div>
-                <div class="flex flex-wrap gap-2 pt-1">
-                  <a href="${mailtoUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">Abrir no App de E-mail</a>
-                  <button type="button" id="btnEdShareFallbackMail" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">Compartilhar PDF do Celular</button>
-                </div>`;
-              const fbBtn = document.getElementById('btnEdShareFallbackMail');
-              if (fbBtn) fbBtn.addEventListener('click', async () => {
-                if (navigator.share && navigator.canShare) {
-                  const pdfFile = new File([doc.pdfBlob], doc.pdfFileName || `${doc.numero}.pdf`, { type: 'application/pdf' });
-                  if (navigator.canShare({ files: [pdfFile] })) await navigator.share({ title: subj, text: msg, files: [pdfFile] }).catch(() => {});
-                }
-              });
-            }
-          } catch (e) {
-            showToast('Falha na conexão ao enviar e-mail.', 'error');
-          } finally {
-            if (btnMail) { btnMail.disabled = false; btnMail.innerHTML = origHtml; lucide.createIcons(); }
-          }
-          return;
-        }
-
-        // WhatsApp: compartilhamento nativo (anexa o PDF) ou link wa.me. Registro como "compartilhado pelo fiscal".
-        const telRaw = (document.getElementById('edWhatsapp').value || '').replace(/\D/g, '');
-        const tel = telRaw ? (telRaw.startsWith('55') ? telRaw : '55' + telRaw) : '';
-        let compartilhou = false;
-        if (doc.pdfBlob && navigator.share && navigator.canShare) {
-          try {
-            const pdfFile = new File([doc.pdfBlob], doc.pdfFileName || `${doc.numero}.pdf`, { type: 'application/pdf' });
-            if (navigator.canShare({ files: [pdfFile] })) {
-              await navigator.share({ title: `${doc.tipo} ${doc.numero}`, text: msg, files: [pdfFile] });
-              compartilhou = true;
-            }
-          } catch (e) {
-            if (e && e.name === 'AbortError') return;
-          }
-        }
-        if (!compartilhou) {
-          const url = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-          window.open(url, '_blank', 'noopener,noreferrer');
-        }
-        ComunicacaoOficialEngine.record({ documentoId: doc.id, numeroDoc: doc.numero, canal: 'WHATSAPP_COMPARTILHAMENTO', destinatario: tel || 'compartilhamento nativo', status: 'COMPARTILHADO_PELO_FISCAL', protocolo: compartilhou ? 'share-api' : 'wa.me', detalhes: { sincronizado: !!doc.sincronizado } });
-      }
-
-      const btnEdWpp = document.getElementById('btnEdEnviarWpp');
-      const btnEdMail = document.getElementById('btnEdEnviarEmail');
-      if (btnEdWpp) btnEdWpp.addEventListener('click', () => shareOrSendDoc('whatsapp'));
-      if (btnEdMail) btnEdMail.addEventListener('click', () => shareOrSendDoc('email'));
-
-
       // --- VALIDADOR PÚBLICO DE AUTENTICIDADE (QR CODE): número + código obrigatórios, dados mínimos ---
       let validadorMunicipio = ''; // vem do QR Code (?m=<município>); o mesmo número pode existir em vários municípios
       // Resultado da verificação da assinatura digital feita pelo SERVIDOR quando o PDF assinado foi anexado.
@@ -10687,7 +10708,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (r.assinatura_status === 'VALIDA') return `<span class="text-blue-800 font-bold">Assinatura digital VÁLIDA ✓</span> — ${escapeHtml(r.assinatura_assinante || '')}${quando ? ', em ' + escapeHtml(quando) : ''}. Conferida pelo sistema: integridade, certificado de autoridade confiável e vínculo com este documento.`;
         if (r.assinatura_status === 'VALIDA_SEM_CADEIA') return `<span class="text-blue-800 font-bold">Assinatura digital íntegra ✓</span> — ${escapeHtml(r.assinatura_assinante || '')}${quando ? ', em ' + escapeHtml(quando) : ''}. <span class="text-amber-800">A autoridade certificadora não foi conferida neste ambiente.</span>`;
         if (r.assinado_govbr) return '<span class="text-blue-700 font-bold">Versão assinada digitalmente registrada</span> (registrada antes da conferência automática de assinaturas).';
-        return '<span class="text-emerald-700 font-bold">Assinatura eletrônica do fiscal no documento ✓</span> (sem assinatura digital com certificado).';
+        return '';   // v2.10: sem assinatura válida o validador avisa que o documento não produz efeitos
       }
 
       async function verifyDocumentOnline(numeroInput, codInput, municipioInput) {
@@ -10754,6 +10775,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             <div class="sm:col-span-2"><strong>Contribuinte:</strong> ${escapeHtml(r.contribuinte || '—')}${r.documento_contribuinte ? ' · ' + escapeHtml(r.documento_contribuinte) : ''}</div>
             <div class="sm:col-span-2"><strong>Agente fiscal:</strong> ${escapeHtml(r.fiscal || '—')}</div>
             <div class="sm:col-span-2">${blocoAssinaturaValidador(r)}</div>
+            <div class="sm:col-span-2"><strong>Ciência do contribuinte:</strong> ${r.ciencia_em ? `${escapeHtml(dataBR(r.ciencia_em))} (${escapeHtml({ PRESENCIAL: 'pessoal', AR: 'AR', DIARIO_OFICIAL: 'edital no Diário Oficial', EMAIL_CONFIRMADO: 'e-mail confirmado', WHATSAPP_CONFIRMADO: 'WhatsApp confirmado', WHATSAPP_ENVIO: 'WhatsApp', ELETRONICA_TACITA: 'eletrônica tácita', DOMICILIO_ELETRONICO: 'domicílio eletrônico' }[r.ciencia_meio] || String(r.ciencia_meio || '').toLowerCase())})${r.prazo_vencimento ? ` · prazo vence em ${escapeHtml(dataBR(r.prazo_vencimento))}` : ''}` : '<span class="text-amber-800 font-bold">ainda não registrada — os prazos não começaram a correr</span>'}</div>
+            ${r.assinatura_meio === 'SEI' ? `<div class="sm:col-span-2"><strong>Assinatura:</strong> eletrônica no SEI — ${escapeHtml(r.assinatura_assinante || '')}</div>` : r.assinatura_meio === 'SIMULADA_DEMO' ? '<div class="sm:col-span-2"><strong>Assinatura:</strong> simulada (demonstração, sem validade jurídica)</div>' : !r.assinatura_meio ? '<div class="sm:col-span-2 text-rose-800 font-bold">Documento ainda sem assinatura eletrônica válida: não produz efeitos.</div>' : ''}
             ${r.entregue_em || r.ciencia_eletronica_em ? `<div class="sm:col-span-2"><strong>Comunicação eletrônica:</strong> ${r.entregue_em ? 'e-mail entregue em ' + escapeHtml(new Date(r.entregue_em).toLocaleString('pt-BR')) : ''}${r.entregue_em && r.ciencia_eletronica_em ? ' · ' : ''}${r.ciencia_eletronica_em ? '<span class="font-bold text-emerald-800">recebimento confirmado pelo contribuinte em ' + escapeHtml(new Date(r.ciencia_eletronica_em).toLocaleString('pt-BR')) + '</span>' : ''}</div>` : ''}
           </div>
           ${r.hash_pdf_sha256 ? `<div class="text-[10px] font-mono text-slate-500 break-all">SHA-256 do PDF oficial: ${escapeHtml(r.hash_pdf_sha256)}</div>` : ''}
@@ -11497,7 +11520,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
 
         function setModalLocked(locked, docRef = null) {
-          const ids = ['edTipo','edDataFato','edRazao','edEndereco','edInscricao','edCnpj','edPrazo','edExigencia','edBaseLegal','edRelato','edInfringencia','edSancao','edMulta'];
+          const ids = ['edTipo','edDataFato','edRazao','edEndereco','edInscricao','edCnpj','edPrazo','edExigencia','edBaseLegal','edSancaoPrevista','edFato','edRelato','edInfringencia','edSancao','edMulta'];
           ids.forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -12117,16 +12140,49 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         function desenhar(r, token) {
           const box = document.getElementById('confRecConteudo');
-          const docTxt = r.numero ? `<div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1"><div><strong>Documento:</strong> ${escapeHtml(r.tipo || '')} Nº ${escapeHtml(r.numero)}</div><div><strong>Órgão:</strong> ${escapeHtml(r.orgao || '')}</div><div><strong>Destinatário:</strong> ${escapeHtml(r.contribuinte || '—')}</div></div>` : '';
+          const docTxt = r.numero ? `<div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1"><div><strong>Documento:</strong> ${escapeHtml(r.tipo || '')} Nº ${escapeHtml(r.numero)}</div><div><strong>Órgão:</strong> ${escapeHtml(r.orgao || '')}</div><div><strong>Destinatário:</strong> ${escapeHtml(r.contribuinte || '—')}</div>${r.recebedor ? `<div><strong>Recebedor identificado pelo fiscal:</strong> ${escapeHtml(r.recebedor)}${r.qualidade ? ` (${r.qualidade === 'RESPONSAVEL' ? 'responsável legal' : 'colaborador'})` : ''}</div>` : ''}</div>` : '';
           const validar = r.numero ? `<button type="button" id="btnConfRecValidar" class="px-3 py-2 rounded-xl bg-slate-100 font-bold">Ver e conferir o documento</button>` : '';
+          const aviso = '<p class="text-[11px] text-slate-600">Ao confirmar, ficam registrados a data, a hora e a conexão usada (assinatura eletrônica — Lei 14.063/2020). Isso comprova que você recebeu o documento e marca o início dos prazos nele indicados; não significa concordância com o seu conteúdo e não tira o direito de defesa.</p>';
+          const presencial = r.canal === 'PRESENCIAL';
+          const gov = r.canal === 'PRESENCIAL_GOVBR' || r.status === 'exige_assinatura_digital';
           if (r.status === 'invalido' || r.status === 'erro') box.innerHTML = '<div class="rounded-xl bg-rose-50 border border-rose-300 p-3 font-bold text-rose-900">Link inválido ou vencido. Procure o órgão pelos canais oficiais.</div>';
-          else if (r.status === 'pendente') box.innerHTML = `${docTxt}<label class="block text-[11px] font-bold">Seu nome (opcional)<input id="confRecNome" maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></label>
-            <p class="text-[11px] text-slate-600">Ao confirmar, ficam registrados a data, a hora e a conexão usada. Isso comprova que você recebeu o documento; não significa concordância com o seu conteúdo e não tira o direito de defesa.</p>
-            <div class="flex flex-wrap gap-2"><button type="button" id="btnConfRecConfirmar" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">Confirmo que recebi o documento</button>${validar}</div>`;
-          else box.innerHTML = `${docTxt}<div class="rounded-xl bg-emerald-50 border border-emerald-400 p-3 font-bold text-emerald-900">✓ Recebimento confirmado em ${escapeHtml(new Date(r.confirmado_em).toLocaleString('pt-BR'))}.${r.protocolo ? `<div class="font-mono text-[10px] break-all mt-1">Protocolo: ${escapeHtml(r.protocolo)}</div>` : ''}</div>${validar}`;
+          else if (r.status === 'cancelado') box.innerHTML = `${docTxt}<div class="rounded-xl bg-rose-50 border border-rose-300 p-3 font-bold text-rose-900">Este documento foi cancelado ou retificado pelo órgão.</div>`;
+          else if ((r.status === 'pendente' || r.status === 'cpf_nao_confere' || r.status === 'assinatura_recusada' || r.status === 'exige_assinatura_digital') && gov) {
+            box.innerHTML = `${docTxt}<div class="rounded-xl bg-blue-50 border border-blue-300 p-3 space-y-2">
+                <p class="font-extrabold text-blue-950">Assine a ciência com gov.br ou certificado ICP-Brasil</p>
+                <ol class="list-decimal pl-4 text-[11px] space-y-1"><li>Baixe o documento.</li><li>Assine no assinador gov.br (conta prata ou ouro) ou com o seu certificado ICP-Brasil.</li><li>Envie aqui o arquivo assinado. O CPF de quem assina tem de ser o do recebedor identificado.</li></ol>
+                <div class="flex flex-wrap gap-2"><button type="button" id="btnConfRecBaixar" class="px-3 py-2 rounded-xl bg-white border border-slate-300 font-bold">1. Baixar documento</button>
+                <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-white border border-slate-300 font-bold">2. Abrir assinador gov.br</a>
+                <label class="px-3 py-2 rounded-xl bg-blue-700 text-white font-extrabold cursor-pointer">3. Enviar PDF assinado<input id="confRecArquivo" type="file" accept="application/pdf,.pdf" class="hidden" /></label></div>
+                ${r.status === 'assinatura_recusada' ? `<div class="rounded-lg bg-rose-50 border border-rose-300 p-2 text-rose-900"><strong>Assinatura não aceita:</strong><ul class="list-disc pl-4">${(r.motivos || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>` : ''}
+              </div>${aviso}${validar}`;
+          } else if (r.status === 'pendente' || r.status === 'cpf_nao_confere') {
+            box.innerHTML = `${docTxt}${presencial
+                ? `<label class="block text-[11px] font-bold">Seu CPF (o mesmo informado ao fiscal) *<input id="confRecCpf" inputmode="numeric" autocomplete="off" maxlength="14" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></label>
+                   ${r.status === 'cpf_nao_confere' ? '<p class="rounded-lg bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900">O CPF não confere com o do recebedor identificado pelo fiscal.</p>' : ''}`
+                : '<label class="block text-[11px] font-bold">Seu nome (opcional)<input id="confRecNome" maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"></label>'}
+              ${aviso}
+              <div class="flex flex-wrap gap-2"><button type="button" id="btnConfRecConfirmar" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold">Confirmo que recebi o documento</button>${validar}</div>`;
+          } else box.innerHTML = `${docTxt}<div class="rounded-xl bg-emerald-50 border border-emerald-400 p-3 font-bold text-emerald-900">✓ Recebimento confirmado${r.confirmado_em ? ' em ' + escapeHtml(new Date(r.confirmado_em).toLocaleString('pt-BR')) : ''}.${r.protocolo ? `<div class="font-mono text-[10px] break-all mt-1">Protocolo: ${escapeHtml(r.protocolo)}</div>` : ''}</div>${validar}`;
           document.getElementById('btnConfRecConfirmar')?.addEventListener('click', async () => {
+            const cpf = ((document.getElementById('confRecCpf') || {}).value || '').replace(/\D/g, '');
+            if (presencial && cpf.length !== 11) { showToast('Informe o seu CPF.', 'warning'); return; }
             const b = document.getElementById('btnConfRecConfirmar'); b.disabled = true; b.textContent = 'Registrando…';
-            desenhar(await chamar({ acao: 'confirmar', token, nome: (document.getElementById('confRecNome') || {}).value || '' }), token);
+            const resp = await chamar({ acao: 'confirmar', token, cpf, nome: (document.getElementById('confRecNome') || {}).value || '' });
+            desenhar({ ...r, ...resp, canal: resp.canal || r.canal }, token);
+          });
+          document.getElementById('btnConfRecBaixar')?.addEventListener('click', async () => {
+            const resp = await chamar({ acao: 'baixar', token });
+            if (resp.status !== 'ok') { showToast('Não foi possível baixar agora.', 'error'); return; }
+            const bin = Uint8Array.from(atob(resp.pdf_base64), (c) => c.charCodeAt(0));
+            downloadBlob(new Blob([bin], { type: 'application/pdf' }), `${r.numero || 'documento'}.pdf`);
+          });
+          document.getElementById('confRecArquivo')?.addEventListener('change', async (ev) => {
+            const f = ev.target.files && ev.target.files[0]; if (!f) return;
+            if (f.size > 12 * 1024 * 1024) { showToast('Arquivo acima de 12 MB.', 'warning'); return; }
+            showToast('Conferindo a assinatura…', 'info');
+            const resp = await chamar({ acao: 'enviar_assinado', token, pdf_base64: await blobToBase64Pure(f) });
+            desenhar({ ...r, ...resp, canal: resp.status === 'assinatura_recusada' ? 'PRESENCIAL_GOVBR' : r.canal }, token);
           });
           document.getElementById('btnConfRecValidar')?.addEventListener('click', () => {
             document.getElementById('modalConfRec').classList.add('hidden');
@@ -12447,28 +12503,31 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       function validateLegalDocumentBeforeEmission(doc) {
         const errs = [];
+        const ART = /(art\.?|artigo)\s*\d/i;
+        const identificado = String(doc.cnpj || '').replace(/[^0-9A-Za-z]/g, '').length >= 11 || String(doc.inscricao || '').trim() !== '';
         if (!doc.dataFato) errs.push('Informe a Data do Fato (obrigatória para vigência normativa).');
         if (!doc.razao) errs.push('Informe a Razão Social / Nome do contribuinte.');
         if (!doc.endereco) errs.push('Informe o Endereço completo do local da diligência.');
         if (doc.tipo === 'NOTIFICAÇÃO' || doc.tipo === 'TERMO DE ORIENTAÇÃO') {
           if (!doc.textoInformativo) errs.push(doc.tipo === 'NOTIFICAÇÃO' ? 'Descreva o que está sendo cientificado (ato, fato, pendência ou decisão).' : 'Descreva a orientação dada.');
         } else if (doc.tipo === 'AUTO DE INFRAÇÃO') {
-          if (!doc.relato) errs.push('O campo RELATO é obrigatório no Auto de Infração.');
-          if (!doc.infringencia) errs.push('Informe a Infringência (dispositivo legal violado).');
-          if (!doc.sancao) errs.push('Informe a Sanção (artigo que fixa a penalidade/referência).');
+          if (!identificado) errs.push('Identifique o autuado por CPF/CNPJ ou inscrição municipal.');
+          if (String(doc.relato || '').trim().length < 30) errs.push('O RELATO do Auto de Infração é obrigatório e circunstanciado (mínimo 30 caracteres).');
+          if (!ART.test(doc.infringencia || '')) errs.push('Infringência: indique o artigo e a norma violados.');
+          if (!ART.test(doc.sancao || '')) errs.push('Sanção: indique o artigo que fixa a penalidade.');
           if (!doc.multa) errs.push('Informe a Multa Imposta (referência e valor vigente).');
           if (!doc.hipotese) errs.push('Escolha a hipótese do auto: A (intimação descumprida) ou B (não admite intimação prévia).');
           else if (doc.hipotese === 'A' && !doc.intimacaoVinculada) errs.push('Hipótese A: toque na intimação descumprida para vincular.');
           else if (doc.hipotese === 'B' && String(doc.fundamentoDireto || '').length < 8) errs.push('Hipótese B: informe o dispositivo legal que autoriza a autuação direta.');
         } else {
-          if (!doc.fato) errs.push('Descreva o Fato constatado na vistoria (motivação do ato).');
-          if (!doc.exigencia) errs.push('Descreva a(s) Exigência(s) na Intimação.');
-          if (!doc.baseLegal) errs.push('Informe a Base Legal da Intimação.');
-          if (!doc.prazo) errs.push('Informe o Prazo em dias corridos.');
+          if (!identificado) errs.push('Identifique o intimado por CPF/CNPJ ou inscrição municipal.');
+          if (String(doc.fato || '').trim().length < 20) errs.push('Descreva o fato constatado com data e circunstâncias (motivação do ato; mínimo 20 caracteres).');
+          if (String(doc.exigencia || '').trim().length < 15) errs.push('Descreva a exigência de forma determinada: o que fazer ou deixar de fazer (mínimo 15 caracteres).');
+          if (!ART.test(doc.baseLegal || '')) errs.push('Dispositivo infringido: indique o artigo e a lei.');
+          if (!ART.test(doc.sancaoPrevista || '')) errs.push('Penalidade se descumprir: indique o artigo e a lei da sanção.');
+          if (!doc.prazo) errs.push('Informe o Prazo em dias.');
           else if (!(parseInt(doc.prazo, 10) > 0)) errs.push('O Prazo deve ser um número de dias maior que zero.');
         }
-        if (doc.ciencia === '') errs.push('Marque como foi dada a Ciência do contribuinte (assinou, recusou, preposto ou envio eletrônico).');
-        else if (doc.ciencia === 'ASSINADO' && !doc.cienciaNome) errs.push('Ciência: informe quem recebeu e assinou — ou use "Recusa de assinatura / Contingência".');
         return errs;
       }
 

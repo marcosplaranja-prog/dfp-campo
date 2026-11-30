@@ -9,7 +9,7 @@
 import {
   AMBIENTE, cabecalhosCors, clienteServico, ErroHttp, exigirModulo, exigirServidor, json, origemPermitida, sha256Hex,
 } from "../_shared/comum.ts";
-import { verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
+import { semCpf, verificarPdfAssinado } from "../_shared/assinatura_pdf.ts";
 import { RAIZES_CONFIANCA } from "../_shared/raizes_confianca.ts";
 
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: reg, error } = await admin.rpc("dfp_srv_registrar_assinatura", {
       p_auth_uid: authId, p_documento_id: doc.id, p_pdf_path: caminho, p_hash_sha256: hash, p_status: r.status,
-      p_resultado: r, p_assinante: ultima?.assinante?.nome ?? "", p_data_assinatura: ultima?.data_assinatura ?? null,
+      p_resultado: semCpf(r), p_assinante: ultima?.assinante?.nome ?? "", p_data_assinatura: ultima?.data_assinatura ?? null,
     });
     if (error) throw new ErroHttp(400, error.message.replace(/^DFP:\s*/, ""));
     const aceito = (reg as Record<string, unknown>)?.aceito === true;

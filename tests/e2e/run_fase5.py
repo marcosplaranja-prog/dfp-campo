@@ -4,6 +4,7 @@ dossiê com auto pela hipótese A em 1 toque, portal público do contribuinte (s
 ciência por AR, apreensão/lacre/destinação com hash, contencioso (defesa → decisão → lançamento), campanha
 preventiva, "perto de mim"/rota otimizada e seletor de fiscalização (Tributos "em breve"); módulo desligado = tela some.
 Uso: PGHOST=... PGPORT=... PGUSER=postgres python3 tests/e2e/run_fase5.py (mesmos requisitos de run_e2e.py)."""
+import base64
 import json
 import os
 import subprocess
@@ -35,15 +36,20 @@ def preparar():
            "bairro": "Centro", "lat": -22.9900, "lng": -43.0100, "canal": "Processo", "tipoAcao": "1ª Diligência"}}');
       set session_replication_role = replica;
       insert into dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome,
-                                  razao_social, cnpj, endereco, data_fato, emitido_em, prazo_dias, prazo_vencimento, payload, alvo_id) values
+                                  razao_social, cnpj, endereco, data_fato, emitido_em, prazo_dias, prazo_vencimento, payload, alvo_id,
+                                  assinatura_meio, entrega_situacao, ciencia_em, ciencia_meio) values
         ('d5_int', 'niteroi-rj', 'INTIMAÇÃO', 2026, 901, 'INT-2026-0901', 'ABCDEFGH23', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
          'Bar Reincidente Ltda', '', 'Rua da Reincidência, 50', current_date - 20, now() - interval '20 days', 5, current_date - 14,
-         '{{"exigencia": "Retirar mesas do passeio", "baseLegal": "Art. 1º"}}', app.alvo_resolver('niteroi-rj', '', '', 'Bar Reincidente Ltda', 'Rua da Reincidência, 50', null, null)),
+         '{{"exigencia": "Retirar mesas do passeio", "baseLegal": "Art. 1º"}}', app.alvo_resolver('niteroi-rj', '', '', 'Bar Reincidente Ltda', 'Rua da Reincidência, 50', null, null),
+         'GOVBR', 'CIENTE', current_date - 19, 'PRESENCIAL'),
         ('d5_int2', 'niteroi-rj', 'INTIMAÇÃO', 2026, 902, 'INT-2026-0902', 'ABCDEFGH24', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
          'Loja do Portal', '', 'Rua do Portal, 7', current_date - 3, now() - interval '3 days', 10, current_date + 7,
-         '{{"exigencia": "Apresentar alvará de funcionamento", "baseLegal": "Art. 2º"}}', null),
+         '{{"exigencia": "Apresentar alvará de funcionamento", "baseLegal": "Art. 2º"}}', null, 'GOVBR', 'CIENTE', current_date - 3, 'PRESENCIAL'),
+        ('d5_ar', 'niteroi-rj', 'INTIMAÇÃO', 2026, 904, 'INT-2026-0904', 'ABCDEFGH26', 'ASSINADO', 'u_f5', 'FISCAL CINCO E2E',
+         'Loja Recusou', '', 'Rua da Recusa, 9', current_date - 4, now() - interval '4 days', 10, null,
+         '{{"exigencia": "Retirar o toldo irregular", "baseLegal": "Art. 3º"}}', null, 'GOVBR', 'AGUARDANDO_AR', null, null),
         ('d5_auto', 'niteroi-rj', 'AUTO DE INFRAÇÃO', 2026, 903, 'AI-2026-0903', 'ABCDEFGH25', 'EMITIDO', 'u_f5', 'FISCAL CINCO E2E',
-         'Bar Autuado Ltda', '', 'Rua do Auto, 1', current_date - 2, now() - interval '2 days', null, null, '{{"multa": "R$ 457,25"}}', null);
+         'Bar Autuado Ltda', '', 'Rua do Auto, 1', current_date - 2, now() - interval '2 days', null, null, '{{"multa": "R$ 457,25"}}', null, 'GOVBR', 'CIENTE', current_date - 2, 'PRESENCIAL');
       insert into dfp_revistorias (tenant_id, documento_id, fiscal_id, numero_doc, razao_social, previsto_para, status) values
         ('niteroi-rj', 'd5_int', 'u_f5', 'INT-2026-0901', 'Bar Reincidente Ltda', current_date - 14, 'PENDENTE'),
         ('niteroi-rj', 'd5_int2', 'u_f5', 'INT-2026-0902', 'Loja do Portal', current_date + 7, 'PENDENTE');
@@ -157,14 +163,20 @@ def main():
             assert R.sql("select status from dfp_revistorias where documento_id = 'd5_int2'") == 'CUMPRIDA'
             R.ok('vistoria remota: prorrogação e comprovante deferidos na fila do fiscal → revistoria cumprida sem deslocamento')
 
-            page.fill('#pcCiNumero', 'INT-2026-0901')
-            page.select_option('#pcCiMeio', 'AR')
-            page.fill('#pcCiDetalhe', 'ab123456789br')
-            page.fill('#pcCiData', time.strftime('%Y-%m-%d'))
-            page.click('#pcFormCiencia button[type=submit]')
-            page.wait_for_function("() => /SHA-256/.test(document.getElementById('pcCiResultado').textContent)", timeout=8000)
-            assert R.sql("select meio || '|' || (detalhes->>'codigo_ar') from dfp_ciencias where documento_id = 'd5_int'") == 'AR|AB123456789BR'
-            R.ok('ciência por AR registrada com hash (gravação única)')
+            # v2.10: entregas pendentes — AR postado e AR recebido (com imagem) → ciência na data do recebimento
+            page.wait_for_selector('#pcEntregas [data-ent="AR_POSTADO"][data-doc="d5_ar"]', timeout=8000)
+            page.click('#pcEntregas [data-ent="AR_POSTADO"][data-doc="d5_ar"]')
+            page.fill('#pcEntCodigo', 'ab123456789br')
+            page.click('#pcFormEntrega button[type=submit]')
+            page.wait_for_function("() => document.getElementById('pcFormEntrega').classList.contains('hidden')", timeout=8000)
+            page.click('#pcEntregas [data-ent="AR_RECEBIDO"][data-doc="d5_ar"]')
+            page.fill('#pcEntRecebedor', 'Carlos Porteiro')
+            png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
+            page.set_input_files('#pcEntArquivo', files=[{'name': 'ar.png', 'mimeType': 'image/png', 'buffer': png}])
+            page.click('#pcFormEntrega button[type=submit]')
+            page.wait_for_function("() => !document.querySelector('#pcEntregas [data-doc=\"d5_ar\"]')", timeout=8000)
+            assert R.sql("select c.meio || '|' || (c.detalhes->>'codigo_ar') || '|' || d.entrega_situacao || '|' || (d.prazo_vencimento is not null)::text from dfp_ciencias c join dfp_documentos d on d.id = c.documento_id where c.documento_id = 'd5_ar'") == 'AR|AB123456789BR|CIENTE|true'
+            R.ok('entregas pendentes: AR postado → AR recebido com imagem → ciência por AR (hash, gravação única) e prazo contado dela')
 
             page.fill('#pcApDeposito', 'Depósito Central')
             page.fill('#pcApItens', '4; Mesas plásticas; L-0099\n12; Cadeiras')
@@ -175,7 +187,7 @@ def main():
             page.fill('#pcLaEndereco', 'Rua da Reincidência, 50')
             page.click('#pcFormLacre button[type=submit]')
             page.wait_for_selector('#pcCustodia [data-lacre]', timeout=8000)
-            alturas = page.eval_on_selector_all('#view-pos-campo button[type=submit]', 'els => els.map(e => e.getBoundingClientRect().height)')
+            alturas = page.eval_on_selector_all('#view-pos-campo button[type=submit]', 'els => els.filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)')
             assert min(alturas) >= 44, alturas
             R.ok('apreensão com inventário e entrada no depósito (hash) e lacre numerado, pelo celular (botões ≥ 44 px)')
             ctx.close()
@@ -223,8 +235,10 @@ def main():
             page.reload()
             page.wait_for_selector('#view-distribuicao:not(.hidden)', timeout=10000)
             page.wait_for_timeout(800)
-            assert page.locator('[data-tab="pos-campo"]').count() == 0
-            R.ok('módulos desligados no plano: a aba Pós-Campo desaparece (e o banco recusa as funções)')
+            page.locator('[data-tab="pos-campo"]:visible').first.click()
+            page.wait_for_selector('#pcEntregasBox', state='visible', timeout=8000)
+            assert all(page.locator(f'[data-modulo="{m}"]').first.is_hidden() for m in ('portal_autorregularizacao', 'apreensao_deposito'))
+            R.ok('módulos desligados no plano: somem portal, custódia e contencioso (o banco recusa as funções); as entregas pendentes, do núcleo, continuam')
             ctx.close()
             b.close()
     finally:
