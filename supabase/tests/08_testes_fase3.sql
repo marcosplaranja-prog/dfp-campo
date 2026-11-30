@@ -40,8 +40,11 @@ language plpgsql security definer set search_path = '' as $$
 begin
   update public.dfp_documentos set assinatura_meio = 'GOVBR', entrega_situacao = 'PRONTO_PARA_ENTREGA'
    where id = p_id and assinatura_meio is null;
+  -- v2.11: ciência com nível (via assinada à mão, M2) e qualidade do recebedor conforme a natureza do sujeito
   return app.registrar_ciencia((select d from public.dfp_documentos d where d.id = p_id), 'PRESENCIAL',
-    coalesce(p_data, app.hoje((select d.tenant_id from public.dfp_documentos d where d.id = p_id))), '{"teste": true}'::jsonb, 'u_fa');
+    coalesce(p_data, app.hoje((select d.tenant_id from public.dfp_documentos d where d.id = p_id))), null, 'M2',
+    case when app.natureza_documento((select d.cnpj from public.dfp_documentos d where d.id = p_id)) = 'PJ' then 'REPRESENTANTE_LEGAL' else 'TITULAR' end,
+    '{"teste": true}'::jsonb, 'u_fa');
 end $$;
 grant execute on function teste.proximo_numero(text), teste.doc(text, jsonb), teste.dar_ciencia(text, date) to authenticated;
 

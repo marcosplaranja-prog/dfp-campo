@@ -64,14 +64,20 @@ select teste.deve_falhar($q$select public.dfp_entrega_ar('doc5_ciencia', 'POSTAD
 do $$
 declare r jsonb;
 begin
-  perform public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4));
-  r := public.dfp_entrega_ar('doc5_ciencia', 'RECEBIDO', jsonb_build_object('data_recebimento', current_date - 2, 'recebedor', 'Maria Recebedora',
+  perform public.dfp_entrega_ar('doc5_ciencia', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456789BR', 'data_postagem', current_date - 4, 'endereco_origem', 'ATO'));
+  r := public.dfp_entrega_ar('doc5_ciencia', 'RECEBIDO', jsonb_build_object('data_ar', current_date - 2, 'recebedor', 'Maria Recebedora', 'eh_titular', false,
          'comprovante_path', 'niteroi-rj/ciencia/ar_doc5.jpg', 'comprovante_sha256', repeat('e', 64)));
-  if length(r->>'hash_sha256') <> 64 then raise exception 'FALHOU: hash da ciência'; end if;
-  if (r->>'revistoria_em')::date <> (public.dfp_calcular_vencimento(10, current_date - 2)->>'vencimento')::date then
-    raise exception 'FALHOU: prazo da intimação recontado da ciência por AR (% x %)', r->>'revistoria_em', (public.dfp_calcular_vencimento(10, current_date - 2)->>'vencimento')::date; end if;
-  perform public.dfp_entrega_recusa('doc5_edital', 'EDITAL', 'Responsável recusou receber às 10h, identificou-se como gerente');
-  raise notice 'ok: ciência por AR registrada (hash) e prazo contado a partir da ciência; recusa leva ao edital';
+  if length(r->>'hash_sha256') <> 64 or r->>'nivel' <> 'AR' or r->>'qualidade' <> 'TERCEIRO_NO_DOMICILIO' then raise exception 'FALHOU: ciência por AR %', r; end if;
+  -- v2.11: o prazo começa no 1º dia útil seguinte à ciência
+  if (r->>'prazo_inicio')::date <= current_date - 2 or extract(isodow from (r->>'prazo_inicio')::date) > 5
+     or (r->>'revistoria_em')::date <> (public.dfp_calcular_vencimento(10, (r->>'prazo_inicio')::date - 1)->>'vencimento')::date then
+    raise exception 'FALHOU: prazo da intimação recontado da ciência por AR %', r; end if;
+  -- recusa não é ciência: segue por AR; AR frustrado (ausente) + recusa pessoal = pressupostos do edital
+  perform public.dfp_entrega_recusa('doc5_edital', 'AR', 'Responsável recusou receber às 10h, identificou-se como gerente');
+  perform public.dfp_entrega_ar('doc5_edital', 'POSTADO', jsonb_build_object('codigo_ar', 'AB123456780BR', 'data_postagem', current_date, 'endereco_origem', 'ATO'));
+  r := public.dfp_entrega_ar('doc5_edital', 'DEVOLVIDO', jsonb_build_object('motivo', 'AUSENTE', 'comprovante_path', 'niteroi-rj/ciencia/ar_doc5.jpg', 'comprovante_sha256', repeat('e', 64)));
+  if r->>'situacao' <> 'AGUARDANDO_EDITAL' then raise exception 'FALHOU: AR frustrado após recusa %', r; end if;
+  raise notice 'ok: ciência por AR (terceiro no domicílio) com hash e prazo do 1º dia útil seguinte; recusa → AR frustrado → edital';
 end $$;
 select teste.deve_falhar($q$update public.dfp_ciencias set meio = 'PRESENCIAL'$q$, null);
 reset role;
@@ -249,7 +255,7 @@ reset role;
 do $$
 declare m record; n int;
 begin
-  for m in select * from (values ('dossie_reincidencia', 'dfp_alvos'), ('ciencia_revistoria', 'dfp_ciencias'), ('portal_autorregularizacao', 'dfp_portal_envios'),
+  for m in select * from (values ('dossie_reincidencia', 'dfp_alvos'), ('portal_autorregularizacao', 'dfp_portal_envios'),
                                  ('apreensao_deposito', 'dfp_apreensoes'), ('apreensao_deposito', 'dfp_custodia_eventos'), ('apreensao_deposito', 'dfp_lacres'),
                                  ('contencioso', 'dfp_contencioso'), ('roteirizacao_campanhas', 'dfp_campanhas')) v(modulo, tabela) loop
     perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
@@ -264,6 +270,7 @@ begin
     perform teste.modulo(m.modulo, true);
     if n <> 0 then raise exception 'FALHOU: % visível com o módulo % desligado (% linhas)', m.tabela, m.modulo, n; end if;
   end loop;
+  -- v2.11: dfp_ciencias não é lida diretamente por ninguém do app (guarda o HMAC do documento do recebedor); só por funções
   raise notice 'ok: RLS por feature flag — com o módulo desligado as tabelas de cada módulo ficam vazias para o município';
 end $$;
 select teste.modulo('dossie_reincidencia', false);

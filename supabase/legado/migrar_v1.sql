@@ -27,4 +27,6 @@ select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261207000100_entrega_ciencia_parte1.sql
 \ir ../migrations/20261207000200_entrega_ciencia_parte2.sql
 \ir ../migrations/20261207000300_talao_limite.sql
+\ir ../migrations/20261208000100_ciencia_nivel_minimo_parte1.sql
+\ir ../migrations/20261208000200_ciencia_nivel_minimo_parte2.sql
 \ir ../municipios/:municipio.sql
