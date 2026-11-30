@@ -152,3 +152,10 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - Produtividade: `dfp_produtividade(mes)` soma atos válidos × `app.pesos_produtividade` (padrão + `tenants.settings.produtividade_pesos`); `dfp_atividades_externas` é a única entrada manual.
 - Preferências do município: `dfp_admin_salvar_preferencias` (chaves permitidas e validadas em `tenants.settings`).
 
+## Painel do Gestor (Fase 4)
+
+- `dfp_demandas` ganha `tipo_vistoria`, `complexidade`, `origem_critica`, `fiscalizacao_tipo_key`, marcos `distribuida_em` / `campo_inicio_em` / `concluida_em`, `devolucoes` (gatilho `app.demandas_fase4`; o fiscal não altera a triagem) e colunas geradas `lat`, `lng`, `endereco_norm` para o radar.
+- `dfp_painel_fiscais(p)` e `dfp_painel_indicadores(p)`: 1 chamada por tela, escopo por papel (coordenador = coordenação; direção = município) e módulo `painel_gestor` exigido no servidor (`app.painel_exigir`).
+- `dfp_rebalancear_demandas(ids, destino, motivo)`: só pendentes, auditoria `DEMANDAS_REBALANCEADAS` com origens, destino e motivo.
+- Status operacional: `dfp_disponibilidade` (núcleo) + `dfp_ferias` (módulo `escalas_ferias`, bloqueada por política restritiva sem o módulo) → `app.status_operacional`.
+

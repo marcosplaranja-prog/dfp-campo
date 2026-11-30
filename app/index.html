@@ -360,6 +360,27 @@
               <option value="Urgente">Urgente</option>
             </select>
           </div>
+          <div>
+            <label for="ndComplexidade" class="block text-xs font-semibold text-slate-700 mb-1">Complexidade</label>
+            <select id="ndComplexidade" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="Baixa">Baixa (peso 1)</option>
+              <option value="Média">Média (peso 2)</option>
+              <option value="Alta">Alta (peso 3)</option>
+            </select>
+          </div>
+          <div>
+            <label for="ndOrigemCritica" class="block text-xs font-semibold text-slate-700 mb-1">Prazo crítico</label>
+            <select id="ndOrigemCritica" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="">Não</option>
+              <option value="MP">Ministério Público</option>
+              <option value="Ouvidoria">Ouvidoria</option>
+              <option value="Defensoria">Defensoria</option>
+            </select>
+          </div>
+          <div id="ndFiscalizacaoBox" class="hidden">
+            <label for="ndFiscalizacao" class="block text-xs font-semibold text-slate-700 mb-1">Fiscalização</label>
+            <select id="ndFiscalizacao" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
           <div class="md:col-span-3 flex justify-end gap-2 pt-2">
             <button id="btnCancelarNovaDemanda" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">Cancelar</button>
             <button type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2">
@@ -370,6 +391,40 @@
         </form>
       </div>
 
+      <!-- FASE 4: Demandas por Fiscal (Painel do Gestor) -->
+      <div id="painelFiscal" class="hidden space-y-3">
+        <div id="pgIndicadores" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-[#3d4146]">Demandas por Fiscal</h3>
+            <button id="pgVerLista" type="button" class="min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">Ver lista completa</button>
+          </div>
+          <div id="pgChips" role="tablist" aria-label="Situação" class="flex gap-2 overflow-x-auto pb-1"></div>
+          <details id="pgFiltros" class="rounded-xl border border-slate-200">
+            <summary class="min-h-[44px] px-3 flex items-center text-xs font-bold text-slate-700 cursor-pointer">Filtros (fiscalização, período, bairro, origem, prioridade)</summary>
+            <div class="grid grid-cols-2 lg:grid-cols-6 gap-2 p-3 pt-0">
+              <label class="text-[11px] font-bold text-slate-600">Fiscalização<select id="pgFiscalizacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"></select></label>
+              <label class="text-[11px] font-bold text-slate-600">De<input id="pgDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+              <label class="text-[11px] font-bold text-slate-600">Até<input id="pgAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+              <label class="text-[11px] font-bold text-slate-600">Bairro<select id="pgBairro" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"></select></label>
+              <label class="text-[11px] font-bold text-slate-600">Origem<select id="pgOrigem" data-canais="filtro" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"><option value="">Todos os Canais</option></select></label>
+              <label class="text-[11px] font-bold text-slate-600">Prioridade<select id="pgPrioridade" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+                <option value="">Todas</option><option value="Normal">Normal</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option></select></label>
+            </div>
+          </details>
+          <div id="pgFiscais" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        </div>
+        <div id="pgBarraLote" class="hidden sticky bottom-24 sm:bottom-4 z-30 mx-auto max-w-xl rounded-2xl bg-[#3d4146] text-white shadow-lg p-2 flex items-center justify-between gap-2">
+          <span id="pgBarraTexto" class="text-sm font-bold px-2">0 selecionadas</span>
+          <span class="flex gap-2">
+            <button id="pgLimparSel" type="button" class="min-h-[44px] px-3 rounded-xl bg-white/10 text-sm font-bold">Limpar</button>
+            <button id="pgTransferir" type="button" class="min-h-[44px] px-4 rounded-xl bg-[#d9821b] text-white text-sm font-extrabold">Transferir</button>
+          </span>
+        </div>
+      </div>
+
+      <div id="distClassico" class="space-y-5">
+      <button id="distVerPorFiscal" type="button" class="hidden min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">← Ver Demandas por Fiscal</button>
       <!-- Quick Status Summary Cards -->
       <div id="distKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
@@ -397,7 +452,34 @@
 
         <div id="distLista" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
+      </div>
     </section>
+
+    <!-- FASE 4: rebalanceamento em lote e status operacional do fiscal -->
+      <dialog id="dlgRebalancear" class="rounded-2xl p-0 w-[92vw] max-w-md">
+        <form id="formRebalancear" method="dialog" class="p-4 space-y-2 text-xs">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Transferir <span id="rbQtd">0</span> demanda(s)</h3>
+          <label class="block font-bold text-slate-700">Para<select id="rbDestino" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"></select></label>
+          <label class="block font-bold text-slate-700">Motivo (fica na auditoria)<input id="rbMotivo" required minlength="5" maxlength="300" placeholder="Ex.: fiscal saindo de férias" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <div class="grid grid-cols-2 gap-2"><button type="button" id="rbCancelar" class="min-h-[44px] rounded-lg border border-slate-300 font-bold">Cancelar</button>
+          <button type="submit" id="rbConfirmar" class="min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Transferir</button></div>
+        </form>
+      </dialog>
+      <dialog id="dlgStatusFiscal" class="rounded-2xl p-0 w-[92vw] max-w-md">
+        <form id="formStatusFiscal" method="dialog" class="p-4 space-y-2 text-xs">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Status de <span id="sfNome"></span></h3>
+          <label class="block font-bold text-slate-700">Status<select id="sfStatus" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="">Automático</option><option value="EM_CAMPO">Em Campo</option><option value="ATENDIMENTO">Atendimento</option><option value="INDISPONIVEL">Indisponível</option></select></label>
+          <label class="block font-bold text-slate-700">Até (opcional)<input id="sfAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <div id="sfFeriasBox" class="hidden grid grid-cols-2 gap-2 border-t border-slate-200 pt-2">
+            <span class="col-span-2 font-bold text-slate-700">Férias (módulo Escalas e Férias)</span>
+            <label class="font-bold text-slate-600">Início<input id="sfFeriasInicio" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+            <label class="font-bold text-slate-600">Fim<input id="sfFeriasFim" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 font-normal" /></label>
+          </div>
+          <div class="grid grid-cols-2 gap-2"><button type="button" id="sfCancelar" class="min-h-[44px] rounded-lg border border-slate-300 font-bold">Cancelar</button>
+          <button type="submit" class="min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Salvar</button></div>
+        </form>
+      </dialog>
 
     <!-- VIEW 2: MINHAS DEMANDAS (FISCAL EM CAMPO) -->
     <section id="view-minhas-demandas" class="view-section hidden space-y-5">
@@ -411,6 +493,7 @@
           <button type="submit" class="min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar</button></div>
         </form>
       </dialog>
+
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -866,6 +949,12 @@
               </button>
             </div>
           </div>
+          <label for="fvDesfecho" class="block text-xs font-semibold text-slate-700">Resultado sem documento (opcional)</label>
+          <select id="fvDesfecho" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm">
+            <option value="">— (o resultado vem dos documentos emitidos)</option>
+            <option value="Regularizado">Regularizado no local</option>
+            <option value="Improcedente">Improcedente (denúncia não confirmada)</option>
+          </select>
           <label for="fvComplemento" class="block text-xs font-semibold text-slate-700">Complemento técnico (opcional)</label>
           <textarea id="fvComplemento" rows="2" placeholder="Algo que a ficha não diz (ex.: responsável comprometeu-se a retirar as mesas hoje)" class="w-full rounded-xl border border-slate-300 p-3 text-sm"></textarea>
           <textarea id="fvRelatorio" rows="6" placeholder="O despacho aparece aqui (toque em Gerar despacho ou conclua a ficha)." class="w-full rounded-xl border border-slate-300 p-3 text-sm bg-slate-50"></textarea>
@@ -2202,7 +2291,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.6.0',
+        versao: '2.7.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2596,6 +2685,264 @@
         });
         return { preencher };
       })();
+
+      // =====================================================================
+      // FASE 4 — "Demandas por Fiscal" (Painel do Gestor). Tudo vem do servidor em 2 chamadas
+      // (dfp_painel_fiscais + dfp_painel_indicadores); a tela abre em Pendentes por fiscal.
+      // =====================================================================
+      const PainelFiscal = (() => {
+        const CHIPS = [['pendentes', 'Pendentes'], ['resolvidas', 'Resolvidas'], ['todas', 'Todas'],
+          ['revistorias_vencidas', 'Revistorias vencidas'], ['em_validacao', 'Em validação']];
+        const COR = { verde: 'bg-emerald-500', ambar: 'bg-amber-400', vermelho: 'bg-rose-600' };
+        const STATUS_COR = { 'Em Campo': 'bg-emerald-100 text-emerald-900 border-emerald-300', 'Atendimento': 'bg-sky-100 text-sky-900 border-sky-300',
+          'Férias a Iniciar': 'bg-amber-100 text-amber-900 border-amber-300', 'Em Férias': 'bg-violet-100 text-violet-900 border-violet-300',
+          'Férias a Terminar': 'bg-violet-50 text-violet-900 border-violet-200', 'Indisponível': 'bg-slate-200 text-slate-800 border-slate-300' };
+        let situacao = 'pendentes', modo = 'fiscal', dados = null, timer = null, seq = 0;
+        const sel = new Set(), abertos = new Set();
+        const el = (id) => document.getElementById(id);
+        const msgErro = (e) => String((e && e.message) || e || '').replace(/^DFP:\s*/, '');
+
+        function disponivel() {
+          const me = getCurrentUser();
+          return !!me && isChefia(me) && Direitos.tem('painel_gestor') && cloudReady() && !modoSandbox();
+        }
+        function filtros() {
+          return { situacao, fiscalizacao: el('pgFiscalizacao').value, de: el('pgDe').value, ate: el('pgAte').value,
+            bairro: el('pgBairro').value, origem: el('pgOrigem').value, prioridade: el('pgPrioridade').value };
+        }
+        function prepararSelects() {
+          const fz = el('pgFiscalizacao');
+          if (fz && !fz.dataset.ok) {
+            const lista = Direitos.fiscalizacoes();
+            fz.innerHTML = '<option value="">Todas</option>' + lista.map((f) => `<option value="${escapeHtml(f.tipo_key)}">${escapeHtml(f.nome)}</option>`).join('');
+            fz.dataset.ok = '1';
+            const nd = el('ndFiscalizacao');
+            if (nd && lista.length > 1) {
+              nd.innerHTML = lista.map((f) => `<option value="${escapeHtml(f.tipo_key)}">${escapeHtml(f.nome)}</option>`).join('');
+              el('ndFiscalizacaoBox').classList.remove('hidden');
+            }
+          }
+          const b = el('pgBairro');
+          if (b && b.options.length !== BAIRROS_MUNICIPIO.length + 1) {
+            const v = b.value;
+            b.innerHTML = '<option value="">Todos</option>' + BAIRROS_MUNICIPIO.map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+            b.value = v;
+          }
+        }
+        function aplicarModo() {
+          const ok = disponivel();
+          el('painelFiscal').classList.toggle('hidden', !ok || modo !== 'fiscal');
+          el('distClassico').classList.toggle('hidden', ok && modo === 'fiscal');
+          return ok && modo === 'fiscal';
+        }
+        function atualizar() {
+          if (!aplicarModo()) return;
+          prepararSelects();
+          clearTimeout(timer);
+          timer = setTimeout(carregar, 150);
+        }
+        async function carregar() {
+          const n = ++seq;
+          const f = filtros();
+          const [r1, r2] = await Promise.all([
+            sbClient.rpc('dfp_painel_fiscais', { p: f }),
+            sbClient.rpc('dfp_painel_indicadores', { p: { ...f, situacao: undefined } }),
+          ]);
+          if (n !== seq) return;
+          if (r1.error) {
+            el('pgFiscais').innerHTML = `<div class="md:col-span-2 xl:col-span-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl p-3">${escapeHtml(msgErro(r1.error))}</div>`;
+            return;
+          }
+          dados = r1.data;
+          [...sel].forEach((id) => { if (!dados.demandas.some((d) => d.id === id)) sel.delete(id); });
+          desenharChips();
+          desenharIndicadores(r2.error ? null : r2.data);
+          desenharFiscais();
+          barra();
+        }
+        function desenharChips() {
+          const t = (dados && dados.totais) || {};
+          el('pgChips').innerHTML = CHIPS.map(([k, r]) => `<button type="button" role="tab" aria-selected="${k === situacao}" data-chip="${k}"
+            class="shrink-0 min-h-[44px] px-3 rounded-full border text-sm font-bold ${k === situacao ? 'dfp-navy text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">
+            ${r} <span class="ml-1 px-1.5 rounded-full ${k === situacao ? 'bg-white/20' : 'bg-slate-100'}">${Number(t[k] || 0)}</span></button>`).join('');
+        }
+        function bloco(titulo, valor, sub, cor) {
+          return `<div class="bg-white rounded-2xl p-3 border ${cor || 'border-slate-200'}"><p class="text-[11px] font-bold uppercase text-slate-500">${titulo}</p>
+            <p class="text-2xl sm:text-3xl font-extrabold text-[#3d4146] leading-tight mt-1">${valor}</p><p class="text-[11px] text-slate-600 mt-0.5">${sub}</p></div>`;
+        }
+        const dias = (x) => (x === null || x === undefined) ? '—' : `${String(x).replace('.', ',')} d`;
+        function desenharIndicadores(ind) {
+          const box = el('pgIndicadores');
+          if (!ind) { box.innerHTML = ''; return; }
+          const lt = ind.lead_time || {};
+          const total = ['triagem_dias', 'campo_dias', 'validacao_dias'].reduce((s, k) => s + (Number(lt[k]) || 0), 0);
+          const rt = ind.retrabalho || {};
+          const ds = Object.entries(ind.desfechos || {}).filter(([k, v]) => k !== 'Sem desfecho' && v > 0).sort((a, b) => b[1] - a[1]);
+          const rd = ind.radar || [];
+          box.innerHTML = bloco('Lead time', lt.amostra ? dias(Math.round(total * 10) / 10) : '—',
+              `Triagem ${dias(lt.triagem_dias)} → Campo ${dias(lt.campo_dias)} → Validação ${dias(lt.validacao_dias)}`)
+            + bloco('Retrabalho', rt.pct === null || rt.pct === undefined ? '—' : `${String(rt.pct).replace('.', ',')}%`,
+              `${Number(rt.devolvidas || 0)} devolvida(s) de ${Number(rt.avaliadas || 0)} avaliada(s)`, Number(rt.pct) > 20 ? 'border-amber-300' : '')
+            + bloco('Desfechos', ds.length ? ds.reduce((s, [, v]) => s + v, 0) : '0',
+              ds.length ? ds.map(([k, v]) => `${k} ${v}`).join(' · ') : 'Nenhuma ficha concluída no período')
+            + bloco('Endereços crônicos', rd.length, rd.length ? `${escapeHtml(rd[0].razao || '')} (${escapeHtml(rd[0].bairro || '')}): ${rd[0].ocorrencias} ocorrências em 12 meses` : 'Nenhum endereço com 3+ ocorrências em 12 meses', rd.length ? 'border-rose-300' : '');
+        }
+        function itemDemanda(d) {
+          const badges = [
+            d.tipo_vistoria === 'REVISTORIA' ? '<span class="px-1.5 rounded bg-indigo-100 text-indigo-900 font-bold">Revistoria</span>' : '',
+            d.revistoria_vencida ? '<span class="px-1.5 rounded bg-rose-600 text-white font-bold">Revistoria vencida</span>' : '',
+            d.origem_critica ? `<span class="px-1.5 rounded bg-rose-100 text-rose-900 font-bold">${escapeHtml(d.origem_critica)}</span>` : '',
+            d.complexidade !== 'Baixa' ? `<span class="px-1.5 rounded bg-slate-200 text-slate-800 font-bold">${escapeHtml(d.complexidade)}</span>` : '',
+            d.radar ? `<span class="px-1.5 rounded bg-amber-100 text-amber-950 font-bold" title="Mesmo ${escapeHtml(d.radar.motivo)} nos últimos 12 meses">⚠ ${d.radar.cronico ? 'Endereço crônico' : 'Reincidência'}: +${d.radar.ocorrencias} (${escapeHtml(d.radar.motivo)})</span>` : '',
+          ].join(' ');
+          const pode = ['Cadastrada', 'Em atendimento'].includes(d.status);
+          return `<div class="flex items-start gap-2 min-h-[44px] p-2 rounded-xl border border-slate-200 bg-white" data-demanda="${escapeHtml(d.id)}">
+            ${pode ? `<input type="checkbox" data-sel="${escapeHtml(d.id)}" aria-label="Selecionar ${escapeHtml(d.razao || d.id)}" class="mt-0.5 w-5 h-5 accent-[#3d4146]" ${sel.has(d.id) ? 'checked' : ''} />` : '<span class="w-5"></span>'}
+            <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${COR[d.semaforo] || 'bg-slate-300'}" title="${d.idade_dias} dia(s)"></span>
+            <span class="flex-1 min-w-0 text-xs"><span class="font-bold text-slate-900 break-words">${escapeHtml(d.razao || 'Sem nome')}</span>
+              <span class="block text-[11px] text-slate-500">${escapeHtml(d.bairro || '')} · ${d.idade_dias} d · ${escapeHtml(d.referencia || '')}</span>
+              <span class="flex flex-wrap gap-1 mt-0.5 text-[10px]">${badges}</span></span>
+            <button type="button" data-abrir="${escapeHtml(d.id)}" class="shrink-0 min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Abrir</button></div>`;
+        }
+        function cartao(f, lista, media) {
+          const total = Number(f.total) || 0;
+          const pct = (n) => total ? (100 * Number(n) / total) : 0;
+          const sobrecarga = Number(f.carga) > 0 && media > 0 && Number(f.carga) >= 1.5 * media;
+          const aberto = abertos.has(f.servidor_id);
+          const st = f.status_operacional;
+          return `<article class="rounded-2xl border ${sobrecarga ? 'border-rose-400 ring-1 ring-rose-200' : 'border-slate-200'} bg-slate-50/40 p-3 space-y-2" data-fiscal-card="${escapeHtml(f.servidor_id)}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0"><div class="font-extrabold text-sm text-slate-900 break-words">${escapeHtml(f.nome)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(f.coord || '')}</div></div>
+              ${f.servidor_id ? `<button type="button" data-status-fiscal="${escapeHtml(f.servidor_id)}" class="shrink-0 min-h-[36px] px-2 rounded-full border text-[11px] font-extrabold ${STATUS_COR[st] || STATUS_COR['Em Campo']}">${escapeHtml(st || '')}</button>` : ''}
+            </div>
+            <div class="flex items-end justify-between gap-2">
+              <div><span class="text-3xl font-extrabold text-[#3d4146]" data-total>${total}</span> <span class="text-xs font-bold text-slate-600">${situacao === 'pendentes' ? 'pendentes' : 'demandas'}</span>
+                <div class="text-[11px] text-slate-600">1ª vistoria ${Number(f.novas || 0)} · Revistorias ${Number(f.revistorias || 0)}</div></div>
+              <div class="text-right"><span class="text-2xl font-extrabold ${sobrecarga ? 'text-rose-700' : 'text-slate-800'}" data-carga>${Number(f.carga || 0)}</span>
+                <div class="text-[11px] text-slate-600">carga ponderada${sobrecarga ? ' · <strong class="text-rose-700">sobrecarga</strong>' : ''}</div></div>
+            </div>
+            <div class="flex h-2.5 rounded-full overflow-hidden bg-slate-200" aria-label="Envelhecimento">
+              <span class="${COR.verde}" style="width:${pct(f.verde)}%"></span><span class="${COR.ambar}" style="width:${pct(f.ambar)}%"></span><span class="${COR.vermelho}" style="width:${pct(f.vermelho)}%"></span></div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-700">
+              <span><span class="inline-block w-2 h-2 rounded-full ${COR.verde}"></span> 0–5 d: <strong>${Number(f.verde || 0)}</strong></span>
+              <span><span class="inline-block w-2 h-2 rounded-full ${COR.ambar}"></span> 6–15 d: <strong>${Number(f.ambar || 0)}</strong></span>
+              <span><span class="inline-block w-2 h-2 rounded-full ${COR.vermelho}"></span> &gt;15 d/crítico: <strong data-vermelho>${Number(f.vermelho || 0)}</strong></span>
+              ${Number(f.revistorias_vencidas) ? `<span class="px-1.5 rounded bg-rose-600 text-white font-bold">${f.revistorias_vencidas} revistoria(s) vencida(s)</span>` : ''}
+            </div>
+            ${lista.length ? `<button type="button" data-expandir="${escapeHtml(f.servidor_id)}" aria-expanded="${aberto}" class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">${aberto ? 'Ocultar' : 'Ver'} demandas (${lista.length})</button>
+              <div class="${aberto ? '' : 'hidden'} space-y-1.5" data-lista="${escapeHtml(f.servidor_id)}">
+                ${lista.some((d) => ['Cadastrada', 'Em atendimento'].includes(d.status)) ? `<button type="button" data-sel-todas="${escapeHtml(f.servidor_id)}" class="min-h-[36px] px-2 rounded-lg text-[11px] font-bold text-[#3d4146] underline">Selecionar todas</button>` : ''}
+                ${lista.map(itemDemanda).join('')}</div>` : ''}
+          </article>`;
+        }
+        function desenharFiscais() {
+          const fiscais = dados.fiscais || [];
+          const ids = new Set(fiscais.map((f) => f.servidor_id));
+          const porFiscal = (id) => dados.demandas.filter((d) => (id === '' ? !ids.has(d.fiscal_id) : d.fiscal_id === id));
+          const comCarga = fiscais.filter((f) => Number(f.carga) > 0);
+          const media = comCarga.length ? comCarga.reduce((s, f) => s + Number(f.carga), 0) / fiscais.length : 0;
+          const fila = porFiscal('');
+          const html = fiscais.map((f) => cartao(f, porFiscal(f.servidor_id), media));
+          if (fila.length) {
+            const v = { verde: 0, ambar: 0, vermelho: 0 };
+            fila.forEach((d) => { v[d.semaforo] = (v[d.semaforo] || 0) + 1; });
+            html.unshift(cartao({ servidor_id: '', nome: 'Fila geral (sem fiscal)', coord: 'Aguardando distribuição', total: fila.length,
+              novas: fila.filter((d) => d.tipo_vistoria === 'PRIMEIRA').length, revistorias: fila.filter((d) => d.tipo_vistoria === 'REVISTORIA').length,
+              carga: (dados.fila_geral || {}).carga || 0, ...v }, fila, 0));
+          }
+          el('pgFiscais').innerHTML = html.join('') || '<div class="text-sm text-slate-500 py-6 text-center md:col-span-2 xl:col-span-3">Nenhum fiscal ativo na sua equipe.</div>';
+        }
+        function barra() {
+          const n = sel.size;
+          el('pgBarraLote').classList.toggle('hidden', !n);
+          el('pgBarraLote').classList.toggle('flex', !!n);
+          el('pgBarraTexto').textContent = `${n} selecionada(s)`;
+        }
+        function abrirTransferir() {
+          if (!sel.size || !dados) return;
+          el('rbQtd').textContent = sel.size;
+          el('rbDestino').innerHTML = '<option value="">Fila geral (sem fiscal)</option>' + (dados.fiscais || []).map((f) =>
+            `<option value="${escapeHtml(f.servidor_id)}">${escapeHtml(f.nome)} — ${escapeHtml(f.status_operacional)} · carga ${Number(f.carga || 0)}</option>`).join('');
+          const livre = (dados.fiscais || []).filter((f) => !/Férias|Indisponível/.test(f.status_operacional)).sort((a, b) => Number(a.carga) - Number(b.carga))[0];
+          if (livre) el('rbDestino').value = livre.servidor_id;
+          el('rbMotivo').value = '';
+          el('dlgRebalancear').showModal();
+        }
+        async function transferir(ev) {
+          ev.preventDefault();
+          const motivo = el('rbMotivo').value.trim();
+          if (motivo.length < 5) { showToast('Informe o motivo da transferência.', 'warning'); return; }
+          el('rbConfirmar').disabled = true;
+          const { data, error } = await sbClient.rpc('dfp_rebalancear_demandas', { p_ids: [...sel], p_destino: el('rbDestino').value, p_motivo: motivo });
+          el('rbConfirmar').disabled = false;
+          if (error) { showToast(msgErro(error), 'error'); return; }
+          el('dlgRebalancear').close();
+          sel.clear();
+          showToast(`${data.movidas} demanda(s) transferida(s) para ${data.destino}${data.ignoradas ? ` (${data.ignoradas} não podiam ser movidas)` : ''}.`, 'success');
+          try { await syncDemandasFromCloud(); } catch (e) {}
+          carregar();
+        }
+        let statusAlvo = null;
+        function abrirStatus(id) {
+          const f = (dados.fiscais || []).find((x) => x.servidor_id === id);
+          if (!f) return;
+          statusAlvo = id;
+          el('sfNome').textContent = f.nome;
+          el('sfStatus').value = ({ 'Em Campo': '', 'Atendimento': 'ATENDIMENTO', 'Indisponível': 'INDISPONIVEL' })[f.status_operacional] || '';
+          el('sfAte').value = '';
+          el('sfFeriasBox').classList.toggle('hidden', !dados.modulo_ferias);
+          el('sfFeriasInicio').value = ''; el('sfFeriasFim').value = '';
+          el('dlgStatusFiscal').showModal();
+        }
+        async function salvarStatus(ev) {
+          ev.preventDefault();
+          const { error } = await sbClient.rpc('dfp_definir_disponibilidade', { p_servidor: statusAlvo, p_status: el('sfStatus').value, p_ate: el('sfAte').value || null, p_obs: '' });
+          if (error) { showToast(msgErro(error), 'error'); return; }
+          if (dados.modulo_ferias && el('sfFeriasInicio').value && el('sfFeriasFim').value) {
+            const r = await sbClient.rpc('dfp_ferias_registrar', { p_servidor: statusAlvo, p_inicio: el('sfFeriasInicio').value, p_fim: el('sfFeriasFim').value });
+            if (r.error) { showToast(msgErro(r.error), 'error'); return; }
+          }
+          el('dlgStatusFiscal').close();
+          showToast('Status atualizado.', 'success');
+          carregar();
+        }
+        // eventos (delegação: a lista é redesenhada a cada carga)
+        el('pgChips').addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-chip]'); if (!b) return;
+          situacao = b.dataset.chip; sel.clear(); carregar();
+        });
+        el('pgFiscais').addEventListener('click', (ev) => {
+          const ex = ev.target.closest('[data-expandir]');
+          if (ex) { const id = ex.dataset.expandir; abertos.has(id) ? abertos.delete(id) : abertos.add(id); desenharFiscais(); return; }
+          const ab = ev.target.closest('[data-abrir]');
+          if (ab) { openFichaForDemanda(ab.dataset.abrir); return; }
+          const st = ev.target.closest('[data-status-fiscal]');
+          if (st) { abrirStatus(st.dataset.statusFiscal); return; }
+          const todas = ev.target.closest('[data-sel-todas]');
+          if (todas) {
+            const id = todas.dataset.selTodas; const ids = new Set((dados.fiscais || []).map((f) => f.servidor_id));
+            dados.demandas.filter((d) => (id === '' ? !ids.has(d.fiscal_id) : d.fiscal_id === id) && ['Cadastrada', 'Em atendimento'].includes(d.status)).forEach((d) => sel.add(d.id));
+            desenharFiscais(); barra();
+          }
+        });
+        el('pgFiscais').addEventListener('change', (ev) => {
+          const c = ev.target.closest('[data-sel]'); if (!c) return;
+          c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); barra();
+        });
+        ['pgFiscalizacao', 'pgDe', 'pgAte', 'pgBairro', 'pgOrigem', 'pgPrioridade'].forEach((id) => el(id).addEventListener('change', () => { sel.clear(); carregar(); }));
+        el('pgVerLista').addEventListener('click', () => { modo = 'lista'; aplicarModo(); el('distVerPorFiscal')?.classList.remove('hidden'); });
+        el('pgLimparSel').addEventListener('click', () => { sel.clear(); desenharFiscais(); barra(); });
+        el('pgTransferir').addEventListener('click', abrirTransferir);
+        el('formRebalancear').addEventListener('submit', transferir);
+        el('rbCancelar').addEventListener('click', () => el('dlgRebalancear').close());
+        el('formStatusFiscal').addEventListener('submit', salvarStatus);
+        el('sfCancelar').addEventListener('click', () => el('dlgStatusFiscal').close());
+        function porFiscal() { modo = 'fiscal'; el('distVerPorFiscal')?.classList.add('hidden'); atualizar(); }
+        el('distVerPorFiscal').addEventListener('click', porFiscal);
+        return { atualizar, porFiscal, disponivel };
+      })();
+      window.PainelFiscal = PainelFiscal;
 
       // Fase 1: módulo exigido por ação de IA (o servidor confere de novo; aqui só evita a chamada inútil)
       const MODULO_DA_ACAO_IA = { consulta_legislacao: 'ia_enquadramento', consultar_multa: 'ia_enquadramento', revisar_chefia: 'painel_gestor', analise_gerencial: 'painel_gestor' };
@@ -3244,6 +3591,7 @@
       // VIEW 1: DISTRIBUIÇÃO
       function renderDistribuicao() {
         const me = getCurrentUser();
+        PainelFiscal.atualizar();
         const fCoord = document.getElementById('distFilterCoord').value;
         document.getElementById('distSubtitulo').textContent = me.role === 'coordenador'
           ? `Coordenação de ${me.coord} — sinalize processos para sua equipe e acompanhe o atendimento.`
@@ -3566,6 +3914,7 @@
         document.getElementById('fvRecebedor').value = d.recebedor || '';
         document.getElementById('fvRelatorio').value = d.relatorio || '';
         if (document.getElementById('fvComplemento')) document.getElementById('fvComplemento').value = d.complementoTecnico || '';
+        if (document.getElementById('fvDesfecho')) document.getElementById('fvDesfecho').value = d.desfecho || '';
         loadSignatureToCanvas(d.assinaturaDataUrl || '');
 
         const nextSeq = d.isTest
@@ -3835,6 +4184,7 @@
         d.prazoLimite = document.getElementById('fvPrazoLimite').value;
         d.recebedor = document.getElementById('fvRecebedor').value.trim();
         d.complementoTecnico = ((document.getElementById('fvComplemento') || {}).value || '').trim();
+        d.desfecho = ((document.getElementById('fvDesfecho') || {}).value || '');
         if (markConcluida && !document.getElementById('fvRelatorio').value.trim()) {
           try { document.getElementById('fvRelatorio').value = buildAutomaticDispatchText(); } catch (e) {}   // despacho sai sozinho ao concluir
         }
@@ -5804,6 +6154,9 @@
           numeroFicha: '',
           status: 'Cadastrada',
           prioridade: document.getElementById('ndPrioridade').value,
+          complexidade: document.getElementById('ndComplexidade').value,
+          origemCritica: document.getElementById('ndOrigemCritica').value,
+          fiscalizacao: document.getElementById('ndFiscalizacaoBox').classList.contains('hidden') ? '' : document.getElementById('ndFiscalizacao').value,
           fiscalId,
           coord: fiscal.coord,
           obsCoord: document.getElementById('ndObsCoord').value.trim(),
@@ -5847,7 +6200,7 @@
         };
         state.demandas.unshift(nova);
         saveState();
-        SharePointAdapter.upsertDemanda(nova);
+        SharePointAdapter.upsertDemanda(nova).then(() => PainelFiscal.atualizar());
         e.target.reset();
         ndCard.classList.add('hidden');
         renderDistribuicao();

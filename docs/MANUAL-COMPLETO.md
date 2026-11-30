@@ -151,6 +151,17 @@ A pontuação sai sozinha dos atos válidos (fichas validadas, orientações, no
 
 ---
 
+### Demandas por Fiscal (chefia, Fase 4)
+A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Gestor). No topo, quatro números: **lead time** (triagem → campo → validação), **retrabalho** (% de fichas devolvidas), **desfechos** (notificado, orientado, intimado, autuado, regularizado, improcedente) e **endereços crônicos** (3+ ocorrências em 12 meses).
+- **Chips:** Pendentes, Resolvidas, Todas, Revistorias vencidas e Em validação. **Filtros** (recolhidos): fiscalização, período, bairro, origem e prioridade.
+- **Cartão de cada fiscal:** pendentes (1ª vistoria x revistorias), **carga ponderada** (Baixa = 1, Média = 2, Alta = 3; destaque de *sobrecarga* acima de 1,5× a média), barra do **semáforo** (verde 0–5 dias, âmbar 6–15, vermelho > 15 dias ou prazo crítico MP/Ouvidoria/Defensoria) e o **status** (Em Campo, Atendimento, Indisponível; com o módulo Escalas e Férias: Férias a Iniciar, Em Férias, Férias a Terminar). Toque no status para mudar.
+- **Ver demandas:** a lista mostra o semáforo, revistoria, prazo crítico e o alerta de **reincidência** (mesmo CNPJ, endereço ou raio de 30 m em 12 meses).
+- **Transferir em lote:** marque as demandas (ou *Selecionar todas*), toque em **Transferir**, escolha o fiscal (o app sugere o disponível com menor carga) ou a **Fila geral** e informe o **motivo** — fica na auditoria.
+- Na **Nova Demanda**, informe a **complexidade** e o **prazo crítico**; na ficha, o **resultado sem documento** (regularizado no local / improcedente) entra nos desfechos.
+- **Ver lista completa** volta à lista clássica de demandas.
+
+---
+
 ## 6. Assinatura digital e validação
 
 ### Assinatura eletrônica do fiscal

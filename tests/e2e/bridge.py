@@ -61,6 +61,8 @@ def literal(v, tipo):
         return f'{q(json.dumps(v, ensure_ascii=False))}::jsonb'
     if isinstance(v, bool):
         return 'true' if v else 'false'
+    if isinstance(v, list) and tipo.endswith('[]'):
+        return f"array[{', '.join(q(str(x)) for x in v)}]::{tipo}"
     return f'{q(str(v))}::{tipo}'
 
 

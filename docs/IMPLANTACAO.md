@@ -238,3 +238,9 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 4. **Preferências:** Administração → Município → *Preferências de campo* (prazos, feriados, fluxo de assinatura, modelo do despacho, pesos da produtividade).
 5. **Atenção jurídica:** confira com a procuradoria a contagem dos prazos (corridos x úteis) e os feriados municipais antes de usar em produção.
 
+## v2.7 — Fase 4: Demandas por Fiscal e Painel do Gestor
+
+1. **Banco:** aplique `supabase/migrations/20261204000100_fase4_painel_gestor.sql` (colunas e índices novos em `dfp_demandas`, carga inicial sem disparar gatilhos de versão; termina com `select app.instalar_trava_sandbox();`).
+2. **Funções:** nenhuma Edge Function muda nesta versão.
+3. **Plano:** a tela aparece para a chefia com o módulo `painel_gestor`; os status de férias só com `escalas_ferias`.
+

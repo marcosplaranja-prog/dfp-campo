@@ -21,4 +21,5 @@ select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261201000100_saas_fase1.sql
 \ir ../migrations/20261202000100_fase2_sandbox.sql
 \ir ../migrations/20261203000100_fase3_documentos.sql
+\ir ../migrations/20261204000100_fase4_painel_gestor.sql
 \ir ../municipios/:municipio.sql

@@ -1,5 +1,5 @@
 {
- "versao": "2.6.0",
+ "versao": "2.7.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -525,6 +525,26 @@
    ],
    "p": "Como funciona minha produtividade?",
    "r": "É calculada sozinha dos atos válidos do mês, com os pesos do município. Veja os pontos em Minhas Demandas. Só atividades externas sem documento são lançadas à mão (<strong>+ Atividade externa</strong>) e contam depois que a chefia valida."
+  },
+  {
+   "cat": "gestao",
+   "perfis": [
+    "coordenador",
+    "diretor",
+    "admin"
+   ],
+   "p": "Como redistribuo demandas de um fiscal sobrecarregado ou de férias?",
+   "r": "Em <strong>Distribuição</strong> (Demandas por Fiscal), toque em <strong>Ver demandas</strong> no cartão do fiscal, marque as demandas (ou <strong>Selecionar todas</strong>) e toque em <strong>Transferir</strong>. Escolha o fiscal de destino (o app sugere o disponível com menor carga) ou a Fila geral e informe o motivo, que fica registrado na auditoria."
+  },
+  {
+   "cat": "gestao",
+   "perfis": [
+    "coordenador",
+    "diretor",
+    "admin"
+   ],
+   "p": "O que significam as cores e a carga ponderada?",
+   "r": "Verde: até 5 dias; âmbar: 6 a 15 dias; vermelho: mais de 15 dias ou prazo crítico (MP, Ouvidoria, Defensoria). A carga soma a complexidade das pendentes (Baixa 1, Média 2, Alta 3); o cartão avisa <strong>sobrecarga</strong> quando passa de 1,5× a média da equipe."
   }
  ]
 }

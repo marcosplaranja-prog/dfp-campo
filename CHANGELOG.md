@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.0 — 2026-12-04 · Fase 4: Demandas por Fiscal e Painel do Gestor
+
+- **Demandas por Fiscal** abre em Pendentes por fiscal, com chips (Pendentes, Resolvidas, Todas, Revistorias vencidas, Em validação) e filtros (fiscalização, período, bairro, origem, prioridade) calculados no servidor (`dfp_painel_fiscais`).
+- **Resumo por fiscal:** 1ª vistoria x revistoria, semáforo de aging (0–5 / 6–15 / > 15 dias ou prazo crítico MP/Ouvidoria/Defensoria), **carga ponderada** por complexidade com alerta de sobrecarga e **status operacional** (Em Campo, Atendimento, Indisponível; férias só com o módulo `escalas_ferias`).
+- **Rebalanceamento em lote** (`dfp_rebalancear_demandas`) para outro fiscal ou para a fila geral, com motivo auditado; o coordenador só transfere dentro da coordenação.
+- **Indicadores no topo** (`dfp_painel_indicadores`): lead time fatiado (triagem → campo → validação), taxa de devolução, desfechos e radar de endereços crônicos; alerta de reincidência na demanda (CNPJ, endereço ou raio de 30 m em 12 meses).
+- Triagem na nova demanda (complexidade, prazo crítico, fiscalização) e resultado sem documento na ficha (regularizado/improcedente).
+- Desempenho: 20 mil demandas → painel em ~0,2 s (índices por situação, CNPJ, endereço normalizado e coordenadas; radar só nas 500 mais urgentes).
+- Testes: `09_testes_fase4.sql` (15), `tests/e2e/run_fase4.py` (computador e celular, 8).
+
 ## 2.6.0 — 2026-12-03 · Fase 3: documentos com regras jurídicas nativas e campo mais simples
 
 - **Termo de Orientação** e **Notificação** (informativa: sem obrigação, sem prazo, sem revistoria) com numeração própria (TO/NOT) e PDF que declara a natureza do ato.
