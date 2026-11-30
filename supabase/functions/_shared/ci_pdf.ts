@@ -35,17 +35,17 @@ export async function montarPdfCi(c: DadosCi): Promise<Uint8Array> {
   const mono = await pdf.embedFont(StandardFonts.Courier);
   const M = 50, L = 595.28 - 2 * M;
   let y = 790;
-  const linha = (t: string, f = normal, tam = 10, cor = rgb(0.12, 0.16, 0.22)) => { pag.drawText(limparTexto(t), { x: M, y, size: tam, font: f, color: cor }); y -= tam + 5; };
-  const paragrafo = (t: string, f = normal, tam = 10.5) => {
+  const linha = (t: string, f = normal, tam = 10, cor = rgb(0.12, 0.16, 0.22), x = M) => { pag.drawText(limparTexto(t), { x, y, size: tam, font: f, color: cor }); y -= tam + 5; };
+  const paragrafo = (t: string, f = normal, tam = 10.5, recuo = 0, depois = 4) => {
     for (const bloco of limparTexto(t).split("\n")) {
       let atual = "";
       for (const palavra of bloco.split(" ")) {
         const teste = atual ? `${atual} ${palavra}` : palavra;
-        if (f.widthOfTextAtSize(teste, tam) > L) { linha(atual, f, tam); atual = palavra; } else atual = teste;
+        if (f.widthOfTextAtSize(teste, tam) > L - 2 * recuo) { linha(atual, f, tam, undefined, M + recuo); atual = palavra; } else atual = teste;
       }
-      if (atual) linha(atual, f, tam);
+      if (atual) linha(atual, f, tam, undefined, M + recuo);
     }
-    y -= 4;
+    y -= depois;
   };
   const id = c.municipio.identidade || {};
   linha(id.nome_prefeitura || `Município de ${c.municipio.nome || ""}`, negrito, 12);
@@ -62,13 +62,15 @@ export async function montarPdfCi(c: DadosCi): Promise<Uint8Array> {
   if (c.quebra) paragrafo(`Autorizado acima do limite de lotação/bloqueio. Justificativa da chefia: ${c.quebra}`, normal, 9.5);
   y -= 10;
   for (const [rotulo, a] of [["SOLICITANTE", c.solicitante], ["CONFIRMAÇÃO DA CHEFIA", c.aprovador]] as const) {
-    pag.drawRectangle({ x: M, y: y - 52, width: L, height: 62, borderColor: rgb(0.75, 0.78, 0.82), borderWidth: 0.8 });
+    const topo = y + 10;
     y -= 4;
-    linha(rotulo, negrito, 9);
-    linha(`Assinado eletronicamente por ${a.nome} — matrícula ${a.matricula} — ${CARGO[a.cargo] || a.cargo}`, normal, 9.5);
-    linha(`Em ${dataHora(a.em)} (horário de Brasília)`, normal, 9);
-    pag.drawText(`SHA-256: ${limparTexto(a.hash)}`, { x: M + 6, y, size: 7.5, font: mono, color: rgb(0.3, 0.33, 0.4) });
-    y -= 28;
+    linha(rotulo, negrito, 9, undefined, M + 8);
+    paragrafo(`Assinado eletronicamente por ${a.nome} — matrícula ${a.matricula} — ${CARGO[a.cargo] || a.cargo}`, normal, 9.5, 8, 0);
+    linha(`Em ${dataHora(a.em)} (horário de Brasília)`, normal, 9, undefined, M + 8);
+    pag.drawText(`SHA-256: ${limparTexto(a.hash)}`, { x: M + 8, y, size: 7.5, font: mono, color: rgb(0.3, 0.33, 0.4) });
+    y -= 10;
+    pag.drawRectangle({ x: M, y, width: L, height: topo - y, borderColor: rgb(0.75, 0.78, 0.82), borderWidth: 0.8 });
+    y -= 16;
   }
   y -= 6;
   linha(`Código verificador: ${c.ci_codigo}`, negrito, 11);

@@ -264,3 +264,4 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 3. **Avisos D-1:** rode `supabase/nuvem/agendar-alertas-ferias.sql` (sino no app, todo dia às 07:07). Para os e-mails dos avisos, descomente a 2ª parte com o `DFP_CRON_SECRET`.
 4. **Limites:** cada coordenação define o máximo de servidores de férias ao mesmo tempo na aba Férias (ou `tenants.settings.ferias_limites`).
 
+- 2.9.0 publicada (Fase 6 aplicada no Supabase de demonstração; função `ferias` publicada; agendamento `dfp-ferias-alertas` ativo; teste real: CI-2026-0001 emitida com as duas assinaturas, e-mail SIMULADO por falta de chave do provedor).
