@@ -14,3 +14,17 @@ No painel do projeto: **SQL Editor → New query**, cole o arquivo inteiro e cli
 Depois: funções e segredos (`docs/PASSO-A-PASSO-PROTOTIPO.md` §2.4), configuração do login (§2.3) e publicação do app
 com `bash scripts/preparar-publicacao.sh`. Se a v1 usava alguma chave (Gemini, e-mail, HMAC), **gere chaves novas** — as antigas
 podem ter ficado expostas no navegador na v1.
+
+## Demonstração com Niterói e São Paulo (dados fictícios)
+
+Depois das migrações até a Fase 3, num projeto **só de demonstração**:
+
+| Passo | Arquivo | O que faz |
+|---|---|---|
+| 1 | `supabase/municipios/niteroi-rj.sql` | pacote público de Niterói (identidade, coordenações, tabela de valores) |
+| 2 | `supabase/nuvem/demo-niteroi-sao-paulo.sql` | marca Niterói como demonstração, cria São Paulo (tabela de valores **fictícia**, sem base jurídica), 4 servidores e 4 fichas fictícias em cada um |
+| 3 | `supabase/nuvem/usuario-sandbox.sql` | login de testes `mplaranja` (sandbox) em Niterói |
+| 4 | consulta de `senhas-aleatorias-demo.sql`, trocando `s.tenant_id = 'demo'` por `s.tenant_id in ('niteroi-rj', 'sao-paulo-sp')` | senhas aleatórias dos logins fictícios: aparecem só no resultado, guarde num cofre |
+| opcional | `python3 scripts/importar-base-juridica.py --municipio niteroi-rj` → rode o `.sql` gerado (1,2 MB) no SQL Editor ou com `psql` | leva a base jurídica de Niterói para as tabelas normativas (Central de Legislação, chips da hipótese B do auto) |
+
+Os logins fictícios usam o domínio reservado `.test`: nenhum e-mail sai para endereço real.
