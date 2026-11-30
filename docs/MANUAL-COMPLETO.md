@@ -20,7 +20,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
-- **A+:** aumenta a letra (bom sob sol forte). Toque de novo para voltar.
+- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha** (pede a senha atual; a nova precisa de 10+ caracteres com letras e números; opção de encerrar a sessão nos outros aparelhos) e **Encerrar sessão**.
 - **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
 - **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
 - A faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo e a faixa amarela **AMBIENTE DE TESTES** quando o login for o usuário de testes.

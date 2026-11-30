@@ -74,7 +74,23 @@
     "todos"
    ],
    "p": "A letra está pequena no sol. Dá para aumentar?",
-   "r": "Sim. Toque em <strong>A+</strong> no topo. Toque de novo para voltar ao tamanho normal."
+   "r": "Sim. Toque no <strong>menu do usuário</strong> (círculo com as suas iniciais, no topo) → <strong>Aparência</strong> e escolha <strong>A+</strong> ou <strong>A++</strong>. Ali também ficam <strong>Alto contraste</strong> (sob sol forte) e <strong>Reduzir animações</strong>. A escolha fica guardada neste aparelho."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como altero a minha senha?",
+   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Alterar senha</strong>. Informe a senha atual e a nova (mínimo de 10 caracteres, com letras e números, diferente da atual). Por segurança, deixe marcado <strong>Encerrar a sessão nos outros aparelhos</strong>. É preciso estar online. Esqueceu a senha atual? Saia e use <strong>Primeiro acesso ou esqueci minha senha</strong> na tela de login."
+  },
+  {
+   "cat": "inicio",
+   "perfis": [
+    "todos"
+   ],
+   "p": "Como saio do app?",
+   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Encerrar sessão</strong>. Se ainda houver registros não sincronizados, o app avisa antes: eles continuam guardados e sobem no próximo acesso. Em aparelho compartilhado, sempre encerre a sessão (LGPD)."
   },
   {
    "cat": "inicio",

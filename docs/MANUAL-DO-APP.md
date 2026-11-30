@@ -10,7 +10,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas: recebe as demandas, r
 2. Digite o e-mail institucional → **Enviar código** → cole o código de 6 dígitos que chegou no e-mail.
 3. Instale na tela inicial (Android: menu ⋮ → *Instalar app*; iPhone: Compartilhar → *Adicionar à Tela de Início*).
 
-No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo **LGPD** (proteção sempre ligada), **A+** (letra maior), **Ajuda** e **Sair**.
+No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo **LGPD** (proteção sempre ligada), **Ajuda** e o **menu do usuário** (círculo com as suas iniciais): **Aparência** (texto A / A+ / A++, alto contraste, reduzir animações), **Alterar senha** e **Encerrar sessão**.
 
 ## 3. Fiscal em campo
 **Demandas →** toque em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**).
@@ -78,7 +78,13 @@ Abra o endereço do app no navegador. No Android (Chrome): menu ⋮ → **Instal
 Não precisa fazer nada: quando há versão nova, o app baixa sozinho e avisa **Nova versão do DFP Campo disponível**. Feche o app por completo e abra de novo (com internet) para aplicar.
 
 **A letra está pequena no sol. Dá para aumentar?** _(para: todos)_  
-Sim. Toque em **A+** no topo. Toque de novo para voltar ao tamanho normal.
+Sim. Toque no **menu do usuário** (círculo com as suas iniciais, no topo) → **Aparência** e escolha **A+** ou **A++**. Ali também ficam **Alto contraste** (sob sol forte) e **Reduzir animações**. A escolha fica guardada neste aparelho.
+
+**Como altero a minha senha?** _(para: todos)_  
+Menu do usuário (círculo com as suas iniciais) → **Alterar senha**. Informe a senha atual e a nova (mínimo de 10 caracteres, com letras e números, diferente da atual). Por segurança, deixe marcado **Encerrar a sessão nos outros aparelhos**. É preciso estar online. Esqueceu a senha atual? Saia e use **Primeiro acesso ou esqueci minha senha** na tela de login.
+
+**Como saio do app?** _(para: todos)_  
+Menu do usuário (círculo com as suas iniciais) → **Encerrar sessão**. Se ainda houver registros não sincronizados, o app avisa antes: eles continuam guardados e sobem no próximo acesso. Em aparelho compartilhado, sempre encerre a sessão (LGPD).
 
 **Quais são as abas e para que servem?** _(para: todos)_  
 **Fiscal:** Demandas (o que a coordenação mandou para você) e Vistoria (a ficha). **Chefia:** Distribuição, Validar, Dados (estatísticas), Empresas e Leis. **Admin:** as mesmas, mais **Administração** (engrenagem).

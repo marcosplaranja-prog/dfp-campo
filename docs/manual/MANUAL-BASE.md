@@ -10,7 +10,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas: recebe as demandas, r
 2. Digite o e-mail institucional → **Enviar código** → cole o código de 6 dígitos que chegou no e-mail.
 3. Instale na tela inicial (Android: menu ⋮ → *Instalar app*; iPhone: Compartilhar → *Adicionar à Tela de Início*).
 
-No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo **LGPD** (proteção sempre ligada), **A+** (letra maior), **Ajuda** e **Sair**.
+No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo **LGPD** (proteção sempre ligada), **Ajuda** e o **menu do usuário** (círculo com as suas iniciais): **Aparência** (texto A / A+ / A++, alto contraste, reduzir animações), **Alterar senha** e **Encerrar sessão**.
 
 ## 3. Fiscal em campo
 **Demandas →** toque em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**).

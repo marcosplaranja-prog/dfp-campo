@@ -312,7 +312,7 @@ def main():
             ctx2.close()
 
             # Logout limpa o aparelho
-            page.click('#btnAbrirLogin')
+            page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             est = json.loads(page.evaluate("localStorage.getItem('dfp_campo_estado_v2')"))
             assert est['users'] == [] and est['currentUserId'] is None and not page.evaluate("localStorage.getItem('dfp_campo_perfil_offline_v2')")
@@ -348,7 +348,7 @@ def main():
             r = sql(f"select validacao_status || '|' || (payload->>'validacaoAutor') || '|' || validacao_autor_id from dfp_demandas where id='{did}'")
             assert r == 'Validada|COORD E2E|u_coord', r
             ok(f'coordenador validou a ficha; autoria definida pelo banco ({r})')
-            page.click('#btnAbrirLogin')
+            page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
 
             sql("update dfp_tenants set canais = canais || '{\"suporte_chat_url\": \"https://suporte.exemplo.test/niteroi\"}'::jsonb where id = 'niteroi-rj'")
@@ -489,7 +489,7 @@ def main():
             # módulo desligado = aba some (coordenador sem o Painel do Gestor não vê Estatísticas)
             sql("insert into tenant_feature_overrides (tenant_id, feature_key, enabled, reason) select id, 'painel_gestor', false, 'teste e2e' from tenants where slug = 'niteroi-rj' "
                 "on conflict (tenant_id, feature_key) do update set enabled = false")
-            page.click('#btnAbrirLogin')
+            page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             page.fill('#loginEmailInput', 'coord.e2e@fazenda.niteroi.rj.gov.br')
             page.fill('#loginSenhaInput', 'CoordForte2026')
@@ -507,7 +507,7 @@ def main():
                     "on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind = 'r' union all select 'storage.objects', count(*)::text "
                     "from storage.objects union all select 'md5_servidores', md5(string_agg(x::text, '' order by x.id)) from dfp_servidores x "
                     "union all select 'md5_tenants', md5(string_agg(y::text, '' order by y.id)) from dfp_tenants y) z")
-            page.click('#btnAbrirLogin')
+            page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             antes = sql(SNAP)
             n_chamadas = len(json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()))
@@ -552,7 +552,7 @@ def main():
             n_teste = page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.filter(d => d.isTest).length")
             assert n_teste == 5 and 'Comércio da Simulação' not in page.inner_text('#view-minhas-demandas'), n_teste
             ok('"Resetar Simulação" apaga o que foi feito e recomeça com as demandas de exemplo')
-            page.click('#btnAbrirLogin')
+            page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             depois = sql(SNAP)
             assert antes == depois, (antes, depois)

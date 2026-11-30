@@ -34,7 +34,7 @@
         return { data: { session: r.session }, error: null };
       },
       async updateUser({ password, data }) { const r = await call('/auth/update', { password, data }); return { data: {}, error: r.error || null }; },
-      async signOut() { setSession(null); emit('SIGNED_OUT', null); return { error: null }; }
+      async signOut(o) { if (o && o.scope === 'others') return { error: null }; setSession(null); emit('SIGNED_OUT', null); return { error: null }; }
     };
     async function rpc(fn, args) {
       const r = await call('/rpc/' + fn, { args: args || {} });

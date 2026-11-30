@@ -24,6 +24,16 @@
     html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; max-width: 100%; }
     select, input, textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
     html.large-text { font-size: 118%; }
+    html.xlarge-text { font-size: 132%; }
+    /* Menu do usuário → Alto contraste: textos secundários e bordas mais escuros (leitura sob sol) */
+    html.alto-contraste body { color: #020617; }
+    html.alto-contraste .text-slate-400, html.alto-contraste .text-slate-500, html.alto-contraste .text-slate-600 { color: #1e293b !important; }
+    html.alto-contraste .text-slate-700 { color: #0f172a !important; }
+    html.alto-contraste .border-slate-100, html.alto-contraste .border-slate-200, html.alto-contraste .border-slate-300 { border-color: #475569 !important; }
+    html.alto-contraste input, html.alto-contraste select, html.alto-contraste textarea { border-color: #334155 !important; }
+    html.alto-contraste ::placeholder { color: #475569 !important; }
+    /* Menu do usuário → Reduzir animações (também respeita a preferência do sistema) */
+    html.menos-animacao *, html.menos-animacao *::before, html.menos-animacao *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
         .sig-pad { touch-action: none; cursor: crosshair; }
     /* WCAG 2.1 AA: foco visível para navegação por teclado e modo privacidade LGPD */
     :focus-visible { outline: 3px solid #d9821b !important; outline-offset: 2px !important; }
@@ -230,7 +240,6 @@
           <span class="hidden sm:inline-flex px-2 py-1 rounded-xl bg-emerald-600/80 border border-emerald-300/40 text-white text-[10px] font-bold items-center gap-1" title="Proteção LGPD sempre ativa: dados pessoais aparecem mascarados; toque neles para ver por alguns segundos (fica registrado).">
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> LGPD
           </span>
-          <button id="btnToggleFontSize" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition active:scale-95 flex items-center justify-center" title="Aumentar ou restaurar tamanho da letra">A+</button>
 
           <!-- Botão Pequeno de Instruções / Ajuda -->
           <button id="btnAbrirAjuda" type="button" class="w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1" title="Ajuda e perguntas frequentes">
@@ -238,11 +247,44 @@
             <span class="hidden md:inline">Ajuda</span>
           </button>
 
-          <!-- Botão Sair -->
-          <button id="btnAbrirLogin" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] sm:text-xs font-bold transition active:scale-95 flex items-center gap-1.5" title="Sair da conta">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Sair</span>
-          </button>
+          <!-- Menu do usuário: aparência, alterar senha e encerrar sessão -->
+          <div class="relative">
+            <button id="btnMenuUsuario" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="menuUsuario" title="Menu do usuário"
+              class="min-h-[40px] min-w-[40px] px-1 sm:px-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center gap-1 transition active:scale-95">
+              <span id="menuUsuarioIniciais" aria-hidden="true" class="w-7 h-7 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold flex items-center justify-center">··</span>
+              <i data-lucide="chevron-down" class="hidden sm:block w-3.5 h-3.5"></i>
+              <span class="sr-only">Menu do usuário</span>
+            </button>
+            <div id="menuUsuario" role="dialog" aria-label="Menu do usuário" class="hidden absolute right-0 mt-2 w-[min(92vw,330px)] max-h-[82vh] overflow-y-auto bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 p-2 space-y-1 z-50">
+              <div class="px-3 py-2 border-b border-slate-100">
+                <p id="menuUsuarioNome" class="text-sm font-extrabold truncate"></p>
+                <p id="menuUsuarioMeta" class="text-[11px] text-slate-500 truncate"></p>
+              </div>
+              <div class="px-3 pt-2 pb-1 space-y-2">
+                <p class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Aparência</p>
+                <div>
+                  <p id="lblTamanhoTexto" class="text-xs font-bold text-slate-700 mb-1">Tamanho do texto</p>
+                  <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-labelledby="lblTamanhoTexto">
+                    <button type="button" role="radio" data-pref-fonte="normal" class="min-h-[44px] rounded-lg border border-slate-300 text-xs font-extrabold">A</button>
+                    <button type="button" role="radio" data-pref-fonte="grande" class="min-h-[44px] rounded-lg border border-slate-300 text-xs font-extrabold text-sm">A+</button>
+                    <button type="button" role="radio" data-pref-fonte="muito" class="min-h-[44px] rounded-lg border border-slate-300 text-xs font-extrabold text-base">A++</button>
+                  </div>
+                </div>
+                <label class="flex items-center justify-between gap-3 min-h-[44px] text-xs font-bold text-slate-700 cursor-pointer">
+                  <span>Alto contraste <span class="block font-normal text-slate-500">Leitura sob sol forte</span></span>
+                  <input id="prefAltoContraste" type="checkbox" role="switch" class="w-5 h-5 accent-[#3d4146]" />
+                </label>
+                <label class="flex items-center justify-between gap-3 min-h-[44px] text-xs font-bold text-slate-700 cursor-pointer">
+                  <span>Reduzir animações</span>
+                  <input id="prefMenosAnimacao" type="checkbox" role="switch" class="w-5 h-5 accent-[#3d4146]" />
+                </label>
+              </div>
+              <div class="border-t border-slate-100 pt-1 space-y-1">
+                <button id="btnMenuTrocarSenha" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="key-round" class="w-4 h-4"></i> Alterar senha</button>
+                <button id="btnAbrirLogin" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100 text-rose-700 hover:bg-rose-50" title="Sair da conta neste aparelho"><i data-lucide="log-out" class="w-4 h-4"></i> Encerrar sessão</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2374,6 +2416,26 @@
     </div>
   </div>
 
+
+  <!-- Menu do usuário: alterar senha (exige a senha atual) -->
+  <dialog id="dlgTrocarSenhaUsuario" aria-labelledby="dlgTrocarSenhaTitulo" class="rounded-2xl p-0 w-[min(94vw,420px)] backdrop:bg-slate-900/60">
+    <form id="formTrocarSenhaUsuario" class="p-5 space-y-3 text-xs font-bold text-slate-700" autocomplete="on">
+      <h3 id="dlgTrocarSenhaTitulo" class="text-base font-extrabold text-[#3d4146]">Alterar senha</h3>
+      <input type="text" name="username" autocomplete="username" class="hidden" id="tsUsuario" />
+      <label class="block">Senha atual<input id="tsAtual" type="password" required autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <label class="block">Nova senha<input id="tsNova" type="password" required autocomplete="new-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" aria-describedby="tsRegra" /></label>
+      <p id="tsRegra" class="font-normal text-slate-500">Mínimo de 10 caracteres, com letras e números, diferente da atual.</p>
+      <label class="block">Repita a nova senha<input id="tsConfirma" type="password" required autocomplete="new-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <label class="flex items-start gap-2 font-semibold"><input id="tsMostrar" type="checkbox" class="w-4 h-4 mt-0.5" /> Mostrar as senhas</label>
+      <label class="flex items-start gap-2 font-semibold"><input id="tsOutras" type="checkbox" checked class="w-4 h-4 mt-0.5" /> Encerrar a sessão nos outros aparelhos</label>
+      <p id="tsErro" role="alert" class="hidden rounded-lg bg-rose-50 border border-rose-300 p-2 text-rose-900"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" id="tsCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+        <button type="submit" id="tsSalvar" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold">Salvar nova senha</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Modal de Visualização / Validação Rápida do Repositório -->
   <div id="modalDetalhe" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
@@ -4266,6 +4328,7 @@
         const shortName = me.nome.split(' ').slice(0, 2).join(' ');
         document.getElementById('headerUserName').textContent = shortName;
         document.getElementById('headerUserMeta').textContent = `${me.coord} • Mat. ${me.matricula}`;
+        try { MenuUsuario.atualizar(); } catch (e) {}
 
         const pill = document.getElementById('spStatusPill');
         const syncBtn = { classList: { add() {}, remove() {} } }; // sincronização agora é automática (sem botão)
@@ -6922,7 +6985,7 @@
       document.getElementById('btnEntendiAjuda').addEventListener('click', () => document.getElementById('modalAjuda').classList.add('hidden'));
 
       // EVENT LISTENERS (Sair)
-      document.getElementById('btnAbrirLogin').addEventListener('click', () => logout());
+      document.getElementById('btnAbrirLogin').addEventListener('click', () => { try { MenuUsuario.fechar(false); } catch (e) {} logout(); });
 
       function normalizeEmail(e) {
         return String(e || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -7892,22 +7955,109 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       }
       window.addEventListener('hashchange', handleUrlHashRouting);
 
-      // --- 1. MODO FONTE GRANDE (A+) ---
-      const FONT_KEY = 'dfp_campo_large_font_v1';
-      function applyFontPref() {
-        let isLarge = false;
-        try { isLarge = localStorage.getItem(FONT_KEY) === '1'; } catch (e) {}
-        document.documentElement.classList.toggle('large-text', isLarge);
-        const btn = document.getElementById('btnToggleFontSize');
-        if (btn) btn.textContent = isLarge ? 'A-' : 'A+';
+      // --- 1. MENU DO USUÁRIO: APARÊNCIA (texto, contraste, animações) — guardada neste aparelho ---
+      const LAYOUT_KEY = 'dfp_campo_layout_v1';
+      const FONT_KEY = 'dfp_campo_large_font_v1';   // versão anterior (só A+)
+      function lerLayout() {
+        let p = {};
+        try { p = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}; } catch (e) {}
+        if (!p.fonte) { try { p.fonte = localStorage.getItem(FONT_KEY) === '1' ? 'grande' : 'normal'; } catch (e) { p.fonte = 'normal'; } }
+        if (!['normal', 'grande', 'muito'].includes(p.fonte)) p.fonte = 'normal';
+        p.contraste = p.contraste === true;
+        p.menosAnimacao = p.menosAnimacao === true;
+        return p;
       }
-      document.getElementById('btnToggleFontSize').addEventListener('click', () => {
-        const next = !document.documentElement.classList.contains('large-text');
-        try { localStorage.setItem(FONT_KEY, next ? '1' : '0'); } catch (e) {}
+      function applyFontPref() {
+        const p = lerLayout();
+        const html = document.documentElement;
+        html.classList.toggle('large-text', p.fonte === 'grande');
+        html.classList.toggle('xlarge-text', p.fonte === 'muito');
+        html.classList.toggle('alto-contraste', p.contraste);
+        html.classList.toggle('menos-animacao', p.menosAnimacao || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+        document.querySelectorAll('[data-pref-fonte]').forEach((b) => {
+          const on = b.dataset.prefFonte === p.fonte;
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+          b.classList.toggle('bg-[#3d4146]', on); b.classList.toggle('text-white', on);
+        });
+        const c = document.getElementById('prefAltoContraste'); if (c) c.checked = p.contraste;
+        const a = document.getElementById('prefMenosAnimacao'); if (a) a.checked = p.menosAnimacao;
+      }
+      function salvarLayout(mudanca) {
+        const p = Object.assign(lerLayout(), mudanca);
+        try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(p)); localStorage.removeItem(FONT_KEY); } catch (e) {}
         applyFontPref();
-        showToast(next ? 'Texto ampliado ativado (A+).' : 'Tamanho normal de texto restaurado.', 'info');
-      });
+      }
+      document.querySelectorAll('[data-pref-fonte]').forEach((b) => b.addEventListener('click', () => salvarLayout({ fonte: b.dataset.prefFonte })));
+      document.getElementById('prefAltoContraste')?.addEventListener('change', (e) => salvarLayout({ contraste: e.target.checked }));
+      document.getElementById('prefMenosAnimacao')?.addEventListener('change', (e) => salvarLayout({ menosAnimacao: e.target.checked }));
       applyFontPref();
+
+      // --- MENU DO USUÁRIO: abrir/fechar (toque fora ou Esc fecha), alterar senha e encerrar sessão ---
+      const MenuUsuario = (() => {
+        const btn = document.getElementById('btnMenuUsuario');
+        const menu = document.getElementById('menuUsuario');
+        function fechar(devolverFoco) {
+          if (menu.classList.contains('hidden')) return;
+          menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false');
+          if (devolverFoco) btn.focus();
+        }
+        function abrir() {
+          atualizar();
+          document.getElementById('painelNotificacoes')?.classList.add('hidden');
+          menu.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true');
+          (menu.querySelector('[data-pref-fonte][aria-checked="true"]') || menu.querySelector('button'))?.focus();
+        }
+        function atualizar() {
+          const me = getCurrentUser();
+          const nome = String((me && me.nome) || '').trim();
+          const partes = nome.split(/\s+/).filter(Boolean);
+          document.getElementById('menuUsuarioIniciais').textContent = partes.length ? (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() : '··';
+          document.getElementById('menuUsuarioNome').textContent = nome || 'Visitante';
+          const papel = { fiscal: 'Fiscal', coordenador: 'Coordenação', diretor: 'Direção', admin: 'Administração' }[me && me.role] || '';
+          document.getElementById('menuUsuarioMeta').textContent = [papel, me && me.matricula ? `Mat. ${me.matricula}` : '', modoSandbox() ? 'Ambiente de testes' : ''].filter(Boolean).join(' · ');
+        }
+        btn.addEventListener('click', (ev) => { ev.stopPropagation(); menu.classList.contains('hidden') ? abrir() : fechar(false); });
+        menu.addEventListener('click', (ev) => ev.stopPropagation());
+        document.addEventListener('click', () => fechar(false));
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(true); });
+        // Alterar senha: confere a senha atual no servidor antes de trocar
+        const dlg = document.getElementById('dlgTrocarSenhaUsuario');
+        const erro = (t) => { const e = document.getElementById('tsErro'); e.textContent = t; e.classList.toggle('hidden', !t); };
+        document.getElementById('btnMenuTrocarSenha').addEventListener('click', () => {
+          fechar(false);
+          if (modoSandbox()) { showToast('O usuário do ambiente de testes não altera senha.', 'info'); return; }
+          if (!cloudReady()) { showToast('Para alterar a senha é preciso estar online.', 'warning'); return; }
+          document.getElementById('formTrocarSenhaUsuario').reset(); erro('');
+          document.getElementById('tsUsuario').value = (getCurrentUser() || {}).email || '';
+          dlg.showModal(); document.getElementById('tsAtual').focus();
+        });
+        document.getElementById('tsCancelar').addEventListener('click', () => dlg.close());
+        document.getElementById('tsMostrar').addEventListener('change', (e) => ['tsAtual', 'tsNova', 'tsConfirma'].forEach((id) => { document.getElementById(id).type = e.target.checked ? 'text' : 'password'; }));
+        document.getElementById('formTrocarSenhaUsuario').addEventListener('submit', async (ev) => {
+          ev.preventDefault(); erro('');
+          const atual = document.getElementById('tsAtual').value;
+          const nova = document.getElementById('tsNova').value;
+          if (!senhaForte(nova)) { erro('A nova senha deve ter pelo menos 10 caracteres, com letras e números.'); return; }
+          if (nova !== document.getElementById('tsConfirma').value) { erro('As novas senhas digitadas não conferem.'); return; }
+          if (nova === atual) { erro('A nova senha precisa ser diferente da atual.'); return; }
+          const salvar = document.getElementById('tsSalvar'); salvar.disabled = true;
+          try {
+            const { data: s } = await sbClient.auth.getSession();
+            const email = (s && s.session && s.session.user && s.session.user.email) || (getCurrentUser() || {}).email || '';
+            const conf = await sbClient.auth.signInWithPassword({ email, password: atual });
+            if (conf.error) { erro('Senha atual incorreta.'); return; }
+            const { error } = await sbClient.auth.updateUser({ password: nova });
+            if (error) { erro(traduzErroAuth(error)); return; }
+            if (document.getElementById('tsOutras').checked) { try { await sbClient.auth.signOut({ scope: 'others' }); } catch (e) {} }
+            if (currentProfile) { try { await saveOfflineProfile(currentProfile, nova); } catch (e) {} }   // o acesso sem internet passa a usar a nova senha
+            try { await AuditTrailEngine.log('SENHA_ALTERADA', 'sessao', state.currentUserId || '', { outras_sessoes_encerradas: document.getElementById('tsOutras').checked }); } catch (e) {}
+            dlg.close();
+            showToast('Senha alterada.', 'success');
+          } catch (e) { erro('Não foi possível alterar a senha agora. Tente novamente.'); }
+          finally { salvar.disabled = false; }
+        });
+        return { atualizar, fechar };
+      })();
 
       // --- 2. MODO OFFLINE + FILA DE SINCRONIZAÇÃO AUTOMÁTICA ---
       const OFFLINE_Q_KEY = 'dfp_campo_offline_queue_v1';
