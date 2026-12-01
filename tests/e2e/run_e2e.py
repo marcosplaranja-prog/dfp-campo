@@ -35,6 +35,23 @@ def sql(q):
     return subprocess.run(PSQL + ['-d', DB, '-At', '-c', q], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def pdf_assinado_teste(base, nome='FISCAL E2E'):
+    """PDF com assinatura incremental FICTÍCIA no formato PAdES (/ByteRange + /Contents com um CMS de mentira que traz os nomes):
+    serve para a leitura no aparelho e para a ponte; a criptografia de verdade é testada em tests/assinatura."""
+    def cn(v):
+        b = v.encode()
+        return b'\x06\x03\x55\x04\x03\x0c' + bytes([len(b)]) + b
+    hexa = (cn('AC TESTE E2E v1') + cn(nome)).ljust(300, b'\x00').hex().encode()
+    fim = b' >>\nendobj\n%%EOF\n'
+
+    def montar(b, c, d):
+        return base + (b"\n9001 0 obj\n<< /Type /Sig /SubFilter /ETSI.CAdES.detached /M (D:20261130120000-03'00') "
+                       b"/ByteRange [0 %010d %010d %010d] /Contents " % (b, c, d))
+    b = len(montar(0, 0, 0))
+    c = b + len(hexa) + 2
+    return montar(b, c, len(fim)) + b'<' + hexa + b'>' + fim
+
+
 def preparar_banco():
     subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
     import glob
@@ -119,6 +136,19 @@ def main():
             html = page.content()
             assert 'MARCOS' not in html and '12448360' not in html and 'modalLogin' not in html
             ok('tela de login sem dados pessoais, sem dica de senha e sem modal de login sem senha')
+            # "hoje" no fuso do município: 23h30 em Brasília já é o dia seguinte em UTC (antes a data do fato vinha "no futuro" e o servidor recusava)
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            ctx_noite = browser.new_context(service_workers='block', timezone_id='UTC')
+            rotas(ctx_noite, 'http://127.0.0.1:8766')
+            noite = ctx_noite.new_page()
+            noite.clock.install(time=datetime(2026, 11, 30, 23, 30, tzinfo=ZoneInfo('America/Sao_Paulo')))
+            noite.goto('http://127.0.0.1:8765/index.html')
+            noite.wait_for_selector('#loginScreen:not(.hidden)', timeout=8000)
+            assert noite.evaluate("() => new Date().toISOString().slice(0, 10)") == '2026-12-01'
+            assert noite.input_value('#edDataFato') == '2026-11-30' and noite.input_value('#legisDataFato') == '2026-11-30', noite.input_value('#edDataFato')
+            ctx_noite.close()
+            ok('às 23h30 de Brasília (já dia seguinte em UTC) a data do fato vem com o dia do município — a emissão não é mais recusada à noite')
             v = page.evaluate("""() => { const V = window.DFP_VALIDADORES; return [V.validarCNPJ('12.ABC.345/01DE-35'), V.validarCNPJ('00.000.000/0001-91'),
               V.validarCNPJ('12.ABC.345/01DE-36'), V.validarCPF('529.982.247-25'), V.validarCPF('111.111.111-11'), V.validarDocumentoFiscal('123').ok]; }""")
             assert v == [True, True, False, True, False, False], v
@@ -192,7 +222,7 @@ def main():
             ok('intimação: fato vem da ficha; sem marcar ciência nem assinatura desenhada; emissão bloqueada sem o artigo da penalidade')
             page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008 (multa)')
             page.evaluate("() => { window.__pdfTextos = []; }")
-            with page.expect_download():
+            with page.expect_download() as dl_int:
                 page.click('#btnEdGerarPdf')
             page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
@@ -208,8 +238,59 @@ def main():
             sql("update dfp_tenants set demonstracao = true where id = 'niteroi-rj'")
             page.click('#btnEdAssinaturaAtualizar')
             page.wait_for_selector('#btnEdAssinarDemo:not(.hidden)', timeout=8000)
-            page.click('#btnEdAssinarDemo')
+
+            # Envio do PDF assinado (gov.br/ICP): todo resultado aparece no Passo 2 e num aviso POR CIMA da janela
+            def chamadas():
+                return json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())
+
+            def enviar_pdf(nome, tipo, conteudo):
+                page.evaluate("() => { const c = document.getElementById('edAssinaturaResultado'); c.classList.add('hidden'); c.innerHTML = ''; }")
+                page.set_input_files('#edInputSignedPdf', files=[{'name': nome, 'mimeType': tipo, 'buffer': conteudo}])
+                page.wait_for_function("() => { const c = document.getElementById('edAssinaturaResultado'); return !c.classList.contains('hidden')"
+                                       " && !/Lendo o PDF|Conferindo a assinatura/.test(c.textContent); }", timeout=10000)
+                return page.inner_text('#edAssinaturaResultado')
+
+            def aviso_por_cima():
+                # o aviso aparece POR CIMA da janela (pintura) e NÃO engole o toque no botão que estiver embaixo dele
+                page.wait_for_selector('#toastContainer > div', timeout=4000)
+                return page.evaluate("""() => { const t = document.querySelector('#toastContainer > div:last-child'); const r = t.getBoundingClientRect();
+                  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                  const passa = !t.contains(document.elementFromPoint(x, y));
+                  t.style.pointerEvents = 'auto'; const el = document.elementFromPoint(x, y); t.style.pointerEvents = '';
+                  return passa && !!el && t.contains(el); }""")
+
+            with open(dl_int.value.path(), 'rb') as f:
+                original_int = f.read()
+            doc_int = sql("select id from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
+            n0 = len(chamadas())
+            txt = enviar_pdf('foto.png', 'image/png', b'\x89PNG\r\n\x1a\n nao e pdf')
+            assert 'PDF' in txt, txt
+            assert aviso_por_cima(), 'o aviso ficou atrás da janela do documento'
+            txt = enviar_pdf('intimacao.pdf', '', original_int)   # iPhone: o PDF às vezes vem sem tipo
+            assert 'ainda sem assinatura' in txt, txt
+            txt = enviar_pdf('outro.pdf', 'application/octet-stream', b'%PDF-1.4\n%um PDF qualquer\n%%EOF\n')
+            assert 'não tem assinatura digital' in txt, txt
+            assert not [c for c in chamadas()[n0:] if 'upload' in c or c.get('funcao') == 'verificar-assinatura'], chamadas()[n0:]
+            ok('PDF assinado: arquivo que não é PDF, o PDF emitido sem assinatura e PDF sem assinatura são barrados no aparelho, com aviso visível por cima da janela e no Passo 2 (nada enviado)')
+            txt = enviar_pdf('assinado-de-outro.pdf', 'application/octet-stream', pdf_assinado_teste(b'%PDF-1.4\n%outro documento\n'))
+            assert 'Assinatura recusada' in txt and 'não contém exatamente o documento oficial emitido' in txt, txt
+            ch = [c for c in chamadas()[n0:] if c.get('funcao') == 'verificar-assinatura']
+            assert len(ch) == 1 and doc_int in ch[0]['path'] and '_assinado_govbr_' in ch[0]['path'] and not ch[0]['aceito'], ch
+            assert sql(f"select (assinatura_meio is null)::text || '|' || entrega_situacao from dfp_documentos where id = '{doc_int}'") == 'true|AGUARDANDO_ASSINATURA'
+            ok('PDF assinado de OUTRO documento: vai ao servidor, é recusado com o motivo no Passo 2 e o ato continua aguardando assinatura')
+            txt = enviar_pdf('intimacao-assinada.pdf', 'application/octet-stream', pdf_assinado_teste(original_int))
+            assert 'Assinatura digital conferida' in txt, txt
             page.wait_for_selector('#edPassoEntregar:not(.hidden)', timeout=8000)
+            ch = [c for c in chamadas()[n0:] if c.get('funcao') == 'verificar-assinatura']
+            assert len(ch) == 2 and ch[1]['aceito'] and ch[0]['path'] != ch[1]['path'], ch
+            assert sql(f"select assinatura_meio || '|' || entrega_situacao || '|' || (pdf_assinado_path = '{ch[1]['path']}')::text from dfp_documentos "
+                       f"where id = '{doc_int}'") == 'ICP|PRONTO_PARA_ENTREGA|true'
+            assert 'assinado' in page.inner_text('#edAssinaturaSituacao') and not page.is_visible('#btnEdAssinarDemo')
+            n1 = len(chamadas())
+            page.evaluate("() => document.getElementById('edAssinarAcoes').classList.remove('hidden')")   # aparelho com a tela antiga aberta
+            txt = enviar_pdf('de-novo.pdf', 'application/pdf', pdf_assinado_teste(original_int))
+            assert 'já está assinado' in txt and not [c for c in chamadas()[n1:] if 'upload' in c or c.get('funcao') == 'verificar-assinatura'], (txt, chamadas()[n1:])
+            ok('PDF assinado do documento emitido (tipo "octet-stream" do celular): conferido no servidor, registrado em caminho novo (gravação única), entrega liberada; novo envio depois de assinado é barrado sem enviar')
             assert 'Intimação · PJ — mínimo: via assinada à mão, gov.br ou ICP-Brasil' in page.inner_text('#edReguaCiencia'), page.inner_text('#edReguaCiencia')
             page.click('[data-entrega="presencial"]')
             assert page.query_selector('[name="edRecForma"][value="CONFIRMACAO_CELULAR"]') is None   # Intimação: mínimo N2 — sem S1
@@ -550,12 +631,25 @@ def main():
             page.fill('#edInscricao', '123.456-7')
             page.check('[name="emSujeitoNat"][value="PJ"]')   # v2.11 r2: sem CPF/CNPJ, o fiscal informa PF/PJ (também na simulação)
             page.evaluate("() => { window.__pdfTextos = []; }")
-            with page.expect_download():
+            with page.expect_download() as dl_sb:
                 page.click('#btnEdGerarPdf')
             page.wait_for_timeout(600)
             num = page.input_value('#edNumero')
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
             assert num.startswith('TESTE-INT-') and 'SIMULAÇÃO — SEM VALOR LEGAL' in txt, (num, txt[:300])
+            with open(dl_sb.value.path(), 'rb') as f:
+                original_sb = f.read()
+            txt = enviar_pdf('teste-assinado.pdf', '', pdf_assinado_teste(original_sb, 'MARIA DE TESTE SOUZA'))
+            for trecho in ['Simulação (ambiente de testes)', 'MARIA DE TESTE SOUZA', 'cobre o arquivo inteiro', 'Contém, byte a byte', 'Nada foi enviado']:
+                assert trecho in txt, (trecho, txt)
+            assert 'simulação' in page.inner_text('#edAssinaturaSituacao') and aviso_por_cima()
+            assert '(simulação) ✓' in page.inner_text('#edStatusBadge'), page.inner_text('#edStatusBadge')
+            txt = enviar_pdf('outro-assinado.pdf', 'application/pdf', pdf_assinado_teste(b'%PDF-1.4\n%outro\n'))
+            assert 'seria recusado' in txt and 'não contém exatamente o documento emitido' in txt, txt
+            assert '✓' not in page.inner_text('#edStatusBadge') and 'falta assinar' in page.inner_text('#edStatusBadge'), page.inner_text('#edStatusBadge')
+            txt = enviar_pdf('sem-assinatura.pdf', 'application/pdf', original_sb)
+            assert 'ainda sem assinatura' in txt, txt
+            ok('ambiente de testes: o PDF assinado é lido e conferido NO APARELHO (assinante, cobertura e documento emitido), selo coerente com a última leitura, aviso visível; nada vai ao servidor')
             page.click('#btnFecharEmitirDoc')
             ok(f'ficha e intimação simuladas no aparelho ({num}, PDF com selo "SIMULAÇÃO — SEM VALOR LEGAL")')
             page.click('#btnResetarSimulacao')

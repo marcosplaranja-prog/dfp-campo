@@ -9,7 +9,8 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_e2e as R  # noqa: E402
@@ -22,7 +23,7 @@ DIR, SD = 'diretora.e2e@fazenda.niteroi.rj.gov.br', 'DiretoraSeis2026'
 
 
 def mes_que_vem():
-    h = date.today()
+    h = datetime.now(ZoneInfo('America/Sao_Paulo')).date()   # o app usa o "hoje" do município (não a data UTC)
     return (h.replace(day=1) + timedelta(days=32)).replace(day=1)
 
 

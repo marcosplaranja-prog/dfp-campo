@@ -159,7 +159,7 @@ declare r jsonb; v_num text := current_setting('teste.num_int');
 begin
   r := public.dfp_emitir_documento(jsonb_build_object(
     'id', 'docA_0000001', 'tipo', 'INTIMAÇÃO', 'numero_reservado', v_num, 'codigo_verificacao', 'ABCDEFGH23',
-    'data_fato', to_char(now(), 'YYYY-MM-DD'), 'razao', 'Bar do Teste', 'endereco', 'Rua A, 1', 'cnpj', '12.ABC.345/01DE-35',
+    'data_fato', to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), 'razao', 'Bar do Teste', 'endereco', 'Rua A, 1', 'cnpj', '12.ABC.345/01DE-35',
     'exigencia', 'Retirar as mesas do passeio público', 'baseLegal', 'Art. 121 da Lei 2.624/2008', 'prazo', '10',
     'fato', 'Mesas e cadeiras ocupando o passeio sem autorização', 'sancaoPrevista', 'Art. 150 da Lei 2.624/2008',
     'pdf_path', 'niteroi-rj/2026/' || v_num || '_docA.pdf', 'hash_pdf_sha256', repeat('a', 64)));
@@ -171,10 +171,10 @@ begin
 end $$;
 -- número reutilizado
 select teste.deve_falhar(format($q$select public.dfp_emitir_documento('{"id":"docA_0000002","tipo":"INTIMAÇÃO","cnpj":"12.ABC.345/01DE-35","fato":"Mesas ocupando o passeio público sem licença","sancaoPrevista":"Art. 150 da Lei 1","exigencia":"Retirar as mesas do passeio","baseLegal":"Art. 121 da Lei 1","numero_reservado":"%s","codigo_verificacao":"ABCDEFGH23","data_fato":"%s","razao":"X","endereco":"Y","prazo":"5","pdf_path":"niteroi-rj/2026/%s_docA.pdf","hash_pdf_sha256":"%s"}'::jsonb)$q$,
-  current_setting('teste.num_int'), to_char(now(), 'YYYY-MM-DD'), current_setting('teste.num_int'), repeat('a', 64)), 'já foi utilizado');
+  current_setting('teste.num_int'), to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), current_setting('teste.num_int'), repeat('a', 64)), 'já foi utilizado');
 -- número que não é do talão do fiscal
 select teste.deve_falhar(format($q$select public.dfp_emitir_documento('{"id":"docA_0000003","tipo":"INTIMAÇÃO","cnpj":"12.ABC.345/01DE-35","fato":"Mesas ocupando o passeio público sem licença","sancaoPrevista":"Art. 150 da Lei 1","exigencia":"Retirar as mesas do passeio","baseLegal":"Art. 121 da Lei 1","numero_reservado":"INT-2026-9999","codigo_verificacao":"ABCDEFGH23","data_fato":"%s","razao":"X","endereco":"Y","prazo":"5","pdf_path":"niteroi-rj/2026/INT-2026-9999.pdf","hash_pdf_sha256":"%s"}'::jsonb)$q$,
-  to_char(now(), 'YYYY-MM-DD'), repeat('a', 64)), 'talão');
+  to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), repeat('a', 64)), 'talão');
 -- validações jurídicas no servidor
 select teste.deve_falhar($q$select public.dfp_emitir_documento('{"id":"docA_0000004","tipo":"AUTO DE INFRAÇÃO","data_fato":"2099-01-01","razao":"X","endereco":"Y","cnpj":"11.111.111/1111-11"}'::jsonb)$q$, 'futuro');
 select teste.deve_falhar($q$select public.dfp_emitir_documento('{"id":"docA_0000005","tipo":"AUTO DE INFRAÇÃO","data_fato":"2026-01-10","razao":"X","endereco":"Y","relato":"r","infringencia":"i","sancao":"s","multa":"m","ia_sugestao":{"x":1}}'::jsonb)$q$, 'confirmação do fiscal');
@@ -229,7 +229,7 @@ declare r jsonb; v_num text := current_setting('teste.num_ret');
 begin
   r := public.dfp_emitir_documento(jsonb_build_object(
     'id', 'docB_0000001', 'tipo', 'INTIMAÇÃO', 'numero_reservado', v_num, 'codigo_verificacao', 'QWERTYUP23',
-    'data_fato', to_char(now(), 'YYYY-MM-DD'), 'razao', 'Bar do Teste', 'endereco', 'Rua A, 1',
+    'data_fato', to_char(app.hoje('niteroi-rj'), 'YYYY-MM-DD'), 'razao', 'Bar do Teste', 'endereco', 'Rua A, 1',
     'exigencia', 'Retirar mesas e cadeiras do passeio', 'baseLegal', 'Art. 121 da Lei 2.624/2008', 'prazo', '15', 'inscricao', '123.456-7', 'sujeito_natureza', 'PJ',
     'fato', 'Mesas e cadeiras ocupando o passeio sem autorização', 'sancaoPrevista', 'Art. 150 da Lei 2.624/2008',
     'retifica_documento_id', 'docA_0000001',

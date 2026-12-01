@@ -362,6 +362,54 @@ def edge_conferir_qsa(body):
     return 200, {'resultado': res, 'prova_id': prova, 'fonte': 'dados abertos do CNPJ — diligência, não certidão'}
 
 
+def edge_verificar_assinatura(body, tok):
+    """Como a Edge 'verificar-assinatura' (a criptografia de verdade é testada em tests/assinatura): exige a sessão do usuário,
+    baixa do Storage o PDF enviado e o emitido, confere se há assinatura (/ByteRange) e se o arquivo contém o emitido byte a byte,
+    registra pela RPC de serviço e, se recusar, apaga o arquivo enviado."""
+    sub = tok.split('.', 1)[1] if tok.startswith('teste.') else None
+    if not sub:
+        return 401, {'ok': False, 'error': 'Sessão de usuário obrigatória.'}
+    doc_id, caminho = str(body.get('documento_id') or ''), str(body.get('path') or '')
+    linha = linha_sql(f"select d.pdf_path || '|' || coalesce(d.pdf_assinado_path, '') || '|' || coalesce(d.numero_doc, '') from public.dfp_documentos d "
+                      f"join public.dfp_servidores s on s.auth_user_id = {q(sub)}::uuid and s.tenant_id = d.tenant_id where d.id = {q(doc_id)}")
+    if not linha:
+        return 404, {'ok': False, 'error': 'Documento não encontrado.'}
+    pdf_path, ja, numero = linha.split('|', 2)
+    # como caminhoAssinadoValido (v2.11.1): nome EXATO do PDF assinado deste documento (número + id), nunca o original emitido
+    if not numero or '_' in numero or '..' in caminho or not re.fullmatch(
+            r'niteroi-rj/[0-9A-Za-z-]{1,20}/' + re.escape(numero) + '_' + re.escape(doc_id) + r'_assinado_govbr(_[0-9a-z]{1,16})?\.pdf', caminho):
+        return 400, {'ok': False, 'error': 'Documento ou caminho inválido.'}
+    if ja:
+        return 409, {'ok': False, 'error': 'Este documento já tem versão assinada registrada (gravação única).'}
+    c = CONTEUDO.get(('dfp-documentos', caminho))
+    if c is None:
+        return 404, {'ok': False, 'error': 'Arquivo não encontrado no armazenamento.'}
+    assinado = base64.b64decode(c)
+    orig = CONTEUDO.get(('dfp-documentos', pdf_path))
+    original = base64.b64decode(orig) if orig else None
+    motivos = []
+    if b'/ByteRange' not in assinado:
+        status = 'SEM_ASSINATURA'; motivos.append('O arquivo não tem assinatura digital.')
+    elif original is None or not assinado.startswith(original):
+        status = 'INVALIDA'; motivos.append('O PDF assinado não contém exatamente o documento oficial emitido.')
+    else:
+        status = 'VALIDA_SEM_CADEIA'; motivos.append('Raízes de confiança não configuradas: a cadeia do certificado não foi conferida.')
+    quando = '2026-11-30T15:00:00Z'
+    reg, err = rpc('dfp_srv_registrar_assinatura', {
+        'p_auth_uid': sub, 'p_documento_id': doc_id, 'p_pdf_path': caminho, 'p_hash_sha256': hashlib.sha256(assinado).hexdigest(),
+        'p_status': status, 'p_resultado': {'status': status, 'assinaturas': [{'assinante': {'nome': 'FISCAL E2E', 'emissor': 'AC TESTE E2E'}}]},
+        'p_assinante': 'FISCAL E2E', 'p_data_assinatura': quando, 'p_nivel': 'Q3'}, None, 'service_role')
+    if err:
+        return 400, {'ok': False, 'error': str(err.get('message', '')).replace('DFP: ', '')}
+    aceito = bool(reg and reg.get('aceito'))
+    if not aceito:
+        CONTEUDO.pop(('dfp-documentos', caminho), None)
+        run_sql(f"delete from storage.objects where bucket_id = 'dfp-documentos' and name = {q(caminho)}", role=None)
+    CHAMADAS.append({'funcao': 'verificar-assinatura', 'path': caminho, 'status': status, 'aceito': aceito, 'token_publico': False})
+    return 200, {'ok': True, 'aceito': aceito, 'status': status, 'motivos': motivos, 'assinante': 'FISCAL E2E', 'emissor': 'AC TESTE E2E',
+                 'data_assinatura': quando, 'cadeia_conferida': False, 'nivel': 'Q3'}
+
+
 def edge_email_doc(body, tok):
     sub = body.get('sub') or (tok.split('.', 1)[1] if tok.startswith('teste.') else None)   # sessão do usuário (como o JWT real)
     if not sub or tok.startswith('sb_publishable_'):
@@ -486,6 +534,9 @@ class H(BaseHTTPRequestHandler):
             if p == '/functions/v1/confirmar-recebimento':
                 # página pública (sem login): como a Edge Function real, só fala com o banco pelas RPCs de serviço
                 return self._json(200, edge_confirmar(body, self.headers.get('user-agent') or ''))
+            if p == '/functions/v1/verificar-assinatura':
+                code, obj = edge_verificar_assinatura(body, (self.headers.get('authorization') or '').replace('Bearer ', ''))
+                return self._json(code, obj)
             if p == '/functions/v1/conferir-qsa':
                 code, obj = edge_conferir_qsa(body)
                 return self._json(code, obj)

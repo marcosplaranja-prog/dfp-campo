@@ -260,6 +260,7 @@ Com o SEI configurado pelo município (Administração → Integrações), toque
 3. No passo **2. Assinatura** da tela de emissão (ou em Pós-Campo → Entregas pendentes → **Assinar e entregar**), toque em **Enviar PDF assinado**.
 4. O **servidor** confere a assinatura e mostra o resultado: *Assinatura digital conferida ✓* com o nome do assinante e a data, ou *Assinatura recusada* com o motivo.
 É preciso estar online e com o documento original já sincronizado.
+Antes de enviar, o app lê o arquivo no próprio aparelho: se não for PDF ou não tiver assinatura digital (por exemplo, o PDF emitido ainda sem assinar), avisa na hora e não envia. Todo resultado aparece no quadro do passo 2 e num aviso por cima da tela. No **ambiente de testes** a conferência é simulada no aparelho e nada é enviado ao servidor.
 
 ### O que o servidor confere na assinatura digital
 - **Integridade:** o conteúdo não foi alterado depois de assinado.

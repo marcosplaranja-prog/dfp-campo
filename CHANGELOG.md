@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.11.1 — 2026-11-30 · Envio do PDF assinado sempre responde
+
+- **Corrigido: "Enviar PDF assinado" parecia não fazer nada.** Os avisos (toasts) ficavam atrás das janelas abertas; agora ficam por cima de tudo, e todo resultado do envio também aparece no quadro do Passo 2.
+- **Leitura do PDF no aparelho antes de enviar:** arquivo que não é PDF, o PDF emitido ainda sem assinatura e PDF sem assinatura digital são barrados na hora, com a explicação. Quem confere a assinatura de verdade continua sendo o servidor.
+- **Celulares:** o PDF escolhido no iPhone/Android é aceito mesmo quando o aparelho não informa o tipo (ou informa "octet-stream"); vale o conteúdo do arquivo.
+- **Ambiente de testes:** o PDF assinado é conferido de forma **simulada no aparelho** (assinante, se a assinatura cobre o arquivo e se é o documento emitido) — nada é enviado ao servidor, como manda a regra do ambiente de testes.
+- Cada envio grava o PDF assinado num caminho novo (gravação única): um envio interrompido nunca é conferido no lugar do arquivo novo. Se o documento já estiver assinado, o app avisa e não envia.
+- Os avisos ficam por cima das janelas mas **não engolem o toque** no botão que estiver embaixo deles.
+- **Segurança (função `verificar-assinatura`, republicar):** só confere um arquivo com o nome **exato** do PDF assinado daquele documento (`<município>/<pasta>/<número>_<id>_assinado_govbr[_<sufixo>].pdf`, com número e id do registro carregado, sem trecho livre). Antes, qualquer caminho do município servia — inclusive o **PDF original emitido**, que a recusa apagava do armazenamento. O arquivo de uma tentativa não aceita é apagado em **qualquer** saída (antes ficava em erros como "já assinado" ou documento cancelado), mas só depois de reler o banco: um caminho usado por algum documento (original ou versão assinada registrada, inclusive por pedido simultâneo ou registro cuja resposta se perdeu) nunca é apagado.
+- Um envio de PDF assinado por vez (o botão fica bloqueado enquanto o servidor confere).
+- **Corrigido: emissão recusada à noite ("data do fato no futuro").** A data do fato vinha preenchida com a data UTC, que das 21h à meia-noite no Brasil já é o dia seguinte. O "hoje" do app agora segue o fuso do município — o mesmo que o servidor usa —, a data do fato é renovada a cada novo documento (o app fica aberto por dias) e não aceita data futura, e a data e a hora de um mesmo registro (ficha, despacho, lavratura no PDF) vêm do mesmo fuso.
+- Testes: 5 verificações novas em `tests/e2e/run_e2e.py` (aviso por cima sem engolir o toque, barreiras locais, recusa e aceitação pelo servidor, "já assinado", simulação no ambiente de testes com selo coerente, data do fato às 23h30), `tests/assinatura/caminho_assinado_test.ts` (inclui o id que é o fim do id de outro documento) e 5 verificações de integração (original protegido, documento errado, tentativa apagada, pedido repetido não apaga o registrado, id-cauda não alcança o arquivo de outro documento). Duas revisões adversariais independentes; todos os achados confirmados corrigidos. Testes do banco e de tela que usavam a data UTC passaram a usar a data do município.
+
 ## 2.11.0 — 2026-11-30 · Nível mínimo de ciência do recebedor; menu do usuário; troca de senha com código por e-mail
 
 - **Publicação conferida na nuvem** (24 verificações reais, 0 divergências) e corrigido o bucket de documentos, que recusava as fotos das provas (agora JPEG, PNG, WebP e PDF na pasta de ciência).

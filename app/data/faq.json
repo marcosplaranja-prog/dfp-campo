@@ -1,5 +1,5 @@
 {
- "versao": "2.11.0",
+ "versao": "2.11.1",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -458,7 +458,7 @@
     "admin"
    ],
    "p": "Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?",
-   "r": "A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> no passo 2. O <strong>servidor</strong> confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Com o SEI configurado, use <strong>Enviar para assinatura no SEI</strong>."
+   "r": "A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> no passo 2. O <strong>servidor</strong> confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use <strong>Enviar para assinatura no SEI</strong>."
   },
   {
    "cat": "documentos",

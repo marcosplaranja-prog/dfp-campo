@@ -306,7 +306,7 @@
   </div>
 
   <!-- Toast Container (elevated above mobile bottom nav) -->
-  <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-1.5rem)] pointer-events-none"></div>
+  <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-1.5rem)] pointer-events-none"></div>
 
   <!-- Main Content -->
   <main id="mainContent" role="main" tabindex="-1" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-24 sm:pb-8 flex-1 overflow-x-hidden">
@@ -2711,7 +2711,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.11.0',
+        versao: '2.11.1',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2965,7 +2965,7 @@
           const t = document.getElementById('sandboxBarTexto');
           if (t) t.textContent = `AMBIENTE DE TESTES — ${nome} (ações computadas somente localmente, sem gravação no banco oficial)`;
         }
-        const diaRel = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+        const diaRel = (n) => { const d = new Date(`${todayISO()}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
         function demanda(me, i, extra) {
           const bairros = (BAIRROS_MUNICIPIO || []).filter((b) => b !== 'Outro');
           return {
@@ -4602,7 +4602,7 @@
           warning: 'bg-amber-600 text-white border-amber-500',
           error: 'bg-rose-700 text-white border-rose-600'
         };
-        el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center justify-between gap-2 transition-all ${colors[type] || colors.info}`;
+        el.className = `pointer-events-none px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center justify-between gap-2 transition-all ${colors[type] || colors.info}`;
         el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
         container.appendChild(el);
         setTimeout(() => {
@@ -4647,20 +4647,29 @@
         return String(mat || '0000').replace(/[^0-9]/g, '');
       }
 
-      function todayISO() {
+      // "Hoje" no fuso do MUNICÍPIO (o mesmo de app.hoje no banco, que recusa "data do fato no futuro"). Nunca a data UTC:
+      // das 21h à meia-noite no Brasil, toISOString() já é o dia seguinte e a emissão era recusada.
+      // Data e hora de um mesmo registro vêm SEMPRE do mesmo fuso (o do município); sem Intl/fuso, o relógio do aparelho.
+      function agoraMunicipio() {
         const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        let fuso = '';
+        try { fuso = (TenantCore.getActiveConfig() || {}).fuso_horario || ''; } catch (e) {}
+        try {
+          const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).reduce((o, x) => ({ ...o, [x.type]: x.value }), {});
+          if (p.year && p.month && p.day && p.hour && p.minute) {
+            const hora = `${p.hour === '24' ? '00' : p.hour}:${p.minute}`;
+            return { data: `${p.year}-${p.month}-${p.day}`, dataBR: `${p.day}/${p.month}/${p.year}`, hora };
+          }
+        } catch (e) {}
+        const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        return { data: d, dataBR: d.split('-').reverse().join('/'), hora: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` };
       }
+      function todayISO() { return agoraMunicipio().data; }
 
-      function nowTimeHM() {
-        const now = new Date();
-        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      }
+      function nowTimeHM() { return agoraMunicipio().hora; }
 
-      function nowDateTimeBR() {
-        const now = new Date();
-        return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${nowTimeHM()}`;
-      }
+      function nowDateTimeBR() { const a = agoraMunicipio(); return `${a.dataBR} ${a.hora}`; }
 
       function formatDateBR(iso) {
         if (!iso) return '—';
@@ -10117,7 +10126,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (!hits.length) return null;
         const p = hits[0];
         const rv = lookupRefValues(p.ref);
-        const dfVal = (document.getElementById('edDataFato') && document.getElementById('edDataFato').value) || new Date().toISOString().slice(0, 10);
+        const dfVal = (document.getElementById('edDataFato') && document.getElementById('edDataFato').value) || todayISO();
         const valText = textoValorNaData(rv, dfVal);
         const multaStr = `Referência ${p.ref}${p.obsRef ? ' (' + p.obsRef + ')' : ''}${valText ? ' — ' + valText : ''}`;
         const sancaoStr = `${p.art} — ${p.lei}${p.ref.startsWith('M') && !p.ref.startsWith('MA') && ROTULOS_VALORES.complemento_sancao_m ? ' ' + ROTULOS_VALORES.complemento_sancao_m : ''}`;
@@ -10396,6 +10405,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (typeof DocumentIntegrityEngine !== 'undefined') DocumentIntegrityEngine.setModalLocked(false);
         document.getElementById('edNumero').value = 'Atribuído ao emitir';
         document.getElementById('edNumero').dataset.retificaId = '';
+        const edDfNovo = document.getElementById('edDataFato');
+        if (edDfNovo) { edDfNovo.value = todayISO(); edDfNovo.max = todayISO(); edDfNovo.dispatchEvent(new Event('change')); }
         const avEl = document.getElementById('edAvisoLegalLgpd'); if (avEl && typeof LgpdComplianceEngine !== 'undefined') avEl.textContent = LgpdComplianceEngine.getAvisoLegal();
         document.getElementById('edStatusBadge').textContent = 'Aguardando emissão';
         document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[10px] font-bold';
@@ -10756,9 +10767,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
         const me = getCurrentUser();
-        const now = new Date();
-        const dtStr = now.toLocaleDateString('pt-BR');
-        const hrStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const agora = agoraMunicipio();   // lavratura no fuso do município (o mesmo da data do fato)
+        const dtStr = agora.dataBR;
+        const hrStr = agora.hora;
         const isAuto = docData.tipo === 'AUTO DE INFRAÇÃO';
 
         // Moldura externa
@@ -11806,7 +11817,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               scheduleAutoSave();
             }
 
-            document.getElementById('edStatusBadge').textContent = `${sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
+            document.getElementById('edStatusBadge').textContent = `${docData.simulacao ? 'Simulação — falta assinar' : sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
             document.getElementById('edStatusBadge').className = `px-2.5 py-0.5 rounded-full ${sincronizado ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
             DocumentIntegrityEngine.setModalLocked(true, docData);
             AuditTrailEngine.log('CRIAR', 'documento', numero, {
@@ -11824,54 +11835,204 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         });
       }
 
+      // Leitura do PDF assinado NO APARELHO (sem criptografia): é PDF? tem dicionário de assinatura (/ByteRange)? a última assinatura
+      // cobre o arquivo inteiro? o arquivo começa com o PDF emitido (assinatura incremental)? Quem confere de verdade — integridade,
+      // cadeia ICP-Brasil/gov.br, validade e assinante — é o SERVIDOR (verificar-assinatura). Aqui só se evita enviar o arquivo errado
+      // e, no ambiente de testes, simula-se a conferência (o usuário de testes nunca usa a assinatura real do servidor).
+      const PdfAssinaturaLocal = (() => {
+        const latin1 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return s; };
+        const AUTORIDADE = /(^|\s)(AC|ACT|AR|CA|TSA)(\s|$)|autoridade|certifica|raiz|root|carimbo|tempo|timestamp|time stamp/i;
+        // nomes (CN, OID 2.5.4.3) dentro dos certificados do CMS; o 1º que não é de autoridade é o provável assinante
+        function nomesCn(der) {
+          const out = [];
+          for (let i = 0; i + 7 < der.length; i++) {
+            if (der[i] !== 0x06 || der[i + 1] !== 0x03 || der[i + 2] !== 0x55 || der[i + 3] !== 0x04 || der[i + 4] !== 0x03) continue;
+            const tag = der[i + 5]; let len = der[i + 6], p = i + 7;
+            if (len === 0x81) { len = der[p]; p += 1; } else if (len === 0x82) { len = (der[p] << 8) | der[p + 1]; p += 2; } else if (len > 0x80) continue;
+            if (![0x0c, 0x13, 0x14, 0x16, 0x1e].includes(tag) || p + len > der.length) continue;
+            const raw = der.subarray(p, p + len);
+            let t = '';
+            if (tag === 0x0c) { try { t = new TextDecoder('utf-8').decode(raw); } catch (e) { t = latin1(raw); } }
+            else if (tag === 0x1e) { for (let k = 0; k + 1 < raw.length; k += 2) t += String.fromCharCode((raw[k] << 8) | raw[k + 1]); }
+            else t = latin1(raw);
+            t = t.replace(/[\u0000-\u001f]/g, '').trim();
+            if (t) out.push(t);
+          }
+          return out;
+        }
+        function dataPdf(v) {
+          const m = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Zz+\-])?(\d{2})?'?(\d{2})?/.exec(String(v || ''));
+          if (!m) return null;
+          const iso = `${m[1]}-${m[2] || '01'}-${m[3] || '01'}T${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}`
+            + (m[7] && m[7] !== 'Z' && m[7] !== 'z' && m[8] ? `${m[7]}${m[8]}:${m[9] || '00'}` : 'Z');
+          const d = new Date(iso);
+          return isNaN(d.getTime()) ? null : d;
+        }
+        function analisar(bytes, original) {
+          const res = { ehPdf: latin1(bytes.subarray(0, 1024)).includes('%PDF-'), assinaturas: [], cobreArquivo: false, contemOriginal: null };
+          if (!res.ehPdf) return res;
+          const txt = latin1(bytes);
+          const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g;
+          let m;
+          while ((m = re.exec(txt))) {
+            const [a, b, c, d] = m.slice(1, 5).map(Number);
+            if (a !== 0 || b <= 0 || c <= b || d < 0 || c + d > bytes.length) continue;
+            const dic = txt.slice(Math.max(0, m.index - 3000), Math.min(txt.length, m.index + 3000));
+            const hex = txt.slice(a + b, c).replace(/[<>\s]/g, '');
+            let nomes = [];
+            if (/^[0-9a-fA-F]+$/.test(hex) && hex.length >= 64) {
+              const der = new Uint8Array(hex.length / 2);
+              for (let k = 0; k < der.length; k++) der[k] = parseInt(hex.substr(k * 2, 2), 16);
+              nomes = nomesCn(der);
+            }
+            const cn = nomes.find((n) => !AUTORIDADE.test(n)) || '';
+            res.assinaturas.push({
+              subfiltro: (/\/SubFilter\s*\/([A-Za-z0-9.]+)/.exec(dic) || [])[1] || '',
+              cobre: c + d === bytes.length,
+              assinante: cn.split(':')[0].trim(),
+              emissor: nomes.find((n) => AUTORIDADE.test(n)) || '',
+              data: dataPdf((/\/M\s*\(([^)]*)\)/.exec(dic) || [])[1]),
+            });
+          }
+          res.cobreArquivo = res.assinaturas.some((x) => x.cobre);
+          if (original && original.length) {
+            res.contemOriginal = bytes.length >= original.length && original.every((v, k) => bytes[k] === v);
+          }
+          return res;
+        }
+        return { analisar };
+      })();
+
       const edSignedInput = document.getElementById('edInputSignedPdf');
+      let enviandoPdfAssinado = false;
       if (edSignedInput) {
+        // um envio por vez: a resposta de um envio antigo nunca cobre a do mais novo
         edSignedInput.addEventListener('change', async (e) => {
           const file = e.target.files && e.target.files[0];
           e.target.value = '';
           if (!file) return;
-          if (!currentEmittedDoc || !currentEmittedDoc.id) {
-            showToast('Emita o documento (Passo 1) antes de anexar a versão assinada no Gov.br.', 'warning');
-            return;
+          if (enviandoPdfAssinado) { showToast('Aguarde: o PDF anterior ainda está sendo conferido.', 'info'); return; }
+          enviandoPdfAssinado = true;
+          const rotulo = edSignedInput.closest('label');
+          edSignedInput.disabled = true;
+          if (rotulo) rotulo.classList.add('opacity-50', 'pointer-events-none');
+          try { await processarPdfAssinado(file); } finally {
+            enviandoPdfAssinado = false;
+            edSignedInput.disabled = false;
+            if (rotulo) rotulo.classList.remove('opacity-50', 'pointer-events-none');
           }
-          if (file.type && file.type !== 'application/pdf') { showToast('Envie o PDF assinado (.pdf).', 'warning'); return; }
-          if (file.size > 15 * 1024 * 1024) { showToast('PDF maior que 15 MB.', 'warning'); return; }
-          if (!cloudReady() || !currentEmittedDoc.sincronizado) {
-            showToast('Guarde este PDF: ele só pode ser registrado depois que o documento original for sincronizado e você estiver online.', 'warning');
-            return;
-          }
+        });
+      }
+      async function processarPdfAssinado(file) {
+        {
+          // Todo resultado aparece no quadro do passo 2 (dentro da janela) E num aviso por cima de tudo — nada fica em silêncio.
           const caixa = document.getElementById('edAssinaturaResultado');
-          const mostrar = (cls, html) => { if (caixa) { caixa.className = cls; caixa.innerHTML = html; caixa.classList.remove('hidden'); } };
+          const CLS = { info: 'bg-slate-800 text-slate-200', warning: 'bg-amber-100 text-amber-950', error: 'bg-rose-100 text-rose-900', success: 'bg-emerald-100 text-emerald-950' };
+          const mostrar = (tipo, html) => {
+            if (!caixa) return;
+            caixa.className = `rounded-lg p-2 text-[11px] ${CLS[tipo] || CLS.info}`;
+            caixa.innerHTML = html;
+            caixa.classList.remove('hidden');
+            try { caixa.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (err) {}
+          };
+          const d = currentEmittedDoc;
+          // ambiente de testes: o selo do topo acompanha a última leitura (nunca fica "✓" depois de uma recusa)
+          const seloSimulacao = (okSim) => {
+            const badge = document.getElementById('edStatusBadge');
+            if (!badge || !d || !d.simulacao) return;
+            d.assinadoGovbr = !!okSim;
+            const situ = document.getElementById('edAssinaturaSituacao');
+            if (situ && !okSim) situ.textContent = '— simulação: último arquivo recusado na leitura do aparelho (veja o motivo abaixo)';
+            badge.textContent = okSim ? `${d.numero} · assinatura (simulação) ✓` : `Simulação — falta assinar: ${d.numero}`;
+            badge.className = `px-2.5 py-0.5 rounded-full ${okSim ? 'bg-cyan-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
+          };
+          const avisar = (msg, tipo = 'warning') => { seloSimulacao(false); mostrar(tipo, escapeHtml(msg)); showToast(msg, tipo); };
+          if (!d || !d.id) { avisar('Emita o documento (Passo 1) antes de enviar o PDF assinado.'); return; }
+          // iPhone/Android às vezes informam o PDF sem tipo ou como "octet-stream": vale o nome .pdf e, abaixo, o conteúdo
+          const nomePdf = /\.pdf$/i.test(file.name || '');
+          const tipoPdf = /pdf/i.test(file.type || '');
+          if (!nomePdf && !tipoPdf && file.type && !/octet-stream/i.test(file.type)) { avisar('Escolha o arquivo PDF assinado (.pdf).'); return; }
+          if (file.size > 15 * 1024 * 1024) { avisar('PDF maior que 15 MB.'); return; }
+          mostrar('info', 'Lendo o PDF escolhido…');
+          let bytes;
+          try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (err) { avisar('Não foi possível ler o arquivo escolhido. Tente de novo (no iPhone, baixe o PDF para o app Arquivos antes de enviar).', 'error'); return; }
+          let original = null;
+          try { if (d.pdfBlob && d.pdfBlob.arrayBuffer) original = new Uint8Array(await d.pdfBlob.arrayBuffer()); } catch (err) {}
+          const an = PdfAssinaturaLocal.analisar(bytes, original);
+          if (!an.ehPdf) { avisar('O arquivo escolhido não é um PDF. Envie o PDF que o assinador gov.br (ou ICP-Brasil) devolveu.', 'error'); return; }
+          if (!an.assinaturas.length) {
+            avisar(an.contemOriginal === true && bytes.length === original.length
+              ? 'Este é o PDF emitido, ainda sem assinatura. Assine-o no assinador gov.br (ou com certificado ICP-Brasil) e envie o arquivo que o assinador devolver.'
+              : 'Este PDF não tem assinatura digital. Assine o PDF emitido no assinador gov.br (ou com certificado ICP-Brasil) e envie o arquivo assinado.', 'error');
+            return;
+          }
+
+          // AMBIENTE DE TESTES: nada vai ao servidor; a conferência é simulada no aparelho
+          if (d.simulacao) {
+            const ult = an.assinaturas.find((x) => x.cobre) || an.assinaturas[an.assinaturas.length - 1];
+            const problemas = [];
+            if (!an.cobreArquivo) problemas.push('o arquivo foi modificado depois da última assinatura');
+            if (an.contemOriginal === false) problemas.push('o PDF assinado não contém exatamente o documento emitido (assine o PDF baixado no Passo 1, sem salvar outra cópia)');
+            const quando = ult && ult.data ? ult.data.toLocaleString('pt-BR') : '';
+            const itens = [
+              `Assinatura digital encontrada: ${an.assinaturas.length}${ult && ult.subfiltro ? ` (${escapeHtml(ult.subfiltro)})` : ''}`,
+              ult && ult.assinante ? `Assinante (leitura simplificada): <strong>${escapeHtml(ult.assinante)}</strong>${quando ? ' · ' + escapeHtml(quando) : ''}${ult.emissor ? ' · ' + escapeHtml(ult.emissor) : ''}` : 'Assinante: não identificado na leitura simplificada',
+              an.cobreArquivo ? 'A última assinatura cobre o arquivo inteiro ✓' : 'A última assinatura NÃO cobre o arquivo inteiro ✗',
+              an.contemOriginal === true ? 'Contém, byte a byte, o documento emitido ✓' : an.contemOriginal === false ? 'Não contém exatamente o documento emitido ✗' : 'Documento emitido indisponível para comparar',
+            ].map((x) => `<li>${x}</li>`).join('');
+            seloSimulacao(!problemas.length);
+            mostrar(problemas.length ? 'warning' : 'success',
+              `<strong>Simulação (ambiente de testes): ${problemas.length ? 'no ambiente oficial este PDF seria recusado' : 'PDF assinado lido no aparelho ✓'}</strong>`
+              + `<ul class="list-disc pl-4 mt-1">${itens}</ul>`
+              + (problemas.length ? `<div class="mt-1 font-bold">Motivo: ${escapeHtml(problemas.join('; '))}.</div>` : '')
+              + '<div class="mt-1">Nada foi enviado nem registrado. No ambiente oficial o servidor confere também a integridade criptográfica, a cadeia do certificado '
+              + '(ICP-Brasil/gov.br), a validade na data e se o assinante é o fiscal responsável; só então registra a versão assinada e libera a entrega (Passo 3).</div>');
+            document.getElementById('edAssinaturaSituacao').textContent = problemas.length
+              ? '— simulação: PDF assinado recusado na leitura do aparelho' : '— simulação: PDF assinado lido no aparelho (sem registro)';
+            showToast(problemas.length ? 'Simulação: este PDF seria recusado — veja o motivo no Passo 2.' : 'Simulação: PDF assinado lido no aparelho (nada foi registrado).', problemas.length ? 'warning' : 'info');
+            return;
+          }
+
+          if (!navigator.onLine) { avisar('Sem internet: guarde o PDF assinado e envie de novo quando estiver online.'); return; }
+          if (!cloudReady()) { avisar('Sem sessão com o servidor agora: saia e entre de novo e envie o PDF assinado outra vez.'); return; }
+          if (!d.sincronizado) { avisar('O documento ainda está na fila de sincronização (não foi registrado no servidor). Guarde o PDF assinado e envie de novo depois que a fila for sincronizada.'); return; }
           try {
-            mostrar('rounded-lg p-2 text-[11px] bg-slate-800 text-slate-200', 'Conferindo a assinatura digital no servidor…');
-            const path = DocumentoEmissor.pdfPath(currentEmittedDoc.numero, currentEmittedDoc.id, '_assinado_govbr');
-            const up = await sbClient.storage.from('dfp-documentos').upload(path, file, { contentType: 'application/pdf', upsert: false });
-            if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw new Error(up.error.message);
+            mostrar('info', 'Conferindo a assinatura digital no servidor…');
+            const { data: sitAtual } = await sbClient.rpc('dfp_entrega_situacao', { p_documento_id: d.id });
+            if (sitAtual && sitAtual.assinatura_meio) {
+              avisar('Este documento já está assinado (versão assinada registrada, gravação única). Siga para a entrega no Passo 3.', 'info');
+              EntregaDoc.atualizar();
+              return;
+            }
+            // caminho NOVO a cada envio (gravação única): um envio anterior interrompido nunca é conferido no lugar deste arquivo
+            const path = DocumentoEmissor.pdfPath(d.numero, d.id, `_assinado_govbr_${Date.now().toString(36)}`);
+            const up = await sbClient.storage.from('dfp-documentos').upload(path, new Blob([bytes], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false });
+            if (up.error) throw new Error(up.error.message || 'falha ao enviar o arquivo');
             // O servidor baixa o arquivo, calcula o hash e confere a assinatura; só então registra.
-            const { res, erro } = await chamarFuncaoLogada('verificar-assinatura', { documento_id: currentEmittedDoc.id, path });
+            const { res, erro } = await chamarFuncaoLogada('verificar-assinatura', { documento_id: d.id, path });
             if (!res) throw new Error(erro);
             const r = await res.json().catch(() => ({}));
             if (!res.ok || !r.ok) throw new Error(r.error || `HTTP ${res.status}`);
             const motivos = (r.motivos || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('');
             if (!r.aceito) {
-              currentEmittedDoc.assinadoGovbr = false;
-              mostrar('rounded-lg p-2 text-[11px] bg-rose-100 text-rose-900', `<strong>Assinatura recusada.</strong> O arquivo não foi registrado.<ul class="list-disc pl-4 mt-1">${motivos}</ul>`);
-              showToast('Assinatura digital recusada: veja o motivo.', 'error');
+              d.assinadoGovbr = false;
+              mostrar('error', `<strong>Assinatura recusada.</strong> O arquivo não foi registrado.<ul class="list-disc pl-4 mt-1">${motivos}</ul>`);
+              showToast('Assinatura digital recusada: veja o motivo no Passo 2.', 'error');
               return;
             }
-            currentEmittedDoc.pdfBlob = file;
-            currentEmittedDoc.pdfFileName = `${currentEmittedDoc.numero}_assinado_govbr.pdf`;
-            currentEmittedDoc.assinadoGovbr = true;
+            d.pdfBlob = new Blob([bytes], { type: 'application/pdf' });
+            d.pdfFileName = `${d.numero}_assinado_govbr.pdf`;
+            d.assinadoGovbr = true;
             const quando = r.data_assinatura ? new Date(r.data_assinatura).toLocaleString('pt-BR') : '—';
-            mostrar('rounded-lg p-2 text-[11px] bg-emerald-100 text-emerald-950', `<strong>Assinatura digital conferida ✓</strong> ${escapeHtml(r.assinante || '')} · ${escapeHtml(quando)}${r.emissor ? ' · ' + escapeHtml(r.emissor) : ''}${r.cadeia_conferida ? '' : '<br><span class="font-bold">Cadeia do certificado não conferida (raízes de confiança não configuradas).</span>'}${motivos ? `<ul class="list-disc pl-4 mt-1">${motivos}</ul>` : ''}`);
-            document.getElementById('edStatusBadge').textContent = `${currentEmittedDoc.numero} · Assinatura digital ✓`;
+            mostrar('success', `<strong>Assinatura digital conferida ✓</strong> ${escapeHtml(r.assinante || '')} · ${escapeHtml(quando)}${r.emissor ? ' · ' + escapeHtml(r.emissor) : ''}${r.cadeia_conferida ? '' : '<br><span class="font-bold">Cadeia do certificado não conferida (raízes de confiança não configuradas).</span>'}${motivos ? `<ul class="list-disc pl-4 mt-1">${motivos}</ul>` : ''}`);
+            document.getElementById('edStatusBadge').textContent = `${d.numero} · Assinatura digital ✓`;
             document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold';
             showToast('PDF assinado conferido e registrado (gravação única). Agora faça a entrega.', 'success');
             EntregaDoc.atualizar();
           } catch (err) {
-            mostrar('rounded-lg p-2 text-[11px] bg-rose-100 text-rose-900', 'Não foi possível conferir o PDF assinado: ' + escapeHtml(err.message || String(err)));
+            avisar('Não foi possível conferir o PDF assinado: ' + (err.message || String(err)), 'error');
           }
-        });
+        }
       }
 
       async function blobToBase64Pure(blob) {
@@ -12543,10 +12704,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       window.addEventListener('offline', () => OfflineCryptoSyncEngine.refreshStatusUI());
 
       const legisDf = document.getElementById('legisDataFato');
-      if (legisDf && !legisDf.value) legisDf.value = new Date().toISOString().slice(0, 10);
+      if (legisDf && !legisDf.value) { legisDf.value = todayISO(); legisDf.dataset.autoDia = legisDf.value; }
+      // consulta de legislação: se o app ficou aberto de um dia para o outro, a data preenchida automaticamente acompanha o novo dia
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !legisDf || legisDf.value !== legisDf.dataset.autoDia) return;
+        const h = todayISO(); if (h !== legisDf.value) { legisDf.value = h; legisDf.dataset.autoDia = h; }
+      });
       const edDf = document.getElementById('edDataFato');
       if (edDf) {
-        if (!edDf.value) edDf.value = new Date().toISOString().slice(0, 10);
+        if (!edDf.value) edDf.value = todayISO();
         edDf.addEventListener('change', () => {
           const res = NormaVersionEngine.resolveForDate(edDf.value);
           const b = document.getElementById('edVigenciaBadge');

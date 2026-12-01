@@ -34,7 +34,7 @@ Três passos: **1. Emitir** (prazos prontos **5 / 10 / 15 / 30**; o app não emi
 
 **Auto de infração** — relato, data e local do fato, infringência, sanção e multa (valor da tabela vigente na data do fato). A sugestão da IA só entra depois de **Conferi e assumo o enquadramento**. Prazos de pagamento e de recurso vêm do cadastro do município.
 
-**Assinatura digital (gov.br / ICP-Brasil):** baixe o PDF emitido, assine no assinador gov.br ou com seu certificado e use **Enviar PDF assinado**. O **servidor** confere a assinatura antes de aceitar: integridade, arquivo não alterado depois de assinado, que é exatamente o documento emitido, certificado de autoridade confiável e válido na data, e que o assinante é o fiscal responsável. Se não conferir, o arquivo é recusado com o motivo. Se o município ainda não cadastrou o **decreto do nível mínimo**, depois da transição de 30 dias só o certificado **ICP-Brasil** é aceito.
+**Assinatura digital (gov.br / ICP-Brasil):** baixe o PDF emitido, assine no assinador gov.br ou com seu certificado e use **Enviar PDF assinado**. O **servidor** confere a assinatura antes de aceitar: integridade, arquivo não alterado depois de assinado, que é exatamente o documento emitido, certificado de autoridade confiável e válido na data, e que o assinante é o fiscal responsável. Se não conferir, o arquivo é recusado com o motivo. Antes de enviar, o app lê o arquivo no aparelho e avisa na hora se ele não é PDF ou não tem assinatura digital (por exemplo, o PDF emitido ainda sem assinar). No **ambiente de testes** a conferência é **simulada no aparelho** (assinante, cobertura do arquivo e se é o documento emitido) e nada é enviado ao servidor. Se o município ainda não cadastrou o **decreto do nível mínimo**, depois da transição de 30 dias só o certificado **ICP-Brasil** é aceito.
 
 ### 4.1 Entregar: o que vale como ciência
 A ciência só vale por: **pessoal** (recebedor identificado, com a assinatura no nível exigido), **AR** dos Correios, **edital** no Diário Oficial (só a chefia) ou **meio eletrônico com confirmação** identificada. **O envio por e-mail ou WhatsApp não é ciência**, a recusa não é ciência, e não existe mais ciência tácita.
@@ -213,7 +213,7 @@ Não: documento emitido não se apaga. Use **Ato retificador** (corrige e manté
 Na seção **6. Medidas**, botão **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação).
 
 **Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?** _(para: fiscal, admin)_  
-A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** no passo 2. O **servidor** confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Com o SEI configurado, use **Enviar para assinatura no SEI**.
+A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** no passo 2. O **servidor** confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use **Enviar para assinatura no SEI**.
 
 **Como alguém confere a assinatura digital de um documento?** _(para: todos)_  
 No validador (QR Code ou número + código), aparece **Assinatura digital VÁLIDA** com o nome de quem assinou e a data. Para conferir o próprio arquivo recebido, selecione o PDF na verificação de integridade: o resumo SHA-256 é calculado no aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada registrada.
@@ -351,4 +351,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.11.0 — gerada de app/data/faq.json._
+_FAQ versão 2.11.1 — gerada de app/data/faq.json._
