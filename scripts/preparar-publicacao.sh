@@ -26,7 +26,9 @@ case "$AMB" in producao|homologacao|demonstracao) ;; *) echo "ERRO: --ambiente p
 if [ "$MUN" = demo ] && [ "$AMB" = producao ]; then echo "ERRO: município de demonstração não vai para produção"; exit 1; fi
 HOST="$(printf '%s' "$URL" | sed -E 's#^https://##; s#/.*$##')"
 OUT="build/publicar/$NOME"; rm -rf "$OUT"; mkdir -p "$OUT"
+node scripts/gerar-icones.mjs --conferir >/dev/null || { echo "ERRO: ícones desatualizados — rode: node scripts/gerar-icones.mjs"; exit 1; }
 cp -a app/. "$OUT/"; rm -rf "$OUT/estilos" "$OUT/config.exemplo.js"
+rm -f "$OUT/vendor/lucide.min.js"   # v2.13: o app usa lucide-dfp.js (só os ícones usados); o pacote completo fica só no repositório (fonte)
 BRASAO=""; [ -f "app/municipios/$MUN/brasao.png" ] && BRASAO="municipios/$MUN/brasao.png"
 BASE=""; [ -f "app/municipios/$MUN/base-juridica.json" ] && BASE="municipios/$MUN/base-juridica.json"   # sem pacote: vale o cadastro do município (tenants.settings)
 VERSAO="$(sed -nE "s/^const VERSAO = 'dfp-campo-v([0-9.]+)';/\1/p" app/sw.js)"

@@ -71,8 +71,7 @@ def main():
 
             def emitir():
                 page.evaluate("() => { window.__pdfTextos = []; }")
-                with page.expect_download():
-                    page.click('#btnEdGerarPdf')
+                R.emitir_na_tela(page)
                 page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
                 return page.input_value('#edNumero'), page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
 

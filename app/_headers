@@ -12,6 +12,13 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.sheetjs.com https://cdn.jsdelivr.net blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' https://SEU-PROJETO.supabase.co https://cdn.jsdelivr.net https://cdn.sheetjs.com https://tessdata.projectnaptha.com https://brasilapi.com.br https://geocode.arcgis.com https://server.arcgisonline.com; frame-src https://www.google.com https://maps.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
+/
+  Link: <https://SEU-PROJETO.supabase.co>; rel=preconnect; crossorigin
+
+# v2.13 (leveza/rede): o cabeçalho Link abre a conexão com o servidor do município (DNS + TCP + TLS) antes do HTML chegar —
+# na Cloudflare vira 103 Early Hints. As bibliotecas NÃO recebem cache longo de propósito: tailwind.css e lucide-dfp.js mudam de
+# conteúdo com o mesmo nome; quem guarda tudo para o uso sem sinal é o service worker (instalado com cache: 'reload'), e o
+# navegador revalida o resto por ETag (resposta 304, sem baixar de novo).
 /sw.js
   Cache-Control: no-cache
 
@@ -20,3 +27,4 @@
 
 /index.html
   Cache-Control: no-cache
+  Link: <https://SEU-PROJETO.supabase.co>; rel=preconnect; crossorigin

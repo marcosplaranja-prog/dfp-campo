@@ -119,8 +119,11 @@ def main():
             pg.select_option('#edTipo', tipo)
             (extra or (lambda: None))()
             try:
-                with pg.expect_download(timeout=60000):
-                    pg.click('#btnEdGerarPdf')
+                # v2.11.2: o PDF emitido ABRE NA TELA (visualizador do app); confere que foi desenhado e fecha
+                pg.click('#btnEdGerarPdf')
+                pg.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=60000)
+                pg.wait_for_selector('#verPdfPaginas canvas[data-pagina="1"]', timeout=60000)
+                pg.click('#btnVerPdfFechar')
             except Exception:
                 pg.screenshot(path=os.path.join(a.saida, f'erro_emissao_{tipo[:3]}.png'))
                 print('ALERTA:', pg.inner_text('#edValidationAlert') if pg.is_visible('#edValidationAlert') else '-')

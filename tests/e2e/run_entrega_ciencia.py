@@ -133,6 +133,12 @@ def pos_campo(page):
     page.wait_for_selector('#pcEntregas [data-pendente]', timeout=10000)
 
 
+def documentos(page, aba):
+    page.locator('[data-tab="documentos"]:visible').first.click()
+    page.wait_for_selector('#view-documentos:not(.hidden)', timeout=10000)
+    page.click(f'#docAbas [data-doc-aba="{aba}"]')
+
+
 def abrir_entrega(page, doc):
     pos_campo(page)
     page.click(f'#pcEntregas [data-ent-abrir="{doc}"]')
@@ -192,8 +198,7 @@ def main():
             assert page.inner_text('#edNaturezaChip').strip() == 'PJ — sem CNPJ (informado pelo fiscal)'
             page.evaluate("document.getElementById('edCnpj').scrollIntoView({block: 'start'})")
             captura(page, '00-emissao-sem-documento-pf-pj')
-            with page.expect_download():
-                page.click('#btnEdGerarPdf')
+            R.emitir_na_tela(page)
             page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
             num0 = page.input_value('#edNumero')
             em = [c for c in chamadas() if c.get('rpc') == 'dfp_emitir_documento'][-1]
@@ -228,8 +233,7 @@ def main():
             page.fill('#edTextoInformativo', 'Orientado a retirar a caçamba do passeio e pedir a autorização.')
             n_emit = len([c for c in chamadas() if c.get('rpc') == 'dfp_emitir_documento'])
             page.evaluate("() => { window.__pdfTextos = []; }")
-            with page.expect_download() as dl0:
-                page.click('#btnEdGerarPdf')
+            dl0 = R.emitir_na_tela(page)
             page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=15000)
             page.unroute('**/rpc/dfp_ciencia_regra_previa')
             num_r = page.input_value('#edNumero')
@@ -239,7 +243,7 @@ def main():
             assert p1 != p2 and p2.endswith('_r1.pdf') and ems[0]['args']['p_doc']['hash_pdf_sha256'] != ems[1]['args']['p_doc']['hash_pdf_sha256'], (p1, p2)
             reg = R.sql(f"select pdf_path || '|' || hash_pdf_sha256 || '|' || (ciencia_regra->>'versao') from dfp_documentos where numero_doc = '{num_r}'").split('|')
             import hashlib
-            baixado = hashlib.sha256(open(dl0.value.path(), 'rb').read()).hexdigest()
+            baixado = hashlib.sha256(open(dl0.path(), 'rb').read()).hexdigest()
             assert reg[0] == p2 and reg[1] == sha_storage(p2) == baixado, (reg, sha_storage(p2), baixado)
             assert sha_storage(p1) and sha_storage(p1) != reg[1]   # o PDF da 1ª tentativa ficou no Storage (gravação única), com outro hash
             assert reg[2] == ems[1]['args']['p_doc']['ciencia_regra_versao'] != ems[0]['args']['p_doc']['ciencia_regra_versao']
@@ -254,6 +258,32 @@ def main():
 
             # ------------------------------------------------ 1. Intimação de PJ: régua, sem S1, qualidades de PJ, QSA, checklist, M2
             abrir_entrega(page, 'c_int_pj')
+            # "Ver PDF" de documento aberto pelo Pós-Campo: vem do servidor e é DESENHADO na tela (PDF.js), com zoom e Esc
+            import base64 as _b64
+            urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__storage_semear', method='POST', data=json.dumps({
+                'bucket': 'dfp-documentos', 'path': 'niteroi-rj/2026/INT-2026-0951_c_int_pj.pdf',
+                'conteudo': _b64.b64encode(R.pdf_real('INTIMACAO INT-2026-0951', 'PAGINA 2')).decode()}).encode()))
+            avisos_console = []
+            page.on('console', lambda m: avisos_console.append(m.text) if 'Visualizador' in m.text or m.type == 'error' else None)
+            page.click('#btnEdVerPdf')
+            page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=8000)
+            try:
+                page.wait_for_function("() => document.getElementById('verPdfPaginas').dataset.paginas === '2'", timeout=20000)
+            except Exception:
+                print('VISUALIZADOR:', page.inner_html('#verPdfPaginas')[:300], '| CONSOLE:', avisos_console[-5:])
+                raise
+            assert not [m for m in avisos_console if 'Visualizador' in m], avisos_console
+            larg1 = page.eval_on_selector('#verPdfPaginas canvas[data-pagina="1"]', 'c => c.getBoundingClientRect().width')
+            pintado = page.eval_on_selector('#verPdfPaginas canvas[data-pagina="1"]', """c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200) n++; return n; }""")
+            assert pintado > 1000 and 'INT-2026-0951' in page.inner_text('#verPdfTitulo') and larg1 <= 392, (pintado, larg1)
+            page.click('#btnVerPdfMais')
+            page.wait_for_function(f"() => {{ const c = document.querySelector('#verPdfPaginas canvas[data-pagina=\"1\"]'); return c && c.getBoundingClientRect().width > {larg1} * 1.3; }}", timeout=10000)
+            captura(page, '01b-pdf-na-tela')
+            page.keyboard.press('Escape')
+            page.wait_for_selector('#modalVerPdf', state='hidden')
+            assert page.is_visible('#modalEmitirDoc') and page.evaluate("() => document.activeElement && document.activeElement.id") == 'btnEdVerPdf'
+            R.ok('PDF ABRE NA TELA: "Ver PDF" busca do servidor o PDF do documento e o desenha (2 páginas), com ampliar e Esc (volta ao botão); sem download automático')
             regua = page.inner_text('#edReguaCiencia')
             assert 'Intimação · PJ — mínimo: via assinada à mão, gov.br ou ICP-Brasil. Recebem: representante (conferido), procurador, gerente, colaborador.' in regua, regua
             opcoes = page.eval_on_selector_all('#edEntregaOpcoes [data-entrega]', 'els => els.filter(e => e.offsetParent).map(e => e.textContent.trim())')
@@ -310,13 +340,72 @@ def main():
             p_ = [c for c in chamadas() if c.get('rpc') == 'dfp_entrega_presencial'][-1]['args']['p']
             assert p_.get('dispositivo_id') and p_.get('qsa_prova_id') and p_['checklist']['assinatura'] is True and p_['via_path'].startswith('niteroi-rj/ciencia/c_int_pj_via_'), p_
             assert R.sql(f"select abs(extract(epoch from ('{p_['recibo_em']}'::timestamptz - (now() - interval '20 minutes')))) < 120") == 't', p_['recibo_em']
+            page.click('#btnEdComprovante')   # o comprovante ABRE NA TELA; baixar é pelo visualizador
+            page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=10000)
+            assert 'Comprovante de ciência INT-2026-0951/CC' in page.inner_text('#verPdfTitulo'), page.inner_text('#verPdfTitulo')
             with page.expect_download() as dl:
-                page.click('#btnEdComprovante')
+                page.click('#btnVerPdfSalvar')
+            page.click('#btnVerPdfFechar')
             assert 'CC' in dl.value.suggested_filename, dl.value.suggested_filename
             assert R.sql("select numero || '|' || (sha256 ~ '^[0-9a-f]{64}$')::text from dfp_ciencia_comprovantes where documento_id = 'c_int_pj'") == 'INT-2026-0951/CC|true'
             captura(page, '02-ciente-m2-comprovante')
             R.ok(f'via assinada (M2) registra a ciência: "{sit.strip("— ")[:70]}…"; prazo no 1º dia útil seguinte; comprovante INT-2026-0951/CC baixado (SHA-256)')
             fechar_modal(page)
+
+            # ------------------------------------------------ DOCUMENTOS FISCAIS → Consultar: número, sujeito passivo, tipo; Detalhes, Ver PDF e Entrega
+            documentos(page, 'consultar')
+            page.wait_for_selector('#docConsResultados [data-cons-doc]', timeout=10000)
+            assert 'Os documentos que você lavrou' in page.inner_text('#docEscopo') and page.eval_on_selector('#docConsFiscalLbl', 'e => e.classList.contains("hidden")')
+            assert not page.is_visible('#docSegEst'), 'fiscal não vê estatísticas gerenciais'
+            n_lista = page.eval_on_selector_all('#docConsResultados [data-cons-doc]', 'els => els.length')
+            total = int(re.search(r'(\d+) documento', page.inner_text('#docConsResumo')).group(1))
+            assert n_lista <= 20 and page.is_visible('#docConsMais') == (total > n_lista), (n_lista, total)
+            assert page.eval_on_selector('#docConsMaisFiltros', 'e => e.open') is False
+
+            def consultar(**campos):
+                page.click('#docConsLimpar')
+                page.wait_for_function("() => !/Buscando/.test(document.getElementById('docConsResumo').textContent)", timeout=10000)
+                if any(k in ('tipo', 'situacao') for k in campos):
+                    page.evaluate("() => { document.getElementById('docConsMaisFiltros').open = true; }")
+                for k, v in campos.items():
+                    if k in ('tipo', 'situacao'):
+                        page.select_option(f'#docCons{k.capitalize()}', v)
+                    else:
+                        page.fill(f'#docCons{k.capitalize()}', v)
+                page.evaluate("() => { document.getElementById('docConsResumo').textContent = 'Buscando…'; }")
+                page.click('#docConsultaForm button[type=submit]')
+                page.wait_for_function("() => !/Buscando/.test(document.getElementById('docConsResumo').textContent)", timeout=10000)
+                return page.eval_on_selector_all('#docConsResultados [data-cons-doc]', 'els => els.map(e => [e.dataset.consDoc, e.innerText])')
+            r = consultar(numero='int-2026-0951')
+            assert [x[0] for x in r] == ['c_int_pj'] and '1 documento' in page.inner_text('#docConsResumo'), r
+            r = consultar(sujeito='529.982.247-25')   # nos dados fictícios, várias pessoas usam o mesmo CPF de teste
+            assert r and any('João da Silva Teste' in t for _, t in r) and all('***.982.247-**' in t and '529.982.247-25' not in t for _, t in r), r
+            r = consultar(sujeito='comercio demonstracao')
+            assert r and all('Comércio Demonstração' in t for _, t in r), r
+            page.evaluate("document.getElementById('docAbas').scrollIntoView({block: 'start'})")
+            captura(page, '02a-consulta-documentos')
+            r = consultar(tipo='TERMO DE ORIENTAÇÃO')
+            assert r and all(t.startswith('Termo') for _, t in r), r
+            r = consultar(numero='int-2026-0951')
+            page.click('[data-cons-det="c_int_pj"]')
+            page.wait_for_selector('#modalDocDetalhe:not(.hidden)', timeout=8000)
+            page.wait_for_function("() => /INT-2026-0951/.test(document.getElementById('docDetTitulo').textContent)", timeout=10000)
+            det = page.inner_text('#docDetCorpo')
+            assert 'LINHA DO TEMPO' in det.upper() and 'Ciência' in det and 'nível M2' in det and 'Comércio Demonstração' in det, det
+            assert 'PROCESSO DE COBRANÇA' not in det.upper(), 'cobrança só aparece no auto de infração'
+            captura(page, '02a2-detalhe-documento')
+            page.click('#btnDocDetFechar')
+            assert page.is_hidden('#modalDocDetalhe')
+            page.click('[data-cons-pdf="c_int_pj"]')
+            page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=8000)
+            page.wait_for_function("() => document.getElementById('verPdfPaginas').dataset.paginas === '2'", timeout=20000)
+            page.click('#btnVerPdfFechar')
+            page.click('[data-cons-abrir="c_int_pj"]')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)', timeout=8000)
+            page.wait_for_function("() => /INT-2026-0951/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+            captura(page, '02b-consulta-abre-documento')
+            fechar_modal(page)
+            R.ok('aba Documentos fiscais → Consultar (fiscal: só os próprios, sem estatísticas): por número, sujeito passivo (nome sem acento e CPF mascarado) e tipo; Detalhes com linha do tempo; Ver PDF na tela; Entrega')
 
             # ------------------------------------------------ 2. Intimação de PF: só titular, representante legal e procurador
             abrir_entrega(page, 'c_int_pf')

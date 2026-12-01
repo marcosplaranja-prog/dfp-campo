@@ -499,6 +499,11 @@ class H(BaseHTTPRequestHandler):
                 if err or vis != '1' or c is None:
                     return self._json(200, {'error': {'message': 'Object not found', 'statusCode': '404'}})
                 return self._json(200, {'conteudo': c})
+            if p == '/__storage_semear':
+                # só para os testes: coloca um arquivo no Storage simulado (como se a emissão o tivesse gravado)
+                run_sql(f"insert into storage.objects (bucket_id, name, owner_id) values ({q(body['bucket'])}, {q(body['path'])}, null) on conflict do nothing", role=None)
+                CONTEUDO[(body['bucket'], body['path'])] = body['conteudo']
+                return self._json(200, {'ok': True})
             if p == '/__storage':
                 c = CONTEUDO.get((body.get('bucket') or 'dfp-documentos', body.get('path')))
                 return self._json(200, {'sha256': sha_b64(c) if c else None})

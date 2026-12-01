@@ -24,7 +24,7 @@ No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo 
 **Finalizar:** **Gerar Despacho (PDF Completo)** → numeração, repositório e PDF único (ficha, mapa, relatório, fotos e anexos) → **Enviar pelo WhatsApp / compartilhar**. Sem assinatura desenhada (não tem validade jurídica): o despacho é assinado no SEI ou com gov.br/ICP-Brasil. A situação da ficha (em atendimento / concluída) e o nome do fiscal são preenchidos sozinhos.
 
 ## 4. Emitir, assinar e entregar
-Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e o número oficial volta para a ficha depois de emitir.
+Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e o número oficial volta para a ficha depois de emitir. Documento lavrado **em papel** (talão manual) fica no quadro recolhível **Documento lavrado em papel**: com foto ou PDF de papel anexado ali, a emissão pelo app some daquela ficha (para não duplicar o ato) e volta se você remover as fotos.
 
 **Intimação** — o modelo traz, nesta ordem: qualificação do intimado · **1. Fato constatado** · **2. Exigência** (o que fazer, com prazo em dias **contado da ciência**) · **3. Fundamento legal** (dispositivo infringido) · **4. Onde e como cumprir** · **5. Consequência do descumprimento** (com o artigo da penalidade) · **6. Defesa** · **Formas de ciência** (o mínimo exigido para aquele ato) · **Recibo de entrega e ciência** (para a via assinada à mão) · QR Code e código verificador · identificação do agente.
 
@@ -34,7 +34,11 @@ Três passos: **1. Emitir** (prazos prontos **5 / 10 / 15 / 30**; o app não emi
 
 **Auto de infração** — relato, data e local do fato, infringência, sanção e multa (valor da tabela vigente na data do fato). A sugestão da IA só entra depois de **Conferi e assumo o enquadramento**. Prazos de pagamento e de recurso vêm do cadastro do município.
 
-**Assinatura digital (gov.br / ICP-Brasil):** baixe o PDF emitido, assine no assinador gov.br ou com seu certificado e use **Enviar PDF assinado**. O **servidor** confere a assinatura antes de aceitar: integridade, arquivo não alterado depois de assinado, que é exatamente o documento emitido, certificado de autoridade confiável e válido na data, e que o assinante é o fiscal responsável. Se não conferir, o arquivo é recusado com o motivo. Antes de enviar, o app lê o arquivo no aparelho e avisa na hora se ele não é PDF ou não tem assinatura digital (por exemplo, o PDF emitido ainda sem assinar). No **ambiente de testes** a conferência é **simulada no aparelho** (assinante, cobertura do arquivo e se é o documento emitido) e nada é enviado ao servidor. Se o município ainda não cadastrou o **decreto do nível mínimo**, depois da transição de 30 dias só o certificado **ICP-Brasil** é aceito.
+**Intimação preenchida a partir do que o app já sabe:** com base no fato (vindo da ficha) e nas leis do município, a exigência, o dispositivo infringido, o prazo, as marcações do talão e a **penalidade se descumprir** já vêm sugeridos (outras penalidades do catálogo aparecem para tocar). Preencha em qualquer ordem: mudar o fato ou as marcações ajusta os campos que você não editou; **Sugerir de novo** refaz tudo. O dispositivo aceita "Art. 121", "Arts. 191, 196" ou "artigos 113 e 121". Se o fato fala em intimação anterior ou reincidência, o app avisa que o ato cabível pode ser o **Auto de Infração (hipótese A)**.
+
+**O PDF abre na tela:** ao emitir, o documento aparece no visualizador do app (ampliar com **+/−**); **Salvar / compartilhar** guarda o arquivo no aparelho (ou envia), **Baixar PDF** baixa, e **Ver PDF** (passo 2) abre de novo a qualquer momento. O comprovante de ciência também abre na tela.
+
+**Assinatura digital (gov.br / ICP-Brasil):** salve o PDF emitido (**Ver PDF** → **Salvar / compartilhar**), assine no assinador gov.br ou com seu certificado e use **Enviar PDF assinado**. O **servidor** confere a assinatura antes de aceitar: integridade, arquivo não alterado depois de assinado, que é exatamente o documento emitido, certificado de autoridade confiável e válido na data, e que o assinante é o fiscal responsável. Se não conferir, o arquivo é recusado com o motivo. Antes de enviar, o app lê o arquivo no aparelho e avisa na hora se ele não é PDF ou não tem assinatura digital (por exemplo, o PDF emitido ainda sem assinar). No **ambiente de testes** a conferência é **simulada no aparelho** (assinante, cobertura do arquivo e se é o documento emitido) e nada é enviado ao servidor. Se o município ainda não cadastrou o **decreto do nível mínimo**, depois da transição de 30 dias só o certificado **ICP-Brasil** é aceito.
 
 ### 4.1 Entregar: o que vale como ciência
 A ciência só vale por: **pessoal** (recebedor identificado, com a assinatura no nível exigido), **AR** dos Correios, **edital** no Diário Oficial (só a chefia) ou **meio eletrônico com confirmação** identificada. **O envio por e-mail ou WhatsApp não é ciência**, a recusa não é ciência, e não existe mais ciência tácita.
@@ -69,6 +73,14 @@ O link (e-mail, WhatsApp) e o QR abrem a página de confirmação **no celular d
 
 ### 4.6 Comprovante de ciência e prazo
 Registrada a ciência, a tela mostra, por exemplo: *ciente em 14/03 (sábado) — via assinada à mão (N2; mínimo N2) · prazo começa 16/03 · vence 25/03*. O prazo começa no **1º dia útil seguinte** à ciência. O botão **Comprovante de ciência** baixa o *Comprovante de Ciência e Entrega* (nº do ato + /CC), com o nível alcançado, o mínimo, o recebedor (CPF mascarado), as provas e a cronologia. O mesmo comprovante sai no validador público.
+
+### 4.6.1 Documentos fiscais (aba própria)
+O controle dos atos lavrados fica na aba **Documentos fiscais**, separada das fichas. O fiscal vê só os documentos que lavrou; a chefia, todos do município.
+- **Pendências (fiscal):** a próxima ação de cada documento, nesta ordem: **prazo vencido**, **assinar**, **entregar**, aguardando ciência. Um toque: **Assinar agora / Entregar agora** (abre o passo certo), **Lavrar Auto (hipótese A)** (auto já vinculado à intimação, com contribuinte, relato e infringência preenchidos), **Cumprida** (registra a revistoria). **Enviar PDFs assinados (vários):** o app acha cada documento pelo número no nome do arquivo ou pelo conteúdo, e o servidor confere cada assinatura.
+- **Consultar:** número, sujeito passivo (nome sem acento e em qualquer ordem, CPF/CNPJ, inscrição, endereço) e, em **Mais filtros**, tipo, situação, período (emissão ou fato), origem (app ou talão de papel) e fiscal (chefia). Cada resultado: **Detalhes**, **Ver PDF** (na tela) e **Entrega**.
+- **Detalhes:** linha do tempo, documentos vinculados, **defesa e recursos com o resultado** e, no auto, multa e **processo de cobrança** (a chefia registra situação, processo, CDA e valor).
+- **Estatísticas (chefia):** indicadores, gráfico por mês e tipo, situação, ciência, recursos, cobrança, bairros, **mapa de calor por tipo** e **Resumo por fiscal** (clique para filtrar).
+- **Aviso ao lavrar:** ao emitir, o app mostra os documentos já lavrados para a mesma empresa/pessoa (CPF/CNPJ, inscrição, nome) ou o mesmo endereço (logradouro e número), inclusive de outro fiscal (só tipo, número, data e situação), com atalho para o Auto vinculado à intimação vencida.
 
 ### 4.7 Pós-Campo → Entregas pendentes
 - **AR:** registre a postagem (código, serviço, endereço e origem; no Auto de pessoa física, **Mão Própria** obrigatória). No retorno: **data do AR e/ou data do rastreamento** (vale a mais tardia; sem data não há ciência), quem assinou, se é o titular e a **imagem do AR**. AR com Mão Própria recebido por outra pessoa não vale.
@@ -185,6 +197,24 @@ Em regra, na 1ª vistoria sem risco imediato, **intima-se** (dá prazo para regu
 **O que a intimação precisa ter?** _(para: fiscal, admin)_  
 Intimado identificado (razão social e CPF/CNPJ ou inscrição municipal, endereço); o fato constatado com data e circunstâncias; a exigência determinada (o que fazer ou deixar de fazer); o dispositivo infringido (artigo e lei); o prazo em dias, **contado da ciência**; onde e como cumprir; a consequência do descumprimento com o artigo da penalidade; o direito de defesa; e a assinatura eletrônica válida do agente. O app e o servidor não deixam emitir sem esses requisitos.
 
+**Preciso preencher a intimação numa ordem certa? De onde vêm a exigência e a penalidade?** _(para: fiscal, admin)_  
+Não. A partir do **fato** (que vem da ficha) e das **leis do município**, o app já sugere a exigência, o dispositivo infringido, o prazo, o que marcar no talão e a **penalidade se descumprir** (do catálogo de infrações, com o valor da multa vigente). Outras penalidades possíveis aparecem abaixo do campo: toque para trocar. Mude o fato ou as marcações em qualquer ordem: os campos que você ainda não editou se ajustam sozinhos; o que você escreveu não é apagado. **Sugerir de novo** refaz tudo. Escreva o artigo como quiser: "Art. 121", "Arts. 191, 196" ou "artigos 113 e 121". Se o fato fala em intimação anterior ou reincidência, o app avisa que o ato cabível pode ser o **Auto de Infração (hipótese A)**. Sempre revise antes de emitir.
+
+**Onde consulto autos, intimações, notificações e termos já emitidos?** _(para: fiscal, chefia, admin)_  
+Na aba **Documentos fiscais** (separada das fichas de vistoria), em **Consultar**: busque pelo **número** ou pelo **sujeito passivo** (nome sem precisar de acento e em qualquer ordem, CPF/CNPJ, inscrição ou endereço) e, em **Mais filtros**, por tipo, situação (falta assinar, sem ciência, ciente, prazo vencido, cancelado), período (emissão ou fato), origem (app ou talão de papel) e fiscal (chefia). O fiscal vê só os documentos que lavrou; a chefia, todos do município. Cada resultado tem **Detalhes** (linha do tempo, vínculos, defesa/recursos com o resultado e, no auto, multa e cobrança), **Ver PDF** (na tela) e **Entrega**.
+
+**O que são as Pendências da aba Documentos fiscais?** _(para: fiscal, admin)_  
+É a lista da **próxima ação** de cada documento que você lavrou, em ordem de urgência: **prazo vencido**, **assinar**, **entregar** e aguardando ciência (o prazo só corre depois da ciência). Tudo com um toque: **Assinar agora** / **Entregar agora** abrem o passo certo; **Lavrar Auto (hipótese A)** abre o auto já vinculado à intimação vencida, com contribuinte, relato e infringência preenchidos; **Cumprida** registra a revistoria. O cartão **"N documentos esperam você"** em Minhas Demandas e o número na aba levam direto para cá.
+
+**Assinei vários documentos no gov.br. Preciso enviar um por um?** _(para: fiscal, admin)_  
+Não. Em **Documentos fiscais → Pendências**, toque em **Enviar PDFs assinados (vários)** e escolha todos os arquivos. O app acha cada documento pelo **número no nome do arquivo** (ex.: INT-2026-0012.pdf) ou, sem número, pelo **conteúdo**. O servidor confere cada assinatura; o resultado aparece linha a linha (conferido, recusado com o motivo, sem assinatura ou não encontrado).
+
+**Por que apareceu o aviso "documentos já lavrados para este contribuinte ou endereço"?** _(para: fiscal, chefia, admin)_  
+Ao emitir, o app procura no município documentos para a **mesma empresa ou pessoa** (CPF/CNPJ, inscrição, nome) ou o **mesmo endereço** (logradouro e número). Confira antes de emitir, para não duplicar o ato e para enxergar a reincidência. Documentos de outro fiscal aparecem só com tipo, número, data e situação. Se houver intimação com prazo vencido, o botão **Lavrar Auto (hipótese A)** troca o tipo e vincula a intimação.
+
+**Lavrei o documento no talão de papel. Onde registro?** _(para: fiscal)_  
+Na ficha, seção **6. Medidas**, abra **Documento lavrado em papel**: marque Notificado, Intimado ou Autuado, informe o número e anexe a foto ou o PDF (o app lê os dados). Com foto ou PDF de papel anexado, o botão de emitir pelo app some daquela ficha, para não duplicar o ato; se anexou por engano, remova a foto e ele volta.
+
 **De onde vem o número oficial do documento?** _(para: fiscal, admin)_  
 Do **talão digital**: ao entrar online, o app reserva uma faixa de números só sua. Assim você emite com número oficial mesmo sem internet, e não há número repetido entre fiscais.
 
@@ -213,7 +243,7 @@ Não: documento emitido não se apaga. Use **Ato retificador** (corrige e manté
 Na seção **6. Medidas**, botão **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação).
 
 **Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?** _(para: fiscal, admin)_  
-A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** no passo 2. O **servidor** confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use **Enviar para assinatura no SEI**.
+A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, o PDF abre na tela: use **Salvar / compartilhar** (ou **Ver PDF**, no passo 2) para guardar o arquivo, assine no assinador gov.br ou com seu certificado ICP-Brasil e use **Enviar PDF assinado** no passo 2. O **servidor** confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use **Enviar para assinatura no SEI**.
 
 **Como alguém confere a assinatura digital de um documento?** _(para: todos)_  
 No validador (QR Code ou número + código), aparece **Assinatura digital VÁLIDA** com o nome de quem assinou e a data. Para conferir o próprio arquivo recebido, selecione o PDF na verificação de integridade: o resumo SHA-256 é calculado no aparelho (o arquivo não é enviado) e comparado com o original e com a versão assinada registrada.
@@ -293,6 +323,12 @@ Pode, mas sempre toque em **Sair** ao terminar: o app apaga o que estiver guarda
 
 ### Coordenação e direção
 
+**Onde registro o processo de cobrança de um auto de infração?** _(para: chefia, admin)_  
+Em **Documentos fiscais → Consultar**, abra os **Detalhes** do auto e use **Registrar cobrança**: situação (aguardando lançamento, lançado, cobrança administrativa, dívida ativa, execução fiscal, parcelado, pago, extinto), nº do processo (obrigatório a partir da cobrança administrativa), CDA, valor (vem sugerido o da multa), data e observação. Cada atualização fica na auditoria e aparece na consulta e nas estatísticas.
+
+**Como acompanho a atuação de cada fiscal e onde estão as estatísticas dos documentos?** _(para: chefia, admin)_  
+Em **Documentos fiscais → Estatísticas**: indicadores do período (documentos, ciência e % em até 7 dias, dias até a ciência, falta assinar, prazo vencido, multas), gráfico por mês e tipo, situação, recursos, cobrança, bairros, **mapa de calor por tipo de documento** e o **Resumo por fiscal** (total e por tipo, pendências, cientes, prazo vencido, cancelados, autos anulados em defesa/recurso, multas e último documento). Clique num fiscal para filtrar.
+
 **Como distribuo demandas para os fiscais?** _(para: chefia, admin)_  
 Aba **Distribuição** → **Nova Demanda**. Você também pode colar o texto do SEI (**Importar da Aba SEI**) ou carregar uma planilha (**Importar XLSX**). O fiscal recebe na aba dele automaticamente.
 
@@ -351,4 +387,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.11.1 — gerada de app/data/faq.json._
+_FAQ versão 2.13.0 — gerada de app/data/faq.json._

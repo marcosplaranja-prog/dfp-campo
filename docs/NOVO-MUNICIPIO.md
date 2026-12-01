@@ -81,15 +81,19 @@ O app carrega um único JSON, que também fica guardado no aparelho para uso off
     "complemento_sancao_m": "c/c Anexo I da Lei nº …"
   },
 
-  // Irregularidade (texto da ficha) → exigência + base legal + prazo, usadas para pré-preencher a INTIMAÇÃO.
+  // Irregularidade (texto da ficha) → exigência + base legal + prazo + PENALIDADE, usadas para pré-preencher a INTIMAÇÃO.
   // "padrao" é uma expressão regular aplicada ao texto sem acentos e em minúsculas.
+  // "sancao_ids" (v2.12): ids do "penalty_catalog" que podem ser a penalidade se a intimação for descumprida; o app escolhe
+  // o que mais combina com o fato (as palavras que acionaram a regra pesam mais) e mostra os outros como opções.
+  // Sem "sancao_ids", o app procura no catálogo pelo texto do fato.
   "regras_exigencia": {
-    "sem_texto": { "base_legal": "Lei nº … (Código de Posturas), Art. …", "prazo_dias": 10 },
+    "sem_texto": { "base_legal": "Lei nº … (Código de Posturas), Art. …", "prazo_dias": 10, "sancao_ids": ["p_residual"] },
     "padrao":    { "exigencia_modelo": "Sanar as irregularidades constatadas ({irregularidades}) e comprovar a regularização junto ao órgão.",
-                   "base_legal": "Lei nº …, Art. …", "prazo_dias": 10 },
+                   "base_legal": "Lei nº …, Art. …", "prazo_dias": 10, "sancao_ids": ["p_residual"] },
     "regras": [
       { "padrao": "alvara|licenca|funcionamento", "marcar": "alvara",
-        "exigencia": "Apresentar Alvará de Funcionamento vigente…", "base_legal": "Lei nº …, Art. …", "prazo_dias": 10 }
+        "exigencia": "Apresentar Alvará de Funcionamento vigente…", "base_legal": "Lei nº …, Art. …", "prazo_dias": 10,
+        "sancao_ids": ["p_alvara"] }
     ]
   },
 

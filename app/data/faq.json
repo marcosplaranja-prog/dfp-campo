@@ -1,5 +1,5 @@
 {
- "versao": "2.11.1",
+ "versao": "2.13.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -188,6 +188,79 @@
    ],
    "p": "O que a intimação precisa ter?",
    "r": "Intimado identificado (razão social e CPF/CNPJ ou inscrição municipal, endereço); o fato constatado com data e circunstâncias; a exigência determinada (o que fazer ou deixar de fazer); o dispositivo infringido (artigo e lei); o prazo em dias, <strong>contado da ciência</strong>; onde e como cumprir; a consequência do descumprimento com o artigo da penalidade; o direito de defesa; e a assinatura eletrônica válida do agente. O app e o servidor não deixam emitir sem esses requisitos."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Preciso preencher a intimação numa ordem certa? De onde vêm a exigência e a penalidade?",
+   "r": "Não. A partir do <strong>fato</strong> (que vem da ficha) e das <strong>leis do município</strong>, o app já sugere a exigência, o dispositivo infringido, o prazo, o que marcar no talão e a <strong>penalidade se descumprir</strong> (do catálogo de infrações, com o valor da multa vigente). Outras penalidades possíveis aparecem abaixo do campo: toque para trocar. Mude o fato ou as marcações em qualquer ordem: os campos que você ainda não editou se ajustam sozinhos; o que você escreveu não é apagado. <strong>Sugerir de novo</strong> refaz tudo. Escreva o artigo como quiser: \"Art. 121\", \"Arts. 191, 196\" ou \"artigos 113 e 121\". Se o fato fala em intimação anterior ou reincidência, o app avisa que o ato cabível pode ser o <strong>Auto de Infração (hipótese A)</strong>. Sempre revise antes de emitir."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Onde consulto autos, intimações, notificações e termos já emitidos?",
+   "r": "Na aba <strong>Documentos fiscais</strong> (separada das fichas de vistoria), em <strong>Consultar</strong>: busque pelo <strong>número</strong> ou pelo <strong>sujeito passivo</strong> (nome sem precisar de acento e em qualquer ordem, CPF/CNPJ, inscrição ou endereço) e, em <strong>Mais filtros</strong>, por tipo, situação (falta assinar, sem ciência, ciente, prazo vencido, cancelado), período (emissão ou fato), origem (app ou talão de papel) e fiscal (chefia). O fiscal vê só os documentos que lavrou; a chefia, todos do município. Cada resultado tem <strong>Detalhes</strong> (linha do tempo, vínculos, defesa/recursos com o resultado e, no auto, multa e cobrança), <strong>Ver PDF</strong> (na tela) e <strong>Entrega</strong>."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "O que são as Pendências da aba Documentos fiscais?",
+   "r": "É a lista da <strong>próxima ação</strong> de cada documento que você lavrou, em ordem de urgência: <strong>prazo vencido</strong>, <strong>assinar</strong>, <strong>entregar</strong> e aguardando ciência (o prazo só corre depois da ciência). Tudo com um toque: <strong>Assinar agora</strong> / <strong>Entregar agora</strong> abrem o passo certo; <strong>Lavrar Auto (hipótese A)</strong> abre o auto já vinculado à intimação vencida, com contribuinte, relato e infringência preenchidos; <strong>Cumprida</strong> registra a revistoria. O cartão <strong>\"N documentos esperam você\"</strong> em Minhas Demandas e o número na aba levam direto para cá."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "admin"
+   ],
+   "p": "Assinei vários documentos no gov.br. Preciso enviar um por um?",
+   "r": "Não. Em <strong>Documentos fiscais → Pendências</strong>, toque em <strong>Enviar PDFs assinados (vários)</strong> e escolha todos os arquivos. O app acha cada documento pelo <strong>número no nome do arquivo</strong> (ex.: INT-2026-0012.pdf) ou, sem número, pelo <strong>conteúdo</strong>. O servidor confere cada assinatura; o resultado aparece linha a linha (conferido, recusado com o motivo, sem assinatura ou não encontrado)."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "Por que apareceu o aviso \"documentos já lavrados para este contribuinte ou endereço\"?",
+   "r": "Ao emitir, o app procura no município documentos para a <strong>mesma empresa ou pessoa</strong> (CPF/CNPJ, inscrição, nome) ou o <strong>mesmo endereço</strong> (logradouro e número). Confira antes de emitir, para não duplicar o ato e para enxergar a reincidência. Documentos de outro fiscal aparecem só com tipo, número, data e situação. Se houver intimação com prazo vencido, o botão <strong>Lavrar Auto (hipótese A)</strong> troca o tipo e vincula a intimação."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Onde registro o processo de cobrança de um auto de infração?",
+   "r": "Em <strong>Documentos fiscais → Consultar</strong>, abra os <strong>Detalhes</strong> do auto e use <strong>Registrar cobrança</strong>: situação (aguardando lançamento, lançado, cobrança administrativa, dívida ativa, execução fiscal, parcelado, pago, extinto), nº do processo (obrigatório a partir da cobrança administrativa), CDA, valor (vem sugerido o da multa), data e observação. Cada atualização fica na auditoria e aparece na consulta e nas estatísticas."
+  },
+  {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "Como acompanho a atuação de cada fiscal e onde estão as estatísticas dos documentos?",
+   "r": "Em <strong>Documentos fiscais → Estatísticas</strong>: indicadores do período (documentos, ciência e % em até 7 dias, dias até a ciência, falta assinar, prazo vencido, multas), gráfico por mês e tipo, situação, recursos, cobrança, bairros, <strong>mapa de calor por tipo de documento</strong> e o <strong>Resumo por fiscal</strong> (total e por tipo, pendências, cientes, prazo vencido, cancelados, autos anulados em defesa/recurso, multas e último documento). Clique num fiscal para filtrar."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal"
+   ],
+   "p": "Lavrei o documento no talão de papel. Onde registro?",
+   "r": "Na ficha, seção <strong>6. Medidas</strong>, abra <strong>Documento lavrado em papel</strong>: marque Notificado, Intimado ou Autuado, informe o número e anexe a foto ou o PDF (o app lê os dados). Com foto ou PDF de papel anexado, o botão de emitir pelo app some daquela ficha, para não duplicar o ato; se anexou por engano, remova a foto e ele volta."
   },
   {
    "cat": "documentos",
@@ -458,7 +531,7 @@
     "admin"
    ],
    "p": "Como assino digitalmente (gov.br / ICP-Brasil) e como o sistema confere?",
-   "r": "A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, baixe o PDF, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> no passo 2. O <strong>servidor</strong> confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use <strong>Enviar para assinatura no SEI</strong>."
+   "r": "A assinatura é obrigatória: sem ela o documento não produz efeitos e não pode ser entregue. Depois de emitir, o PDF abre na tela: use <strong>Salvar / compartilhar</strong> (ou <strong>Ver PDF</strong>, no passo 2) para guardar o arquivo, assine no assinador gov.br ou com seu certificado ICP-Brasil e use <strong>Enviar PDF assinado</strong> no passo 2. O <strong>servidor</strong> confere: integridade, se o arquivo não foi mexido depois, se é exatamente o documento emitido, se o certificado é de autoridade confiável e válido na data, e se quem assinou é você. Se o arquivo não for PDF ou não tiver assinatura digital, o app avisa na hora, antes de enviar; no ambiente de testes a conferência é só simulada no aparelho. Com o SEI configurado, use <strong>Enviar para assinatura no SEI</strong>."
   },
   {
    "cat": "documentos",

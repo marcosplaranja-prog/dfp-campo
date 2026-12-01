@@ -17,4 +17,5 @@ cp "$N/qrcode-generator/qrcode.js" "$V/qrcode.js"
 cp "$N/tesseract.js/dist/tesseract.min.js" "$N/tesseract.js/dist/worker.min.js" "$V/"
 cp "$N/pdfjs-dist/build/pdf.min.mjs" "$N/pdfjs-dist/build/pdf.worker.min.mjs" "$V/pdfjs/"
 echo "ok: bibliotecas atualizadas em $V. A planilha (SheetJS 0.20.3) é carregada sob demanda de cdn.sheetjs.com (fora do npm)."
+node "$(dirname "$0")/gerar-icones.mjs"   # v2.13: pacote de ícones só com os usados (lucide-dfp.js)
 echo "Próximos passos: bash scripts/compilar-css.sh && node scripts/gerar-sri.mjs && rode os testes."

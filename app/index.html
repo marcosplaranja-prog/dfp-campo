@@ -10,16 +10,22 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- v2.1: bibliotecas servidas pelo PRÓPRIO domínio (app/vendor) — funciona na intranet, offline e sem terceiros.
        CSS do Tailwind compilado (scripts/compilar-css.sh); fonte do sistema (sem Google Fonts). -->
+  <!-- v2.13 (leveza): a conexão com o servidor do município começa JÁ (DNS + TCP + TLS em paralelo com o resto da página; na
+       Cloudflare o mesmo aviso vai no cabeçalho Link e vira "Early Hints"); os ícones vêm de um pacote só com os usados
+       (21 KB em vez de 348 KB); gerador de PDF e QR Code não bloqueiam a abertura (defer); gráficos só quando a chefia abre um painel. -->
+  <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
   <link rel="stylesheet" href="vendor/tailwind.css" />
   <link rel="stylesheet" href="vendor/leaflet.css" />
-  <script src="vendor/leaflet.js"></script>
-  <script src="vendor/chart.umd.js"></script>
-  <script src="vendor/lucide.min.js"></script>
-  <script src="vendor/jspdf.umd.min.js"></script>
-  <script src="vendor/qrcode.js"></script>
-  <script src="vendor/supabase.js"></script>
-  <!-- pdf-lib, SheetJS 0.20.3, pdf.js 4.x e Tesseract são carregados sob demanda (função loadLib) -->
   <script src="config.js"></script>
+  <script>
+    try { (function (u) { if (!/^https:\/\//.test(u)) return; ['preconnect', 'dns-prefetch'].forEach(function (r) { var l = document.createElement('link'); l.rel = r; l.href = new URL(u).origin; if (r === 'preconnect') l.crossOrigin = ''; document.head.appendChild(l); }); })((window.DFP_CONFIG || {}).supabaseUrl || ''); } catch (e) {}
+  </script>
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/lucide-dfp.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script defer src="vendor/jspdf.umd.min.js"></script>
+  <script defer src="vendor/qrcode.js"></script>
+  <!-- sob demanda: Chart.js (garantirGraficos), pdf-lib, SheetJS 0.20.3, pdf.js 4.x e Tesseract (função loadLib) -->
   <style>
     html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; max-width: 100%; }
     select, input, textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
@@ -306,10 +312,10 @@
   </div>
 
   <!-- Toast Container (elevated above mobile bottom nav) -->
-  <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-1.5rem)] pointer-events-none"></div>
+  <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-28 sm:bottom-10 right-3 sm:right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-1.5rem)] pointer-events-none"></div>
 
   <!-- Main Content -->
-  <main id="mainContent" role="main" tabindex="-1" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-24 sm:pb-8 flex-1 overflow-x-hidden">
+  <main id="mainContent" role="main" tabindex="-1" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-28 sm:pb-12 flex-1 overflow-x-hidden">
 
     <!-- VIEW 1: DISTRIBUIÇÃO DE DEMANDAS (COORDENADOR / DIRETOR / ADMIN) -->
     <section id="view-distribuicao" class="view-section space-y-5">
@@ -610,6 +616,110 @@
     </section>
 
     <!-- FASE 5: Pós-Campo — vistoria remota (portal), ciência/edital, custódia (apreensão e lacres), contencioso -->
+    <!-- v2.13: CONTROLE DE DOCUMENTOS FISCAIS — separado das fichas de vistoria. Fiscal: os documentos que ELE lavrou;
+         chefia: todos do município. Pendências (próxima ação com 1 toque) · Consultar · Estatísticas (chefia). -->
+    <section id="view-documentos" class="view-section hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Documentos fiscais</h2>
+          <p id="docEscopo" class="text-sm text-slate-600">Autos, intimações, notificações e termos de orientação.</p>
+        </div>
+      </div>
+      <div id="docAbas" role="tablist" aria-label="Documentos fiscais" class="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
+        <button type="button" role="tab" data-doc-aba="pendencias" id="docSegPend" class="min-h-[44px] rounded-xl text-xs font-extrabold">Pendências <span id="docPendTotal" class="ml-0.5"></span></button>
+        <button type="button" role="tab" data-doc-aba="consultar" class="min-h-[44px] rounded-xl text-xs font-extrabold">Consultar</button>
+        <button type="button" role="tab" data-doc-aba="estatisticas" id="docSegEst" class="min-h-[44px] rounded-xl text-xs font-extrabold">Estatísticas</button>
+      </div>
+
+      <!-- PENDÊNCIAS: a próxima ação de cada documento do fiscal, em ordem de urgência (o gargalo é a ciência) -->
+      <div id="docPainelPendencias" class="hidden space-y-3" role="tabpanel">
+        <div id="docPendFiltros" class="flex flex-wrap gap-1.5"></div>
+        <div id="docLoteBox" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+          <p class="text-[11px] font-semibold text-amber-950">Assinou vários documentos no gov.br? Envie todos os PDFs assinados de uma vez: o app reconhece cada documento pelo número no nome do arquivo ou pelo conteúdo.</p>
+          <label class="min-h-[48px] w-full rounded-xl bg-amber-500 text-slate-950 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i><span>Enviar PDFs assinados (vários)</span>
+            <input id="docLoteInput" type="file" accept="application/pdf,.pdf" multiple class="hidden" /></label>
+          <div id="docLoteResultado" class="hidden space-y-1 text-[11px]"></div>
+        </div>
+        <div id="docPendLista" class="space-y-2"></div>
+      </div>
+
+      <!-- CONSULTAR -->
+      <div id="docPainelConsultar" class="hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-3" role="tabpanel">
+        <form id="docConsultaForm" class="grid grid-cols-2 lg:grid-cols-6 gap-2 text-[11px] font-bold text-slate-600" novalidate>
+          <label class="col-span-2 lg:col-span-2">Número do documento<input id="docConsNumero" type="search" autocomplete="off" placeholder="Ex.: INT-2026-0012 ou 12" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label class="col-span-2 lg:col-span-4">Sujeito passivo<input id="docConsSujeito" type="search" autocomplete="off" placeholder="Nome / razão social, CPF/CNPJ, inscrição ou endereço" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <details id="docConsMaisFiltros" class="col-span-2 lg:col-span-6 rounded-lg border border-slate-200">
+            <summary class="min-h-[44px] px-2 flex items-center cursor-pointer">Mais filtros (tipo, situação, período, fiscal, origem) <span id="docConsFiltrosAtivos" class="ml-1 text-blue-800"></span></summary>
+            <div class="grid grid-cols-2 lg:grid-cols-6 gap-2 p-2 pt-0">
+              <label>Tipo<select id="docConsTipo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+                <option value="">Todos</option><option value="AUTO DE INFRAÇÃO">Auto de Infração</option><option value="INTIMAÇÃO">Intimação</option>
+                <option value="NOTIFICAÇÃO">Notificação</option><option value="TERMO DE ORIENTAÇÃO">Termo de Orientação</option></select></label>
+              <label>Situação<select id="docConsSituacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+                <option value="">Todas</option><option value="AGUARDANDO_ASSINATURA">Falta assinar</option><option value="SEM_CIENCIA">Assinado, sem ciência</option>
+                <option value="CIENTE">Ciente</option><option value="PRAZO_VENCIDO">Prazo vencido</option><option value="CANCELADO">Cancelado / retificado</option></select></label>
+              <label>Data<select id="docConsCampoData" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+                <option value="emissao">da emissão</option><option value="fato">do fato</option></select></label>
+              <label>De<input id="docConsDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+              <label>Até<input id="docConsAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+              <label>Origem<select id="docConsOrigem" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+                <option value="">App e papel</option><option value="APP">Emitidos no app</option><option value="PAPEL">Talão de papel</option></select></label>
+              <label id="docConsFiscalLbl" class="hidden">Fiscal<select id="docConsFiscal" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"><option value="">Todos</option></select></label>
+            </div>
+          </details>
+          <div class="col-span-2 lg:col-span-6 grid grid-cols-2 gap-2">
+            <button type="submit" class="min-h-[44px] rounded-xl bg-[#3d4146] text-white text-xs font-extrabold">Buscar</button>
+            <button type="button" id="docConsLimpar" class="min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold">Limpar filtros</button>
+          </div>
+        </form>
+        <p id="docConsResumo" class="text-[11px] font-bold text-slate-700" aria-live="polite"></p>
+        <div id="docConsResultados" class="space-y-2"></div>
+        <button type="button" id="docConsMais" class="hidden w-full min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold">Mostrar mais</button>
+      </div>
+
+      <!-- ESTATÍSTICAS (chefia) -->
+      <div id="docPainelEstatisticas" class="hidden space-y-4" role="tabpanel">
+        <form id="docEstForm" class="bg-white rounded-2xl border border-slate-200 p-3 grid grid-cols-2 lg:grid-cols-5 gap-2 text-[11px] font-bold text-slate-600" novalidate>
+          <label>De<input id="docEstDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>Até<input id="docEstAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>Tipo<select id="docEstTipo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="">Todos</option><option value="AUTO DE INFRAÇÃO">Auto de Infração</option><option value="INTIMAÇÃO">Intimação</option>
+            <option value="NOTIFICAÇÃO">Notificação</option><option value="TERMO DE ORIENTAÇÃO">Termo de Orientação</option></select></label>
+          <label>Fiscal<select id="docEstFiscal" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"><option value="">Todos</option></select></label>
+          <button type="submit" class="self-end min-h-[44px] rounded-xl bg-[#3d4146] text-white text-xs font-extrabold col-span-2 lg:col-span-1">Atualizar</button>
+        </form>
+        <div id="docEstKpis" class="grid grid-cols-2 lg:grid-cols-6 gap-2"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+            <h3 class="text-sm font-extrabold text-[#3d4146]">Documentos por mês e tipo</h3>
+            <div class="relative h-64"><canvas id="docEstGraficoMes" aria-label="Documentos por mês e tipo" role="img"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-[#3d4146]">Situação, ciência, recursos e cobrança</h3>
+            <div id="docEstBarras" class="space-y-3 text-[11px]"></div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-[#3d4146]">Mapa de calor dos documentos lavrados</h3>
+            <div id="docEstMapaTipos" class="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de documento no mapa"></div>
+          </div>
+          <div id="docEstMapa" class="h-80 rounded-xl border border-slate-200 bg-slate-100" aria-label="Mapa de calor"></div>
+          <p id="docEstMapaNota" class="text-[11px] text-slate-600"></p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h3 class="text-sm font-extrabold text-[#3d4146]">Resumo por fiscal</h3>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500 bg-slate-50">
+            <th class="py-2 px-2">Fiscal</th><th class="py-2 px-2 text-right">Total</th><th class="py-2 px-2 text-right">Autos</th><th class="py-2 px-2 text-right">Intim.</th>
+            <th class="py-2 px-2 text-right">Notif.</th><th class="py-2 px-2 text-right">Termos</th><th class="py-2 px-2 text-right">Falta assinar</th><th class="py-2 px-2 text-right">Sem ciência</th>
+            <th class="py-2 px-2 text-right">Cientes</th><th class="py-2 px-2 text-right">Dias até a ciência</th><th class="py-2 px-2 text-right">Prazo vencido</th>
+            <th class="py-2 px-2 text-right">Cancelados</th><th class="py-2 px-2 text-right">Autos anulados</th><th class="py-2 px-2 text-right">Multas (R$)</th><th class="py-2 px-2">Último</th></tr></thead>
+            <tbody id="docEstFiscais" class="divide-y divide-slate-100"></tbody></table></div>
+          <p class="text-[10px] text-slate-500">"Autos anulados" = defesa ou recurso julgado procedente (indicador de qualidade). Clique num fiscal para filtrar o painel.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="view-pos-campo" class="view-section hidden space-y-4">
       <div>
         <h2 class="text-xl font-bold text-slate-900">Pós-Campo</h2>
@@ -756,6 +866,8 @@
         </div>
       </div>
 
+      <!-- v2.13: PRÓXIMA AÇÃO — o que destrava os documentos do fiscal (prazo vencido, assinar, entregar), com um toque -->
+      <div id="mdProximaAcao" class="hidden" aria-live="polite"></div>
       <div id="rotaPainel" class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-2 text-xs"></div>
       <div id="fiscalKpis" class="grid grid-cols-3 gap-3"></div>
       <div id="fiscalResumoMes" class="bg-white rounded-2xl border border-amber-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 shadow-2xs"></div>
@@ -817,6 +929,8 @@
       <!-- Barra Interativa de Atalhos da Ficha (ótimo no celular) -->
       <div class="sticky top-0 md:top-[106px] z-20 bg-slate-100/95 backdrop-blur-xs py-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- v2.13: um toque de qualquer ponto da ficha (some quando a ficha já tem documento de papel com foto) -->
+          <button type="button" id="btnAtalhoEmitir" class="shrink-0 px-2.5 py-1.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-extrabold shadow-2xs">Emitir documento</button>
           <a href="#sec-origem" data-pill-sec="1" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">1. Origem</a>
           <a href="#sec-local" data-pill-sec="2" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">2. Local</a>
           <a href="#sec-licenca" data-pill-sec="3" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">3. Licenças</a>
@@ -1089,13 +1203,15 @@
         <!-- 5. MEDIDAS FISCAIS ADOTADAS -->
         <div class="space-y-4">
           <div id="sec-medidas" class="section-bar scroll-mt-24">6. Medidas Fiscais Adotadas</div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <div id="fvEmitirBox" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
             <span class="text-xs text-amber-950">Vai intimar ou autuar agora? Emita aqui com número oficial; o número volta para esta ficha.</span>
             <button id="btnEmitirDocFicha" type="button" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-sm flex items-center justify-center gap-2 transition shrink-0">
               <i data-lucide="file-badge" class="w-4 h-4"></i>
               Emitir Intimação / Auto
             </button>
           </div>
+          <p id="fvEmitirBloqueado" class="hidden rounded-xl bg-slate-100 border border-slate-300 p-3 text-xs font-semibold text-slate-800">
+            Esta ficha tem documento fiscal <strong>lavrado em papel</strong> (foto anexada abaixo): a emissão pelo app fica indisponível para não duplicar o ato. Para emitir pelo app, remova as fotos dos documentos de papel.</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5 bg-slate-50/50">
               <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
@@ -1106,11 +1222,6 @@
                 <span class="text-xs font-semibold text-slate-600">Nº:</span>
                 <input id="fvNotificadoNum" type="text" placeholder="Nº Notificação" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
               </div>
-              <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-amber-300 hover:bg-amber-50 text-[11px] font-bold text-amber-900 cursor-pointer shadow-2xs transition">
-                <i data-lucide="scan-text" class="w-3.5 h-3.5 text-amber-700"></i>
-                <span>Anexar Notificação (Ler Auto)</span>
-                <input id="inputDocNotificacao" type="file" accept="image/*,application/pdf" class="hidden" />
-              </label>
             </div>
             <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5 bg-slate-50/50">
               <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
@@ -1121,11 +1232,6 @@
                 <span class="text-xs font-semibold text-slate-600">Nº:</span>
                 <input id="fvIntimadoNum" type="text" placeholder="Nº Intimação" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
               </div>
-              <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-orange-300 hover:bg-orange-50 text-[11px] font-bold text-orange-900 cursor-pointer shadow-2xs transition">
-                <i data-lucide="scan-text" class="w-3.5 h-3.5 text-orange-700"></i>
-                <span>Anexar Intimação (Ler Auto)</span>
-                <input id="inputDocIntimacao" type="file" accept="image/*,application/pdf" class="hidden" />
-              </label>
             </div>
             <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5 bg-slate-50/50">
               <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
@@ -1140,16 +1246,37 @@
                 <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">Valor (R$):</span>
                 <input id="fvAutuadoValor" type="text" placeholder="Ex.: 1.500,00" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
               </div>
-              <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-rose-300 hover:bg-rose-50 text-[11px] font-bold text-rose-900 cursor-pointer shadow-2xs transition">
+            </div>
+          </div>
+
+          <details id="fvDocsPapel" class="rounded-xl border border-slate-200 bg-white">
+            <summary class="min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
+              <span>Anexar documento lavrado em papel (talão manual)</span>
+              <span id="fvDocsPapelResumo" class="font-semibold text-slate-500"></span>
+            </summary>
+            <div class="p-3 pt-0 space-y-3">
+              <p class="text-[11px] text-slate-600">Foto ou PDF do documento de papel: o app lê número, data, prazo e valor e marca a medida acima. Com anexo de papel, a emissão pelo app fica indisponível nesta ficha (para não duplicar o ato).</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-amber-300 hover:bg-amber-50 text-[11px] font-bold text-amber-900 cursor-pointer shadow-2xs transition">
+                <i data-lucide="scan-text" class="w-3.5 h-3.5 text-amber-700"></i>
+                <span>Anexar Notificação (Ler Auto)</span>
+                <input id="inputDocNotificacao" type="file" accept="image/*,application/pdf" class="hidden" />
+              </label>
+                <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-orange-300 hover:bg-orange-50 text-[11px] font-bold text-orange-900 cursor-pointer shadow-2xs transition">
+                <i data-lucide="scan-text" class="w-3.5 h-3.5 text-orange-700"></i>
+                <span>Anexar Intimação (Ler Auto)</span>
+                <input id="inputDocIntimacao" type="file" accept="image/*,application/pdf" class="hidden" />
+              </label>
+                <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-rose-300 hover:bg-rose-50 text-[11px] font-bold text-rose-900 cursor-pointer shadow-2xs transition">
                 <i data-lucide="scan-text" class="w-3.5 h-3.5 text-rose-700"></i>
                 <span>Anexar Auto A.I. (Ler Auto)</span>
                 <input id="inputDocAuto" type="file" accept="image/*,application/pdf" class="hidden" />
               </label>
-            </div>
-          </div>
-
+              </div>
           <!-- Lista dos documentos fiscais anexados nos quadros acima (integram o PDF final) -->
           <div id="listaDocsFiscais" class="space-y-2"></div>
+            </div>
+          </details>
 
           <!-- Controle Automático de Prazo de Retorno (Notificação / Intimação) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/70 border border-amber-200 rounded-xl p-3">
@@ -2206,6 +2333,36 @@
   </div>
 
   <!-- Modal de Emissão Oficial: Intimação / Auto de Infração (Numeração Supabase + Gov.br + WhatsApp/E-mail) -->
+  <!-- v2.13: detalhe do documento (linha do tempo, vínculos, defesas/recursos e resultados, cobrança do auto) -->
+  <div id="modalDocDetalhe" class="hidden fixed inset-0 z-[75] bg-slate-900/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="docDetTitulo">
+    <div class="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-[#3d4146] text-white">
+        <div class="min-w-0"><div id="docDetTitulo" class="text-sm font-extrabold truncate">Documento</div><div id="docDetSub" class="text-[11px] text-slate-300 truncate"></div></div>
+        <button type="button" id="btnDocDetFechar" class="min-h-[44px] min-w-[44px] rounded-lg bg-white text-slate-900 font-extrabold" aria-label="Fechar">✕</button>
+      </div>
+      <div id="docDetCorpo" class="p-4 space-y-4 text-xs text-slate-800"></div>
+    </div>
+  </div>
+
+  <!-- Visualizador de PDF do próprio app (PDF.js): o documento ABRE NA TELA em qualquer aparelho (no iPhone o navegador não mostra
+       PDF dentro da página); salvar/compartilhar e baixar ficam nos botões. -->
+  <div id="modalVerPdf" class="hidden fixed inset-0 z-[80] bg-slate-900/95 flex flex-col" role="dialog" aria-modal="true" aria-labelledby="verPdfTitulo">
+    <div class="flex items-center gap-1.5 px-2 py-1.5 bg-[#3d4146] text-white shrink-0">
+      <div class="min-w-0 flex-1 pl-1">
+        <div id="verPdfTitulo" class="text-xs font-extrabold truncate">Documento</div>
+        <div id="verPdfSub" class="text-[10px] text-slate-300 truncate"></div>
+      </div>
+      <button type="button" id="btnVerPdfMenos" class="min-h-[44px] min-w-[44px] rounded-lg bg-white/10 font-extrabold text-base" aria-label="Diminuir">−</button>
+      <button type="button" id="btnVerPdfMais" class="min-h-[44px] min-w-[44px] rounded-lg bg-white/10 font-extrabold text-base" aria-label="Ampliar">+</button>
+      <button type="button" id="btnVerPdfFechar" class="min-h-[44px] min-w-[44px] rounded-lg bg-white text-slate-900 font-extrabold text-base" aria-label="Fechar">✕</button>
+    </div>
+    <div id="verPdfPaginas" class="flex-1 overflow-auto p-2 space-y-2 bg-slate-700" tabindex="0" aria-label="Páginas do documento"></div>
+    <div class="grid grid-cols-2 gap-1.5 p-2 bg-[#3d4146] shrink-0">
+      <button type="button" id="btnVerPdfSalvar" class="min-h-[44px] rounded-lg bg-emerald-600 text-white text-xs font-extrabold">Salvar no aparelho</button>
+      <button type="button" id="btnVerPdfOutro" class="min-h-[44px] rounded-lg bg-white text-slate-900 text-xs font-extrabold">Abrir no navegador</button>
+    </div>
+  </div>
+
   <div id="modalEmitirDoc" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden my-auto max-h-[94vh] flex flex-col">
       <div class="dfp-navy text-white px-5 py-3.5 flex items-center justify-between shrink-0">
@@ -2256,6 +2413,9 @@
             <button id="btnEdReservarTalao" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700">Reservar números p/ uso offline</button>
           </div>
         </div>
+
+        <!-- v2.13: documentos já lavrados no município para a mesma empresa/pessoa/endereço (evita duplicar o ato; mostra reincidência) -->
+        <div id="edAvisoAlvo" class="hidden rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-950 space-y-1.5" role="status" aria-live="polite"></div>
 
         <!-- Qualificação do Contribuinte -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2314,6 +2474,13 @@
 
         <!-- Campos específicos INTIMAÇÃO -->
         <div id="edBoxIntimacao" class="space-y-3 bg-amber-50/50 border border-amber-200 rounded-xl p-3.5">
+          <div id="edSugestaoBox" class="flex items-start justify-between gap-2 rounded-lg bg-white border border-amber-300 p-2">
+            <p class="text-[11px] text-amber-950 leading-snug"><strong>✨ Preenchido com base no fato e nas leis do município.</strong>
+              <span id="edSugestaoTexto" class="block font-semibold text-slate-600">Mude o fato ou o que marcar no talão e os campos que você não editou se ajustam sozinhos. Revise antes de emitir.</span>
+              <span id="edSugestaoAuto" class="hidden mt-1 rounded-md bg-rose-50 border border-rose-200 p-1.5 font-semibold text-rose-900">O fato menciona intimação anterior ou reincidência: se o prazo dela venceu sem cumprimento, o ato cabível é o <strong>Auto de Infração (hipótese A)</strong>, não outra intimação.
+                <button type="button" id="btnEdTrocarParaAuto" class="mt-1 w-full min-h-[44px] rounded-lg bg-rose-700 text-white font-extrabold">Lavrar Auto de Infração (hipótese A)</button></span></p>
+            <button type="button" id="btnEdSugerir" class="shrink-0 min-h-[44px] px-3 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold">Sugerir de novo</button>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label id="edPrazoLbl" class="block text-[11px] font-bold text-slate-700 mb-1">Prazo (dias corridos) *</label>
@@ -2348,7 +2515,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="edBaseLegal" class="block text-[11px] font-bold text-slate-700 mb-1">Dispositivo infringido (artigo e lei) *</label>
-              <input id="edBaseLegal" type="text" placeholder="Ex.: Art. 121 da Lei 2.624/2008" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+              <textarea id="edBaseLegal" rows="2" placeholder="Ex.: Art. 121 da Lei 2.624/2008" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"></textarea>
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-700 mb-1">Local para Apresentação</label>
@@ -2356,7 +2523,8 @@
             </div>
             <div class="sm:col-span-2">
               <label for="edSancaoPrevista" class="block text-[11px] font-bold text-slate-700 mb-1">Penalidade se descumprir (artigo e lei) *</label>
-              <input id="edSancaoPrevista" type="text" placeholder="Ex.: Art. 150 da Lei 2.624/2008 (multa)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+              <textarea id="edSancaoPrevista" rows="3" placeholder="Ex.: Art. 150 da Lei 2.624/2008 (multa)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"></textarea>
+              <div id="edSancaoOpcoes" class="hidden mt-1.5 space-y-1" aria-label="Outras penalidades do catálogo do município"></div>
             </div>
           </div>
         </div>
@@ -2445,9 +2613,10 @@
 
           <div id="edPassoAssinar" class="hidden rounded-xl bg-white text-slate-800 p-3 space-y-2">
             <div class="flex items-start justify-between gap-2"><div class="text-[11px] font-extrabold">2. Assinatura do fiscal (obrigatória) <span id="edAssinaturaSituacao" class="font-bold text-slate-500"></span></div>
-              <button type="button" id="btnEdAssinaturaAtualizar" class="shrink-0 min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Atualizar</button></div>
+              <div class="flex gap-1.5 shrink-0"><button type="button" id="btnEdVerPdf" class="min-h-[36px] px-2 rounded-lg border border-blue-300 bg-blue-50 text-blue-900 text-[11px] font-bold">Ver PDF</button>
+              <button type="button" id="btnEdAssinaturaAtualizar" class="min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Atualizar</button></div></div>
             <div id="edAssinarAcoes" class="space-y-2">
-            <p class="text-[10px] text-slate-600">Baixe o PDF emitido, assine no assinador gov.br (ou com seu certificado ICP-Brasil) e envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você.</p>
+            <p class="text-[10px] text-slate-600">Abra o PDF emitido (<strong>Ver PDF</strong>), salve-o no aparelho pelo <strong>botão verde</strong> do visualizador, assine no assinador gov.br (ou com seu certificado ICP-Brasil) e envie o arquivo assinado aqui. O sistema confere a assinatura, se o arquivo é o documento emitido e se o assinante é você.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-lg border border-slate-300 px-2 text-[11px] font-bold flex items-center justify-center gap-1.5 bg-slate-50">
                 <i data-lucide="shield-check" class="w-4 h-4 text-blue-700"></i><span>Abrir assinador gov.br</span></a>
@@ -2711,7 +2880,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.11.1',
+        versao: '2.13.0',
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -2748,10 +2917,29 @@
         }
         return libPromises[name];
       }
+      // v2.13: Chart.js (205 KB) só é baixado quando um painel com gráficos é aberto (chefia); fica no cache do aparelho depois.
+      let graficosPromise = null;
+      function garantirGraficos() {
+        if (typeof Chart !== 'undefined') return Promise.resolve();
+        if (!graficosPromise) graficosPromise = new Promise((ok, falha) => {
+          const s = document.createElement('script'); s.src = 'vendor/chart.umd.js'; s.async = true;
+          s.onload = () => (typeof Chart !== 'undefined' ? ok() : falha(new Error('Chart.js')));
+          s.onerror = () => { graficosPromise = null; s.remove(); falha(new Error('Sem conexão para carregar os gráficos.')); };
+          document.head.appendChild(s);
+        });
+        return graficosPromise;
+      }
+      function novoGrafico(el, cfg) { return typeof Chart !== 'undefined' && el ? new Chart(el, cfg) : null; }
       let pdfjsPromise = null;
+      // v2.11.2: o caminho vira URL ABSOLUTA (a partir do endereço da página). Antes era 'vendor/pdfjs/…', que o import() dinâmico
+      // recusa ("Failed to resolve module specifier"): o PDF.js nunca carregava em produção (leitura de PDF de leis e documentos).
+      function basePdfJs() {
+        const base = (DFP_CONFIG.libs && DFP_CONFIG.libs.pdfjsBase) || './vendor/pdfjs/';
+        try { return new URL(base.endsWith('/') ? base : base + '/', document.baseURI).href; } catch (e) { return base; }
+      }
       function loadPdfJs() {
         if (!pdfjsPromise) {
-          const base = (DFP_CONFIG.libs && DFP_CONFIG.libs.pdfjsBase) || 'vendor/pdfjs/';
+          const base = basePdfJs();
           pdfjsPromise = import(base + 'pdf.min.mjs').then((lib) => {
             lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
             return lib;
@@ -3511,6 +3699,7 @@
           box.classList.remove('hidden');
         }
         function lavrarHipoteseA(id, numero) {
+          if (emissaoBloqueadaNaFicha()) return;
           openEmitirDocModal(false);
           const t = $id('edTipo');
           t.value = 'AUTO DE INFRAÇÃO'; t.dispatchEvent(new Event('change'));
@@ -4822,6 +5011,7 @@
 
         tabs = tabs.filter(t => !MODULO_DA_ABA[t.id] || Direitos.tem(MODULO_DA_ABA[t.id]));
         if (Ferias.disponivel()) tabs.push({ id: 'ferias', label: 'Férias', short: 'Férias', icon: 'calendar-days', badge: 0, tier: isCampoMode ? 'equal' : 'secondary' });
+        if (DocsFiscais.disponivel()) tabs.push({ id: 'documentos', label: 'Documentos fiscais', short: 'Documentos', icon: 'files', badge: DocsFiscais.pendencias(), tier: isCampoMode ? 'equal' : 'primary' });
         if (PosCampo.disponivel()) tabs.push({ id: 'pos-campo', label: 'Pós-Campo', short: 'Processos', icon: 'gavel', badge: 0, tier: isCampoMode ? 'equal' : 'secondary' });
         if (!tabs.some(t => t.id === state.currentTab) && state.currentTab !== 'ficha') {
           state.currentTab = tabs[0].id;
@@ -4891,6 +5081,7 @@
           `;
         }).join('');
 
+        try { posicionarFaixaDemo(); } catch (e) {}
         document.querySelectorAll('.nav-tab-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             const target = btn.getAttribute('data-tab');
@@ -4905,6 +5096,16 @@
 
         lucide.createIcons();
       }
+
+      function posicionarFaixaDemo() {
+        const faixa = document.getElementById('faixaDemonstracao'); if (!faixa) return;
+        const nav = document.getElementById('mobileBottomNav');
+        // (offsetParent é sempre null em elemento "fixed": vale o display calculado — a barra só existe no celular)
+        const h = nav && nav.children.length && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
+        faixa.style.bottom = `${Math.round(h)}px`;
+      }
+      window.addEventListener('resize', () => { try { posicionarFaixaDemo(); } catch (e) {} });
+      try { new ResizeObserver(() => { try { posicionarFaixaDemo(); } catch (e) {} }).observe(document.getElementById('mobileBottomNav')); } catch (e) {}
 
       function switchTab(tabId) {
         state.currentTab = tabId;
@@ -4921,6 +5122,7 @@
         if (tabId === 'distribuicao') renderDistribuicao();
         if (tabId === 'minhas-demandas') renderMinhasDemandas();
         if (tabId === 'pos-campo') PosCampo.render();
+        if (tabId === 'documentos') DocsFiscais.render();
         if (tabId === 'ferias') Ferias.render();
         if (tabId === 'contribuintes') renderContribuintes();
         if (tabId === 'repositorio') renderRepositorio();
@@ -5056,6 +5258,7 @@
       // VIEW 2: MINHAS DEMANDAS (FISCAL / AMBIENTE DE TESTES)
       function renderMinhasDemandas() {
         const me = getCurrentUser();
+        try { DocsFiscais.atualizarResumo(); } catch (e) {}   // cartão "próxima ação" e contador da aba Documentos
         const isAdminTest = modoSandbox();   // Fase 2: só o usuário do ambiente de testes trabalha com fichas simuladas
         const fiscal = me;
 
@@ -5441,7 +5644,34 @@
         return { w: w * scale, h: h * scale };
       }
 
+      // v2.12: documentos de papel (talão manual) recolhidos; com foto anexada, a emissão pelo app some desta ficha
+      let fichaDoQuadro = undefined; let anexandoPapel = false;
+      function atualizarDocsPapel() {
+        const fotos = tempDocsFiscais.length;
+        const marc = [['fvNotificado', 'fvNotificadoNum', 'Notificação'], ['fvIntimado', 'fvIntimadoNum', 'Intimação'], ['fvAutuado', 'fvAutuadoNum', 'Auto']]
+          .filter(([c]) => (document.getElementById(c) || {}).checked)
+          .map(([, n, r]) => { const v = ((document.getElementById(n) || {}).value || '').trim(); return v ? `${r} nº ${v}` : r; });
+        const resumo = [fotos ? `${fotos} foto(s)/PDF de papel` : '', ...(fotos ? marc : [])].filter(Boolean).join(' · ');
+        const el = document.getElementById('fvDocsPapelResumo'); if (el) el.textContent = resumo ? `(${resumo})` : '(nenhum)';
+        document.getElementById('fvEmitirBox')?.classList.toggle('hidden', fotos > 0);
+        document.getElementById('btnAtalhoEmitir')?.classList.toggle('hidden', fotos > 0);
+        document.getElementById('fvEmitirBloqueado')?.classList.toggle('hidden', fotos === 0);
+        document.querySelectorAll('[data-hip-a]').forEach((b) => b.classList.toggle('hidden', fotos > 0));
+        const det = document.getElementById('fvDocsPapel');
+        if (det && fichaDoQuadro !== currentEditingId) { fichaDoQuadro = currentEditingId; det.open = fotos > 0; }
+        else if (det && fotos > 0 && !det.open && anexandoPapel) det.open = true;
+      }
+      // emitir pelo app a partir da ficha (botão, IA, hipótese A): bloqueado se a ficha já tem documento de papel com foto
+      function emissaoBloqueadaNaFicha() {
+        if (!currentEditingId || !tempDocsFiscais.length) return false;
+        showToast('Esta ficha tem documento fiscal lavrado em papel (foto anexada): remova as fotos para emitir pelo app.', 'warning');
+        return true;
+      }
+      ['fvNotificado', 'fvIntimado', 'fvAutuado', 'fvNotificadoNum', 'fvIntimadoNum', 'fvAutuadoNum'].forEach((id) =>
+        document.getElementById(id)?.addEventListener(id.endsWith('Num') ? 'input' : 'change', () => atualizarDocsPapel()));
+
       function renderAttachmentsUI() {
+        try { atualizarDocsPapel(); } catch (e) {}
         const docsEl = document.getElementById('listaDocsFiscais');
         if (!tempDocsFiscais.length) {
           docsEl.innerHTML = '';
@@ -5464,6 +5694,7 @@
             btn.addEventListener('click', () => {
               tempDocsFiscais.splice(Number(btn.getAttribute('data-rm-doc')), 1);
               renderAttachmentsUI();
+              scheduleAutoSave();
             });
           });
           docsEl.querySelectorAll('[data-cap-doc]').forEach(inp => {
@@ -6085,6 +6316,174 @@
         setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
       }
 
+      // Visualizador de PDF na tela (PDF.js, desenhado em canvas): funciona igual no iPhone, no Android e no computador.
+      // Sem a biblioteca (1º uso sem internet) ou com PDF ilegível, mostra o aviso e mantém Salvar/Baixar/Abrir no navegador.
+      const PdfViewer = (() => {
+        const $v = (id) => document.getElementById(id);
+        const ZOOMS = [1, 1.5, 2, 3];
+        // teto de pixels por página: o iPhone/iPad não desenha canvas acima de 16,7 MP (4096²); com folga, 8 MP
+        const MAX_PIXELS = 8 * 1024 * 1024;
+        // iPhone/iPad: o caminho para guardar o arquivo é a folha de compartilhamento (Salvar em Arquivos); nos demais, baixar
+        const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        let atual = null;   // { blob, nome, pdf, tarefa, renders, zoom, voltarFoco }
+        let geracao = 0;
+        function podeCompartilhar(arquivo) {
+          try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [arquivo] })); } catch (e) { return false; }
+        }
+        function arquivo() { return new File([atual.blob], atual.nome, { type: 'application/pdf' }); }
+        function liberarCanvases() {
+          const box = $v('verPdfPaginas');
+          box.querySelectorAll('canvas').forEach((c) => { c.width = 0; c.height = 0; });
+          box.innerHTML = '';
+        }
+        function cancelarDesenhos(est) { (est.renders || []).forEach((t) => { try { t.cancel(); } catch (e) {} }); est.renders = []; }
+        function aviso(html) {
+          liberarCanvases();
+          $v('verPdfPaginas').innerHTML = `<div class="max-w-md mx-auto mt-6 rounded-xl bg-white p-4 text-xs text-slate-800 space-y-3" data-ver-pdf-aviso>${html}
+            <button type="button" data-ver-pdf-navegador class="w-full min-h-[44px] rounded-lg border border-slate-300 font-bold">Abrir no navegador</button></div>`;
+        }
+        async function desenhar() {
+          const minha = ++geracao;
+          const est = atual;   // tudo desta rodada vale só para ESTE documento (fechar/reabrir no meio não mistura)
+          const vale = () => minha === geracao && atual === est;
+          cancelarDesenhos(est);
+          liberarCanvases();
+          const box = $v('verPdfPaginas');
+          box.innerHTML = '<p class="text-center text-xs text-slate-200 py-6" data-ver-pdf-carregando>Abrindo o documento…</p>';
+          let lib = null;
+          try { lib = await loadPdfJs(); } catch (e) {
+            if (!vale()) return;
+            try { console.warn('Visualizador de PDF:', e && (e.message || e)); } catch (x) {}
+            aviso(navigator.onLine
+              ? 'O visualizador não carregou agora. Use o botão de salvar abaixo ou abra no navegador.'
+              : 'Sem internet, o visualizador ainda não está guardado neste aparelho (ele fica disponível depois do primeiro uso com internet). Use o botão de salvar abaixo.');
+            return;
+          }
+          try {
+            if (!est.pdf) {
+              const dados = new Uint8Array(await est.blob.arrayBuffer());
+              if (!vale()) return;
+              est.tarefa = lib.getDocument({ data: dados, isEvalSupported: false });
+              const pdf = await est.tarefa.promise;
+              if (atual !== est) { try { pdf.destroy(); } catch (e) {} return; }
+              est.pdf = pdf;
+            }
+            if (!vale()) return;
+            box.innerHTML = '';
+            const largura = Math.max(240, box.clientWidth - 16);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            for (let n = 1; n <= est.pdf.numPages; n++) {
+              const pagina = await est.pdf.getPage(n);
+              if (!vale()) return;
+              const base = pagina.getViewport({ scale: 1 });
+              const escalaCss = (largura * est.zoom) / base.width;
+              let escala = escalaCss * dpr;
+              const pixels = base.width * base.height * escala * escala;
+              if (pixels > MAX_PIXELS) escala = Math.sqrt(MAX_PIXELS / (base.width * base.height));   // nitidez menor, nunca página em branco
+              const vp = pagina.getViewport({ scale: escala });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+              canvas.style.width = `${Math.floor(base.width * escalaCss)}px`; canvas.style.height = `${Math.floor(base.height * escalaCss)}px`;
+              canvas.className = 'block mx-auto bg-white shadow';
+              canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Página ${n} de ${est.pdf.numPages}`);
+              canvas.dataset.pagina = String(n);
+              box.appendChild(canvas);
+              const tarefa = pagina.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+              est.renders.push(tarefa);
+              await tarefa.promise;
+              if (!vale()) return;
+            }
+            box.dataset.paginas = String(est.pdf.numPages);
+          } catch (e) {
+            if (!vale() || (e && e.name === 'RenderingCancelledException')) return;
+            try { console.warn('Visualizador de PDF:', e && (e.message || e)); } catch (x) {}
+            aviso('Não foi possível mostrar este PDF aqui. Use o botão de salvar abaixo ou abra no navegador.');
+          }
+        }
+        // enquanto aberto, o resto da página não recebe foco nem toque (o Tab fica dentro do visualizador)
+        function prenderFoco(sim) {
+          for (const el of Array.from(document.body.children)) {
+            if (el.id === 'modalVerPdf' || el.id === 'toastContainer' || el.tagName === 'SCRIPT') continue;
+            if (sim) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.dataset.verPdfInert = '1'; } }
+            else if (el.dataset.verPdfInert) { el.removeAttribute('inert'); delete el.dataset.verPdfInert; }
+          }
+        }
+        function rotularBotoes() {
+          const compartilha = podeCompartilhar(arquivo());
+          const prim = $v('btnVerPdfSalvar'), sec = $v('btnVerPdfOutro');
+          if (IOS && compartilha) { prim.textContent = 'Salvar em Arquivos / compartilhar'; prim.dataset.acao = 'compartilhar'; sec.textContent = 'Baixar PDF'; sec.dataset.acao = 'baixar'; }
+          else { prim.textContent = 'Salvar no aparelho'; prim.dataset.acao = 'baixar'; sec.textContent = compartilha ? 'Compartilhar' : 'Abrir no navegador'; sec.dataset.acao = compartilha ? 'compartilhar' : 'navegador'; }
+        }
+        function abrir(blob, nome, opcoes = {}) {
+          if (!blob) return;
+          fechar(false);
+          atual = { blob, nome: nome || 'documento.pdf', pdf: null, tarefa: null, renders: [], zoom: 1, voltarFoco: opcoes.voltarFoco || document.activeElement };
+          $v('verPdfTitulo').textContent = opcoes.titulo || atual.nome;
+          $v('verPdfSub').textContent = opcoes.sub || '';
+          rotularBotoes();
+          $v('modalVerPdf').classList.remove('hidden');
+          document.documentElement.classList.add('overflow-hidden');
+          prenderFoco(true);
+          try { $v('btnVerPdfFechar').focus(); } catch (e) {}
+          desenhar();
+        }
+        function fechar(devolverFoco = true) {
+          if (!atual) return;
+          geracao++;
+          const est = atual;
+          atual = null;
+          cancelarDesenhos(est);
+          try { if (est.pdf) est.pdf.destroy(); else if (est.tarefa) est.tarefa.destroy(); } catch (e) {}
+          liberarCanvases();
+          $v('modalVerPdf').classList.add('hidden');
+          document.documentElement.classList.remove('overflow-hidden');
+          prenderFoco(false);
+          if (devolverFoco && est.voltarFoco && est.voltarFoco.focus) { try { est.voltarFoco.focus(); } catch (e) {} }
+        }
+        function zoom(delta) {
+          if (!atual || !atual.pdf) return;
+          const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(atual.zoom) + delta));
+          if (ZOOMS[i] === atual.zoom) return;
+          atual.zoom = ZOOMS[i];
+          desenhar();
+        }
+        function abrirNoNavegador() {
+          const url = URL.createObjectURL(atual.blob);   // no toque (gesto do usuário): o navegador não bloqueia a nova aba
+          const w = window.open(url, '_blank');
+          if (w) { try { w.opener = null; } catch (e) {} } else downloadBlob(atual.blob, atual.nome);
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        async function executar(acao) {
+          if (!atual) return;
+          if (acao === 'navegador') { abrirNoNavegador(); return; }
+          if (acao === 'compartilhar') {
+            const f = arquivo();
+            if (!podeCompartilhar(f)) { downloadBlob(atual.blob, atual.nome); return; }
+            try { await navigator.share({ files: [f], title: atual.nome }); }
+            catch (e) { if (!e || e.name !== 'AbortError') downloadBlob(atual.blob, atual.nome); }
+            return;
+          }
+          downloadBlob(atual.blob, atual.nome);
+        }
+        $v('btnVerPdfFechar')?.addEventListener('click', () => fechar());
+        $v('btnVerPdfMais')?.addEventListener('click', () => zoom(1));
+        $v('btnVerPdfMenos')?.addEventListener('click', () => zoom(-1));
+        $v('btnVerPdfOutro')?.addEventListener('click', (ev) => executar(ev.currentTarget.dataset.acao || 'baixar'));
+        $v('btnVerPdfSalvar')?.addEventListener('click', (ev) => executar(ev.currentTarget.dataset.acao || 'compartilhar'));
+        $v('verPdfPaginas')?.addEventListener('click', (ev) => { if (ev.target.closest('[data-ver-pdf-navegador]') && atual) abrirNoNavegador(); });
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && atual) { ev.stopPropagation(); fechar(); } }, true);
+        // deixa a biblioteca guardada no aparelho (cache do app) antes do primeiro uso, para abrir também sem internet
+        let aquecido = false;
+        function aquecer() {
+          if (aquecido || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+          aquecido = true;
+          setTimeout(() => { loadPdfJs().catch(() => { aquecido = false; }); fetch(basePdfJs() + 'pdf.worker.min.mjs').catch(() => {}); }, 1500);
+        }
+        // nome do botão de salvar, para os textos de ajuda (o mesmo que aparece no visualizador)
+        const rotuloSalvar = () => (IOS ? 'Salvar em Arquivos / compartilhar' : 'Salvar no aparelho');
+        return { abrir, fechar, aquecer, aberto: () => !!atual, rotuloSalvar };
+      })();
+
       async function handleGerarDespacho(sendWppAfter = false) {
         const razao = document.getElementById('fvRazaoSocial').value.trim();
         const end = document.getElementById('fvEndereco').value.trim();
@@ -6340,6 +6739,7 @@
       }
 
       function renderEstatisticas() {
+        if (typeof Chart === 'undefined') garantirGraficos().then(() => { if (state.currentTab === 'estatisticas') renderEstatisticas(); }).catch(() => {});
         const coordFiltro = document.getElementById('statsFilterCoord').value;
         const canalFiltro = document.getElementById('statsFilterCanal').value;
 
@@ -6390,7 +6790,7 @@
         const chartFiscais = fiscaisComDados.length ? fiscaisComDados : fiscaisScope.slice(0, 8);
 
         destroyChart('fiscalProd');
-        chartInstances.fiscalProd = new Chart(document.getElementById('chartFiscalProd'), {
+        chartInstances.fiscalProd = novoGrafico(document.getElementById('chartFiscalProd'), {
           type: 'bar',
           data: {
             labels: chartFiscais.map(f => f.nome.split(' ').slice(0, 2).join(' ')),
@@ -6403,7 +6803,7 @@
         });
 
         destroyChart('bairros');
-        chartInstances.bairros = new Chart(document.getElementById('chartBairros'), {
+        chartInstances.bairros = novoGrafico(document.getElementById('chartBairros'), {
           type: 'bar',
           data: {
             labels: bairrosSorted.slice(0, 8).map(x => x[0]),
@@ -6414,7 +6814,7 @@
 
         const canais = [...new Set([...ConfigTela.canais(), ...list.map(d => d.canal).filter(Boolean)])];
         destroyChart('canais');
-        chartInstances.canais = new Chart(document.getElementById('chartCanais'), {
+        chartInstances.canais = novoGrafico(document.getElementById('chartCanais'), {
           type: 'doughnut',
           data: {
             labels: canais,
@@ -6428,7 +6828,7 @@
         const nAut = list.filter(d => d.autuado).length;
         const nSem = list.filter(d => d.status === 'Concluída' && !d.notificado && !d.intimado && !d.autuado).length;
         destroyChart('medidas');
-        chartInstances.medidas = new Chart(document.getElementById('chartMedidas'), {
+        chartInstances.medidas = novoGrafico(document.getElementById('chartMedidas'), {
           type: 'bar',
           data: {
             labels: ['Notificado', 'Intimado', 'Autuado (A.I.)', 'Regular / Sem Medida'],
@@ -7348,6 +7748,7 @@
         currentProfile = null;
         Direitos.limpar();
         Sandbox.encerrar();
+        try { DocsFiscais.limpar(); } catch (e) {}
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
         // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu)
         const pendIds = new Set(getOfflineQueue());
@@ -8094,6 +8495,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       async function handleFiscalDocFiles(e, forcedDocType = '') {
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
+        const fichaOrigem = currentEditingId;
+        anexandoPapel = true;
+        document.getElementById('fvEmitirBox')?.classList.add('hidden');
 
         // Marca o checkbox correspondente imediatamente ao anexar pela Seção 5
         if (forcedDocType === 'notificacao') document.getElementById('fvNotificado').checked = true;
@@ -8114,33 +8518,41 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             savedDataUrl = await readFileAsDataURL(f);
             tempDocsFiscais.push({ name: f.name, type: f.type || 'application/pdf', size: f.size, caption: buildAutoDocCaption(idx), dataUrl: savedDataUrl, ocrPreview: '' });
           }
-          try { await EvidenceStore.store(tempDocsFiscais[tempDocsFiscais.length - 1]); } catch (err) {}
+          // o próprio anexo (não a posição): o fiscal pode remover outro anexo enquanto este ainda está sendo lido
+          const item = tempDocsFiscais[tempDocsFiscais.length - 1];
+          const posicao = () => Math.max(0, tempDocsFiscais.indexOf(item));
+          try { await EvidenceStore.store(item); } catch (err) {}
           renderAttachmentsUI();
 
           // 1º: Tenta leitura via IA (Supabase Edge Function / Gemini 2.5 Flash — lê até letra manuscrita!)
           let applied = null;
           if (forcedDocType) {
             showToast('Lendo documento com IA (suporta manuscrito)...', 'info');
-            const aiMime = tempDocsFiscais[idx].type || f.type || 'image/jpeg';
+            const aiMime = item.type || f.type || 'image/jpeg';
             const aiData = await callSupabaseEdgeDocReader(savedDataUrl, aiMime, forcedDocType);
+            if (currentEditingId !== fichaOrigem || !tempDocsFiscais.includes(item)) continue;   // trocou de ficha ou removeu o anexo
             if (aiData) applied = applyAiDocResult(aiData, forcedDocType);
           }
 
           // 2º: Fallback local (PDF.js v2 sem worker + OCR Tesseract) se offline ou função ainda não ativada
           if (!applied || !applied.foundAny) {
             const extractedText = await extractTextFromPdfOrImage(f, savedDataUrl);
-            tempDocsFiscais[idx].ocrPreview = (extractedText || '').trim().slice(0, 600);
+            if (currentEditingId !== fichaOrigem || !tempDocsFiscais.includes(item)) continue;   // trocou de ficha ou removeu o anexo
+            item.ocrPreview = (extractedText || '').trim().slice(0, 600);
             applied = parseAndApplyFiscalDocText(extractedText, f.name, forcedDocType);
           }
           if (applied && applied.foundAny) {
-            tempDocsFiscais[idx].caption = buildAutoDocCaption(idx);
+            item.caption = buildAutoDocCaption(posicao());
             showToast(`${applied.tipo} lida automaticamente: ${applied.resumo}!`, 'success');
           } else if (applied) {
-            tempDocsFiscais[idx].caption = buildAutoDocCaption(idx);
+            item.caption = buildAutoDocCaption(posicao());
             showToast(`${applied.tipo} marcada e anexada! Complete manualmente os campos que não puderam ser lidos.`, 'warning');
           }
         }
         e.target.value = '';
+        anexandoPapel = false;
+        if (currentEditingId !== fichaOrigem) { try { atualizarDocsPapel(); } catch (x) {} return; }   // a outra ficha não é salva com dados desta
+        try { atualizarDocsPapel(); } catch (x) {}
         applyAutoCaptions(false);
         updateFichaProgressPills();
         scheduleAutoSave();
@@ -9849,7 +10261,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             ${sancoes.length ? `<div class="space-y-1.5 pt-1"><div class="text-[11px] font-extrabold uppercase text-emerald-900">Outras Sanções / Enquadramentos Relacionados</div>${sancoes.map(s => `<div class="bg-white border border-emerald-200 rounded-xl p-2.5 text-xs"><strong class="text-slate-900">${escapeHtml(s.infracao || '')}</strong> — ${escapeHtml(s.lei || '')} ${escapeHtml(s.artigo || '')} · <span class="font-extrabold text-emerald-800">${escapeHtml(s.referencia || '')}</span> ${valorIaTexto(s) ? '(' + escapeHtml(valorIaTexto(s)) + ')' : ''}</div>`).join('')}</div>` : ''}
             ${comparativo ? `<div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700"><strong>Comparativo entre Leis:</strong> ${escapeHtml(comparativo)}</div>` : ''}
           `;
-          aiContent.querySelectorAll('.btn-emitir-talao-ia').forEach(b => b.addEventListener('click', () => openEmitirDocModal(true)));
+          aiContent.querySelectorAll('.btn-emitir-talao-ia').forEach(b => b.addEventListener('click', () => { if (!emissaoBloqueadaNaFicha()) openEmitirDocModal(true); }));
           lucide.createIcons();
         } else {
           aiContent.innerHTML = `<div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3"><strong>Modo offline / IA indisponível (${escapeHtml(resp.error || 'sem resposta')}):</strong> os dispositivos e referências de multas da base oficial abaixo foram carregados localmente e funcionam normalmente.</div>`;
@@ -10115,6 +10527,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       // =====================================================================
       // EMISSÃO OFICIAL: INTIMAÇÃO / AUTO DE INFRAÇÃO (SUPABASE + GOV.BR)
       // =====================================================================
+      let emissaoSemFicha = false;   // v2.13: emissão a partir do controle de documentos (não usa nem altera a ficha aberta)
       let currentEmittedDoc = null; // { id, tipo, numeroDoc, pdfUrl, pdfBlob, pdfFileName, assinadoGovbr }
 
       function applyLocalPenaltyMatchToAuto() {
@@ -10398,13 +10811,239 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         };
       }
 
-      function openEmitirDocModal(fromIa = false) {
+      // Sugestões da INTIMAÇÃO a partir das informações que o app já tem: o fato (vindo da ficha), o que está marcado no talão e
+      // os dados do município (regras_exigencia → exigência, dispositivo e prazo; sancao_ids → penalidade no catálogo de infrações).
+      // Reage ao fato e às marcações em qualquer ordem e NUNCA sobrescreve o que o fiscal editou (só campos vazios ou ainda sugeridos).
+      const SugestaoIntimacao = (() => {
+        const $s = (id) => document.getElementById(id);
+        const CHK = { alvara: 'edChkAlvara', publicidade: 'edChkPub', ocupacao_solo: 'edChkSolo', pta: 'edChkPta', outras: 'edChkOutras' };
+        const CAMPOS = ['edExigencia', 'edBaseLegal', 'edSancaoPrevista', 'edPrazo'];
+        let ultima = {};               // último valor sugerido em cada campo (igual ao atual = ainda é sugestão; ausente = o fiscal decidiu)
+        const manuais = new Set();     // marcações do talão tocadas pelo fiscal (ou vindas da IA)
+        let calc = null;               // último cálculo (segmentos da penalidade por regra, para trocar só um trecho)
+        let original = { relato: '', infringencia: '' };
+        function regras() { return Array.isArray((REGRAS_EXIGENCIA || {}).regras) ? REGRAS_EXIGENCIA.regras : []; }
+        function casa(regra, low) { try { return new RegExp(regra.padrao, 'i').test(low); } catch (e) { return false; } }
+        // as palavras do fato que ACIONARAM a regra (um fato pode ter vários problemas)
+        function gatilhos(regra, texto) {
+          try { return Array.from(new Set((normStr(texto).match(new RegExp(regra.padrao, 'gi')) || []).map((x) => normStr(x)))); } catch (e) { return []; }
+        }
+        const palheiro = (item) => normStr(`${item.infracao} ${item.kw || ''} ${item.art} ${item.medida || ''}`);
+        const catalogo = (id) => PENALTY_CATALOG_DEFAULT.find((p) => p.id === id);
+        // busca no catálogo só com acerto FORTE (2 palavras de 5+ letras do fato), senão nada
+        function buscaForte(texto) {
+          const fortes = tokenizeQuery(texto).filter((t) => t.length >= 5);
+          return searchLocalPenalties(texto, null, 5).find((p) => fortes.filter((t) => palheiro(p).includes(t)).length >= 2) || null;
+        }
+        // excedente medido no fato ("excedente de 8 dB", "8 dB(A) acima do limite") → faixa da tabela; sem número, nada
+        function excedenteDb(texto) {
+          const m = normStr(texto).match(/(\d+(?:[.,]\d+)?)\s*db/);
+          return m ? Number(m[1].replace(',', '.')) : null;
+        }
+        // penalidade de uma regra: a 1ª do catálogo ligado a ela (sancao_ids), salvo se o fato apontar outra:
+        //  - faixa por dB (sancao_db) só com o excedente medido no texto;
+        //  - outro item só se a 1ª não tiver NENHUMA palavra do gatilho e o outro tiver (ex.: "toldo" → toldo, não letreiro)
+        function itemDaRegra(regra, texto) {
+          const ids = Array.isArray(regra && regra.sancao_ids) ? regra.sancao_ids : [];
+          const cands = ids.map(catalogo).filter(Boolean);
+          if (!cands.length) return buscaForte(texto);
+          const db = excedenteDb(texto);
+          if (db !== null && regra.sancao_db) {
+            const faixa = Object.entries(regra.sancao_db).find(([, [min, max]]) => db > min && db <= max);
+            if (faixa && catalogo(faixa[0])) return catalogo(faixa[0]);
+          }
+          const gat = regra.padrao ? gatilhos(regra, texto) : [];
+          const acertos = (p) => gat.filter((g) => palheiro(p).includes(g)).length;
+          if (gat.length && acertos(cands[0]) === 0) {
+            const melhor = cands.map((p) => ({ p, n: acertos(p) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n)[0];
+            if (melhor) return melhor.p;
+          }
+          return cands[0];
+        }
+        function textoSancao(p, dataFato) {
+          if (!p) return '';
+          const compl = String(p.ref || '').startsWith('M') && !String(p.ref).startsWith('MA') && ROTULOS_VALORES.complemento_sancao_m ? ' ' + ROTULOS_VALORES.complemento_sancao_m : '';
+          let valor = '';
+          try {   // o valor da REFERÊNCIA vigente na data do fato (a multa pode ser fração/múltiplo dela: ver a observação)
+            const rv = lookupRefValues(p.ref); const v = vigenciaNaData(dataFato);
+            if (rv && v && typeof rv[v.chave] === 'number') valor = `${p.ref} = ${fmtBRL(rv[v.chave])} na tabela ${anoDaVigencia(v)}`;
+          } catch (e) {}
+          const lei = String(p.lei || '').replace(/\s*\((arts?\.)[^)]*\)/gi, '').trim();   // os artigos já estão em p.art
+          return `${p.art} — ${lei}${compl} — multa: referência ${p.ref}${p.obsRef ? ' (' + p.obsRef + ')' : ''}${valor ? '; ' + valor : ''}`;
+        }
+        function calcular(texto, checks) {
+          const low = normStr(texto || '');
+          const R = REGRAS_EXIGENCIA || {};
+          const porTexto = low ? regras().filter((r) => casa(r, low)) : [];
+          // marcações: as tocadas pelo fiscal mandam; as outras seguem o fato
+          const marc = {};
+          for (const k of Object.keys(CHK)) marc[k] = manuais.has(k) ? !!checks[k] : porTexto.some((r) => r.marcar === k);
+          let ativas = porTexto.filter((r) => !(r.marcar && manuais.has(r.marcar) && !marc[r.marcar]));
+          for (const k of Object.keys(CHK)) {
+            if (!marc[k] || ativas.some((r) => r.marcar === k)) continue;
+            const r = regras().find((x) => x.marcar === k);
+            if (r && k !== 'outras') ativas.push(r);
+          }
+          const dataFato = ($s('edDataFato') || {}).value || todayISO();
+          const generica = !ativas.length;
+          if (generica) marc.outras = manuais.has('outras') ? marc.outras : true;
+          const pad = generica ? (low ? (R.padrao || {}) : (R.sem_texto || R.padrao || {})) : null;
+          const exig = generica
+            ? (low ? [String(pad.exigencia_modelo || 'Sanar integralmente as irregularidades constatadas ({irregularidades}).')
+              .replace('{irregularidades}', String(texto).trim().replace(/^[•\-\s]+/gm, '').replace(/\n+/g, '; '))] : [])
+            : ativas.map((r) => r.exigencia).filter(Boolean);
+          const bases = generica ? [pad.base_legal].filter(Boolean) : Array.from(new Set(ativas.map((r) => r.base_legal).filter(Boolean)));
+          const prazos = (generica ? [pad.prazo_dias] : ativas.map((r) => r.prazo_dias)).map(Number).filter((n) => n > 0);
+          // penalidade: um trecho por regra (sem repetir); fato genérico → catálogo com acerto forte, senão a residual do município
+          const segmentos = [];
+          if (generica) {
+            const it = (low && buscaForte(texto)) || itemDaRegra({ sancao_ids: pad.sancao_ids }, texto);
+            if (it) segmentos.push({ regra: -1, item: it });
+          } else {
+            ativas.forEach((r, i) => { const it = itemDaRegra(r, texto || ''); if (it && !segmentos.some((s) => s.item === it)) segmentos.push({ regra: i, item: it }); });
+          }
+          segmentos.forEach((s) => { s.texto = textoSancao(s.item, dataFato); });
+          // opções para TROCAR: as de cada regra ativa (uma vaga por regra) e as que o catálogo acha pelo fato — nunca as já usadas
+          const usados = new Set(segmentos.map((s) => s.item.id));
+          const opcoes = [];
+          ativas.forEach((r, i) => (r.sancao_ids || []).map(catalogo).filter((p) => p && !usados.has(p.id))
+            .slice(0, 3).forEach((p) => { if (!opcoes.some((o) => o.id === p.id)) opcoes.push({ id: p.id, regra: segmentos.some((s) => s.regra === i) ? i : -1, p }); }));
+          if (low) for (const p of searchLocalPenalties(texto, null, 3)) if (!usados.has(p.id) && !opcoes.some((o) => o.id === p.id)) opcoes.push({ id: p.id, regra: -1, p });
+          return {
+            marc, segmentos,
+            edExigencia: exig.map((c, i) => `${i + 1}) ${c}`).join('\n'),
+            edBaseLegal: bases.join(' | '),
+            edSancaoPrevista: segmentos.map((s) => s.texto).join(' | '),
+            edPrazo: String(prazos.length ? Math.min(...prazos) : 10),
+            opcoes: opcoes.slice(0, 6).map((o) => ({ id: o.id, regra: o.regra, rotulo: o.p.infracao, texto: textoSancao(o.p, dataFato) })),
+          };
+        }
+        function lerChecks() { const c = {}; for (const [k, id] of Object.entries(CHK)) c[k] = !!($s(id) || {}).checked; return c; }
+        function desenharOpcoes(opcoes) {
+          const box = $s('edSancaoOpcoes'); if (!box) return;
+          box.classList.toggle('hidden', !opcoes.length);
+          box.innerHTML = opcoes.length ? '<span class="block text-[10px] font-bold text-slate-500">Outras penalidades do catálogo (toque para trocar):</span>'
+            + opcoes.map((o, i) => `<button type="button" data-sancao-opcao="${i}" class="w-full text-left min-h-[44px] rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px]"><strong>${escapeHtml(o.rotulo)}</strong><span class="block text-slate-600">${escapeHtml(o.texto)}</span></button>`).join('') : '';
+        }
+        const travada = () => !!currentEmittedDoc;   // depois de emitido (ou documento já existente) nada muda sozinho
+        function aplicar(opcoes = {}) {
+          if (travada()) { $s('edSugestaoBox')?.classList.add('hidden'); $s('edSancaoOpcoes')?.classList.add('hidden'); return null; }
+          $s('edSugestaoBox')?.classList.remove('hidden');
+          const forcar = !!opcoes.forcar;
+          const r = calcular(($s('edFato') || {}).value || '', lerChecks());
+          calc = r;
+          for (const [k, id] of Object.entries(CHK)) { const el = $s(id); if (el && (forcar || !manuais.has(k))) el.checked = !!r.marc[k]; }
+          let mudou = 0;
+          for (const id of CAMPOS) {
+            const el = $s(id); if (!el) continue;
+            const atual = String(el.value || '').trim();
+            const livre = forcar || !atual || (ultima[id] !== undefined && atual === String(ultima[id]).trim());
+            if (livre && r[id] && el.value !== r[id]) { el.value = r[id]; mudou++; }
+            if (livre && r[id]) ultima[id] = r[id];
+          }
+          desenharOpcoes(r.opcoes);
+          const fatoLow = normStr(($s('edFato') || {}).value || '');
+          $s('edSugestaoAuto')?.classList.toggle('hidden', !/(apos|depois d[ae]) (a |da |de )?(previa )?intimac|reincid|ja (foi |havia sido )?intimad|descumpri(u|mento) (a |da )?intimac/.test(fatoLow));
+          if (mudou) { try { EmissaoUmToque.atualizarPrazoFinal(); } catch (e) {} }
+          return r;
+        }
+        // ao abrir a janela: o que veio das regras da ficha conta como sugestão; o que veio da IA conta como decidido (não se apaga)
+        function iniciar(opcoes = {}) {
+          manuais.clear();
+          ultima = {};
+          original = { relato: ($s('edRelato') || {}).value || '', infringencia: ($s('edInfringencia') || {}).value || '' };
+          if (opcoes.fromIa) {
+            for (const [k, id] of Object.entries(CHK)) if (($s(id) || {}).checked) manuais.add(k);
+          } else {
+            for (const id of CAMPOS) { const el = $s(id); if (el && String(el.value || '').trim()) ultima[id] = el.value; }
+          }
+          aplicar();
+        }
+        let espera = null;
+        // antes de emitir: aplica já o que estava esperando a digitação (sem a corrida de meio segundo)
+        function flush() { if (espera) { clearTimeout(espera); espera = null; aplicar(); } }
+        $s('edFato')?.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => { espera = null; aplicar(); }, 500); });
+        $s('edDataFato')?.addEventListener('change', () => aplicar());   // valor da referência é o da vigência na data do fato
+        for (const [k, id] of Object.entries(CHK)) $s(id)?.addEventListener('change', () => { manuais.add(k); aplicar(); });
+        $s('btnEdSugerir')?.addEventListener('click', () => {
+          manuais.clear();
+          aplicar({ forcar: true });
+          showToast('Campos da intimação preenchidos de novo com base no fato e nas leis do município. Revise antes de emitir.', 'info');
+        });
+        $s('btnEdTrocarParaAuto')?.addEventListener('click', () => {
+          const fato = ($s('edFato') || {}).value || '';
+          const rel = $s('edRelato'), inf = $s('edInfringencia');
+          if (rel && (!rel.value.trim() || rel.value === original.relato)) rel.value = fato;
+          if (inf && (!inf.value.trim() || inf.value === original.infringencia) && ($s('edBaseLegal') || {}).value) inf.value = $s('edBaseLegal').value;
+          const t = $s('edTipo'); t.value = 'AUTO DE INFRAÇÃO'; t.dispatchEvent(new Event('change'));
+          if (rel && !rel.value.trim()) rel.value = fato;
+          try { HipoteseAuto.escolher('A'); } catch (e) {}
+          showToast('Auto de Infração (hipótese A): toque na intimação descumprida para vincular, complete o relato e a multa.', 'info');
+        });
+        $s('edSancaoOpcoes')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-sancao-opcao]'); if (!b || !calc) return;
+          const o = calc.opcoes[Number(b.dataset.sancaoOpcao)]; if (!o) return;
+          const el = $s('edSancaoPrevista');
+          const composto = calc.segmentos.map((s) => s.texto).join(' | ');
+          // troca só o trecho da regra a que a opção pertence (se o campo ainda é o sugerido); senão, o campo inteiro
+          if (o.regra >= 0 && el.value === composto) {
+            el.value = calc.segmentos.map((s) => (s.regra === o.regra ? o.texto : s.texto)).join(' | ');
+          } else el.value = o.texto;
+          delete ultima.edSancaoPrevista;   // escolha do fiscal: não é mais trocada sozinha
+          showToast('Penalidade trocada. Ela não muda mais sozinha (use "Sugerir de novo" para refazer).', 'info');
+        });
+        return { iniciar, aplicar, calcular, flush };
+      })();
+
+      // v2.13: ao lavrar, avisa se já há documentos no município para a MESMA empresa/pessoa (CPF/CNPJ, inscrição, nome) ou o MESMO
+      // endereço (poka-yoke: evita duplicar o ato e mostra a reincidência). De outro fiscal, só o mínimo (tipo, nº, data, situação).
+      const AvisoMesmoAlvo = (() => {
+        const $a = (id) => document.getElementById(id);
+        const ROT = { 'AUTO DE INFRAÇÃO': 'Auto', 'INTIMAÇÃO': 'Intimação', 'NOTIFICAÇÃO': 'Notificação', 'TERMO DE ORIENTAÇÃO': 'Termo' };
+        let espera = null; let pedido = 0; let ultimaChave = '';
+        function chave() { return ['edCnpj', 'edInscricao', 'edRazao', 'edEndereco'].map((id) => (($a(id) || {}).value || '').trim()).join('|'); }
+        function limpar() { clearTimeout(espera); pedido++; ultimaChave = ''; const b = $a('edAvisoAlvo'); if (b) { b.classList.add('hidden'); b.innerHTML = ''; } }
+        async function verificar() {
+          const box = $a('edAvisoAlvo'); if (!box) return;
+          if (currentEmittedDoc || !cloudReady()) { box.classList.add('hidden'); return; }
+          const k = chave(); if (k === ultimaChave) return; ultimaChave = k;
+          const meu = ++pedido;
+          const { data, error } = await sbClient.rpc('dfp_documentos_mesmo_alvo', { p: { documento: $a('edCnpj').value, inscricao: $a('edInscricao').value,
+            razao: $a('edRazao').value, endereco: $a('edEndereco').value } });
+          if (meu !== pedido || currentEmittedDoc) return;
+          const itens = (!error && data && data.itens) || [];
+          if (!itens.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+          const vencidas = itens.filter((x) => x.tipo === 'INTIMAÇÃO' && x.prazo_vencido && !x.cancelado);
+          box.innerHTML = `<p class="font-extrabold">⚠ ${itens.length} documento(s) já lavrado(s) para este contribuinte ou endereço — confira antes de emitir:</p>
+            <ul class="space-y-1">${itens.slice(0, 6).map((x) => `<li class="flex flex-wrap gap-1 items-center"><strong>${escapeHtml(ROT[x.tipo] || x.tipo)} ${escapeHtml(x.numero || '')}</strong>
+              <span>· ${escapeHtml(dataBR(x.emitido_em))}</span>${x.cancelado ? '<span class="px-1 rounded bg-slate-200">cancelado</span>' : x.prazo_vencido ? '<span class="px-1 rounded bg-rose-600 text-white">prazo vencido</span>' : x.ciente ? '<span class="px-1 rounded bg-emerald-100">ciente</span>' : '<span class="px-1 rounded bg-white">sem ciência</span>'}
+              <span class="text-amber-900">· ${escapeHtml((x.motivos || []).join(', '))}${x.proprio ? '' : ` · ${escapeHtml(x.fiscal_nome || 'outro fiscal')}`}</span></li>`).join('')}</ul>
+            ${itens.length > 6 ? `<p>… e mais ${itens.length - 6}.</p>` : ''}
+            ${vencidas.length && !(($a('edTipo') || {}).value === 'AUTO DE INFRAÇÃO' && ($a('edIntimacaoVinculada') || {}).value === vencidas[0].id) ? `<p class="font-bold text-rose-900">Há intimação com prazo vencido: o ato cabível pode ser o Auto de Infração (hipótese A).</p>
+              <button type="button" data-aviso-auto="${escapeHtml(vencidas[0].id || '')}" data-numero="${escapeHtml(vencidas[0].numero || '')}" class="w-full min-h-[44px] rounded-lg bg-rose-700 text-white font-extrabold" ${vencidas[0].id ? '' : 'disabled'}>Lavrar Auto (hipótese A) vinculado à ${escapeHtml(vencidas[0].numero || '')}</button>` : ''}`;
+          box.classList.remove('hidden');
+        }
+        function agendar() { clearTimeout(espera); espera = setTimeout(verificar, 700); }
+        ['edCnpj', 'edInscricao', 'edRazao', 'edEndereco'].forEach((id) => $a(id)?.addEventListener('input', agendar));
+        $a('edAvisoAlvo')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-aviso-auto]'); if (!b || !b.dataset.avisoAuto) return;
+          const t = $a('edTipo'); t.value = 'AUTO DE INFRAÇÃO'; t.dispatchEvent(new Event('change'));
+          HipoteseAuto.vincular(b.dataset.avisoAuto, b.dataset.numero);
+          if (!($a('edRelato') || {}).value) $a('edRelato').value = `Descumprimento da Intimação nº ${b.dataset.numero}, com prazo vencido sem a regularização, constatado em revistoria.`;
+          showToast(`Auto (hipótese A) vinculado à intimação ${b.dataset.numero}. Confira o relato e a multa.`, 'info');
+        });
+        return { verificar, agendar, limpar };
+      })();
+
+      function openEmitirDocModal(fromIa = false, opcoesAbertura = {}) {
         const modal = document.getElementById('modalEmitirDoc');
         if (!modal) return;
+        emissaoSemFicha = !!opcoesAbertura.semFicha;
         currentEmittedDoc = null;
         if (typeof DocumentIntegrityEngine !== 'undefined') DocumentIntegrityEngine.setModalLocked(false);
         document.getElementById('edNumero').value = 'Atribuído ao emitir';
         document.getElementById('edNumero').dataset.retificaId = '';
+        PdfViewer.aquecer();
         const edDfNovo = document.getElementById('edDataFato');
         if (edDfNovo) { edDfNovo.value = todayISO(); edDfNovo.max = todayISO(); edDfNovo.dispatchEvent(new Event('change')); }
         const avEl = document.getElementById('edAvisoLegalLgpd'); if (avEl && typeof LgpdComplianceEngine !== 'undefined') avEl.textContent = LgpdComplianceEngine.getAvisoLegal();
@@ -10412,13 +11051,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[10px] font-bold';
         EntregaDoc.limpar();
 
-        const fvRef = (document.getElementById('fvReferencia') && document.getElementById('fvReferencia').value) || '';
-        const fvRaz = (document.getElementById('fvRazaoSocial') && document.getElementById('fvRazaoSocial').value) || '';
-        const fvEnd = (document.getElementById('fvEndereco') && document.getElementById('fvEndereco').value) || '';
-        const fvBai = (document.getElementById('fvBairro') && document.getElementById('fvBairro').value) || '';
-        const fvIns = (document.getElementById('fvInscricao') && document.getElementById('fvInscricao').value) || '';
-        const fvCnpj = (document.getElementById('fvCnpj') && document.getElementById('fvCnpj').value) || '';
-        const fvIrreg = (document.getElementById('fvIrregularidades') && document.getElementById('fvIrregularidades').value) || '';
+        const fvRef = emissaoSemFicha ? '' : ((document.getElementById('fvReferencia') && document.getElementById('fvReferencia').value) || '');
+        const fvRaz = emissaoSemFicha ? '' : ((document.getElementById('fvRazaoSocial') && document.getElementById('fvRazaoSocial').value) || '');
+        const fvEnd = emissaoSemFicha ? '' : ((document.getElementById('fvEndereco') && document.getElementById('fvEndereco').value) || '');
+        const fvBai = emissaoSemFicha ? '' : ((document.getElementById('fvBairro') && document.getElementById('fvBairro').value) || '');
+        const fvIns = emissaoSemFicha ? '' : ((document.getElementById('fvInscricao') && document.getElementById('fvInscricao').value) || '');
+        const fvCnpj = emissaoSemFicha ? '' : ((document.getElementById('fvCnpj') && document.getElementById('fvCnpj').value) || '');
+        const fvIrreg = emissaoSemFicha ? '' : ((document.getElementById('fvIrregularidades') && document.getElementById('fvIrregularidades').value) || '');
 
         document.getElementById('edProcesso').value = fvRef;
         document.getElementById('edRazao').value = fvRaz;
@@ -10426,8 +11065,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edInscricao').value = fvIns;
         document.getElementById('edCnpj').value = fvCnpj;
         try { CienciaRegra.limparNaturezaEscolhida(); } catch (e) {}
-        document.getElementById('edWhatsapp').value = (document.getElementById('fvWhatsapp') && document.getElementById('fvWhatsapp').value) || '';
-        document.getElementById('edEmail').value = (document.getElementById('fvEmail') && document.getElementById('fvEmail').value) || '';
+        document.getElementById('edWhatsapp').value = emissaoSemFicha ? '' : ((document.getElementById('fvWhatsapp') && document.getElementById('fvWhatsapp').value) || '');
+        document.getElementById('edEmail').value = emissaoSemFicha ? '' : ((document.getElementById('fvEmail') && document.getElementById('fvEmail').value) || '');
         document.getElementById('edLocalInfracao').value = [fvEnd, fvBai].filter(Boolean).join(' - ');
         document.getElementById('edLocalApres').value = (TenantCore.getActiveConfig().canais || {}).endereco_apresentacao || '';
         document.getElementById('edFato').value = fvIrreg;
@@ -10474,6 +11113,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           document.getElementById('edInfringencia').value = autoCmd.baseLegal;
         }
 
+        try { SugestaoIntimacao.iniciar({ fromIa: !!(fromIa && lastLegisAiData) }); } catch (e) {}
+        try { AvisoMesmoAlvo.limpar(); if (!emissaoSemFicha) AvisoMesmoAlvo.agendar(); } catch (e) {}
         IaEnquadramento.limpar();
         toggleEmitirDocBoxes();
         if (fromIa && lastLegisAiData && document.getElementById('edTipo').value === 'AUTO DE INFRAÇÃO') {
@@ -11555,7 +12196,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           atualizar();
         });
         // comprovante de ciência: mesma ação pública do validador (nº + código); o PDF vem do servidor com o SHA-256
-        async function baixarComprovante(numero, codigo, municipio) {
+        async function baixarComprovante(numero, codigo, municipio, opcoes = {}) {
           const res = await fetch(`${DFP_CONFIG.supabaseUrl}/functions/v1/validar-documento`, {
             method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DFP_CONFIG.supabaseAnonKey },
             body: JSON.stringify({ acao: 'comprovante', numero, codigo: String(codigo || '').replace(/[^A-Za-z0-9]/g, ''), municipio: municipio || '' })
@@ -11567,7 +12208,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               { semCiencia: !!(r && r.status === 'sem_ciencia') });
           }
           const bin = Uint8Array.from(atob(r.pdf_base64), (c) => c.charCodeAt(0));
-          downloadBlob(new Blob([bin], { type: 'application/pdf' }), `${String(r.numero || numero + '/CC').replace(/\//g, '-')}.pdf`);
+          const blobCc = new Blob([bin], { type: 'application/pdf' });
+          const nomeCc = `${String(r.numero || numero + '/CC').replace(/\//g, '-')}.pdf`;
+          if (opcoes.naTela) PdfViewer.abrir(blobCc, nomeCc, { titulo: `Comprovante de ciência ${r.numero || ''}`.trim(), sub: 'Gerado no servidor uma única vez (SHA-256 registrado).' });
+          else downloadBlob(blobCc, nomeCc);
           return r;
         }
         $e('btnEdComprovante')?.addEventListener('click', async () => {
@@ -11578,23 +12222,600 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               const { data } = await sbClient.from('dfp_documentos').select('codigo_verificacao').eq('id', d.id).maybeSingle();
               codigo = (data && data.codigo_verificacao) || '';
             }
-            const r = await baixarComprovante(d.numero, codigo, TenantCore.getActiveTenantId());
-            feedback(`<strong>Comprovante de ciência ${escapeHtml(r.numero || '')}</strong> baixado.<div class="font-mono text-[10px] break-all">SHA-256: ${escapeHtml(r.sha256 || '')}</div>`, 'emerald');
+            const r = await baixarComprovante(d.numero, codigo, TenantCore.getActiveTenantId(), { naTela: true });
+            feedback(`<strong>Comprovante de ciência ${escapeHtml(r.numero || '')}</strong> aberto na tela.<div class="font-mono text-[10px] break-all">SHA-256: ${escapeHtml(r.sha256 || '')}</div>`, 'emerald');
           } catch (e) { showToast('Comprovante: ' + (e.message || e), 'error'); }
         });
+        // Passo 2 → "Ver PDF": o PDF que está no aparelho (emitido agora, ou a versão assinada conferida); documento aberto pelo
+        // Pós-Campo vem do servidor (a versão assinada registrada, se houver; senão o original emitido)
+        $e('btnEdVerPdf')?.addEventListener('click', async (ev) => {
+          const d = doc(); if (!d) return;
+          if (d.pdfBlob) { PdfViewer.abrir(d.pdfBlob, d.pdfFileName || `${d.numero}.pdf`, { titulo: `${d.tipo || 'Documento'} ${d.numero || ''}`.trim(), voltarFoco: ev.currentTarget }); return; }
+          if (!cloudReady()) { showToast('O PDF deste documento está no servidor: conecte-se à internet para abri-lo.', 'warning'); return; }
+          const b = ev.currentTarget; b.disabled = true;
+          try {
+            const { data, error } = await sbClient.from('dfp_documentos').select('pdf_path, pdf_assinado_path').eq('id', d.id).maybeSingle();
+            const caminho = data && (data.pdf_assinado_path || data.pdf_path);
+            if (error || !caminho) throw new Error('PDF não encontrado no servidor');
+            const { data: arq, error: e2 } = await sbClient.storage.from('dfp-documentos').download(caminho);
+            if (e2 || !arq) throw new Error((e2 && e2.message) || 'falha ao baixar');
+            d.pdfBlob = new Blob([await arq.arrayBuffer()], { type: 'application/pdf' });
+            d.pdfFileName = caminho.split('/').pop();
+            if (doc() !== d || $e('modalEmitirDoc').classList.contains('hidden')) return;   // trocou de documento no meio do download
+            PdfViewer.abrir(d.pdfBlob, d.pdfFileName, { titulo: `${d.tipo || 'Documento'} ${d.numero || ''}`.trim(),
+              sub: data.pdf_assinado_path ? 'Versão assinada registrada' : 'PDF emitido', voltarFoco: b });
+          } catch (e) { showToast('Não foi possível abrir o PDF: ' + (e.message || e), 'error'); }
+          finally { b.disabled = false; if (PdfViewer.aberto()) { try { $e('btnVerPdfFechar').focus(); } catch (x) {} } }
+        });
         // documento já emitido (Pós-Campo → Entregas pendentes): abre só os passos 2 e 3
-        function abrirExistente(r) {
-          openEmitirDocModal(false);
+        async function abrirExistente(r) {
+          openEmitirDocModal(false, { semFicha: true });
+          try {
+            const { data: x } = await sbClient.from('dfp_documentos').select('razao_social, endereco, cnpj, inscricao, email, whatsapp').eq('id', r.id).maybeSingle();
+            if (x) {
+              const set = (id, v) => { const e = $e(id); if (e) e.value = v || ''; };
+              set('edRazao', x.razao_social); set('edEndereco', x.endereco); set('edLocalInfracao', x.endereco); set('edCnpj', x.cnpj);
+              set('edInscricao', x.inscricao); set('edEmail', x.email); set('edWhatsapp', x.whatsapp);
+            }
+          } catch (e) {}
           currentEmittedDoc = { id: r.id, numero: r.numero, tipo: r.tipo, razao: r.razao, sincronizado: true, codigoVerificacao: r.codigo || '', validationUrl: '' };
-          $e('edTipo').value = r.tipo; $e('edRazao').value = r.razao || ''; $e('edNumero').value = r.numero;
+          $e('edTipo').value = r.tipo; if (!$e('edRazao').value) $e('edRazao').value = r.razao || ''; $e('edNumero').value = r.numero;
           // documento já emitido: a natureza está congelada no ato (não se escolhe de novo)
           if (r.natureza) { const rd = document.querySelector(`[name="emSujeitoNat"][value="${r.natureza === 'PJ' ? 'PJ' : 'PF'}"]`); if (rd) rd.checked = true; }
           try { CienciaRegra.atualizarChip(); } catch (e) {}
           $e('emSujeitoNatureza')?.classList.add('hidden');
           DocumentIntegrityEngine.setModalLocked(true, null);
+          try { SugestaoIntimacao.aplicar(); } catch (e) {}
           atualizar();
         }
         return { atualizar, limpar, abrirExistente, baixarComprovante };
+      })();
+
+      // =====================================================================
+      // v2.13: CONTROLE DE DOCUMENTOS FISCAIS (aba Documentos) — separado das fichas de vistoria.
+      // Pendências: a PRÓXIMA AÇÃO de cada documento do fiscal (Teoria das Restrições: o gargalo é a ciência), com 1 toque.
+      // Consultar: número, sujeito passivo, tipo, situação, período, fiscal (chefia), origem (app/papel); detalhe com
+      // linha do tempo, vínculos, defesas/recursos e resultados, cobrança do auto. Estatísticas (chefia) com mapa de calor.
+      // O banco decide o alcance: fiscal vê os documentos que lavrou; chefia, os do município.
+      // =====================================================================
+      const DocsFiscais = (() => {
+        const $d = (id) => document.getElementById(id);
+        const TIPO = { 'AUTO DE INFRAÇÃO': ['Auto', 'bg-rose-100 text-rose-900'], 'INTIMAÇÃO': ['Intimação', 'bg-amber-100 text-amber-950'],
+          'NOTIFICAÇÃO': ['Notificação', 'bg-sky-100 text-sky-900'], 'TERMO DE ORIENTAÇÃO': ['Termo', 'bg-emerald-100 text-emerald-900'] };
+        const SITU = { AGUARDANDO_ASSINATURA: 'falta assinar', PRONTO_PARA_ENTREGA: 'pronto para entregar', ENVIADO_ELETRONICO: 'enviado — aguarda confirmação',
+          AGUARDANDO_AR: 'aguardando AR', AGUARDANDO_EDITAL: 'aguardando edital', CIENTE: 'ciente', ELETRONICO_SEM_CONFIRMACAO: 'eletrônico sem confirmação',
+          PESQUISA_ENDERECO: 'pesquisar endereço', BLOQUEADO_CHEFIA: 'decisão da chefia', CIENCIA_A_RENOVAR: 'ciência a renovar' };
+        const ACAO = {
+          PRAZO_VENCIDO: { rot: 'Prazo vencido', botao: 'Lavrar Auto (hipótese A)', cor: 'bg-rose-700 text-white', chip: 'bg-rose-100 text-rose-900 border-rose-300' },
+          ASSINAR: { rot: 'Assinar', botao: 'Assinar agora', cor: 'bg-amber-500 text-slate-950', chip: 'bg-amber-100 text-amber-950 border-amber-300' },
+          ENTREGAR: { rot: 'Entregar', botao: 'Entregar agora', cor: 'bg-[#3d4146] text-white', chip: 'bg-slate-100 text-slate-900 border-slate-300' },
+          ACOMPANHAR: { rot: 'Aguardando ciência', botao: 'Ver situação', cor: 'bg-white text-slate-900 border border-slate-300', chip: 'bg-sky-50 text-sky-900 border-sky-200' },
+        };
+        const RECURSO = { EM_ANALISE: ['em análise', 'bg-amber-100 text-amber-950'], PROCEDENTE: ['procedente (anulado)', 'bg-emerald-100 text-emerald-900'],
+          IMPROCEDENTE: ['improcedente (mantido)', 'bg-rose-100 text-rose-900'], PARCIAL: ['parcialmente procedente', 'bg-sky-100 text-sky-900'] };
+        const COBRANCA = { AGUARDANDO: 'aguardando lançamento', LANCADO: 'lançado no tributário', COBRANCA_ADMINISTRATIVA: 'cobrança administrativa',
+          DIVIDA_ATIVA: 'inscrito em dívida ativa', EXECUCAO_FISCAL: 'execução fiscal', PARCELADO: 'parcelado', PAGO: 'pago', EXTINTO: 'extinto / cancelado' };
+        let usuario = null;          // dono do estado: trocar de usuário no aparelho limpa tudo (nada vaza entre sessões)
+        let painel = null;
+        const cons = { itens: [], total: 0, filtros: null, pedido: 0, feita: false };
+        const pend = { itens: [], contagem: {}, filtro: '' };
+        let est = { dados: null, mapa: null, camada: null, tipoMapa: '', grafico: null, pedido: 0 };
+        const chefia = () => isChefia(getCurrentUser());
+        function disponivel() { return Direitos.tem('campo_core') && !modoSandbox(); }
+        // resumo da fila do fiscal: contador na aba e cartão "próxima ação" em Minhas Demandas (atualiza no máx. 1x/min)
+        const resumo = { usuario: null, total: 0, contagem: {}, em: 0, pedindo: false };
+        function pendencias() { const me = getCurrentUser(); return me && resumo.usuario === me.id && !chefia() ? resumo.total : 0; }
+        function aplicarResumo(data, dono) {
+          const antes = pendencias();
+          resumo.usuario = dono; resumo.total = Number(data.total != null ? data.total : (data.itens || []).length); resumo.contagem = data.contagem || {}; resumo.em = Date.now();
+          desenharProximaAcao();
+          if (antes !== pendencias()) { try { renderHeaderAndNav(); } catch (e) {} }
+        }
+        async function atualizarResumo(forcar = false) {
+          const me = getCurrentUser();
+          if (!me || !disponivel() || chefia() || !cloudReady() || resumo.pedindo) { desenharProximaAcao(); return; }
+          if (!forcar && resumo.usuario === me.id && Date.now() - resumo.em < 60000) { desenharProximaAcao(); return; }
+          resumo.pedindo = true;
+          try {
+            const { data, error } = await sbClient.rpc('dfp_documentos_proximas_acoes');
+            if (!error && data && (getCurrentUser() || {}).id === me.id) aplicarResumo(data, me.id);
+          } catch (e) {} finally { resumo.pedindo = false; }
+        }
+        function desenharProximaAcao() {
+          const box = $d('mdProximaAcao'); if (!box) return;
+          const me = getCurrentUser();
+          if (!me || resumo.usuario !== me.id || !resumo.total || chefia()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+          const c = resumo.contagem || {};
+          const partes = [[c.PRAZO_VENCIDO, 'prazo vencido'], [c.ASSINAR, 'para assinar'], [c.ENTREGAR, 'para entregar'], [c.ACOMPANHAR, 'aguardando ciência']]
+            .filter(([n]) => Number(n) > 0).map(([n, t]) => `${Number(n)} ${t}`);
+          const urgente = Number(c.PRAZO_VENCIDO) > 0;
+          box.innerHTML = `<button type="button" data-proxima-acao class="w-full min-h-[56px] rounded-2xl border-2 px-4 py-3 flex items-center gap-3 text-left shadow-2xs ${urgente ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950'}">
+              <i data-lucide="files" class="w-6 h-6 shrink-0"></i>
+              <span class="flex-1 min-w-0"><span class="block text-sm font-extrabold">${resumo.total === 1 ? '1 documento espera você' : `${resumo.total} documentos esperam você`}</span>
+              <span class="block text-[11px] font-semibold">${escapeHtml(partes.join(' · '))}</span></span>
+              <span class="shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold ${urgente ? 'bg-rose-700 text-white' : 'bg-[#3d4146] text-white'}">Resolver</span></button>`;
+          box.classList.remove('hidden');
+          try { lucide.createIcons(); } catch (e) {}
+        }
+        const badgeTipo = (t) => { const [rot, cor] = TIPO[t] || [t, 'bg-slate-100 text-slate-800']; return `<span class="px-1.5 py-0.5 rounded font-extrabold ${cor}">${escapeHtml(rot)}</span>`; };
+
+        function limpar() {
+          usuario = null; painel = null;
+          resumo.usuario = null; resumo.total = 0; resumo.contagem = {}; resumo.em = 0;
+          try { desenharProximaAcao(); } catch (e) {}
+          cons.itens = []; cons.total = 0; cons.filtros = null; cons.feita = false; cons.pedido++;
+          pend.itens = []; pend.contagem = {}; pend.filtro = '';
+          ['docConsResultados', 'docPendLista', 'docPendFiltros', 'docEstKpis', 'docEstBarras', 'docEstFiscais', 'docLoteResultado'].forEach((id) => { const e = $d(id); if (e) e.innerHTML = ''; });
+          ['docConsResumo', 'docPendTotal', 'docEstMapaNota'].forEach((id) => { const e = $d(id); if (e) e.textContent = ''; });
+          try { $d('docConsultaForm').reset(); $d('docEstForm').reset(); } catch (e) {}
+          ['docConsFiscal', 'docEstFiscal'].forEach((id) => { const e = $d(id); if (e) e.innerHTML = '<option value="">Todos</option>'; });
+          $d('docConsFiscalLbl')?.classList.add('hidden');
+          est.pedido = (est.pedido || 0) + 1; detPedido++;
+          if (est.grafico) { try { est.grafico.destroy(); } catch (e) {} }
+          if (est.mapa) { try { est.mapa.remove(); } catch (e) {} }
+          est = { dados: null, mapa: null, camada: null, tipoMapa: '', grafico: null, pedido: (est.pedido || 0) + 1 };
+          fecharDetalhe();
+        }
+        async function render() {
+          const me = getCurrentUser();
+          if (usuario !== me.id) { limpar(); usuario = me.id; }
+          if (!cloudReady()) { $d('docEscopo').textContent = 'O controle de documentos precisa de internet.'; return; }
+          $d('docEscopo').textContent = chefia()
+            ? 'Todos os documentos do município — autos, intimações, notificações e termos.'
+            : 'Os documentos que você lavrou — autos, intimações, notificações e termos.';
+          $d('docSegPend').classList.toggle('hidden', chefia());
+          $d('docSegEst').classList.toggle('hidden', !chefia());
+          $d('docAbas').className = 'grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1';   // 2 abas por papel (fiscal: Pendências/Consultar; chefia: Consultar/Estatísticas)
+          mostrar(painel || (chefia() ? 'consultar' : 'pendencias'));
+        }
+        function mostrar(qual) {
+          painel = qual;
+          document.querySelectorAll('#docAbas [data-doc-aba]').forEach((b) => {
+            const on = b.dataset.docAba === qual;
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.className = `min-h-[44px] rounded-xl text-xs font-extrabold ${on ? 'bg-white text-slate-900 shadow' : 'text-slate-600'} ${b.classList.contains('hidden') ? 'hidden' : ''}`;
+          });
+          $d('docPainelPendencias').classList.toggle('hidden', qual !== 'pendencias');
+          $d('docPainelConsultar').classList.toggle('hidden', qual !== 'consultar');
+          $d('docPainelEstatisticas').classList.toggle('hidden', qual !== 'estatisticas');
+          if (qual === 'pendencias') carregarPendencias();
+          if (qual === 'consultar' && !cons.feita) buscar(false);
+          if (qual === 'estatisticas') carregarEstatisticas();
+        }
+
+        // ------------------------------------------------------------------ PENDÊNCIAS (próxima ação, 1 toque)
+        async function carregarPendencias() {
+          const meu = usuario;
+          $d('docPendLista').innerHTML = '<p class="text-xs text-slate-500">Carregando…</p>';
+          const { data, error } = await sbClient.rpc('dfp_documentos_proximas_acoes');
+          if (meu !== usuario) return;
+          if (error) { $d('docPendLista').innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          pend.itens = data.itens || []; pend.contagem = data.contagem || {}; pend.total = Number(data.total != null ? data.total : pend.itens.length);
+          aplicarResumo(data, meu);
+          desenharPendencias();
+        }
+        function desenharPendencias() {
+          const total = Number(pend.total != null ? pend.total : pend.itens.length);
+          $d('docPendTotal').textContent = total ? `(${total})` : '';
+          const chips = [['', `Todas (${total})`, 'bg-white text-slate-900 border-slate-300']].concat(
+            Object.entries(ACAO).filter(([k]) => pend.contagem[k]).map(([k, a]) => [k, `${a.rot} (${pend.contagem[k]})`, a.chip]));
+          $d('docPendFiltros').innerHTML = chips.map(([k, rot, cor]) =>
+            `<button type="button" data-pend-filtro="${k}" aria-pressed="${pend.filtro === k}" class="min-h-[44px] px-3 rounded-full border text-[11px] font-extrabold ${cor} ${pend.filtro === k ? 'ring-2 ring-[#3d4146]' : ''}">${escapeHtml(rot)}</button>`).join('');
+          $d('docLoteBox').classList.toggle('hidden', !pend.contagem.ASSINAR);
+          const lista = pend.itens.filter((x) => !pend.filtro || x.acao === pend.filtro);
+          $d('docPendLista').innerHTML = lista.length ? lista.map((x) => {
+            const a = ACAO[x.acao];
+            const quando = x.acao === 'PRAZO_VENCIDO' ? `prazo venceu há ${Number(x.atraso)} dia(s)` : `emitido há ${Number(x.dias)} dia(s)`;
+            return `<div class="rounded-2xl border border-slate-200 bg-white p-3 space-y-2" data-pend-doc="${escapeHtml(x.id)}">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">${badgeTipo(x.tipo)}<strong class="text-sm">${escapeHtml(x.numero || '—')}</strong>
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${a.chip}">${escapeHtml(a.rot)}</span><span class="text-slate-500">${escapeHtml(quando)}</span></div>
+              <p class="text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(x.razao || '—')}</p>
+              ${x.endereco ? `<p class="text-[11px] text-slate-600">${escapeHtml(x.endereco)}</p>` : ''}
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-pend-acao="${escapeHtml(x.id)}" class="col-span-2 min-h-[48px] rounded-xl text-sm font-extrabold ${a.cor}">${escapeHtml(a.botao)}</button>
+                <button type="button" data-pend-mais="${escapeHtml(x.id)}" class="min-h-[48px] rounded-xl border border-slate-300 bg-white text-xs font-bold">${x.acao === 'PRAZO_VENCIDO' ? 'Cumprida' : 'Detalhes'}</button>
+              </div></div>`;
+          }).join('') : `<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center space-y-2">
+              <p class="text-sm font-extrabold text-emerald-900">Nenhuma pendência ✓</p>
+              <p class="text-[11px] text-emerald-900">Todos os seus documentos estão assinados, entregues e com a ciência acompanhada.</p>
+              <button type="button" data-doc-ir="consultar" class="min-h-[44px] px-4 rounded-xl bg-white border border-emerald-300 text-xs font-bold">Consultar documentos</button></div>`;
+        }
+        async function agirPendencia(x) {
+          if (x.acao === 'PRAZO_VENCIDO') { lavrarAutoHipoteseA(x); return; }
+          EntregaDoc.abrirExistente({ id: x.id, numero: x.numero, tipo: x.tipo, razao: x.razao, codigo: x.codigo, natureza: x.natureza });
+        }
+        async function registrarCumprida(x) {
+          if (!confirm(`Registrar que a ${x.tipo.toLowerCase()} ${x.numero} foi CUMPRIDA (revistoria)?`)) return;
+          const { error } = await sbClient.rpc('dfp_registrar_revistoria', { p_documento_id: x.id, p_status: 'CUMPRIDA' });
+          if (error) { showToast(erroDfp(error), 'error'); return; }
+          showToast(`Revistoria registrada: ${x.numero} cumprida.`, 'success');
+          carregarPendencias();
+        }
+        // um toque: abre a emissão do Auto JÁ vinculado à intimação descumprida, com os dados do contribuinte do ato
+        async function lavrarAutoHipoteseA(x) {
+          const { data: d } = await sbClient.from('dfp_documentos').select('razao_social, endereco, cnpj, inscricao, email, whatsapp, payload').eq('id', x.id).maybeSingle();
+          openEmitirDocModal(false, { semFicha: true });
+          const set = (id, v) => { const e = $d(id); if (e) e.value = v || ''; };
+          if (d) {
+            set('edRazao', d.razao_social); set('edEndereco', d.endereco); set('edLocalInfracao', d.endereco); set('edCnpj', d.cnpj);
+            set('edInscricao', d.inscricao); set('edEmail', d.email); set('edWhatsapp', d.whatsapp);
+          }
+          const t = $d('edTipo'); t.value = 'AUTO DE INFRAÇÃO'; t.dispatchEvent(new Event('change'));
+          HipoteseAuto.vincular(x.id, x.numero);
+          const exig = d && d.payload ? (d.payload.exigencia || '') : '';
+          set('edRelato', `Descumprimento da Intimação nº ${x.numero}${exig ? ` (exigência: ${String(exig).replace(/\s+/g, ' ').slice(0, 300)})` : ''}, cujo prazo venceu em ${dataBR(x.prazo_vencimento)} sem a regularização, constatado em revistoria.`);
+          if (d && d.payload && d.payload.baseLegal) set('edInfringencia', d.payload.baseLegal);
+          showToast(`Auto (hipótese A) vinculado à intimação ${x.numero}. Confira o relato e a multa e emita.`, 'info');
+        }
+        // ASSINATURA EM LOTE: vários PDFs assinados de uma vez; cada um vai para o seu documento (número no nome do arquivo
+        // ou, se não houver, o documento cujo PDF emitido está contido, byte a byte, no arquivo assinado)
+        let loteRodando = false;
+        async function enviarLote(arquivos) {
+          if (loteRodando) { showToast('Aguarde: o lote anterior ainda está sendo conferido.', 'warning'); return; }
+          loteRodando = true; $d('docLoteInput').disabled = true;
+          try { await enviarLoteDe(arquivos); } finally { loteRodando = false; $d('docLoteInput').disabled = false; }
+        }
+        async function enviarLoteDe(arquivos) {
+          const box = $d('docLoteResultado'); box.classList.remove('hidden');
+          const linha = (cls, t) => { box.insertAdjacentHTML('beforeend', `<p class="rounded-lg px-2 py-1.5 font-semibold ${cls}">${t}</p>`); };
+          box.innerHTML = '';
+          const candidatos = pend.itens.filter((x) => x.acao === 'ASSINAR');
+          // o número precisa aparecer INTEIRO no nome (com separadores fora dele): "NOT-2026-0012" não é "TO-2026-0012"
+          const tokensNome = (nome) => String(nome || '').toUpperCase().replace(/\.PDF$/i, '').split(/[^0-9A-Z]+/).filter(Boolean);
+          const numeroNoNome = (nome, numero) => {
+            const partes = String(numero || '').toUpperCase().split(/[^0-9A-Z]+/).filter(Boolean); const t = tokensNome(nome);
+            if (!partes.length) return false;
+            for (let i = 0; i + partes.length <= t.length; i++) if (partes.every((p, k) => t[i + k] === p)) return true;
+            const junto = partes.join(''); return t.includes(junto);   // "INT20260012.pdf"
+          };
+          const originais = new Map();
+          async function original(x) {
+            if (originais.has(x.id)) return originais.get(x.id);
+            let u8 = null;
+            try { const { data } = await sbClient.storage.from('dfp-documentos').download(x.pdf_path); if (data) u8 = new Uint8Array(await data.arrayBuffer()); } catch (e) {}
+            originais.set(x.id, u8); return u8;
+          }
+          const usados = new Set(); let ok = 0;
+          for (const f of arquivos) {
+            let bytes;
+            try { bytes = new Uint8Array(await f.arrayBuffer()); } catch (e) { linha('bg-rose-100 text-rose-900', `${escapeHtml(f.name)}: não foi possível ler o arquivo.`); continue; }
+            const an = PdfAssinaturaLocal.analisar(bytes, null);
+            if (!an.ehPdf || !an.assinaturas.length) { linha('bg-rose-100 text-rose-900', `${escapeHtml(f.name)}: ${an.ehPdf ? 'sem assinatura digital' : 'não é PDF'}.`); continue; }
+            let alvo = candidatos.find((x) => !usados.has(x.id) && numeroNoNome(f.name, x.numero));
+            if (!alvo) {
+              for (const x of candidatos) {
+                if (usados.has(x.id) || !x.pdf_path) continue;
+                const o = await original(x);
+                if (o && o.length && bytes.length >= o.length && o.every((v, k) => bytes[k] === v)) { alvo = x; break; }
+              }
+            }
+            if (!alvo) { linha('bg-amber-100 text-amber-950', `${escapeHtml(f.name)}: não encontrei o documento (renomeie com o número, ex.: INT-2026-0012.pdf).`); continue; }
+            usados.add(alvo.id);
+            try {
+              const res = await conferirAssinaturaServidor({ id: alvo.id, numero: alvo.numero }, bytes);
+              if (res.jaAssinado) linha('bg-slate-100 text-slate-800', `${escapeHtml(alvo.numero)}: já estava assinado.`);
+              else if (res.r.aceito) { ok++; linha('bg-emerald-100 text-emerald-950', `${escapeHtml(alvo.numero)}: assinatura conferida ✓ ${escapeHtml(res.r.assinante || '')}`); }
+              else linha('bg-rose-100 text-rose-900', `${escapeHtml(alvo.numero)}: assinatura recusada — ${escapeHtml((res.r.motivos || []).join('; '))}`);
+            } catch (e) { linha('bg-rose-100 text-rose-900', `${escapeHtml(alvo.numero)}: ${escapeHtml(e.message || String(e))}`); }
+          }
+          showToast(`${ok} de ${arquivos.length} PDF(s) assinado(s) registrado(s).`, ok ? 'success' : 'warning');
+          carregarPendencias();
+        }
+
+        // ------------------------------------------------------------------ CONSULTAR
+        function lerFiltros() {
+          return { numero: $d('docConsNumero').value.trim(), sujeito: $d('docConsSujeito').value.trim(), tipo: $d('docConsTipo').value,
+            situacao: $d('docConsSituacao').value, campo_data: $d('docConsCampoData').value, de: $d('docConsDe').value, ate: $d('docConsAte').value,
+            fiscal_id: $d('docConsFiscal').value, origem: $d('docConsOrigem').value };
+        }
+        function cartao(d) {
+          const papel = d.origem === 'PAPEL';
+          const situ = papel ? '<span class="px-1.5 py-0.5 rounded bg-stone-200 text-stone-800 font-bold">talão de papel</span>'
+            : d.cancelado ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${d.status_doc === 'RETIFICADO' ? 'retificado' : 'cancelado'}</span>`
+            : `<span class="px-1.5 py-0.5 rounded ${d.entrega_situacao === 'CIENTE' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700'}">${escapeHtml(SITU[d.entrega_situacao] || d.entrega_situacao || '—')}</span>`;
+          const recursos = (d.recursos || []).map((r) => { const [rot, cor] = RECURSO[r.status] || [r.status, 'bg-slate-100']; return `<span class="px-1.5 py-0.5 rounded ${cor}">${escapeHtml(r.tipo.toLowerCase())}: ${escapeHtml(rot)}</span>`; }).join('');
+          return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-cons-doc="${escapeHtml(d.id)}">
+            <div class="flex flex-wrap items-center gap-1.5">${badgeTipo(d.tipo)}<strong class="text-sm">${escapeHtml(d.numero || '—')}</strong>${situ}${d.prazo_vencido ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">prazo vencido</span>' : ''}${recursos}${d.cobranca ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900">cobrança: ${escapeHtml(COBRANCA[d.cobranca] || d.cobranca)}</span>` : ''}</div>
+            <p class="font-semibold text-slate-900">${escapeHtml(d.razao || '—')}${d.documento ? ` <span class="font-normal text-slate-600">· ${escapeHtml(d.documento)}</span>` : ''}${d.inscricao ? ` <span class="font-normal text-slate-600">· IM ${escapeHtml(d.inscricao)}</span>` : ''}</p>
+            ${d.endereco ? `<p class="text-slate-600">${escapeHtml(d.endereco)}</p>` : ''}
+            <p class="text-slate-600">${papel ? 'Vistoria' : 'Emitido'} em ${escapeHtml(dataBR(d.emitido_em))}${!papel ? ` · fato em ${escapeHtml(dataBR(d.data_fato))}` : ''}${d.fiscal_nome ? ` · ${escapeHtml(d.fiscal_nome)}` : ''}${d.ciencia_em ? ` · ciência em ${escapeHtml(dataBR(d.ciencia_em))}` : ''}${d.prazo_vencimento ? ` · prazo até ${escapeHtml(dataBR(d.prazo_vencimento))}` : ''}</p>
+            ${papel ? '<p class="text-[11px] text-stone-700">Lavrado no talão de papel e registrado na ficha de vistoria (foto na ficha).</p>' : `<div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-cons-det="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Detalhes</button>
+              <button type="button" data-cons-pdf="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-blue-300 bg-blue-50 text-blue-900 font-bold" ${d.pdf_path ? '' : 'disabled'}>Ver PDF${d.pdf_assinado ? ' ✓' : ''}</button>
+              <button type="button" data-cons-abrir="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-slate-300 bg-white font-bold" ${d.cancelado ? 'disabled' : ''}>Entrega</button>
+            </div>`}</div>`;
+        }
+        function desenharConsulta() {
+          $d('docConsResultados').innerHTML = cons.itens.length ? cons.itens.map(cartao).join('') : '<p class="text-xs text-slate-500">Nenhum documento encontrado com esses filtros.</p>';
+          $d('docConsResumo').textContent = cons.total ? `${cons.total} documento(s) encontrado(s)${cons.itens.length < cons.total ? ` — mostrando os ${cons.itens.length} mais recentes` : ''}.` : '';
+          const mais = $d('docConsMais');
+          const tinhaFoco = document.activeElement === mais;
+          mais.classList.toggle('hidden', cons.itens.length >= cons.total);
+          if (tinhaFoco && mais.classList.contains('hidden')) { try { $d('docConsResultados').lastElementChild?.querySelector('button')?.focus(); } catch (e) {} }
+        }
+        async function buscar(mais = false, limite = 20) {
+          if (!cloudReady()) { $d('docConsResumo').textContent = 'A consulta precisa de internet.'; return; }
+          const meu = ++cons.pedido; const dono = usuario;
+          // "Mostrar mais" usa os MESMOS filtros da lista exibida (não o que estiver digitado agora)
+          const f = mais && cons.filtros ? cons.filtros : lerFiltros();
+          const n = ['tipo', 'situacao', 'de', 'ate', 'fiscal_id', 'origem'].filter((k) => f[k]).length;
+          $d('docConsFiltrosAtivos').textContent = n ? `· ${n} ativo(s)` : '';
+          $d('docConsResumo').textContent = 'Buscando…';
+          const { data, error } = await sbClient.rpc('dfp_documentos_consulta', { p: { ...f, limite, offset: mais ? cons.itens.length : 0 } });
+          if (meu !== cons.pedido || dono !== usuario) return;   // resposta de uma busca antiga ou de outro usuário
+          if (error) { $d('docConsResumo').textContent = erroDfp(error); return; }
+          cons.filtros = f;
+          cons.total = Number(data.total) || 0;
+          cons.itens = mais ? cons.itens.concat(data.itens || []) : (data.itens || []);
+          const fiscais = Array.isArray(data.fiscais) ? data.fiscais : [];
+          $d('docConsFiscalLbl').classList.toggle('hidden', data.escopo !== 'municipio');
+          if (data.escopo === 'municipio') {
+            const sel = $d('docConsFiscal'); const atual = sel.value;
+            sel.innerHTML = '<option value="">Todos</option>' + fiscais.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.nome)}</option>`).join('');
+            sel.value = fiscais.some((x) => x.id === atual) ? atual : '';
+          }
+          cons.feita = true;
+          desenharConsulta();
+        }
+        async function baixarPdf(caminho) {
+          const { data: arq, error } = await sbClient.storage.from('dfp-documentos').download(caminho);
+          if (error || !arq) throw new Error((error && error.message) || 'PDF não encontrado');
+          return new Blob([await arq.arrayBuffer()], { type: 'application/pdf' });
+        }
+        async function verPdf(d, botao) {
+          if (!d.pdf_path) return;
+          botao.disabled = true;
+          try {
+            const blob = await baixarPdf(d.pdf_path);
+            PdfViewer.abrir(blob, d.pdf_path.split('/').pop(), { titulo: `${d.tipo} ${d.numero || ''}`.trim(),
+              sub: `${d.razao || ''}${d.pdf_assinado ? ' · versão assinada' : ''}`, voltarFoco: botao });
+          } catch (e) { showToast('Não foi possível abrir o PDF: ' + (e.message || e), 'error'); }
+          finally { botao.disabled = false; if (PdfViewer.aberto()) { try { $d('btnVerPdfFechar').focus(); } catch (x) {} } }
+        }
+
+        // ------------------------------------------------------------------ DETALHE
+        let detAtual = null; let detVoltar = null; let detPedido = 0;
+        function fecharDetalhe() {
+          const m = $d('modalDocDetalhe'); if (!m || m.classList.contains('hidden')) return;
+          m.classList.add('hidden'); detAtual = null;
+          if (detVoltar && detVoltar.focus) { try { detVoltar.focus(); } catch (e) {} }
+        }
+        async function abrirDetalhe(id, origem) {
+          detVoltar = origem || document.activeElement;
+          const m = $d('modalDocDetalhe'); m.classList.remove('hidden');
+          $d('docDetTitulo').textContent = 'Documento'; $d('docDetSub').textContent = '';
+          $d('docDetCorpo').innerHTML = '<p class="text-slate-500">Carregando…</p>';
+          try { $d('btnDocDetFechar').focus(); } catch (e) {}
+          const meu = ++detPedido; detAtual = null;
+          const { data, error } = await sbClient.rpc('dfp_documento_detalhe', { p_id: id });
+          if (m.classList.contains('hidden') || meu !== detPedido) return;   // fechado, ou outro documento aberto nesse meio-tempo
+          if (error) { $d('docDetCorpo').innerHTML = `<p class="text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          detAtual = data;
+          desenharDetalhe(data);
+        }
+        function desenharDetalhe(d) {
+          const [rot] = TIPO[d.tipo] || [d.tipo];
+          $d('docDetTitulo').textContent = `${rot} ${d.numero || ''}`;
+          $d('docDetSub').textContent = d.cancelado ? `${d.status_doc === 'RETIFICADO' ? 'Retificado' : 'Cancelado'}${d.motivo_cancelamento ? ' — ' + d.motivo_cancelamento : ''}` : (SITU[d.entrega_situacao] || d.entrega_situacao || '');
+          const passo = (ok, titulo, texto) => `<li class="flex gap-2"><span class="mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-extrabold ${ok ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'}">${ok ? '✓' : '·'}</span><div><p class="font-bold">${escapeHtml(titulo)}</p>${texto ? `<p class="text-slate-600">${texto}</p>` : ''}</div></li>`;
+          const quando = (v) => (v ? new Date(v).toLocaleString('pt-BR') : '');
+          const linhaTempo = [
+            passo(true, 'Emitido', `${escapeHtml(quando(d.emitido_em))} · ${escapeHtml(d.fiscal_nome || '')}${d.fiscal_matricula ? ' (mat. ' + escapeHtml(d.fiscal_matricula) + ')' : ''} · fato em ${escapeHtml(dataBR(d.data_fato))}`),
+            passo(!!d.assinatura_meio, 'Assinado', d.assinatura_meio ? `${escapeHtml(d.assinatura_meio)}${d.assinatura_assinante ? ' · ' + escapeHtml(d.assinatura_assinante) : ''}${d.assinatura_data ? ' · ' + escapeHtml(quando(d.assinatura_data)) : ''}` : 'falta assinar'),
+            ...(d.entregas || []).map((e) => passo(true, `Entrega: ${String(e.evento || '').replace(/_/g, ' ').toLowerCase()}`, `${escapeHtml(e.meio || '')} · ${escapeHtml(quando(e.em))}`)),
+            passo(!!d.ciencia_em, 'Ciência', d.ciencia_em ? `${escapeHtml(dataBR(d.ciencia_em))} · ${escapeHtml(String(d.ciencia_meio || '').replace(/_/g, ' ').toLowerCase())}${d.ciencia_nivel ? ' · nível ' + escapeHtml(d.ciencia_nivel) : ''}` : 'sem ciência — o prazo não corre'),
+            ...(d.prazo_vencimento ? [passo(!d.prazo_vencido, d.prazo_vencido ? 'Prazo vencido' : 'Prazo', `de ${escapeHtml(dataBR(d.prazo_inicio))} até ${escapeHtml(dataBR(d.prazo_vencimento))}`)] : []),
+          ].join('');
+          const vinc = (d.vinculos || []).map((v) => `<li>${escapeHtml(v.relacao)}: <strong>${escapeHtml(v.numero || '')}</strong></li>`).join('');
+          const recursos = (d.recursos || []).map((r) => { const [rr, cor] = RECURSO[r.status] || [r.status, 'bg-slate-100'];
+            return `<li class="rounded-lg border border-slate-200 p-2 space-y-1"><p><strong>${escapeHtml(r.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} (${Number(r.instancia)}ª instância)</strong> · protocolo ${escapeHtml(r.protocolo)} em ${escapeHtml(dataBR(r.protocolado_em))} <span class="px-1.5 py-0.5 rounded ${cor}">${escapeHtml(rr)}</span></p>
+              ${r.decisao ? `<p class="text-slate-700">Decisão (${escapeHtml(quando(r.decidido_em))}): ${escapeHtml(r.decisao)}</p>` : ''}
+              ${r.status === 'EM_ANALISE' && d.pode_registrar && Direitos.tem('contencioso') ? `<form data-decidir="${escapeHtml(r.id)}" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <select name="resultado" class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="IMPROCEDENTE">Improcedente (mantém)</option><option value="PROCEDENTE">Procedente (anula)</option><option value="PARCIAL">Parcialmente procedente</option></select>
+                <input name="texto" required minlength="10" placeholder="Fundamentação da decisão" class="sm:col-span-2 min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                <button class="sm:col-span-3 min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar decisão</button></form>` : ''}</li>`; }).join('');
+          const auto = d.tipo === 'AUTO DE INFRAÇÃO';
+          const podeProtocolar = auto && d.pode_registrar && Direitos.tem('contencioso') && !d.cancelado
+            && !(d.recursos || []).some((r) => r.status === 'EM_ANALISE') && (d.recursos || []).length < 2
+            && !(d.recursos || []).some((r) => r.status === 'PROCEDENTE');
+          const cob = d.cobranca;
+          const cobOpts = Object.entries(COBRANCA).map(([k, v]) => `<option value="${k}" ${cob && cob.situacao === k ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+          $d('docDetCorpo').innerHTML = `
+            <section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Sujeito passivo</h4>
+              <p class="text-sm font-bold">${escapeHtml(d.razao || '—')}</p>
+              <p class="text-slate-600">${[d.documento, d.inscricao ? 'IM ' + d.inscricao : '', d.natureza === 'PJ' ? 'pessoa jurídica' : d.natureza === 'PF' ? 'pessoa física' : ''].filter(Boolean).map(escapeHtml).join(' · ')}</p>
+              ${d.endereco ? `<p class="text-slate-600">${escapeHtml(d.endereco)}</p>` : ''}
+              ${auto && d.multa ? `<p class="text-slate-800">Multa: <strong>${escapeHtml(d.multa)}</strong></p>` : ''}</section>
+            <section class="space-y-2"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Linha do tempo</h4><ol class="space-y-2">${linhaTempo}</ol></section>
+            ${vinc ? `<section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Documentos vinculados</h4><ul class="list-disc pl-4">${vinc}</ul></section>` : ''}
+            ${auto ? `<section class="space-y-2"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Defesa e recursos</h4>
+              ${recursos ? `<ul class="space-y-2">${recursos}</ul>` : '<p class="text-slate-500">Nenhuma defesa ou recurso registrado.</p>'}
+              ${podeProtocolar ? `<form id="docDetProtocolo" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"><input name="protocolo" required minlength="3" placeholder="Nº do protocolo" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                <input name="data" type="date" required max="${todayISO()}" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
+                <button class="col-span-2 sm:col-span-1 min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar ${(d.recursos || []).length ? 'recurso' : 'defesa'}</button></form>` : ''}</section>
+            <section class="space-y-2"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Processo de cobrança</h4>
+              ${cob ? `<p><strong>${escapeHtml(COBRANCA[cob.situacao] || cob.situacao)}</strong>${cob.processo ? ` · processo ${escapeHtml(cob.processo)}` : ''}${cob.numero_cda ? ` · CDA ${escapeHtml(cob.numero_cda)}` : ''}${cob.valor != null ? ` · ${escapeHtml(fmtBRL(Number(cob.valor)))}` : ''}${cob.data_referencia ? ` · ${escapeHtml(dataBR(cob.data_referencia))}` : ''}</p>${cob.observacao ? `<p class="text-slate-600">${escapeHtml(cob.observacao)}</p>` : ''}<p class="text-[10px] text-slate-500">Atualizado em ${escapeHtml(quando(cob.atualizado_em))}</p>` : '<p class="text-slate-500">Sem processo de cobrança registrado.</p>'}
+              ${d.pode_registrar && !d.cancelado ? `<details class="rounded-lg border border-slate-200"><summary class="min-h-[44px] px-2 flex items-center cursor-pointer font-bold">${cob ? 'Atualizar' : 'Registrar'} cobrança</summary>
+                <form id="docDetCobranca" class="grid grid-cols-2 gap-1.5 p-2 pt-0">
+                  <label class="col-span-2">Situação<select name="situacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2">${cobOpts}</select></label>
+                  <label>Nº do processo<input name="processo" value="${escapeHtml((cob && cob.processo) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label>Nº da CDA<input name="numero_cda" value="${escapeHtml((cob && cob.numero_cda) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label>Valor (R$)<input name="valor" inputmode="decimal" value="${cob && cob.valor != null ? escapeHtml(String(cob.valor).replace('.', ',')) : (d.multa_valor != null ? escapeHtml(String(d.multa_valor).replace('.', ',')) : '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label>Data<input name="data_referencia" type="date" max="${todayISO()}" value="${escapeHtml((cob && cob.data_referencia) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label class="col-span-2">Observação<input name="observacao" value="${escapeHtml((cob && cob.observacao) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <button class="col-span-2 min-h-[44px] rounded-lg bg-violet-700 text-white font-extrabold">Salvar cobrança</button></form></details>` : ''}</section>` : ''}
+            <section class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-det-acao="pdf" class="min-h-[48px] rounded-xl border border-blue-300 bg-blue-50 text-blue-900 font-extrabold" ${d.pdf_path ? '' : 'disabled'}>Ver PDF${d.pdf_assinado ? ' (assinado)' : ''}</button>
+              <button type="button" data-det-acao="entrega" class="min-h-[48px] rounded-xl bg-[#3d4146] text-white font-extrabold" ${d.cancelado ? 'disabled' : ''}>Assinatura e entrega</button>
+            </section>`;
+        }
+        async function aoEnviarDetalhe(ev) {
+          const form = ev.target; if (!detAtual) return;
+          ev.preventDefault();
+          const docId = detAtual.id; const voltar = detVoltar;
+          const botao = form.querySelector('button'); if (botao) { if (botao.disabled) return; botao.disabled = true; }
+          const fd = Object.fromEntries(new FormData(form).entries());
+          let r;
+          try {
+            if (form.id === 'docDetProtocolo') r = await sbClient.rpc('dfp_contencioso_registrar', { p_documento_id: docId, p_protocolo: fd.protocolo, p_data: fd.data });
+            else if (form.id === 'docDetCobranca') r = await sbClient.rpc('dfp_cobranca_registrar', { p_documento_id: docId, p: fd });
+            else if (form.dataset.decidir) r = await sbClient.rpc('dfp_contencioso_decidir', { p_id: form.dataset.decidir, p_resultado: fd.resultado, p_texto: fd.texto });
+            else return;
+          } finally { if (botao) botao.disabled = false; }
+          if (r.error) { showToast(erroDfp(r.error), 'error'); return; }
+          showToast('Registrado no controle do documento.', 'success');
+          if (!$d('modalDocDetalhe').classList.contains('hidden') && detAtual && detAtual.id === docId) abrirDetalhe(docId, voltar);
+          if (cons.feita) buscar(false);
+        }
+
+        // ------------------------------------------------------------------ ESTATÍSTICAS (chefia) + MAPA DE CALOR
+        const CORES = { 'AUTO DE INFRAÇÃO': '#b91c1c', 'INTIMAÇÃO': '#d97706', 'NOTIFICAÇÃO': '#0369a1', 'TERMO DE ORIENTAÇÃO': '#047857' };
+        async function carregarEstatisticas() {
+          if (!chefia()) return;
+          const dono = usuario;
+          if (!$d('docEstAte').value) { $d('docEstAte').value = todayISO(); const d = new Date(`${todayISO()}T12:00:00`); d.setDate(d.getDate() - 364); $d('docEstDe').value = d.toISOString().slice(0, 10); }
+          $d('docEstKpis').innerHTML = '<p class="col-span-full text-xs text-slate-500">Calculando…</p>';
+          const p = { de: $d('docEstDe').value, ate: $d('docEstAte').value, tipo: $d('docEstTipo').value, fiscal_id: $d('docEstFiscal').value };
+          const meu = ++est.pedido;
+          const { data, error } = await sbClient.rpc('dfp_documentos_estatisticas', { p });
+          if (dono !== usuario || meu !== est.pedido) return;
+          if (error) { $d('docEstKpis').innerHTML = `<p class="col-span-full text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
+          est.dados = data;
+          try { await garantirGraficos(); } catch (e) {}
+          if (dono !== usuario || meu !== est.pedido) return;
+          desenharEstatisticas(data);
+        }
+        function kpi(rot, valor, nota) { return `<div class="bg-white rounded-2xl border border-slate-200 p-3"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${escapeHtml(rot)}</p><p class="text-xl font-extrabold text-slate-900">${escapeHtml(String(valor))}</p>${nota ? `<p class="text-[10px] text-slate-500">${escapeHtml(nota)}</p>` : ''}</div>`; }
+        function barras(titulo, mapa, rotulos) {
+          const ent = Object.entries(mapa || {}).filter(([, v]) => Number(v && v.n !== undefined ? v.n : v) > 0);
+          if (!ent.length) return '';
+          const val = (v) => Number(v && v.n !== undefined ? v.n : v);
+          const max = Math.max(...ent.map(([, v]) => val(v)));
+          return `<div><p class="font-extrabold text-slate-700 mb-1">${escapeHtml(titulo)}</p>${ent.sort((a, b) => val(b[1]) - val(a[1])).map(([k, v]) => `<div class="flex items-center gap-2 mb-1"><span class="w-40 shrink-0 truncate">${escapeHtml((rotulos && rotulos[k]) || String(k).replace(/_/g, ' ').toLowerCase())}</span><span class="flex-1 h-3 rounded bg-slate-100"><span class="block h-3 rounded bg-[#3d4146]" style="width:${Math.max(3, Math.round(100 * val(v) / max))}%"></span></span><span class="w-20 text-right font-bold">${val(v)}${v && v.valor !== undefined ? ` · ${fmtBRL(Number(v.valor))}` : ''}</span></div>`).join('')}</div>`;
+        }
+        function desenharEstatisticas(e) {
+          const sit = e.situacao || {}; const t = e.tempos || {}; const a = e.autos || {};
+          $d('docEstKpis').innerHTML = [
+            kpi('Documentos', e.total, `${dataBR(e.de)} a ${dataBR(e.ate)}`),
+            kpi('Com ciência', sit.ciente || 0, t.pct_ciencia_7d != null ? `${t.pct_ciencia_7d}% em até 7 dias` : ''),
+            kpi('Dias até a ciência', t.dias_ate_ciencia != null ? t.dias_ate_ciencia : '—', 'média, da emissão'),
+            kpi('Falta assinar', sit.falta_assinar || 0, t.dias_ate_assinatura != null ? `assinatura em ${t.dias_ate_assinatura} dia(s), em média` : ''),
+            kpi('Prazo vencido', sit.prazo_vencido || 0, 'ciência vigente, sem cumprimento'),
+            kpi('Multas (autos)', fmtBRL(Number(a.valor_total || 0)), `${a.quantidade || 0} auto(s)`),
+          ].join('');
+          $d('docEstBarras').innerHTML = [
+            barras('Por tipo', e.por_tipo, { 'AUTO DE INFRAÇÃO': 'Auto de Infração', 'INTIMAÇÃO': 'Intimação', 'NOTIFICAÇÃO': 'Notificação', 'TERMO DE ORIENTAÇÃO': 'Termo de Orientação' }),
+            barras('Situação', { falta_assinar: sit.falta_assinar, sem_ciencia: sit.sem_ciencia, ciente: sit.ciente, prazo_vencido: sit.prazo_vencido, cancelado: sit.cancelado },
+              { falta_assinar: 'falta assinar', sem_ciencia: 'assinado, sem ciência', ciente: 'ciente', prazo_vencido: 'prazo vencido', cancelado: 'cancelado/retificado' }),
+            barras('Ciência por meio', e.ciencia_por_meio),
+            barras('Defesas e recursos (autos)', a.recursos, Object.fromEntries(Object.entries(RECURSO).map(([k, v]) => [k, v[0]]))),
+            barras('Cobrança dos autos', a.cobranca, COBRANCA),
+            barras('Bairros com mais documentos', Object.fromEntries((e.bairros || []).map((b) => [b.bairro, b.n])), Object.fromEntries((e.bairros || []).map((b) => [b.bairro, b.bairro]))),
+          ].join('') || '<p class="text-slate-500">Sem dados no período.</p>';
+          // fiscais (resumo + filtro)
+          const sel = $d('docEstFiscal'); const atual = sel.value;
+          const lista = e.fiscais || [];
+          if (!atual) sel.innerHTML = '<option value="">Todos</option>' + lista.map((f) => `<option value="${escapeHtml(f.fiscal_id)}">${escapeHtml(f.nome || f.fiscal_id)}</option>`).join('');
+          $d('docEstFiscais').innerHTML = lista.map((f) => { const pt = f.por_tipo || {};
+            return `<tr class="hover:bg-slate-50 cursor-pointer" data-est-fiscal="${escapeHtml(f.fiscal_id)}"><td class="py-2 px-2 font-bold">${escapeHtml(f.nome || f.fiscal_id)}<span class="block text-[10px] font-normal text-slate-500">${escapeHtml(f.coord || '')}</span></td>
+              <td class="py-2 px-2 text-right font-extrabold">${f.total}</td><td class="py-2 px-2 text-right">${pt['AUTO DE INFRAÇÃO'] || 0}</td><td class="py-2 px-2 text-right">${pt['INTIMAÇÃO'] || 0}</td>
+              <td class="py-2 px-2 text-right">${pt['NOTIFICAÇÃO'] || 0}</td><td class="py-2 px-2 text-right">${pt['TERMO DE ORIENTAÇÃO'] || 0}</td>
+              <td class="py-2 px-2 text-right ${f.falta_assinar ? 'text-amber-800 font-bold' : ''}">${f.falta_assinar}</td><td class="py-2 px-2 text-right">${f.sem_ciencia}</td><td class="py-2 px-2 text-right">${f.cientes}</td>
+              <td class="py-2 px-2 text-right">${f.dias_ate_ciencia != null ? f.dias_ate_ciencia : '—'}</td><td class="py-2 px-2 text-right ${f.prazo_vencido ? 'text-rose-800 font-bold' : ''}">${f.prazo_vencido}</td>
+              <td class="py-2 px-2 text-right">${f.cancelados}</td><td class="py-2 px-2 text-right">${f.autos_anulados}</td><td class="py-2 px-2 text-right">${escapeHtml(fmtBRL(Number(f.multas_valor || 0)))}</td><td class="py-2 px-2">${escapeHtml(dataBR(f.ultimo))}</td></tr>`; }).join('')
+            || '<tr><td colspan="15" class="py-3 px-2 text-slate-500">Sem documentos no período.</td></tr>';
+          desenharGrafico(e);
+          desenharMapa(e);
+        }
+        function desenharGrafico(e) {
+          const canvas = $d('docEstGraficoMes'); if (!canvas || typeof Chart === 'undefined') return;
+          const meses = Array.from(new Set((e.por_mes || []).map((x) => x.mes))).sort();
+          const tipos = Object.keys(CORES);
+          if (est.grafico) { try { est.grafico.destroy(); } catch (x) {} est.grafico = null; }
+          try {
+            est.grafico = new Chart(canvas.getContext('2d'), {
+              type: 'bar',
+              data: { labels: meses.map((m) => m.split('-').reverse().join('/')),
+                datasets: tipos.map((t) => ({ label: (TIPO[t] || [t])[0], backgroundColor: CORES[t], stack: 'docs',
+                  data: meses.map((m) => ((e.por_mes || []).find((x) => x.mes === m && x.tipo === t) || {}).n || 0) })) },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } },
+                scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } },
+            });
+          } catch (x) {}
+        }
+        // mapa de calor: escala sequencial (amarelo → laranja → vermelho escuro), uma camada por vez, legenda; sem localização à parte
+        async function desenharMapa(e) {
+          const tipos = [['', 'Todos'], ...Object.keys(CORES).map((t) => [t, (TIPO[t] || [t])[0]])];
+          $d('docEstMapaTipos').innerHTML = tipos.map(([t, rot]) => `<button type="button" data-mapa-tipo="${escapeHtml(t)}" aria-pressed="${est.tipoMapa === t}" class="min-h-[40px] px-3 rounded-full border text-[11px] font-bold ${est.tipoMapa === t ? 'bg-[#3d4146] text-white border-[#3d4146]' : 'bg-white text-slate-800 border-slate-300'}">${escapeHtml(rot)}</button>`).join('');
+          const pontos = (e.mapa || []).filter((p) => !est.tipoMapa || p[2] === est.tipoMapa);
+          $d('docEstMapaNota').textContent = `${pontos.length} documento(s) com localização${e.sem_localizacao ? ` · ${e.sem_localizacao} sem localização (documentos sem ficha com GPS ou endereço geocodificado)` : ''}. Cores: amarelo = poucos, vermelho escuro = muitos.`;
+          if (typeof L === 'undefined') return;
+          const meu = est.pedido; const dono = usuario;
+          try { await carregarHeat(); } catch (x) {}
+          if (meu !== est.pedido || dono !== usuario || est.dados !== e) return;   // outra consulta ou outro usuário enquanto carregava
+          if (!est.mapa) {
+            est.mapa = L.map('docEstMapa', { zoomControl: true, attributionControl: true });
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri' }).addTo(est.mapa);
+          }
+          if (est.camada) { try { est.mapa.removeLayer(est.camada); } catch (x) {} est.camada = null; }
+          const cfg = TenantCore.getActiveConfig() || {};
+          if (pontos.length) {
+            if (L.heatLayer) est.camada = L.heatLayer(pontos.map((p) => [p[0], p[1], 0.7]), { radius: 22, blur: 18, maxZoom: 16, minOpacity: 0.35,
+              gradient: { 0.2: '#ffffb2', 0.45: '#fecc5c', 0.65: '#fd8d3c', 0.85: '#f03b20', 1.0: '#bd0026' } }).addTo(est.mapa);
+            else est.camada = L.layerGroup(pontos.map((p) => L.circleMarker([p[0], p[1]], { radius: 5, color: CORES[p[2]] || '#3d4146', weight: 1, fillOpacity: 0.45 }))).addTo(est.mapa);
+            est.mapa.fitBounds(L.latLngBounds(pontos.map((p) => [p[0], p[1]])).pad(0.15));
+          } else if (cfg.centro_mapa && Array.isArray(cfg.centro_mapa)) est.mapa.setView(cfg.centro_mapa, 12);
+          else est.mapa.setView([-22.9, -43.1], 11);
+          setTimeout(() => { try { est.mapa.invalidateSize(); } catch (x) {} }, 150);
+        }
+        let heatPromise = null;
+        function carregarHeat() {
+          if (window.L && L.heatLayer) return Promise.resolve();
+          if (!heatPromise) heatPromise = new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'vendor/leaflet-heat.js'; s.onload = ok; s.onerror = () => { heatPromise = null; falha(new Error('heat')); }; document.head.appendChild(s); });
+          return heatPromise;
+        }
+
+        // ------------------------------------------------------------------ eventos
+        $d('docAbas')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-doc-aba]'); if (b) mostrar(b.dataset.docAba); });
+        $d('docPendFiltros')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pend-filtro]'); if (!b) return; pend.filtro = b.dataset.pendFiltro; desenharPendencias(); });
+        $d('docPendLista')?.addEventListener('click', (ev) => {
+          const ir = ev.target.closest('[data-doc-ir]'); if (ir) { mostrar(ir.dataset.docIr); return; }
+          const b = ev.target.closest('[data-pend-acao],[data-pend-mais]'); if (!b) return;
+          const x = pend.itens.find((i) => i.id === (b.dataset.pendAcao || b.dataset.pendMais)); if (!x) return;
+          if (b.dataset.pendAcao) agirPendencia(x);
+          else if (x.acao === 'PRAZO_VENCIDO') registrarCumprida(x);
+          else abrirDetalhe(x.id, b);
+        });
+        $d('docLoteInput')?.addEventListener('change', (ev) => { const fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) enviarLote(fs); });
+        $d('docConsultaForm')?.addEventListener('submit', (ev) => { ev.preventDefault(); buscar(false); });
+        $d('docConsLimpar')?.addEventListener('click', () => { $d('docConsultaForm').reset(); buscar(false); });
+        $d('docConsMais')?.addEventListener('click', () => buscar(true));
+        $d('docConsResultados')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-cons-pdf],[data-cons-abrir],[data-cons-det]'); if (!b) return;
+          const id = b.dataset.consPdf || b.dataset.consAbrir || b.dataset.consDet;
+          const d = cons.itens.find((x) => x.id === id); if (!d) return;
+          if (b.dataset.consPdf) verPdf(d, b);
+          else if (b.dataset.consDet) abrirDetalhe(d.id, b);
+          else EntregaDoc.abrirExistente({ id: d.id, numero: d.numero, tipo: d.tipo, razao: d.razao, codigo: d.codigo, natureza: d.natureza });
+        });
+        $d('btnDocDetFechar')?.addEventListener('click', fecharDetalhe);
+        $d('modalDocDetalhe')?.addEventListener('click', (ev) => { if (ev.target.id === 'modalDocDetalhe') fecharDetalhe(); });
+        $d('docDetCorpo')?.addEventListener('submit', aoEnviarDetalhe);
+        $d('docDetCorpo')?.addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-det-acao]'); if (!b || !detAtual) return;
+          const d = detAtual;
+          if (b.dataset.detAcao === 'pdf') verPdf(d, b);
+          else { fecharDetalhe(); EntregaDoc.abrirExistente({ id: d.id, numero: d.numero, tipo: d.tipo, razao: d.razao, codigo: d.codigo, natureza: d.natureza }); }
+        });
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$d('modalDocDetalhe').classList.contains('hidden') && !PdfViewer.aberto()) fecharDetalhe(); });
+        $d('docEstForm')?.addEventListener('submit', (ev) => { ev.preventDefault(); carregarEstatisticas(); });
+        $d('docEstFiscais')?.addEventListener('click', (ev) => { const tr = ev.target.closest('[data-est-fiscal]'); if (!tr) return; $d('docEstFiscal').value = tr.dataset.estFiscal; carregarEstatisticas(); });
+        $d('docEstMapaTipos')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mapa-tipo]'); if (!b || !est.dados) return; est.tipoMapa = b.dataset.mapaTipo; desenharMapa(est.dados); });
+        $d('mdProximaAcao')?.addEventListener('click', (ev) => {
+          if (!ev.target.closest('[data-proxima-acao]')) return;
+          painel = 'pendencias'; switchTab('documentos'); window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        return { disponivel, render, limpar, mostrar, buscar, pendencias, atualizarResumo };
       })();
 
       const btnEdFecha = document.getElementById('btnFecharEmitirDoc');
@@ -11604,11 +12825,18 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const btnEdEnq = document.getElementById('btnEdEnquadrarIa');
       if (btnEdEnq) btnEdEnq.addEventListener('click', enquadrarAutoComIa);
       const btnEmitirFicha = document.getElementById('btnEmitirDocFicha');
-      if (btnEmitirFicha) btnEmitirFicha.addEventListener('click', () => openEmitirDocModal(false));
+      if (btnEmitirFicha) btnEmitirFicha.addEventListener('click', () => { if (!emissaoBloqueadaNaFicha()) openEmitirDocModal(false); });
+      document.getElementById('btnAtalhoEmitir')?.addEventListener('click', () => { if (btnEmitirFicha) btnEmitirFicha.click(); });
+      (() => {   // o atalho aparece exatamente quando o quadro "Emitir" da seção 6 aparece (papel com foto, permissões etc.)
+        const box = document.getElementById('fvEmitirBox'); const atalho = document.getElementById('btnAtalhoEmitir');
+        if (box && atalho) new MutationObserver(() => atalho.classList.toggle('hidden', box.classList.contains('hidden')))
+          .observe(box, { attributes: true, attributeFilter: ['class'] });
+      })();
 
       const btnEdGerar = document.getElementById('btnEdGerarPdf');
       if (btnEdGerar) {
         btnEdGerar.addEventListener('click', async () => {
+          try { SugestaoIntimacao.flush(); } catch (e) {}
           const val = (id) => ((document.getElementById(id) || {}).value || '').trim();
           const tipo = document.getElementById('edTipo').value;
           const razao = val('edRazao');
@@ -11658,10 +12886,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const me = getCurrentUser();
             document.getElementById('edNumero').value = numero;
             // o número oficial volta para a ficha (seção Medidas), sem redigitar
-            if (document.getElementById('formFichaVistoria') && tipo === 'NOTIFICAÇÃO') {
+            if (!emissaoSemFicha && document.getElementById('formFichaVistoria') && tipo === 'NOTIFICAÇÃO') {
               document.getElementById('fvNotificado').checked = true; document.getElementById('fvNotificadoNum').value = numero;
               try { scheduleAutoSave(); } catch (e) {}
-            } else if (document.getElementById('formFichaVistoria') && (tipo === 'INTIMAÇÃO' || tipo === 'AUTO DE INFRAÇÃO')) {
+            } else if (!emissaoSemFicha && document.getElementById('formFichaVistoria') && (tipo === 'INTIMAÇÃO' || tipo === 'AUTO DE INFRAÇÃO')) {
               const ehAuto = tipo === 'AUTO DE INFRAÇÃO';
               document.getElementById(ehAuto ? 'fvAutuado' : 'fvIntimado').checked = true;
               document.getElementById(ehAuto ? 'fvAutuadoNum' : 'fvIntimadoNum').value = numero;
@@ -11735,7 +12963,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               const manifest = await DocumentIntegrityEngine.computeManifest({
                 pdfBlob: blob, numeroDoc: numero, tenantId: TenantCore.getActiveTenantId(),
                 normaVersaoId: docData.normaSnapshot.norma_versao_id, dataFato: dfIso, fiscalMatricula: me.matricula || '',
-                anexos: currentEditingId ? tempFotos : []
+                anexos: (currentEditingId && !emissaoSemFicha) ? tempFotos : []
               });
               docData.hashPdf = manifest.hashPdf;
               docData.hashesAnexos = manifest.hashesAnexos;
@@ -11750,7 +12978,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 fato: docData.fato, orientacao: docData.orientacao,
                 auto_hipotese: docData.hipotese || null, intimacao_vinculada_id: docData.intimacaoVinculadaId || null,
                 fundamento_autuacao_direta: docData.fundamentoDireto || null, dispositivo_autuacao_id: docData.dispositivoDiretoId || null,
-                demanda_id: currentEditingId || null,
+                demanda_id: emissaoSemFicha ? null : (currentEditingId || null),
                 norma_versao_id: docData.normaSnapshot.norma_versao_id, norma_snapshot: docData.normaSnapshot,
                 hash_conteudo_sha256: String(docData.hashSha256).toLowerCase(),
                 hash_pdf_sha256: String(docData.hashPdf).toLowerCase(),
@@ -11803,10 +13031,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             }
 
             currentEmittedDoc = { ...docData, pdfBlob: blob, pdfFileName: fileName, assinadoGovbr: false, sincronizado };
-            downloadBlob(blob, fileName);
+            try { SugestaoIntimacao.aplicar(); } catch (e) {}   // emitido: sugestões param e somem
+            try { AvisoMesmoAlvo.limpar(); } catch (e) {}
+            // o documento ABRE NA TELA; salvar/compartilhar/baixar ficam no visualizador (e em "Ver PDF", no passo 2)
+            PdfViewer.abrir(blob, fileName, { titulo: `${tipo} ${numero}`,
+              sub: docData.simulacao ? 'Simulação — sem valor legal' : `Confira. Para assinar no gov.br, toque em "${PdfViewer.rotuloSalvar()}".`,
+              voltarFoco: document.getElementById('btnEdVerPdf') });
 
             // Reflete a medida na ficha aberta (evita redigitar o número)
-            if (currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
+            if (!emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
               if (tipo === 'AUTO DE INFRAÇÃO') {
                 const c = document.getElementById('fvAutuado'); if (c) c.checked = true;
                 const n = document.getElementById('fvAutuadoNum'); if (n && !n.value) n.value = numero;
@@ -11814,6 +13047,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 const c = document.getElementById('fvIntimado'); if (c) c.checked = true;
                 const n = document.getElementById('fvIntimadoNum'); if (n && !n.value) n.value = numero;
               }
+              try { atualizarDocsPapel(); } catch (e) {}
               scheduleAutoSave();
             }
 
@@ -11972,7 +13206,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const ult = an.assinaturas.find((x) => x.cobre) || an.assinaturas[an.assinaturas.length - 1];
             const problemas = [];
             if (!an.cobreArquivo) problemas.push('o arquivo foi modificado depois da última assinatura');
-            if (an.contemOriginal === false) problemas.push('o PDF assinado não contém exatamente o documento emitido (assine o PDF baixado no Passo 1, sem salvar outra cópia)');
+            if (an.contemOriginal === false) problemas.push('o PDF assinado não contém exatamente o documento emitido (assine o PDF salvo pelo visualizador (Ver PDF), sem alterá-lo)');
             const quando = ult && ult.data ? ult.data.toLocaleString('pt-BR') : '';
             const itens = [
               `Assinatura digital encontrada: ${an.assinaturas.length}${ult && ult.subfiltro ? ` (${escapeHtml(ult.subfiltro)})` : ''}`,
@@ -11998,21 +13232,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!d.sincronizado) { avisar('O documento ainda está na fila de sincronização (não foi registrado no servidor). Guarde o PDF assinado e envie de novo depois que a fila for sincronizada.'); return; }
           try {
             mostrar('info', 'Conferindo a assinatura digital no servidor…');
-            const { data: sitAtual } = await sbClient.rpc('dfp_entrega_situacao', { p_documento_id: d.id });
-            if (sitAtual && sitAtual.assinatura_meio) {
+            const env = await conferirAssinaturaServidor(d, bytes);
+            if (env.jaAssinado) {
               avisar('Este documento já está assinado (versão assinada registrada, gravação única). Siga para a entrega no Passo 3.', 'info');
               EntregaDoc.atualizar();
               return;
             }
-            // caminho NOVO a cada envio (gravação única): um envio anterior interrompido nunca é conferido no lugar deste arquivo
-            const path = DocumentoEmissor.pdfPath(d.numero, d.id, `_assinado_govbr_${Date.now().toString(36)}`);
-            const up = await sbClient.storage.from('dfp-documentos').upload(path, new Blob([bytes], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false });
-            if (up.error) throw new Error(up.error.message || 'falha ao enviar o arquivo');
-            // O servidor baixa o arquivo, calcula o hash e confere a assinatura; só então registra.
-            const { res, erro } = await chamarFuncaoLogada('verificar-assinatura', { documento_id: d.id, path });
-            if (!res) throw new Error(erro);
-            const r = await res.json().catch(() => ({}));
-            if (!res.ok || !r.ok) throw new Error(r.error || `HTTP ${res.status}`);
+            const r = env.r;
             const motivos = (r.motivos || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('');
             if (!r.aceito) {
               d.assinadoGovbr = false;
@@ -12033,6 +13259,22 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             avisar('Não foi possível conferir o PDF assinado: ' + (err.message || String(err)), 'error');
           }
         }
+      }
+
+      // Envia o PDF assinado de UM documento ao servidor e devolve o resultado (Passo 2 e envio em lote do controle de documentos)
+      async function conferirAssinaturaServidor(d, bytes) {
+        const { data: sitAtual } = await sbClient.rpc('dfp_entrega_situacao', { p_documento_id: d.id });
+        if (sitAtual && sitAtual.assinatura_meio) return { jaAssinado: true };
+        // caminho NOVO a cada envio (gravação única): um envio anterior interrompido nunca é conferido no lugar deste arquivo
+        const path = DocumentoEmissor.pdfPath(d.numero, d.id, `_assinado_govbr_${Date.now().toString(36)}`);
+        const up = await sbClient.storage.from('dfp-documentos').upload(path, new Blob([bytes], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false });
+        if (up.error) throw new Error(up.error.message || 'falha ao enviar o arquivo');
+        // O servidor baixa o arquivo, calcula o hash e confere a assinatura; só então registra.
+        const { res, erro } = await chamarFuncaoLogada('verificar-assinatura', { documento_id: d.id, path });
+        if (!res) throw new Error(erro);
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok || !r.ok) throw new Error(r.error || `HTTP ${res.status}`);
+        return { r };
       }
 
       async function blobToBase64Pure(blob) {
@@ -12301,8 +13543,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             faixa.id = 'faixaDemonstracao';
             faixa.setAttribute('role', 'status');
             faixa.className = 'fixed bottom-0 inset-x-0 z-[70] bg-cyan-800 text-white text-center text-[11px] font-extrabold py-1 tracking-wide pointer-events-none';
-            faixa.textContent = 'AMBIENTE DE DEMONSTRAÇÃO — dados fictícios, sem validade jurídica';
+            // v2.13: no celular a faixa fica numa linha só, logo ACIMA da barra de navegação (antes cobria os nomes das abas)
+            faixa.innerHTML = '<span class="sm:hidden">DEMONSTRAÇÃO — dados fictícios</span><span class="hidden sm:inline">AMBIENTE DE DEMONSTRAÇÃO — dados fictícios, sem validade jurídica</span>';
             document.body.appendChild(faixa);
+            posicionarFaixaDemo();
           } else if (!demo && faixa) faixa.remove();
           carregarBrasao();
         }
@@ -14108,7 +15352,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       function validateLegalDocumentBeforeEmission(doc) {
         const errs = [];
-        const ART = /(art\.?|artigo)\s*\d/i;
+        const ART = /\b(arts?\.?|artigos?)\s*\d/i;   // "Art. 121", "Arts. 191, 196", "artigo 5º"
         const identificado = String(doc.cnpj || '').replace(/[^0-9A-Za-z]/g, '').length >= 11 || String(doc.inscricao || '').trim() !== '';
         if (!doc.dataFato) errs.push('Informe a Data do Fato (obrigatória para vigência normativa).');
         if (!doc.razao) errs.push('Informe a Razão Social / Nome do contribuinte.');
@@ -14128,8 +15372,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!identificado) errs.push('Identifique o intimado por CPF/CNPJ ou inscrição municipal.');
           if (String(doc.fato || '').trim().length < 20) errs.push('Descreva o fato constatado com data e circunstâncias (motivação do ato; mínimo 20 caracteres).');
           if (String(doc.exigencia || '').trim().length < 15) errs.push('Descreva a exigência de forma determinada: o que fazer ou deixar de fazer (mínimo 15 caracteres).');
-          if (!ART.test(doc.baseLegal || '')) errs.push('Dispositivo infringido: indique o artigo e a lei.');
-          if (!ART.test(doc.sancaoPrevista || '')) errs.push('Penalidade se descumprir: indique o artigo e a lei da sanção.');
+          if (!ART.test(doc.baseLegal || '')) errs.push('Dispositivo infringido: indique o artigo e a lei (ou toque em "Sugerir de novo").');
+          if (!ART.test(doc.sancaoPrevista || '')) errs.push('Penalidade se descumprir: indique o artigo e a lei da sanção (ou toque numa das opções abaixo do campo).');
           if (!doc.prazo) errs.push('Informe o Prazo em dias.');
           else if (!(parseInt(doc.prazo, 10) > 0)) errs.push('O Prazo deve ser um número de dias maior que zero.');
         }

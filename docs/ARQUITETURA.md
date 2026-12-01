@@ -186,3 +186,14 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - Leitura: `select` direto em `dfp_entregas`, `dfp_ciencias` e `dfp_entrega_pii` revogado; o app usa `dfp_entrega_situacao`, `dfp_entregas_pendentes` e as demais RPCs; dados completos só por `dfp_pii_ler` (chefia, motivo, auditoria `PII_LIDA`).
 - Página pública: Edge Function `confirmar-recebimento` → `dfp_srv_ciencia_eletronica` / `dfp_srv_ciencia_assinada` (service_role), com limite em `dfp_ciencia_acessos`. QSA: `conferir-qsa` → `dfp_srv_recebedor_prova`. Comprovante: `validar-documento` → `dfp_srv_comprovante_dados` / `dfp_srv_comprovante_registrar`.
 - Agendados (pg_cron): `dfp_srv_eletronico_sem_confirmacao`, `dfp_srv_ancora_diaria`, `dfp_srv_config_ciencia_pendente` e `dfp_srv_pii_anonimizar`. Contrato completo das funções: `supabase/tests/13_testes_nivel_ciencia.sql` (exemplos de chamada).
+
+## Controle de documentos fiscais (v2.12–v2.13)
+
+- Aba **Documentos fiscais** no app (módulo `DocsFiscais`), separada das fichas. O banco decide o alcance: `app.doc_visivel` / política de `dfp_documentos` (fiscal: os que lavrou; chefia: o município).
+- `dfp_documentos_consulta(p)` — busca por número, sujeito (tokens sem acento; CPF/CNPJ mascarado na saída), tipo, situação, período, origem (app ou **papel**, das marcações da ficha) e fiscal; `%`/`_` literais.
+- `dfp_documentos_proximas_acoes()` — fila do fiscal: ASSINAR → ENTREGAR → ACOMPANHAR e PRAZO_VENCIDO (intimação ciente, vencida, sem auto A nem revistoria encerrada), na ordem de urgência; alimenta as Pendências, o cartão "próxima ação" e o contador da aba.
+- `dfp_documentos_mesmo_alvo(p)` — aviso ao lavrar: mesmo CPF/CNPJ, inscrição, nome (`app.razao_norm`) ou endereço (`app.endereco_chave` = logradouro + número; ou prefixo do endereço normalizado), no município; de outro fiscal só tipo, número, data, situação e nome do fiscal.
+- `dfp_documento_detalhe(id)` — linha do tempo, entregas, recursos (`dfp_contencioso`), cobrança, vínculos (hipótese A, retificações).
+- `dfp_auto_cobranca` + `dfp_cobranca_registrar` (chefia; só auto não cancelado; processo obrigatório a partir da cobrança administrativa; auditoria `COBRANCA_ATUALIZADA`).
+- `dfp_documentos_estatisticas(p)` (chefia) — totais, por mês e tipo, situação, ciência por meio, tempos, autos (multas por `app.valor_multa`, recursos, cobrança), bairros, resumo por fiscal e pontos `[lat, lng, tipo]` do mapa de calor (coordenadas da ficha ou do alvo).
+- Leveza (v2.13): ícones de `vendor/lucide-dfp.js` (gerado), Chart.js sob demanda (`garantirGraficos`), jsPDF/QR com `defer`, `preconnect` ao servidor do município e `Link: rel=preconnect` no `_headers` (Early Hints). Detalhes: `docs/LEVEZA-REDE-E-METODO.md`.

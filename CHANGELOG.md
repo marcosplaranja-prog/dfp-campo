@@ -1,5 +1,67 @@
 # Changelog
 
+## 2.13.0 — 2026-12-01 · Controle de documentos fiscais: pendências com um toque, aviso de reincidência, recursos, cobrança e estatísticas; app mais leve
+
+> Publicada junto com a 2.12.0 (abaixo), que não chegou a ir para a demonstração separadamente.
+
+### Aba "Documentos fiscais" (separada das fichas de vistoria)
+- **Nova aba própria** para o controle dos atos lavrados (autos, intimações, notificações e termos). O **fiscal** vê só os documentos que **ele** lavrou; a **chefia**, todos do município. A consulta que estava no Pós-Campo (2.12) mudou para cá.
+- **Pendências (fiscal) — fila puxada pelo gargalo do processo.** O prazo só corre depois da **ciência**, então a lista põe na frente o que destrava o processo (Teoria das Restrições): **prazo vencido → assinar → entregar → aguardando ciência**, com filtros por ação. Tudo com **um toque**:
+  - **Assinar agora / Entregar agora / Ver situação** abrem direto o passo certo do documento.
+  - **Lavrar Auto (hipótese A)** abre o Auto já vinculado à intimação vencida, com contribuinte, endereço, CNPJ, relato ("Descumprimento da Intimação nº …, cujo prazo venceu em …") e infringência preenchidos.
+  - **Cumprida** registra a revistoria e tira a intimação da fila.
+  - **Assinatura em lote:** vários PDFs assinados de uma vez; cada arquivo vai para o seu documento pelo **número no nome** ou, sem número, pelo **conteúdo** (o assinado contém o emitido). O servidor confere cada assinatura, como no envio individual.
+- **Próxima ação no início:** em Minhas Demandas, o cartão **"N documentos esperam você — 1 prazo vencido · 2 para assinar…"** (vermelho quando há prazo vencido) leva às Pendências com um toque, e a aba **Documentos** mostra o número de pendências.
+- **Consultar:** número, sujeito passivo (sem acento, palavras em qualquer ordem, CPF/CNPJ, inscrição, endereço), tipo, situação, período (emissão ou fato), **origem** (app ou **talão de papel**) e fiscal (chefia). Cada resultado mostra prazo vencido, **defesa/recurso e resultado** e situação da **cobrança**, com **Detalhes**, **Ver PDF** e **Entrega**.
+- **Detalhes do documento:** linha do tempo (emissão, assinatura, entregas, ciência, prazo), documentos vinculados (intimação ↔ auto da hipótese A, retificações), **defesas e recursos com o resultado** (com o módulo de contencioso, a chefia registra o protocolo e a decisão ali mesmo) e, no auto, a multa e o **processo de cobrança**.
+- **Processo de cobrança do auto (chefia):** situação (aguardando lançamento, lançado, cobrança administrativa, **dívida ativa**, execução fiscal, parcelado, pago, extinto), nº do processo (obrigatório a partir da cobrança administrativa), CDA, valor (sugerido o da multa), data e observação; histórico na auditoria (`COBRANCA_ATUALIZADA`). Aparece na consulta e nas estatísticas.
+- **Estatísticas gerenciais (chefia):** indicadores (documentos, com ciência e % em até 7 dias, dias até a ciência, falta assinar, prazo vencido, multas), gráfico **por mês e tipo**, situação, ciência por meio, defesas e recursos, cobrança, bairros, **mapa de calor por tipo de documento** (escala sequencial amarelo → vermelho, uma camada por vez; documentos sem localização contados à parte) e **Resumo por fiscal** (total e por tipo, falta assinar, sem ciência, cientes, dias até a ciência, prazo vencido, cancelados, **autos anulados** em defesa/recurso, multas e último documento; um clique filtra o painel pelo fiscal).
+
+### Aviso ao lavrar (poka-yoke contra ato duplicado e para enxergar a reincidência)
+- Ao abrir a emissão (ou ao digitar), o app procura no **município** documentos já lavrados para a **mesma empresa/pessoa** (CPF/CNPJ, inscrição, nome sem "Ltda/ME/Bar…") ou o **mesmo endereço** (logradouro + número, ignorando bairro, complemento e abreviações como "R."/"Av."/"nº") e mostra a lista com situação e motivo. Documento de **outro fiscal** aparece só com tipo, número, data, situação e nome do fiscal (sem dados do contribuinte nem acesso ao PDF). Havendo intimação com prazo vencido, **um toque** troca para o Auto vinculado.
+
+### Modo de campo e visual
+- **Emitir documento** na barra fixa de atalhos da ficha (um toque de qualquer ponto da ficha; some quando a ficha tem documento de papel com foto).
+- **Corrigido (demonstração no celular):** a faixa "AMBIENTE DE DEMONSTRAÇÃO" cobria os nomes das abas da barra inferior; agora fica numa linha, logo acima da barra. Os avisos (toasts) sobem para não cobrir a faixa.
+- O resumo do quadro "documento de papel" mostra também o que foi marcado (ex.: "1 foto(s)/PDF de papel · Intimação nº 123").
+
+### Mais leve e mais rápido (rede)
+- **Ícones:** pacote só com os 97 ícones usados (**21 KB em vez de 348 KB**, −94%), com saída SVG idêntica à do Lucide (conferido ícone a ícone). Novo `scripts/gerar-icones.mjs` (a publicação recusa ícones desatualizados).
+- **Bibliotecas que não bloqueiam a abertura:** gerador de PDF e QR Code com `defer`; **gráficos (Chart.js, 205 KB) só quando a chefia abre um painel**. No total, **~530 KB a menos para baixar na abertura** e **~950 KB a menos de JavaScript bloqueando a primeira tela** (de ~1,24 MB para ~0,28 MB).
+- **Conexão antecipada com o servidor do município:** `preconnect`/`dns-prefetch` logo no início da página e cabeçalho `Link: rel=preconnect` (na Cloudflare vira **103 Early Hints**): DNS + TCP + TLS saem do caminho crítico do login. `dns-prefetch` para o servidor do mapa.
+- Service worker: instala sempre a versão nova dos arquivos (`cache: 'reload'`); gráficos e mapa de calor ficam guardados como opcionais.
+- Relatório do método (Teoria das Restrições + Lean aplicados ao fluxo dos documentos) e da avaliação de rede, com recomendações de infraestrutura: `docs/LEVEZA-REDE-E-METODO.md`.
+
+### Revisão independente antes da publicação (18 achados confirmados, todos corrigidos com teste)
+- **Banco:** o aviso ao lavrar comparava endereço por prefixo — dava para reconstruir o endereço de documento de outro fiscal digitando aos poucos e casava "Rua X, 2" com "Rua X, 20"; agora só o endereço inteiro (logradouro + número). Tabela de cobrança sem TRUNCATE para o app e com as políticas de módulo e de ambiente de testes. Valor da cobrança "2286.32" virava 228.632 e a multa "R$ 2286,32" virava 286,32 (corrigidos). Auto em rascunho não recebe cobrança; auditoria grava todos os campos já normalizados e recusa texto longo demais. Limite de tamanho antes das expressões regulares (sem travar o banco com texto gigante). A fila de pendências conta tudo e mostra primeiro o mais urgente. Estatísticas pelo índice de data; mapa só com coordenadas do próprio município.
+- **App:** lavrar o Auto pela aba Documentos com uma ficha aberta gravava o número na ficha errada (e levava as fotos dela); o lote reconhecia "TO-2026-0012" dentro de "NOT-2026-0012"; um lote por vez; filtros e nomes de fiscais não passam de um usuário para outro no mesmo aparelho; respostas fora de ordem nas estatísticas e no detalhe são descartadas; botão de registrar no detalhe não envia duas vezes; faixa de demonstração reposicionada quando a barra muda de tamanho.
+
+### Banco
+- Migração `20261212000300_controle_documentos.sql`: tabela `dfp_auto_cobranca` (leitura pela política de documentos; escrita só pela função), `dfp_cobranca_registrar`, `dfp_documentos_mesmo_alvo`, `dfp_documento_detalhe`, `dfp_documentos_estatisticas` (chefia) e `dfp_documentos_proximas_acoes`; utilitários `app.razao_norm`, `app.endereco_chave`, `app.doc_norm`, `app.valor_multa`, `app.doc_visivel`; índices de expressão para o aviso e a fila. Medido com 20 mil documentos fictícios: aviso ao lavrar de ~750 ms para ~10 ms, fila de pendências de ~1,2 s para ~6 ms, estatísticas ~0,3 s. Idempotente.
+- Testes: `15_testes_controle_documentos.sql` (aviso por CPF/CNPJ, inscrição, endereço com outro bairro/abreviação, nome; documento de outro fiscal só com o mínimo; detalhe e alcance; cobrança só da chefia, só em auto, processo obrigatório, auditoria; estatísticas com mapa e resumo por fiscal; fila de próximas ações) e `tests/e2e/run_documentos.py` (10 verificações de tela: próxima ação, pendências e filtros, entregar e auto com um toque, lote, aviso, detalhe, cumprida, cobrança, estatísticas e mapa).
+
+## 2.12.0 — 2026-12-01 · Intimação preenchida a partir do que o app já sabe; o PDF emitido abre na tela
+
+- **Sugestões na intimação, em qualquer ordem.** A partir do fato (vindo da ficha) e dos dados do município, o app sugere a exigência, o dispositivo infringido, o prazo, as marcações do talão e — novo — a **penalidade se descumprir**, tirada do catálogo de infrações (artigo, lei, referência da multa e valor vigente na data do fato). Outras penalidades possíveis aparecem abaixo do campo para tocar e trocar (ex.: as faixas de multa por dB(A) no som).
+  - Mudar o fato ou as marcações ajusta os campos que o fiscal ainda não editou; o que ele escreveu nunca é apagado. **Sugerir de novo** refaz tudo.
+  - Num fato com vários problemas, a penalidade de cada regra é escolhida pelas palavras que a acionaram (ex.: "letreiro" → publicidade, não toldo).
+  - Fato que menciona intimação anterior ou reincidência mostra o aviso de que o ato cabível pode ser o **Auto de Infração (hipótese A)**, com botão para trocar.
+  - Dados do município: novo campo opcional `sancao_ids` em `regras_exigencia` (ligado ao `penalty_catalog`); Niterói já preenchido (som/PTA, mesas e passeio, alvará, publicidade/toldo, terreno/passeio/ar-condicionado e a residual do Art. 443). Ver `docs/NOVO-MUNICIPIO.md`.
+- **Corrigido: o dispositivo na forma plural era recusado.** "Arts. 191, 196, II e 201" ou "artigos 113 e 121" não passavam — nem no app nem no banco —, inclusive o texto que o próprio app sugeria. Migração `20261212000100_artigos_plural.sql` (só muda a expressão da função de emissão).
+- Dispositivo e penalidade agora em caixas de várias linhas (o texto sugerido aparece inteiro no celular).
+- **Consultar documentos fiscais** (Pós-Campo; na 2.13 passou para a aba **Documentos fiscais**): autos, intimações, notificações e termos por **número**, **sujeito passivo** (nome sem acento, CPF/CNPJ, inscrição ou endereço), **tipo**, **situação** (falta assinar, sem ciência, ciente, prazo vencido, cancelado), **período** (emissão ou fato, no fuso do município) e **fiscal** (chefia). Fiscal vê os próprios; chefia, o município. CPF mascarado na lista. **Ver PDF** na tela e **Abrir** (assinatura e entrega). Nova função `dfp_documentos_consulta` (migração `20261212000200_consulta_documentos.sql`; "%" e "_" do texto não viram curinga).
+- **Ficha — documentos de papel recolhidos:** a parte de documento lavrado em papel (talão manual: marcar, nº e foto) fica num quadro recolhível com resumo no título. Com foto ou PDF de papel anexado, a **emissão pelo app some da ficha** (botão, IA e "Auto hipótese A"), para não duplicar o ato; removendo as fotos, volta.
+- Corrigido: remover um anexo de papel enquanto outro ainda era lido pela IA/OCR podia gravar a leitura no anexo errado.
+
+### O PDF emitido abre na tela
+
+- **O documento emitido abre na tela, em vez de baixar.** Visualizador do próprio app (PDF.js, desenhado na página — funciona igual no iPhone, onde o navegador não mostra PDF dentro da página, no Android e no computador), com **+/−** para ampliar, **Salvar / compartilhar** (folha de compartilhamento do celular: salvar em Arquivos, WhatsApp, e-mail, imprimir; sem ela, baixa) e **Baixar PDF**. Fecha com ✕ ou Esc e devolve o foco ao botão de origem.
+- **Novo botão "Ver PDF" no passo 2:** reabre o PDF a qualquer momento (o emitido ou, depois de conferida, a versão assinada). Documento aberto pelo Pós-Campo busca o PDF no servidor (versão assinada registrada, se houver).
+- O **comprovante de ciência** do fiscal também abre na tela (o validador público continua baixando).
+- **Corrigido (existia desde a 2.0): o PDF.js nunca carregava em produção.** O caminho `vendor/pdfjs/…` não é aceito pelo `import()` do navegador; agora vira endereço absoluto. Isso também conserta a leitura do texto de **leis enviadas em PDF** e de documentos em PDF.
+- A biblioteca de visualização é guardada no aparelho quando a janela de emissão abre com internet, para funcionar depois sem sinal. Sem ela (1º uso offline) ou com PDF ilegível, o visualizador avisa e mantém Salvar / Baixar / Abrir no navegador.
+- Testes: a emissão não baixa mais sozinha (verificado em todas as emissões dos testes de tela); "Ver PDF" busca do servidor e **desenha** um PDF real de 2 páginas, com ampliar e Esc; comprovante na tela. Os testes passam a usar a cópia do PDF.js que vai para produção (`app/vendor/pdfjs`).
+
 ## 2.11.1 — 2026-11-30 · Envio do PDF assinado sempre responde
 
 - **Corrigido: "Enviar PDF assinado" parecia não fazer nada.** Os avisos (toasts) ficavam atrás das janelas abertas; agora ficam por cima de tudo, e todo resultado do envio também aparece no quadro do Passo 2.

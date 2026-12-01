@@ -283,6 +283,20 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.13 — Controle de documentos fiscais (aba Documentos), cobrança do auto, estatísticas; app mais leve
+
+1. Banco (depois das migrações da v2.12, abaixo): aplique `supabase/migrations/20261212000300_controle_documentos.sql` (tabela `dfp_auto_cobranca` e as funções da aba Documentos: próximas ações, aviso de documentos anteriores, detalhe, cobrança e estatísticas). Idempotente.
+2. App: `bash scripts/preparar-publicacao.sh …` e publique. O pacote publicado leva `vendor/lucide-dfp.js` (só os ícones usados); `lucide.min.js` fica só no repositório. Ao usar um ícone novo, rode `node scripts/gerar-icones.mjs` (a preparação recusa ícones desatualizados).
+3. Servidor próprio (nginx/Apache): para o mesmo ganho do `_headers` da Cloudflare, envie em `/` e `/index.html` o cabeçalho `Link: <https://SEU-SERVIDOR-DE-DADOS>; rel=preconnect; crossorigin`.
+4. Nada muda para os usuários além da aba nova: o fiscal vê só os documentos que lavrou; a chefia, os do município.
+
+## v2.11.1 e v2.12 — PDF assinado, PDF na tela e sugestões na intimação
+
+1. Banco: aplique `supabase/migrations/20261212000100_artigos_plural.sql` (só redefine `dfp_emitir_documento`: o dispositivo e a penalidade passam a aceitar "Arts. 191, 196" e "artigos 113 e 121"). Idempotente.
+   Depois, `supabase/migrations/20261212000200_consulta_documentos.sql` (nova função `dfp_documentos_consulta` para a consulta de documentos — na v2.13, na aba Documentos fiscais). Idempotente.
+2. Função `verificar-assinatura`: republique (v2.11.1 — só confere e só apaga o PDF assinado do próprio documento).
+3. App: `bash scripts/preparar-publicacao.sh …` e publique. O pacote do município (`municipios/<id>/base-juridica.json`) ganhou `sancao_ids` nas regras de exigência (opcional; ver `docs/NOVO-MUNICIPIO.md`).
+
 ## v2.11 — Nível mínimo de ciência do recebedor; menu do usuário e troca de senha com código por e-mail
 
 > **Atenção (publicação da demonstração):** aplique também `supabase/migrations/20261208000300_ciencia_bucket_imagens.sql` — o bucket `dfp-documentos` aceitava só PDF e recusava as fotos das provas (via assinada, AR, tentativa, página do DO). E cadastre o **endereço público do validador** do município (Administração → Município): sem ele o envio por e-mail é bloqueado, porque o contribuinte não teria como confirmar.

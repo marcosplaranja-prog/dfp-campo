@@ -22,7 +22,7 @@ window.DFP_CONFIG = {
   municipio: { identidade: { brasao_url: '$(esc "$BRASAO")' } },
   suporteChatUrl: '$(esc "${DFP_SUPORTE_CHAT_URL:-}")',
   iaAudio: $( [ "${DFP_IA_AUDIO:-nao}" = sim ] && echo true || echo false ),
-  versao: '2.11.1',
+  versao: '2.13.0',
   libs: {},
   sri: {}
 };

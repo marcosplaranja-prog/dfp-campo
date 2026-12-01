@@ -52,6 +52,49 @@ def pdf_assinado_teste(base, nome='FISCAL E2E'):
     return montar(b, c, len(fim)) + b'<' + hexa + b'>' + fim
 
 
+def emitir_na_tela(page, timeout=15000):
+    """Emite: o PDF ABRE NA TELA (visualizador do app, sem download automático); baixa pelo botão "Baixar PDF" do
+    visualizador e fecha. Devolve o Download (o PDF emitido)."""
+    automaticos = []
+
+    def ao_baixar(d):
+        automaticos.append(d)
+    page.on('download', ao_baixar)
+    page.click('#btnEdGerarPdf')
+    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=timeout)
+    page.wait_for_selector('#verPdfPaginas canvas, #verPdfPaginas [data-ver-pdf-aviso]', timeout=timeout)
+    page.wait_for_timeout(300)
+    page.remove_listener('download', ao_baixar)
+    assert not automaticos, 'a emissão não deve baixar sozinha: o PDF abre na tela'
+    with page.expect_download() as dl:
+        page.click('#btnVerPdfSalvar')
+    page.click('#btnVerPdfFechar')
+    page.wait_for_selector('#modalVerPdf', state='hidden')
+    return dl.value
+
+
+def pdf_real(*paginas):
+    """PDF mínimo VÁLIDO (uma página por texto), para o visualizador desenhar de verdade nos testes."""
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', None]
+    kids = []
+    for t in paginas:
+        n_pag, n_cont = len(objs) + 1, len(objs) + 2
+        kids.append(n_pag)
+        corpo = ('BT /F1 28 Tf 60 760 Td (%s) Tj ET 0.2 0.3 0.8 rg 60 600 400 120 re f' % t).encode('latin-1')
+        objs.append(b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << /F1 %d 0 R >> >> >>'
+                    % (n_cont, 3 + 2 * len(paginas)))
+        objs.append(b'<< /Length %d >>\nstream\n' % len(corpo) + corpo + b'\nendstream')
+    objs[1] = b'<< /Type /Pages /Kids [%s] /Count %d >>' % (b' '.join(b'%d 0 R' % k for k in kids), len(kids))
+    objs.append(b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+    out, offs = b'%PDF-1.4\n', []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    xref = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, xref)
+
+
 def preparar_banco():
     subprocess.run(PSQL + ['-d', 'postgres', '-c', f'drop database if exists {DB}', '-c', f'create database {DB}'], check=True, capture_output=True)
     import glob
@@ -95,10 +138,15 @@ def rotas(ctx, bridge_url):
         if 'supabase-js' in url or url.endswith('/vendor/supabase.js'):
             return route.fulfill(status=200, content_type='application/javascript', body=fake)
         if 'pdfjs-dist' in url or '/vendor/pdfjs/' in url:
-            nome = url.rsplit('/', 1)[-1]
-            return route.fulfill(status=200, content_type='application/javascript', path=f'{NPM}/pdfjs-dist/build/{nome}')
+            # a MESMA cópia que vai para produção (app/vendor/pdfjs); a do npm só se a do app faltar
+            nome = url.rsplit('/', 1)[-1].split('?')[0]
+            arq = os.path.join(APP, 'vendor', 'pdfjs', nome)
+            return route.fulfill(status=200, content_type='application/javascript',
+                                 path=arq if os.path.exists(arq) else f'{NPM}/pdfjs-dist/build/{nome}')
         if 'pdf-lib' in url:
-            return route.fulfill(status=200, content_type='application/javascript', path=f'{NPM}/pdf-lib/dist/pdf-lib.min.js')
+            arq = os.path.join(APP, 'vendor', 'pdf-lib.min.js')
+            return route.fulfill(status=200, content_type='application/javascript',
+                                 path=arq if os.path.exists(arq) else f'{NPM}/pdf-lib/dist/pdf-lib.min.js')
         for chave, corpo in STUBS.items():
             if chave in url:
                 return route.fulfill(status=200, content_type='application/javascript', body=corpo)
@@ -199,6 +247,25 @@ def main():
             assert sql("select count(*) from dfp_demandas where fiscal_id='u_fiscal' and razao_social='Bar Teste E2E Ltda' and cnpj='12ABC34501DE35'") == '1'
             ok('ficha de ofício gravada via RPC com controle de versão (CNPJ alfanumérico aceito)')
 
+            # documentos de PAPEL (talão manual) ficam recolhidos; com foto/PDF de papel anexado, a emissão pelo app some desta ficha
+            assert page.eval_on_selector('#fvDocsPapel', 'e => e.open') is False and page.is_visible('#btnEmitirDocFicha') and page.is_visible('#btnAtalhoEmitir')
+            assert '(nenhum)' in page.inner_text('#fvDocsPapelResumo') and not page.is_visible('#inputDocIntimacao')
+            page.evaluate("""() => { window.__fichaAntes = [...document.querySelectorAll('#view-ficha input:not([type=file]), #view-ficha textarea, #view-ficha select')]
+              .filter(e => e.id).map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]); }""")
+            page.set_input_files('#inputDocIntimacao', files=[{'name': 'intimacao-de-papel.pdf', 'mimeType': 'application/pdf',
+                                                               'buffer': pdf_real('DOCUMENTO DE PAPEL DE TESTE')}])
+            page.wait_for_selector('#fvEmitirBloqueado:not(.hidden)', timeout=8000)
+            assert not page.is_visible('#btnEmitirDocFicha') and not page.is_visible('#btnAtalhoEmitir') and page.eval_on_selector('#fvDocsPapel', 'e => e.open') and page.is_checked('#fvIntimado')
+            assert 'PDF de papel' in page.inner_text('#fvDocsPapelResumo') and 'Intimação' in page.inner_text('#fvDocsPapelResumo')
+            page.wait_for_function("() => [...document.querySelectorAll('#toastContainer > div')].some(t => /anexad|lida automaticamente/.test(t.textContent))", timeout=20000)
+            page.click('#listaDocsFiscais [data-rm-doc]')
+            page.wait_for_selector('#fvEmitirBloqueado', state='hidden', timeout=5000)
+            assert page.is_visible('#btnEmitirDocFicha')
+            # a leitura automática do PDF de papel preenche campos da ficha: volta a ficha ao que era para o resto do roteiro
+            page.evaluate("""() => { for (const [id, v] of window.__fichaAntes) { const e = document.getElementById(id); if (!e) continue;
+              if (e.type === 'checkbox') e.checked = v; else e.value = v; } document.getElementById('fvDocsPapel').open = false; }""")
+            ok('documentos de papel recolhidos; com foto/PDF de papel anexado a emissão pelo app some da ficha (e volta ao remover)')
+
             # IA (despacho automático) chamada ONLINE: precisa ir com a sessão do usuário
             page.click('#btnGerarTextoDespacho')
             page.wait_for_timeout(1500)
@@ -210,20 +277,75 @@ def main():
             page.click('#btnEmitirDocFicha')
             page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
             page.select_option('#edTipo', 'INTIMAÇÃO')
-            page.fill('#edExigencia', 'Retirar mesas e cadeiras do passeio')
-            page.fill('#edBaseLegal', 'Art. 121, II c/c Art. 113 da Lei 2.624/2008')
-            page.fill('#edPrazo', '10')
+            # SUGESTÕES a partir do que o app já sabe: o fato da ficha preenche exigência, dispositivo, prazo, marcação e a PENALIDADE
             assert page.input_value('#edFato') == 'Mesas no passeio sem autorização'
+            sug = {c: page.input_value(c) for c in ['#edExigencia', '#edBaseLegal', '#edSancaoPrevista', '#edPrazo']}
+            assert ('desobstrução do passeio' in sug['#edExigencia'] and 'Art. 121, II c/c Art. 113' in sug['#edSancaoPrevista']
+                    and 'referência M2' in sug['#edSancaoPrevista'] and page.is_checked('#edChkSolo') and not page.is_checked('#edChkPub')), sug
+            ok(f'intimação: a penalidade vem sugerida do catálogo do município ("{sug["#edSancaoPrevista"][:60]}…"), com exigência, dispositivo e marcação')
+            # qualquer ordem: o fato muda depois → os campos ainda sugeridos acompanham; o que o fiscal editou fica
+            page.fill('#edBaseLegal', 'Art. 121, II c/c Art. 113 da Lei 2.624/2008')
+            page.fill('#edFato', 'Mesas no passeio sem autorização e letreiro irregular na fachada')
+            page.wait_for_function("() => /engenho publicit/.test(document.getElementById('edExigencia').value)", timeout=5000)
+            assert page.is_checked('#edChkPub') and page.input_value('#edBaseLegal') == 'Art. 121, II c/c Art. 113 da Lei 2.624/2008'
+            assert 'Art. 240' in page.input_value('#edSancaoPrevista') and 'Art. 121, II' in page.input_value('#edSancaoPrevista'), page.input_value('#edSancaoPrevista')
+            page.uncheck('#edChkPub')    # o fiscal desmarca: a exigência e a penalidade de publicidade saem
+            page.wait_for_function("() => !/engenho publicit/.test(document.getElementById('edExigencia').value)", timeout=5000)
+            assert 'Art. 240' not in page.input_value('#edSancaoPrevista') and not page.is_checked('#edChkPub')
+            ok('sugestões em qualquer ordem: mudar o fato ou desmarcar no talão ajusta exigência, marcação e penalidade, sem apagar o que o fiscal editou')
+            page.click('#btnEdSugerir')  # "Sugerir de novo": refaz tudo, inclusive o que foi editado
+            page.wait_for_function("() => /engenho publicit/.test(document.getElementById('edExigencia').value)", timeout=5000)
+            assert page.input_value('#edBaseLegal') != 'Art. 121, II c/c Art. 113 da Lei 2.624/2008' and page.is_checked('#edChkPub')
+            opcoes = page.eval_on_selector_all('#edSancaoOpcoes [data-sancao-opcao] span', 'els => els.map(e => e.textContent)')
+            antes = page.input_value('#edSancaoPrevista')
+            assert opcoes and all('Art' in o for o in opcoes) and not any(o in antes for o in opcoes), (opcoes, antes)
+            page.click('#edSancaoOpcoes [data-sancao-opcao]')
+            depois = page.input_value('#edSancaoPrevista')
+            assert opcoes[0] in depois and depois != antes, (opcoes[0], depois)   # troca só o trecho da regra (ou o campo, se a opção é avulsa)
+            ok(f'"Sugerir de novo" refaz os campos; {len(opcoes)} outras penalidades do catálogo para tocar e usar')
+            # palavras inteiras: "somente"/"adaptação" não acionam a regra de som; faixa de dB(A) só com o excedente medido
+            page.click('#btnEdSugerir')
+            page.fill('#edFato', 'Somente mesas no passeio, sem autorização (adaptação do salão)')
+            page.wait_for_timeout(800)
+            assert not page.is_checked('#edChkPta') and 'emissão sonora' not in page.input_value('#edExigencia'), page.input_value('#edExigencia')
+            page.fill('#edFato', 'Som alto com música mecânica após as 22h')
+            page.wait_for_function("() => /MA10 a MA300/.test(document.getElementById('edSancaoPrevista').value)", timeout=5000)
+            page.fill('#edFato', 'Som alto com música mecânica, excedente de 8 dB(A) medido no decibelímetro')
+            page.wait_for_function("() => /referência MA20\\b/.test(document.getElementById('edSancaoPrevista').value)", timeout=5000)
+            ok('regras por palavra inteira ("somente" não é som); som sem medição → penalidade geral (MA10 a MA300); excedente de 8 dB(A) → faixa MA20')
+            # a penalidade escolhida nas opções não é trocada quando o fato muda
+            page.click('#edSancaoOpcoes [data-sancao-opcao]')
+            escolhida = page.input_value('#edSancaoPrevista')
+            page.fill('#edFato', 'Som alto com música mecânica e caixas na calçada')
+            page.wait_for_timeout(800)
+            assert page.input_value('#edSancaoPrevista') == escolhida
+            page.fill('#edFato', 'Mesas no passeio sem autorização')
+            page.click('#btnEdSugerir')
+            page.wait_for_function("() => /Art. 121, II c\\/c Art. 113/.test(document.getElementById('edSancaoPrevista').value)", timeout=5000)
+            ok('penalidade escolhida pelo fiscal não muda sozinha; "Sugerir de novo" refaz')
+            # fato com intimação anterior/reincidência → aviso de que o ato cabível pode ser o Auto (hipótese A)
+            assert not page.is_visible('#edSugestaoAuto')
+            page.fill('#edFato', 'Mesas no passeio sem autorização, de novo após intimação com prazo vencido')
+            page.wait_for_selector('#edSugestaoAuto:not(.hidden)', timeout=5000)
+            assert page.is_visible('#btnEdTrocarParaAuto')
+            page.fill('#edFato', 'Mesas no passeio sem autorização')
+            page.wait_for_selector('#edSugestaoAuto', state='hidden', timeout=5000)
+            ok('fato "após intimação" avisa que o ato cabível pode ser o Auto de Infração (hipótese A), com botão para trocar')
+            # a validação aceita "Arts." (antes recusava o próprio texto sugerido) e ainda bloqueia sem a penalidade
+            page.fill('#edExigencia', 'Retirar mesas e cadeiras do passeio')
+            page.fill('#edBaseLegal', 'Lei nº 2.624/2008, Arts. 113 e 121, II')
+            page.fill('#edPrazo', '10')
+            page.fill('#edSancaoPrevista', '')
             assert 'Conta da ciência' in page.inner_text('#edPrazoFinal')
             assert page.query_selector('[data-ciencia]') is None and page.query_selector('#edSigCanvas') is None
             page.click('#btnEdGerarPdf')
             page.wait_for_selector('#edValidationAlert:not(.hidden)')
-            assert 'Penalidade se descumprir' in page.inner_text('#edValidationAlert'), page.inner_text('#edValidationAlert')
-            ok('intimação: fato vem da ficha; sem marcar ciência nem assinatura desenhada; emissão bloqueada sem o artigo da penalidade')
+            alerta = page.inner_text('#edValidationAlert')
+            assert 'Penalidade se descumprir' in alerta and 'Dispositivo infringido' not in alerta, alerta
+            ok('intimação: "Arts. 113 e 121" aceito no dispositivo; sem marcar ciência nem assinatura desenhada; emissão bloqueada sem o artigo da penalidade')
             page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008 (multa)')
             page.evaluate("() => { window.__pdfTextos = []; }")
-            with page.expect_download() as dl_int:
-                page.click('#btnEdGerarPdf')
+            dl_int = emitir_na_tela(page)
             page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
             for trecho in ['1. FATO CONSTATADO', '2. EXIGÊNCIA', 'contados da data da ciência', '3. FUNDAMENTO LEGAL', 'Dispositivo(s) infringido(s)', '4. ONDE E COMO CUMPRIR',
@@ -259,7 +381,7 @@ def main():
                   t.style.pointerEvents = 'auto'; const el = document.elementFromPoint(x, y); t.style.pointerEvents = '';
                   return passa && !!el && t.contains(el); }""")
 
-            with open(dl_int.value.path(), 'rb') as f:
+            with open(dl_int.path(), 'rb') as f:
                 original_int = f.read()
             doc_int = sql("select id from dfp_documentos where fiscal_id='u_fiscal' and tipo='INTIMAÇÃO'")
             n0 = len(chamadas())
@@ -365,8 +487,7 @@ def main():
             ok('auto de infração sem hipótese (A: intimação descumprida / B: sem intimação prévia) é recusado antes de emitir')
             page.click('[data-hipotese="B"]')
             page.fill('#edFundamentoDireto', 'Art. 121, II da Lei 2.624/2008 — autuação direta (flagrante sem intimação prévia)')
-            with page.expect_download():
-                page.click('#btnEdGerarPdf')
+            emitir_na_tela(page)
             page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=8000)
             numero_ai = page.input_value('#edNumero')
             assert numero_ai.startswith('AI-') and 'PENDENTE' not in numero_ai
@@ -631,13 +752,12 @@ def main():
             page.fill('#edInscricao', '123.456-7')
             page.check('[name="emSujeitoNat"][value="PJ"]')   # v2.11 r2: sem CPF/CNPJ, o fiscal informa PF/PJ (também na simulação)
             page.evaluate("() => { window.__pdfTextos = []; }")
-            with page.expect_download() as dl_sb:
-                page.click('#btnEdGerarPdf')
+            dl_sb = emitir_na_tela(page)
             page.wait_for_timeout(600)
             num = page.input_value('#edNumero')
             txt = page.evaluate("() => (window.__pdfTextos || []).join(' | ')")
             assert num.startswith('TESTE-INT-') and 'SIMULAÇÃO — SEM VALOR LEGAL' in txt, (num, txt[:300])
-            with open(dl_sb.value.path(), 'rb') as f:
+            with open(dl_sb.path(), 'rb') as f:
                 original_sb = f.read()
             txt = enviar_pdf('teste-assinado.pdf', '', pdf_assinado_teste(original_sb, 'MARIA DE TESTE SOUZA'))
             for trecho in ['Simulação (ambiente de testes)', 'MARIA DE TESTE SOUZA', 'cobre o arquivo inteiro', 'Contém, byte a byte', 'Nada foi enviado']:

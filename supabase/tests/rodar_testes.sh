@@ -23,6 +23,9 @@ TAL=../migrations/20261207000300_talao_limite.sql
 CIE1=../migrations/20261208000100_ciencia_nivel_minimo_parte1.sql
 CIE2=../migrations/20261208000200_ciencia_nivel_minimo_parte2.sql
 CIE3=../migrations/20261208000300_ciencia_bucket_imagens.sql
+ART=../migrations/20261212000100_artigos_plural.sql
+CONS=../migrations/20261212000200_consulta_documentos.sql
+CTRL=../migrations/20261212000300_controle_documentos.sql
 novo_banco() { psql -q -d postgres -c "drop database if exists $1;" -c "create database $1;" >/dev/null; }
 rodar() { psql -q -v ON_ERROR_STOP=1 -d "$@" >/dev/null 2>"$DFP_ERR" || { cat "$DFP_ERR" | grep -E 'ERROR|FALHOU' | head -5; exit 1; }; }
 DFP_ERR=$(mktemp); trap 'rm -f "$DFP_ERR"' EXIT
@@ -30,7 +33,7 @@ DFP_ERR=$(mktemp); trap 'rm -f "$DFP_ERR"' EXIT
 echo "== A) Instalação nova: esquema-base + município (2x)"
 novo_banco "${DB}_novo"
 rodar "${DB}_novo" -f 00_stub_supabase.sql
-for i in 1 2; do rodar "${DB}_novo" -f "$BASE" -f "$MON" -f "$ASS" -f "$SAAS" -f "$SANDBOX" -f "$FASE3" -f "$FASE4" -f "$FASE5" -f "$FASE6" -f "$ENT1" -f "$ENT2" -f "$TAL" -f "$CIE1" -f "$CIE2" -f "$CIE3" -f ../municipios/niteroi-rj.sql; done
+for i in 1 2; do rodar "${DB}_novo" -f "$BASE" -f "$MON" -f "$ASS" -f "$SAAS" -f "$SANDBOX" -f "$FASE3" -f "$FASE4" -f "$FASE5" -f "$FASE6" -f "$ENT1" -f "$ENT2" -f "$TAL" -f "$CIE1" -f "$CIE2" -f "$CIE3" -f "$ART" -f "$CONS" -f "$CTRL" -f ../municipios/niteroi-rj.sql; done
 n=$(psql -tA -d "${DB}_novo" -c "select count(*) from public.dfp_tenants")
 [[ "$n" == "1" ]] && echo "  ✓ ok: banco novo sem dados herdados; 1 município cadastrado pelo arquivo do município" || { echo "FALHOU: $n municípios"; exit 1; }
 LEIS_SQL=$(mktemp --suffix=.sql); python3 ../../scripts/importar-base-juridica.py --municipio niteroi-rj --saida "$LEIS_SQL" >/dev/null
@@ -48,8 +51,8 @@ echo "== C) Banco v1 de Niterói: legado/migrar_v1.sql (2x)"
 novo_banco "$DB"
 rodar "$DB" -f 00_stub_supabase.sql -f 01_schema_v1_legado.sql
 for i in 1 2; do rodar "$DB" -v municipio=niteroi-rj -f ../legado/migrar_v1.sql; done
-echo "== Testes de segurança (02), v2.1 (03), monitor de leis (04), assinaturas/e-mail (05) SaaS Fase 1 (06) e sandbox Fase 2 (07), documentos Fase 3 (08) painel Fase 4 (09) módulos Fase 5 (10) férias Fase 6 (11) e entrega/ciência v2.10 (12) e nível mínimo de ciência v2.11 (13)"
-for f in 02_testes_seguranca.sql 03_testes_v2_1.sql 04_testes_monitor_leis.sql 05_testes_assinatura_email.sql 06_testes_saas_fase1.sql ../nuvem/usuario-sandbox.sql 07_testes_sandbox.sql 08_testes_fase3.sql 09_testes_fase4.sql 10_testes_fase5.sql 11_testes_fase6.sql 12_testes_entrega.sql 13_testes_nivel_ciencia.sql; do
+echo "== Testes de segurança (02), v2.1 (03), monitor de leis (04), assinaturas/e-mail (05) SaaS Fase 1 (06) e sandbox Fase 2 (07), documentos Fase 3 (08) painel Fase 4 (09) módulos Fase 5 (10) férias Fase 6 (11) e entrega/ciência v2.10 (12) e nível mínimo de ciência v2.11 (13) e consulta de documentos v2.12 (14) e controle de documentos v2.13 (15)"
+for f in 02_testes_seguranca.sql 03_testes_v2_1.sql 04_testes_monitor_leis.sql 05_testes_assinatura_email.sql 06_testes_saas_fase1.sql ../nuvem/usuario-sandbox.sql 07_testes_sandbox.sql 08_testes_fase3.sql 09_testes_fase4.sql 10_testes_fase5.sql 11_testes_fase6.sql 12_testes_entrega.sql 13_testes_nivel_ciencia.sql 14_testes_consulta_documentos.sql 15_testes_controle_documentos.sql; do
   out=$(psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1) || { echo "$out" | grep -E 'ERROR|FALHOU' | head -5; exit 1; }
   echo "$out" | grep -E 'NOTICE:  ok' | sed -E 's/^.*NOTICE:  /  ✓ /'
 done

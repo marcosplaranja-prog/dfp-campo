@@ -95,6 +95,14 @@ select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMA
   'artigo e a norma infringidos');
 select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "10", "fato": "Mesas ocupando o passeio público"}'))$q$,
   'dispositivo da penalidade');
+-- v2.12: forma plural aceita ("Arts. 191, 196", "artigos 113 e 121"); "Partes 1 e 2" (sem artigo) continua recusado
+select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Partes 1 e 2 da Lei 9999/2020", "prazo": "10", "fato": "Mesas ocupando o passeio público", "sancaoPrevista": "Art. 2º"}'))$q$,
+  'artigo e a norma infringidos');
+do $$ declare r jsonb; begin
+  r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Lei nº 9.999/2020, Arts. 191, 196, II e 201", "prazo": "10", "fato": "Mesas e cadeiras ocupando o passeio", "sancaoPrevista": "artigos 113 e 121 da Lei 9.999/2020"}'));
+  if r->>'status' <> 'emitido' then raise exception 'FALHOU: forma plural recusada %', r; end if;
+  raise notice 'ok: dispositivo e penalidade na forma plural ("Arts. 191, 196" / "artigos 113 e 121") aceitos';
+end $$;
 do $$ declare r jsonb; c jsonb; v date; begin
   r := public.dfp_emitir_documento(teste.doc('INTIMAÇÃO', '{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 1º da Lei 9999/2020", "prazo": "10", "fato": "Mesas e cadeiras ocupando todo o passeio", "sancaoPrevista": "Art. 2º da Lei 9999/2020"}'));
   if r->>'prazo_vencimento' is not null or exists (select 1 from public.dfp_revistorias where documento_id = r->>'id') then

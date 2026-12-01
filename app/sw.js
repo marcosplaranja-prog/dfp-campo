@@ -3,17 +3,23 @@
  * - Bibliotecas de CDN em cache (stale-while-revalidate).
  * - NUNCA guarda em cache chamadas ao Supabase (dados, autenticação, storage, Edge Functions).
  */
-const VERSAO = 'dfp-campo-v2.11.1';
+const VERSAO = 'dfp-campo-v2.13.0';
 const SHELL = `${VERSAO}-shell`;
 const RUNTIME = `${VERSAO}-runtime`;
 const SHELL_FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './data/faq.json', './icons/icon-192.png', './icons/icon-512.png',
   // v2.1: bibliotecas hospedadas no próprio domínio (necessárias para abrir sem sinal)
-  './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/chart.umd.js', './vendor/lucide.min.js',
+  // v2.13: ícones só com os usados (lucide-dfp.js); os gráficos (chart.umd.js) e o mapa de calor saem da lista obrigatória
+  './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/lucide-dfp.js',
   './vendor/jspdf.umd.min.js', './vendor/qrcode.js', './vendor/supabase.js'];
+const OPCIONAIS = ['./vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/chart.umd.js', './vendor/leaflet-heat.js'];
 const CDN_HOSTS = ['cdn.sheetjs.com', 'cdn.jsdelivr.net', 'tessdata.projectnaptha.com']; // só bibliotecas sob demanda (planilha, OCR)
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' — a versão nova do app sempre baixa os arquivos do servidor (nunca uma cópia antiga do cache HTTP do navegador)
+  const novo = (u) => new Request(u, { cache: 'reload' });
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map(novo))
+    // visualizador de PDF, gráficos e mapa de calor; se falhar, não impede a instalação
+    .then(() => c.addAll(OPCIONAIS.map(novo)).catch(() => {}))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
