@@ -286,6 +286,9 @@
                 </label>
               </div>
               <div class="border-t border-slate-100 pt-1 space-y-1">
+                <!-- v2.13.1: atalho para a consulta dos documentos fiscais (fiscal em campo) e as novidades da versão -->
+                <button id="btnMenuMeusDocs" type="button" class="hidden w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="file-search" class="w-4 h-4"></i> Meus documentos</button>
+                <button id="btnMenuNovidades" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="sparkles" class="w-4 h-4"></i> Novidades da versão</button>
                 <button id="btnMenuTrocarSenha" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="key-round" class="w-4 h-4"></i> Alterar senha</button>
                 <button id="btnAbrirLogin" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100 text-rose-700 hover:bg-rose-50" title="Sair da conta neste aparelho"><i data-lucide="log-out" class="w-4 h-4"></i> Encerrar sessão</button>
               </div>
@@ -437,10 +440,8 @@
               <option value="Defensoria">Defensoria</option>
             </select>
           </div>
-          <div id="ndFiscalizacaoBox" class="hidden">
-            <label for="ndFiscalizacao" class="block text-xs font-semibold text-slate-700 mb-1">Fiscalização</label>
-            <select id="ndFiscalizacao" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
-          </div>
+          <!-- v2.13.1 (departamento do fiscal): a demanda fica no departamento do FISCAL designado — não há escolha aqui -->
+          <p id="ndDepartamentoInfo" class="hidden md:col-span-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" aria-live="polite"></p>
           <div class="md:col-span-3 flex justify-end gap-2 pt-2">
             <button id="btnCancelarNovaDemanda" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">Cancelar</button>
             <button type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2">
@@ -646,22 +647,31 @@
 
       <!-- CONSULTAR -->
       <div id="docPainelConsultar" class="hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-3" role="tabpanel">
+        <p id="docConsAviso" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950" role="status"></p>
+        <!-- v2.13.1: rótulos explícitos (o fiscal em campo procura pelo CNPJ/CPF ou pela razão social) e período com um toque -->
         <form id="docConsultaForm" class="grid grid-cols-2 lg:grid-cols-6 gap-2 text-[11px] font-bold text-slate-600" novalidate>
-          <label class="col-span-2 lg:col-span-2">Número do documento<input id="docConsNumero" type="search" autocomplete="off" placeholder="Ex.: INT-2026-0012 ou 12" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
-          <label class="col-span-2 lg:col-span-4">Sujeito passivo<input id="docConsSujeito" type="search" autocomplete="off" placeholder="Nome / razão social, CPF/CNPJ, inscrição ou endereço" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label class="col-span-2 lg:col-span-3">CNPJ/CPF ou razão social<input id="docConsSujeito" type="search" autocomplete="off" placeholder="Ex.: 11.222.333/0001-81 ou padaria central (sem acento)" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" />
+            <span class="block mt-0.5 font-normal text-slate-500">Também acha por parte do nome, inscrição ou endereço.</span></label>
+          <label class="col-span-2 lg:col-span-3">Nº do documento<input id="docConsNumero" type="search" autocomplete="off" placeholder="Ex.: INT-2026-0012 ou 12" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label class="lg:col-span-3">Tipo<select id="docConsTipo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="">Todos</option><option value="AUTO DE INFRAÇÃO">Auto de Infração</option><option value="INTIMAÇÃO">Intimação</option>
+            <option value="NOTIFICAÇÃO">Notificação</option><option value="TERMO DE ORIENTAÇÃO">Termo de Orientação</option></select></label>
+          <label class="lg:col-span-3">Situação<select id="docConsSituacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+            <option value="">Todas</option><option value="AGUARDANDO_ASSINATURA">Falta assinar</option><option value="SEM_CIENCIA">Assinado, sem ciência</option>
+            <option value="CIENTE">Ciente</option><option value="PRAZO_VENCIDO">Prazo vencido</option><option value="CANCELADO">Cancelado / retificado</option></select></label>
+          <fieldset class="col-span-2 lg:col-span-6 space-y-1.5">
+            <legend id="docConsPeriodoLegenda" class="mb-1">Data de emissão</legend>
+            <div class="flex flex-wrap gap-1.5" data-periodo-chips="cons"></div>
+            <div class="grid grid-cols-2 gap-2">
+              <label>de<input id="docConsDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+              <label>até<input id="docConsAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+            </div>
+          </fieldset>
           <details id="docConsMaisFiltros" class="col-span-2 lg:col-span-6 rounded-lg border border-slate-200">
-            <summary class="min-h-[44px] px-2 flex items-center cursor-pointer">Mais filtros (tipo, situação, período, fiscal, origem) <span id="docConsFiltrosAtivos" class="ml-1 text-blue-800"></span></summary>
+            <summary class="min-h-[44px] px-2 flex items-center cursor-pointer">Mais filtros (data do fato, origem, fiscal) <span id="docConsFiltrosAtivos" class="ml-1 text-blue-800"></span></summary>
             <div class="grid grid-cols-2 lg:grid-cols-6 gap-2 p-2 pt-0">
-              <label>Tipo<select id="docConsTipo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
-                <option value="">Todos</option><option value="AUTO DE INFRAÇÃO">Auto de Infração</option><option value="INTIMAÇÃO">Intimação</option>
-                <option value="NOTIFICAÇÃO">Notificação</option><option value="TERMO DE ORIENTAÇÃO">Termo de Orientação</option></select></label>
-              <label>Situação<select id="docConsSituacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
-                <option value="">Todas</option><option value="AGUARDANDO_ASSINATURA">Falta assinar</option><option value="SEM_CIENCIA">Assinado, sem ciência</option>
-                <option value="CIENTE">Ciente</option><option value="PRAZO_VENCIDO">Prazo vencido</option><option value="CANCELADO">Cancelado / retificado</option></select></label>
-              <label>Data<select id="docConsCampoData" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
+              <label>Período pela data<select id="docConsCampoData" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
                 <option value="emissao">da emissão</option><option value="fato">do fato</option></select></label>
-              <label>De<input id="docConsDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
-              <label>Até<input id="docConsAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
               <label>Origem<select id="docConsOrigem" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal">
                 <option value="">App e papel</option><option value="APP">Emitidos no app</option><option value="PAPEL">Talão de papel</option></select></label>
               <label id="docConsFiscalLbl" class="hidden">Fiscal<select id="docConsFiscal" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal"><option value="">Todos</option></select></label>
@@ -868,6 +878,24 @@
 
       <!-- v2.13: PRÓXIMA AÇÃO — o que destrava os documentos do fiscal (prazo vencido, assinar, entregar), com um toque -->
       <div id="mdProximaAcao" class="hidden" aria-live="polite"></div>
+      <!-- v2.13.1: CONSULTA RÁPIDA dos documentos que o fiscal lavrou (em campo, com um toque; sem sinal, busca no que está guardado no aparelho) -->
+      <form id="mdBuscaDocs" role="search" aria-labelledby="mdBuscaDocsTitulo" novalidate class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-2 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <h3 id="mdBuscaDocsTitulo" class="text-sm font-extrabold text-[#3d4146] flex items-center gap-1.5"><i data-lucide="file-search" class="w-4 h-4"></i> Consultar meus documentos</h3>
+          <span id="mdBuscaDocsNota" class="text-[10px] font-bold text-slate-500"></span>
+        </div>
+        <label for="mdBuscaDocsTexto" class="block text-[11px] font-bold text-slate-600">CNPJ, CPF, razão social ou nº do documento</label>
+        <div class="flex gap-2">
+          <input id="mdBuscaDocsTexto" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ex.: 11.222.333/0001-81, padaria central ou INT-2026-0012"
+            class="flex-1 min-w-0 min-h-[48px] rounded-xl border border-slate-300 px-3 text-sm" />
+          <button type="submit" class="shrink-0 min-h-[48px] px-3.5 rounded-xl bg-[#3d4146] text-white text-sm font-extrabold flex items-center gap-1.5"><i data-lucide="search" class="w-4 h-4"></i> Buscar</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Data de emissão" data-periodo-chips="md"></div>
+        <div id="mdBuscaDocsDatas" class="hidden grid grid-cols-2 gap-2 text-[11px] font-bold text-slate-600">
+          <label>Emitido de<input id="mdBuscaDocsDe" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+          <label>até<input id="mdBuscaDocsAte" type="date" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm font-normal" /></label>
+        </div>
+      </form>
       <div id="rotaPainel" class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-2 text-xs"></div>
       <div id="fiscalKpis" class="grid grid-cols-3 gap-3"></div>
       <div id="fiscalResumoMes" class="bg-white rounded-2xl border border-amber-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 shadow-2xs"></div>
@@ -899,6 +927,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <span id="fichaNumeroBadge" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Numeração automática ao gerar despacho</span>
           <span id="fichaStatusBadge" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-800">Em atendimento</span>
+          <span id="fichaDepartamento" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200" title="Departamento da demanda (segue o fiscal designado)"></span>
           <span id="fichaAutosaveBadge" class="hidden px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Salvo automaticamente</span>
         </div>
       </div>
@@ -1895,6 +1924,7 @@
               Conectores Institucionais (API / Webhooks HMAC) &amp; Ambiente
             </h3>
             <p class="text-xs text-slate-500">Eventos de documentos são enfileirados no banco, assinados com HMAC-SHA256 e enviados pelo servidor (reenvio exponencial e dead-letter). O segredo nunca fica no navegador.</p>
+            <p class="text-xs text-slate-500">"Sistema tributário (multa definitiva)" recebe só a multa do auto definitivo — com CPF/CNPJ e razão social do autuado — quando a chefia toca em "Lançar multa no sistema tributário" (Pós-Campo › Contencioso). Os outros tipos recebem os eventos de documentos, sem a multa.</p>
           </div>
           <div class="flex items-center gap-2">
             <span id="adminEnvBadge" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-extrabold bg-slate-50"></span>
@@ -1911,6 +1941,7 @@
               <option value="COLAB_GOV">Colab GOV (gov.colab.re)</option>
               <option value="ASSINATURA_DIGITAL">Assinatura Digital (Gov.br/ICP)</option>
               <option value="WEBHOOK_GENERICO">Webhook Genérico (HMAC)</option>
+              <option value="TRIBUTARIO">Sistema tributário (multa definitiva)</option>
             </select>
           </div>
           <div class="md:col-span-3">
@@ -2064,7 +2095,11 @@
             <option value="diretor">Diretor</option>
             <option value="admin">Admin</option>
           </select>
-          <button type="submit" class="sm:col-span-1 dfp-navy hover:bg-[#2d3034] text-white rounded-lg px-2 py-1.5 text-xs font-bold">Incluir</button>
+          <!-- v2.13.1: departamento (fiscalização) do servidor — só aparece com mais de uma fiscalização ativa no município; vem ANTES
+               do "Incluir" (na tela e na ordem de leitura), para não ser esquecido -->
+          <label id="nfFiscalizacaoBox" class="hidden sm:col-span-11 text-[11px] font-bold text-slate-600">Departamento (fiscalização)
+            <select id="nfFiscalizacao" class="mt-1 w-full sm:w-auto min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs bg-white font-normal"></select></label>
+          <button type="submit" class="sm:col-span-1 sm:self-end min-h-[44px] dfp-navy hover:bg-[#2d3034] text-white rounded-lg px-2 py-1.5 text-xs font-bold">Incluir</button>
         </form>
 
         <div class="overflow-x-auto">
@@ -2073,6 +2108,7 @@
               <tr class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500">
                 <th class="py-2 px-3">Servidor / Matrícula</th>
                 <th class="py-2 px-3">Coordenação</th>
+                <th id="equipeThDepartamento" class="hidden py-2 px-3">Departamento</th>
                 <th class="py-2 px-3">Perfil</th>
                 <th class="py-2 px-3">E-mail Institucional</th>
                 <th class="py-2 px-3">Acesso</th>
@@ -2342,6 +2378,29 @@
       </div>
       <div id="docDetCorpo" class="p-4 space-y-4 text-xs text-slate-800"></div>
     </div>
+  </div>
+
+  <!-- v2.13.1: NOVIDADES DA VERSÃO — aparece uma vez depois de cada atualização (filtrada pelo papel do usuário) e pelo menu do usuário -->
+  <div id="modalNovidades" class="hidden fixed inset-0 z-[85] bg-slate-900/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="novTitulo">
+    <div class="w-full sm:max-w-lg max-h-[92vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 bg-[#3d4146] text-white shrink-0">
+        <div class="min-w-0"><div id="novTitulo" class="text-sm font-extrabold">Novidades da versão</div><div id="novSub" class="text-[11px] text-slate-300"></div></div>
+        <button type="button" id="btnNovFechar" class="min-h-[44px] min-w-[44px] rounded-lg bg-white text-slate-900 font-extrabold" aria-label="Fechar">✕</button>
+      </div>
+      <div id="novCorpo" class="flex-1 overflow-y-auto p-4 space-y-4 text-sm text-slate-800"></div>
+      <div class="shrink-0 border-t border-slate-200 p-3 grid grid-cols-2 gap-2 bg-white">
+        <button type="button" id="btnNovTodas" class="min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold">Ver todas as versões</button>
+        <button type="button" id="btnNovEntendi" class="min-h-[44px] rounded-xl bg-[#3d4146] text-white text-xs font-extrabold">Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v2.13.1: aviso de versão nova (service worker) com um toque para atualizar; o rascunho da ficha fica salvo -->
+  <div id="avisoAtualizacao" class="hidden fixed left-3 right-3 sm:left-auto sm:right-4 top-3 z-[95] sm:w-[360px] rounded-2xl bg-[#3d4146] text-white shadow-2xl p-3 flex items-center gap-2" role="alert">
+    <i data-lucide="refresh-cw" class="w-5 h-5 shrink-0 text-amber-300"></i>
+    <p class="flex-1 min-w-0 text-xs font-bold leading-snug">Nova versão disponível<span class="block font-normal text-slate-300">o rascunho da ficha fica salvo</span></p>
+    <button type="button" id="btnAtualizarAgora" class="shrink-0 min-h-[44px] px-3 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">Atualizar agora</button>
+    <button type="button" id="btnAtualizarDepois" class="shrink-0 min-h-[44px] min-w-[44px] rounded-xl bg-white/10 text-white font-extrabold" aria-label="Atualizar depois">✕</button>
   </div>
 
   <!-- Visualizador de PDF do próprio app (PDF.js): o documento ABRE NA TELA em qualquer aparelho (no iPhone o navegador não mostra
@@ -2846,6 +2905,24 @@
       'use strict';
 
       const STORAGE_KEY = 'dfp_campo_estado_v2';
+      // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
+      // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
+      const VERSAO_PADRAO = { versao: '2.13.1' };
+      const VERSAO_APP = VERSAO_PADRAO.versao;
+      const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
+      // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
+      // aparelho que já usava o app e ainda não tem a versão gravada (o recurso é novo) conta como atualização vinda da 2.13.0.
+      const NOVIDADES_INICIO = (() => {
+        try {
+          const vista = localStorage.getItem(NOVIDADES_KEY);
+          if (vista) return { vista, nova: false };
+          const usado = [STORAGE_KEY, 'dfp_campo_auth_v2', 'dfp_direitos_v1', 'dfp_campo_perfil_offline_v2', 'dfp_campo_tenant_v2',
+            'dfp_campo_layout_v1', 'dfp_campo_remember_email_v1', 'dfp_campo_offline_queue_v1'].some((k) => localStorage.getItem(k) !== null);
+          if (usado) return { vista: '2.13.0', nova: false, herdada: true };
+          localStorage.setItem(NOVIDADES_KEY, VERSAO_APP);
+          return { vista: VERSAO_APP, nova: true };
+        } catch (e) { return { vista: VERSAO_APP, nova: true }; }
+      })();
       const ARCGIS_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
       let DEFAULT_CENTER = [-15.7801, -47.9292]; // substituído pelo centro do município (territorio.centro)
       const SP_LIST_NAME = 'DFP_Demandas';
@@ -2880,7 +2957,7 @@
         validacaoBaseUrl: '',
         baseJuridicaUrl: '',     // pacote do município; o cadastro (tenants.settings.base_juridica_url) prevalece
         municipio: {},          // identidade exibida ANTES do login (brasão, nomes); depois vale o cadastro do banco
-        versao: '2.13.0',
+        versao: VERSAO_APP,
         libs: {},
         sri: {}
       }, window.DFP_CONFIG || {}));
@@ -3199,6 +3276,7 @@
           if (!confirm('Apagar tudo o que foi feito nesta simulação e recomeçar com as demandas de exemplo?')) return;
           state.demandas = state.demandas.filter((d) => !d.isTest);
           state.testSeq = 0; state.testDocSeq = 0;
+          try { DocsLocais.limparSimulados(); } catch (e) {}   // v2.13.1: os documentos simulados guardados no aparelho também
           semear(getCurrentUser());
           currentEditingId = null;
           try { renderHeaderAndNav(); switchTab('minhas-demandas'); } catch (e) {}
@@ -3417,11 +3495,6 @@
             const lista = Direitos.fiscalizacoes();
             fz.innerHTML = '<option value="">Todas</option>' + lista.map((f) => `<option value="${escapeHtml(f.tipo_key)}">${escapeHtml(f.nome)}</option>`).join('');
             fz.dataset.ok = '1';
-            const nd = el('ndFiscalizacao');
-            if (nd && lista.length > 1) {
-              nd.innerHTML = lista.map((f) => `<option value="${escapeHtml(f.tipo_key)}">${escapeHtml(f.nome)}</option>`).join('');
-              el('ndFiscalizacaoBox').classList.remove('hidden');
-            }
           }
           const b = el('pgBairro');
           if (b && b.options.length !== BAIRROS_MUNICIPIO.length + 1) {
@@ -3568,13 +3641,25 @@
           el('pgBarraLote').classList.toggle('flex', !!n);
           el('pgBarraTexto').textContent = `${n} selecionada(s)`;
         }
+        // v2.13.1 (D9): a demanda segue o departamento do fiscal designado — a lista mostra o departamento de cada fiscal, sugere o
+        // fiscal livre do MESMO departamento das demandas marcadas (ou do filtro/chip de contexto) e avisa antes de mudar de departamento
+        const depFiscal = (id) => Departamento.doServidor(getUserById(id));
+        function depsMarcadas() {
+          return new Set([...sel].map((id) => { const d = state.demandas.find((x) => x.id === id); return d && d.fiscalizacao; }).filter(Boolean));
+        }
         function abrirTransferir() {
           if (!sel.size || !dados) return;
+          const multi = Departamento.multiplo();
           el('rbQtd').textContent = sel.size;
-          el('rbDestino').innerHTML = '<option value="">Fila geral (sem fiscal)</option>' + (dados.fiscais || []).map((f) =>
-            `<option value="${escapeHtml(f.servidor_id)}">${escapeHtml(f.nome)} — ${escapeHtml(f.status_operacional)} · carga ${Number(f.carga || 0)}</option>`).join('');
-          const livre = (dados.fiscais || []).filter((f) => !/Férias|Indisponível/.test(f.status_operacional)).sort((a, b) => Number(a.carga) - Number(b.carga))[0];
-          if (livre) el('rbDestino').value = livre.servidor_id;
+          el('rbDestino').innerHTML = '<option value="">Fila geral (sem fiscal)</option>' + (dados.fiscais || []).map((f) => {
+            const dep = multi ? Departamento.nome(depFiscal(f.servidor_id)) : '';
+            return `<option value="${escapeHtml(f.servidor_id)}">${escapeHtml(f.nome)}${dep ? ` (${escapeHtml(dep)})` : ''} — ${escapeHtml(f.status_operacional)} · carga ${Number(f.carga || 0)}</option>`;
+          }).join('');
+          const livres = (dados.fiscais || []).filter((f) => !/Férias|Indisponível/.test(f.status_operacional)).sort((a, b) => Number(a.carga) - Number(b.carga));
+          const deps = depsMarcadas();
+          const alvo = multi ? (deps.size === 1 ? [...deps][0] : (el('pgFiscalizacao').value || MultiFisc.atual() || '')) : '';
+          const livre = (alvo && livres.find((f) => depFiscal(f.servidor_id) === alvo)) || (alvo ? null : livres[0]);
+          el('rbDestino').value = livre ? livre.servidor_id : '';
           el('rbMotivo').value = '';
           el('dlgRebalancear').showModal();
         }
@@ -3584,6 +3669,9 @@
           if (motivo.length < 5) { showToast('Informe o motivo da transferência.', 'warning'); return; }
           const destinoSt = statusDe(el('rbDestino').value);
           if (/Em Férias|Férias a Terminar/.test(destinoSt) && !confirm(`O fiscal de destino está ${destinoSt.toLowerCase()}. Transferir mesmo assim?`)) return;
+          const depDestino = el('rbDestino').value && Departamento.multiplo() ? depFiscal(el('rbDestino').value) : '';
+          const outras = [...depsMarcadas()].filter((k) => depDestino && k !== depDestino);
+          if (outras.length && !confirm(`A demanda passa para ${Departamento.nome(depDestino)} (departamento do fiscal de destino) e sai de ${outras.map((k) => Departamento.nome(k)).join(', ')}. Transferir mesmo assim?`)) return;
           el('rbConfirmar').disabled = true;
           const { data, error } = await sbClient.rpc('dfp_rebalancear_demandas', { p_ids: [...sel], p_destino: el('rbDestino').value, p_motivo: motivo });
           el('rbConfirmar').disabled = false;
@@ -3694,7 +3782,7 @@
             + (a.reincidente || Number(a.ocorrencias_12m) > 1 ? `<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-950">⚠ Reincidência: ${Number(a.ocorrencias_12m) || 1} ocorrência(s) neste alvo nos últimos 12 meses${a.reincidente ? ' (já intimado ou autuado)' : ''}.</div>` : '')
             + `<details class="rounded-xl border border-slate-200 bg-white"><summary class="min-h-[44px] px-3 flex items-center text-xs font-bold text-slate-700 cursor-pointer">Linha do tempo do alvo (${lt.length})</summary>
               <ol class="px-3 pb-3 space-y-1 text-[11px]">${lt.map((x) => `<li class="border-l-2 ${x.vencida ? 'border-rose-500' : 'border-slate-300'} pl-2">
-                <strong>${dataBR(x.data)}</strong> · ${escapeHtml(x.tipo === 'DEMANDA' ? 'Vistoria' : x.tipo)} ${escapeHtml(x.numero || '')} · ${escapeHtml(x.situacao || '')}${x.revistoria ? ` · revistoria ${escapeHtml(String(x.revistoria).toLowerCase())}` : ''}
+                <strong>${dataBR(x.data)}</strong> · ${escapeHtml(x.tipo === 'DEMANDA' ? 'Vistoria' : x.tipo)} ${escapeHtml(x.numero || '')} · ${escapeHtml(x.situacao || '')}${x.revistoria ? ` · revistoria ${escapeHtml(String(x.revistoria).toLowerCase())}` : ''}${x.outro_departamento ? ` · <span class="text-slate-500">${escapeHtml(x.departamento ? Departamento.nome(x.departamento) : 'outro departamento')}</span>` : ''}
                 ${x.detalhe ? `<span class="block text-slate-500">${escapeHtml(x.detalhe)}</span>` : ''}</li>`).join('')}</ol></details>`;
           box.classList.remove('hidden');
         }
@@ -3717,7 +3805,10 @@
       const PosCampo = (() => {
         const MODULOS = ['portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso'];
         const SIT = { EM_PRAZO_DE_DEFESA: ['Em prazo de defesa', 'bg-sky-100 text-sky-900'], SUSPENSO: ['Exigibilidade suspensa', 'bg-amber-100 text-amber-950'],
-          DEFINITIVO: ['Definitivo', 'bg-rose-100 text-rose-900'], ANULADO: ['Anulado', 'bg-slate-200 text-slate-700'], LANCADO: ['Lançado no tributário', 'bg-emerald-100 text-emerald-900'] };
+          DEFINITIVO: ['Definitivo', 'bg-rose-100 text-rose-900'], ANULADO: ['Anulado', 'bg-slate-200 text-slate-700'], LANCADO: ['Lançado no tributário', 'bg-emerald-100 text-emerald-900'],
+          // v2.13.1 (correção do "definitivo antes da hora"): decisão registrada, mas o autuado ainda não teve ciência dela — não pode ser lançado
+          DECIDIDO_AGUARDANDO_CIENCIA: ['Decidido — aguarda ciência da decisão', 'bg-amber-100 text-amber-950'],
+          AGUARDANDO_CIENCIA: ['Aguardando ciência do auto', 'bg-slate-100 text-slate-800'], CIENCIA_A_RENOVAR: ['Ciência a renovar', 'bg-amber-100 text-amber-950'] };
         const chefia = () => isChefia(getCurrentUser());
         // v2.10: as entregas pendentes (assinatura, AR, edital) são do núcleo — a aba existe em todos os planos
         function disponivel() { return (Direitos.tem('campo_core') || MODULOS.some((m) => Direitos.tem(m))) && !modoSandbox(); }
@@ -4076,7 +4167,7 @@
                   <select data-resultado class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="IMPROCEDENTE">Improcedente (mantém)</option><option value="PARCIAL">Parcialmente procedente</option><option value="PROCEDENTE">Procedente (anula)</option></select>
                   <input data-texto placeholder="Fundamentação da decisão" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
                   <button type="button" data-decidir-proc class="col-span-2 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar decisão</button></div>`
-                : ['EM_PRAZO_DE_DEFESA', 'DEFINITIVO'].includes(a.situacao) ? `<div class="grid grid-cols-3 gap-1.5">
+                : ['EM_PRAZO_DE_DEFESA', 'DEFINITIVO', 'DECIDIDO_AGUARDANDO_CIENCIA'].includes(a.situacao) ? `<div class="grid grid-cols-3 gap-1.5">
                   <input data-protocolo placeholder="Nº do protocolo" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
                   <input data-data type="date" value="${todayISO()}" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
                   <button type="button" data-protocolar class="min-h-[44px] rounded-lg border border-slate-300 font-bold">${(a.processos || []).length ? 'Protocolar recurso' : 'Protocolar defesa'}</button></div>` : ''}
@@ -4234,12 +4325,30 @@
       })();
 
       // 7. Contexto por fiscalização (Posturas, Obras, Meio Ambiente, Vigilância Sanitária; Tributos "em breve")
+      // v2.13.1 — DEPARTAMENTO DO FISCAL: cada servidor pertence a uma fiscalização (dfp_servidores.fiscalizacao_tipo_key, cadastrada pela
+      // administração). A demanda segue o departamento do fiscal designado — quem decide é o banco; a tela só mostra. O fiscal não escolhe
+      // departamento. Com uma só fiscalização ativa (ou banco sem a coluna), nada muda na tela.
+      const Departamento = (() => {
+        const ativas = () => Direitos.fiscalizacoes();
+        const multiplo = () => ativas().length > 1;
+        const curto = (n) => String(n || '').replace(/^Fiscaliza[çc][ãa]o (de |da |do )?/i, '');
+        function nome(key) {
+          if (!key) return '';
+          const f = ativas().find((x) => x.tipo_key === key);
+          return f ? curto(f.nome) : String(key).replace(/_/g, ' ');
+        }
+        function doServidor(u) { return (u && u.fiscalizacao) || ''; }
+        return { ativas, multiplo, nome, doServidor, curto };
+      })();
+      window.Departamento = Departamento;
+
       const MultiFisc = (() => {
         const CHAVE = 'dfp_ctx_fiscalizacao';
         let tipos = null, atual = '';
         try { atual = localStorage.getItem(CHAVE) || ''; } catch (e) {}
         const ativas = () => Direitos.fiscalizacoes();
-        const disponivel = () => Direitos.tem('multi_fiscalizacoes') && ativas().length > 1;
+        // v2.13.1: os chips de contexto são da CHEFIA; o fiscal trabalha só no próprio departamento (o banco já filtra as demandas dele)
+        const disponivel = () => Direitos.tem('multi_fiscalizacoes') && ativas().length > 1 && isChefia(getCurrentUser());
         async function render() {
           const bar = $id('ctxFiscalBar');
           if (!bar) return;
@@ -4266,12 +4375,15 @@
           try { localStorage.setItem(CHAVE, atual); } catch (e) {}
           render();
           const pg = $id('pgFiscalizacao'); if (pg) pg.value = atual;
-          const nd = $id('ndFiscalizacao'); if (nd && atual) nd.value = atual;
+          try { preencherNdFiscal(); } catch (e) {}   // a lista de fiscais da Nova Demanda acompanha o departamento escolhido
           if (state.currentTab === 'distribuicao') renderDistribuicao();
           if (state.currentTab === 'minhas-demandas') renderMinhasDemandas();
         });
-        function filtrar(lista) { return atual ? lista.filter((d) => (d.fiscalizacao || 'posturas') === atual) : lista; }
-        return { render, filtrar, atual: () => atual };
+        function filtrar(lista) {
+          if (!atual || !disponivel()) return lista;
+          return lista.filter((d) => (d.fiscalizacao || 'posturas') === atual);
+        }
+        return { render, filtrar, atual: () => (disponivel() ? atual : '') };
       })();
       window.MultiFisc = MultiFisc;
 
@@ -4517,7 +4629,7 @@
             const page = 500;
             for (let from = 0; from < 5000; from += page) {
               const { data, error } = await sbClient.from('dfp_demandas')
-                .select('id, payload, versao, numero_ficha, validacao_status, pdf_path, updated_at')
+                .select('id, payload, versao, numero_ficha, validacao_status, pdf_path, updated_at, fiscalizacao_tipo_key')
                 .order('updated_at', { ascending: false })
                 .range(from, from + page - 1);
               if (error) { console.warn(error); return null; }
@@ -4531,6 +4643,7 @@
               if (row.numero_ficha) p.numeroFicha = row.numero_ficha;
               if (row.validacao_status) p.validacaoStatus = row.validacao_status;
               if (row.pdf_path) p.pdfPath = row.pdf_path;
+              if (row.fiscalizacao_tipo_key) p.fiscalizacao = row.fiscalizacao_tipo_key;   // v2.13.1: o departamento gravado pelo banco prevalece
               return p;
             });
           } catch (e) { return null; }
@@ -4603,15 +4716,22 @@
 
         async loadUsers() {
           if (!cloudReady()) return null;
-          const { data, error } = await sbClient.from('dfp_servidores')
-            .select('id, nome, matricula, coord, role, email, ativo, auth_user_id').order('nome');
+          // v2.13.1: departamento do servidor (fiscalizacao_tipo_key); banco ainda sem a coluna → lê sem ela (nada muda na tela)
+          let { data, error } = await sbClient.from('dfp_servidores')
+            .select('id, nome, matricula, coord, role, email, ativo, auth_user_id, fiscalizacao_tipo_key').order('nome');
+          if (error) ({ data, error } = await sbClient.from('dfp_servidores').select('id, nome, matricula, coord, role, email, ativo, auth_user_id').order('nome'));
           if (error) return null;
-          return data.map((u) => ({ id: u.id, nome: u.nome, matricula: u.matricula, coord: u.coord, role: u.role, email: u.email, ativo: u.ativo, vinculado: !!u.auth_user_id, seq: 0 }));
+          return data.map((u) => ({ id: u.id, nome: u.nome, matricula: u.matricula, coord: u.coord, role: u.role, email: u.email, ativo: u.ativo, vinculado: !!u.auth_user_id, seq: 0,
+            ...(u.fiscalizacao_tipo_key ? { fiscalizacao: u.fiscalizacao_tipo_key } : {}) }));
         },
 
         async upsertUser(u) {
           if (!cloudReady() || !u) { showToast('Conecte-se para alterar o diretório de servidores.', 'warning'); return false; }
-          const { error } = await sbClient.rpc('dfp_admin_salvar_servidor', { p: { id: u.id, nome: u.nome, matricula: u.matricula, email: u.email, coord: u.coord, role: u.role } });
+          const p = { id: u.id, nome: u.nome, matricula: u.matricula, email: u.email, coord: u.coord, role: u.role };
+          // v2.13.1: departamento SÓ quando ele é escolhido (cadastro novo ou troca de departamento): editar e-mail, perfil ou
+          // coordenação não reenvia o atual — o servidor de uma fiscalização desativada continua editável
+          if (u.departamentoNovo) p.fiscalizacao_tipo_key = u.departamentoNovo;
+          const { error } = await sbClient.rpc('dfp_admin_salvar_servidor', { p });
           if (error) { showToast(friendlyDbError(error), 'error'); return false; }
           return true;
         }
@@ -4825,10 +4945,12 @@
         return user && (user.role === 'admin' || user.role === 'diretor' || user.role === 'coordenador');
       }
 
-      function roleLabel(role) {
+      function roleLabel(role, user) {
         if (role === 'admin') return 'Administrador (Coordenador)';
         if (role === 'diretor') return 'Diretor Geral';
         if (role === 'coordenador') return 'Coordenador';
+        // v2.13.1: com mais de uma fiscalização, o fiscal aparece com o próprio departamento (ex.: "Fiscal — Obras")
+        try { const dep = user && Departamento.multiplo() ? Departamento.nome(Departamento.doServidor(user)) : ''; if (dep) return `Fiscal — ${dep}`; } catch (e) {}
         return 'Fiscal de Posturas';
       }
 
@@ -4928,17 +5050,7 @@
 
         // Fiscal list for assigning (Coordinator defaults to own team first, Admin/Director sees all)
         const allFiscais = getFiscaisList();
-        const ndFiscal = document.getElementById('ndFiscal');
-        if (ndFiscal) {
-          const sorted = [...allFiscais].sort((a, b) => {
-            if (me.role === 'coordenador') {
-              if (a.coord === me.coord && b.coord !== me.coord) return -1;
-              if (b.coord === me.coord && a.coord !== me.coord) return 1;
-            }
-            return a.coord.localeCompare(b.coord) || a.nome.localeCompare(b.nome);
-          });
-          ndFiscal.innerHTML = sorted.map(f => `<option value="${f.id}">${escapeHtml(f.nome)} — ${escapeHtml(f.coord)} (Mat. ${escapeHtml(f.matricula)})</option>`).join('');
-        }
+        preencherNdFiscal();
 
         const fiscaisOpts = allFiscais.map(f => `<option value="${f.id}">${escapeHtml(f.nome)} (${escapeHtml(f.coord)})</option>`).join('');
         ['distFilterFiscal', 'repoFilterFiscal'].forEach(id => {
@@ -4952,12 +5064,50 @@
 
       }
 
+      // Nova Demanda: lista de fiscais (coordenador vê a própria equipe primeiro). v2.13.1: com mais de uma fiscalização, cada fiscal
+      // aparece com o departamento dele e, com um departamento escolhido nos chips da chefia, a lista mostra só os fiscais dele.
+      // A demanda segue o departamento do fiscal designado (não há seletor de fiscalização).
+      function preencherNdFiscal() {
+        const ndFiscal = document.getElementById('ndFiscal');
+        if (!ndFiscal) return;
+        const me = getCurrentUser();
+        const multi = Departamento.multiplo();
+        const ctx = multi ? MultiFisc.atual() : '';
+        const todos = getFiscaisList();
+        const doCtx = ctx ? todos.filter((f) => !Departamento.doServidor(f) || Departamento.doServidor(f) === ctx) : todos;
+        const lista = doCtx.length ? doCtx : todos;
+        const sorted = [...lista].sort((a, b) => {
+          if (me.role === 'coordenador') {
+            if (a.coord === me.coord && b.coord !== me.coord) return -1;
+            if (b.coord === me.coord && a.coord !== me.coord) return 1;
+          }
+          return String(a.coord || '').localeCompare(String(b.coord || '')) || String(a.nome || '').localeCompare(String(b.nome || ''));
+        });
+        const antes = ndFiscal.value;
+        ndFiscal.innerHTML = sorted.map((f) => {
+          const dep = multi ? Departamento.nome(Departamento.doServidor(f)) : '';
+          return `<option value="${escapeHtml(f.id)}" data-departamento="${escapeHtml(Departamento.doServidor(f))}">${escapeHtml(f.nome)} — ${escapeHtml(f.coord)} (Mat. ${escapeHtml(f.matricula)})${dep ? ` · ${escapeHtml(dep)}` : ''}</option>`;
+        }).join('');
+        if (antes && sorted.some((f) => f.id === antes)) ndFiscal.value = antes;
+        atualizarNdDepartamento();
+      }
+      function atualizarNdDepartamento() {
+        const info = document.getElementById('ndDepartamentoInfo');
+        if (!info) return;
+        const f = getUserById((document.getElementById('ndFiscal') || {}).value || '');
+        const dep = Departamento.multiplo() ? Departamento.nome(Departamento.doServidor(f) || MultiFisc.atual()) : '';
+        info.textContent = dep ? `Departamento: ${dep} — a demanda segue o departamento do fiscal designado.` : '';
+        info.classList.toggle('hidden', !dep);
+      }
+      document.getElementById('ndFiscal')?.addEventListener('change', atualizarNdDepartamento);
+
       function renderHeaderAndNav() {
         const me = getCurrentUser();
         const shortName = me.nome.split(' ').slice(0, 2).join(' ');
         document.getElementById('headerUserName').textContent = shortName;
         document.getElementById('headerUserMeta').textContent = `${me.coord} • Mat. ${me.matricula}`;
         try { MenuUsuario.atualizar(); } catch (e) {}
+        try { MultiFisc.render(); } catch (e) {}   // v2.13.1: os chips de fiscalização dependem do papel (só a chefia) — refeitos a cada troca de usuário/aba
 
         const pill = document.getElementById('spStatusPill');
         const syncBtn = { classList: { add() {}, remove() {} } }; // sincronização agora é automática (sem botão)
@@ -5149,7 +5299,7 @@
         });
 
         switchTab(isChefia(user) ? 'distribuicao' : 'minhas-demandas');
-        showToast(`Conectado como ${user.nome} (${roleLabel(user.role)})`, 'info');
+        showToast(`Conectado como ${user.nome} (${roleLabel(user.role, user)})`, 'info');
       }
 
       // VIEW 1: DISTRIBUIÇÃO
@@ -5491,6 +5641,13 @@
           ? `Ficha Nº ${d.numeroFicha}`
           : `Próxima Nº: ${nextSeq}`;
         updateFichaStatusBadge(d.status);
+        // v2.13.1: departamento da demanda (informação; segue o fiscal designado — não se altera aqui)
+        const depFicha = document.getElementById('fichaDepartamento');
+        if (depFicha) {
+          const dep = Departamento.multiplo() && !d.isTest ? Departamento.nome(d.fiscalizacao || Departamento.doServidor(fiscal)) : '';
+          depFicha.textContent = dep ? `Departamento: ${dep}` : '';
+          depFicha.classList.toggle('hidden', !dep);
+        }
 
         const fichaTestBanner = document.getElementById('fichaTestModeBanner');
         if (d.isTest) fichaTestBanner.classList.remove('hidden');
@@ -6940,6 +7097,21 @@
         });
 
         const coordOptionsFor = (selected) => coordsList.map((c) => `<option value="${escapeHtml(c)}" ${c === selected ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+        // v2.13.1: departamento (fiscalização) — só com mais de uma fiscalização ativa; só as ativas na lista (a atual inativa aparece marcada)
+        const multiDep = Departamento.multiplo();
+        const depOptionsFor = (selected) => {
+          const ativas = Departamento.ativas();
+          const extra = selected && !ativas.some((f) => f.tipo_key === selected) ? `<option value="${escapeHtml(selected)}" selected disabled>${escapeHtml(Departamento.nome(selected))} (inativa)</option>` : '';
+          return extra + ativas.map((f) => `<option value="${escapeHtml(f.tipo_key)}" ${f.tipo_key === selected ? 'selected' : ''}>${escapeHtml(Departamento.curto(f.nome))}</option>`).join('');
+        };
+        document.getElementById('equipeThDepartamento')?.classList.toggle('hidden', !multiDep);
+        const nfDep = document.getElementById('nfFiscalizacao');
+        if (nfDep) {
+          const v = nfDep.value;
+          nfDep.innerHTML = depOptionsFor('');
+          if (v && Departamento.ativas().some((f) => f.tipo_key === v)) nfDep.value = v;
+          document.getElementById('nfFiscalizacaoBox')?.classList.toggle('hidden', !multiDep);
+        }
 
         tbody.innerHTML = users.map((u) => `
             <tr class="hover:bg-slate-50 ${u.ativo === false ? 'opacity-50' : ''}">
@@ -6950,6 +7122,9 @@
               <td class="py-2 px-3">
                 <select data-edit-coord="${escapeHtml(u.id)}" class="rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-medium text-slate-700 max-w-[180px]">${coordOptionsFor(u.coord)}</select>
               </td>
+              ${multiDep ? `<td class="py-2 px-3">
+                <select data-edit-dep="${escapeHtml(u.id)}" aria-label="Departamento de ${escapeHtml(u.nome)}" class="min-h-[44px] rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-medium text-slate-700 max-w-[180px]">${Departamento.doServidor(u) ? '' : '<option value="" selected disabled>—</option>'}${depOptionsFor(Departamento.doServidor(u))}</select>
+              </td>` : ''}
               <td class="py-2 px-3">
                 <select data-edit-role="${escapeHtml(u.id)}" class="rounded-lg border px-2 py-1 text-xs font-bold ${u.role === 'admin' ? 'bg-purple-50 border-purple-300 text-purple-900' : u.role === 'diretor' ? 'bg-blue-50 border-blue-300 text-blue-900' : u.role === 'coordenador' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-slate-300 text-slate-700'}">
                   <option value="fiscal" ${u.role === 'fiscal' ? 'selected' : ''}>Fiscal</option>
@@ -6985,6 +7160,19 @@
         tbody.querySelectorAll('[data-edit-role]').forEach((sel) => sel.addEventListener('change', () => {
           const u = getUserById(sel.getAttribute('data-edit-role'));
           if (u.id) salvarServidor(u, { role: sel.value });
+        }));
+        // v2.13.1: departamento pela função própria da chefia (confere fiscalização ativa, audita e leva junto as demandas em aberto)
+        tbody.querySelectorAll('[data-edit-dep]').forEach((sel) => sel.addEventListener('change', async () => {
+          const u = getUserById(sel.getAttribute('data-edit-dep'));
+          if (!u.id || !sel.value) return;
+          if (!cloudReady()) { showToast('Conecte-se para alterar o departamento.', 'warning'); renderEquipe(); return; }
+          sel.disabled = true;
+          const { data, error } = await sbClient.rpc('dfp_servidor_definir_departamento', { p_servidor_id: u.id, p_fiscalizacao: sel.value, p_motivo: 'Cadastro da equipe' });
+          if (error && /PGRST202|Could not find the function|does not exist/i.test(`${error.code || ''} ${error.message || ''}`)) { salvarServidor(u, { departamentoNovo: sel.value }); return; }
+          if (error) { showToast(friendlyDbError(error), 'error'); renderEquipe(); return; }
+          await recarregar();
+          const n = Number((data && data.demandas_movidas) || 0);
+          showToast(`Departamento de ${u.nome}: ${Departamento.nome(sel.value)}${n ? ` — ${n} demanda(s) em aberto foram junto` : ''}.`, 'success');
         }));
         tbody.querySelectorAll('[data-edit-email]').forEach((inp) => inp.addEventListener('change', () => {
           const u = getUserById(inp.getAttribute('data-edit-email'));
@@ -7486,6 +7674,7 @@
 
       function hideLoginScreen() {
         document.getElementById('loginScreen').classList.add('hidden');
+        try { Novidades.aoEntrar(); } catch (e) {}   // v2.13.1: depois de atualizar, o painel "Novidades da versão" aparece uma vez
       }
 
       function showLoginError(elId, msg) {
@@ -7547,6 +7736,9 @@
         if (Array.isArray(perfil.coordenacoes) && perfil.coordenacoes.length) state.coordenacoes = perfil.coordenacoes;
         TenantCore.setFromPerfil(perfil.tenant);
         if (!state.users.some((u) => u.id === perfil.servidor.id)) state.users.push({ ...perfil.servidor, seq: 0 });
+        // v2.13.1: o departamento do próprio servidor vem do perfil (vale também no modo campo sem sinal)
+        const eu = state.users.find((u) => u.id === perfil.servidor.id);
+        if (eu && perfil.servidor.fiscalizacao) eu.fiscalizacao = perfil.servidor.fiscalizacao;
       }
 
       async function startAuthenticatedSession(session, senhaDigitada = '') {
@@ -7746,6 +7938,7 @@
         try { if (sbClient) await sbClient.auth.signOut(); } catch (e) {}
         cloudSessionOk = false;
         currentProfile = null;
+        try { await DocsLocais.esquecer(); } catch (e) {}   // v2.13.1: índice de documentos e simulações deste usuário saem do aparelho
         Direitos.limpar();
         Sandbox.encerrar();
         try { DocsFiscais.limpar(); } catch (e) {}
@@ -7809,7 +8002,7 @@
         const me = getCurrentUser();
         const perfil = perfilFaq(me);
         document.getElementById('ajudaTitulo').textContent = 'Ajuda — Perguntas frequentes';
-        document.getElementById('ajudaSubtitulo').textContent = `${roleLabel(me.role)} • toque numa pergunta para ver a resposta`;
+        document.getElementById('ajudaSubtitulo').textContent = `${roleLabel(me.role, me)} • toque numa pergunta para ver a resposta`;
         document.getElementById('modalAjuda').classList.remove('hidden');
         const busca = document.getElementById('ajudaBusca');
         if (busca) busca.value = '';
@@ -7898,7 +8091,7 @@
 
       // Nova Demanda
       const ndCard = document.getElementById('novaDemandaCard');
-      document.getElementById('btnNovaDemandaToggle').addEventListener('click', () => ndCard.classList.toggle('hidden'));
+      document.getElementById('btnNovaDemandaToggle').addEventListener('click', () => { ndCard.classList.toggle('hidden'); try { atualizarNdDepartamento(); } catch (e) {} });
       document.getElementById('btnFecharNovaDemanda').addEventListener('click', () => ndCard.classList.add('hidden'));
       document.getElementById('btnCancelarNovaDemanda').addEventListener('click', () => ndCard.classList.add('hidden'));
 
@@ -7916,7 +8109,8 @@
           prioridade: document.getElementById('ndPrioridade').value,
           complexidade: document.getElementById('ndComplexidade').value,
           origemCritica: document.getElementById('ndOrigemCritica').value,
-          fiscalizacao: document.getElementById('ndFiscalizacaoBox').classList.contains('hidden') ? '' : document.getElementById('ndFiscalizacao').value,
+          // v2.13.1: o departamento segue o fiscal designado (o banco confere e ignora outro valor); sem o cadastro, o contexto da chefia
+          fiscalizacao: Departamento.doServidor(fiscal) || MultiFisc.atual() || '',
           fiscalId,
           coord: fiscal.coord,
           obsCoord: document.getElementById('ndObsCoord').value.trim(),
@@ -7962,6 +8156,7 @@
         saveState();
         SharePointAdapter.upsertDemanda(nova).then(() => PainelFiscal.atualizar());
         e.target.reset();
+        try { atualizarNdDepartamento(); } catch (x) {}
         ndCard.classList.add('hidden');
         renderDistribuicao();
         showToast(`Demanda sinalizada para ${fiscal.nome}!`, 'success');
@@ -8672,7 +8867,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           matricula: document.getElementById('nfMatricula').value.trim(),
           email: document.getElementById('nfEmail').value.trim().toLowerCase(),
           coord: document.getElementById('nfCoord').value,
-          role: document.getElementById('nfRole').value
+          role: document.getElementById('nfRole').value,
+          // v2.13.1: departamento (fiscalização) do novo servidor, quando o município tem mais de uma
+          ...(Departamento.multiplo() && document.getElementById('nfFiscalizacao').value ? { departamentoNovo: document.getElementById('nfFiscalizacao').value } : {})
         };
         if (!novo.nome || !novo.matricula || !novo.email) return;
         const ok = await SharePointAdapter.upsertUser(novo);
@@ -8866,7 +9063,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           document.getElementById('menuUsuarioIniciais').textContent = partes.length ? (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() : '··';
           document.getElementById('menuUsuarioNome').textContent = nome || 'Visitante';
           const papel = { fiscal: 'Fiscal', coordenador: 'Coordenação', diretor: 'Direção', admin: 'Administração' }[me && me.role] || '';
-          document.getElementById('menuUsuarioMeta').textContent = [papel, me && me.matricula ? `Mat. ${me.matricula}` : '', modoSandbox() ? 'Ambiente de testes' : ''].filter(Boolean).join(' · ');
+          const dep = me && me.role === 'fiscal' && Departamento.multiplo() ? Departamento.nome(Departamento.doServidor(me)) : '';
+          document.getElementById('menuUsuarioMeta').textContent = [papel, dep, me && me.matricula ? `Mat. ${me.matricula}` : '', modoSandbox() ? 'Ambiente de testes' : ''].filter(Boolean).join(' · ');
+          // v2.13.1: "Meus documentos" (consulta dos documentos que o FISCAL lavrou) quando a aba Documentos existe para ele; a chefia
+          // consulta o município inteiro pela aba Documentos (o rótulo "Meus" não serve para ela)
+          let docs = false; try { docs = !!(me && me.id) && !isChefia(me) && DocsFiscais.disponivel(); } catch (e) {}
+          document.getElementById('btnMenuMeusDocs')?.classList.toggle('hidden', !docs);
+          document.getElementById('btnMenuNovidades')?.classList.toggle('hidden', !(me && me.id));
         }
         btn.addEventListener('click', (ev) => { ev.stopPropagation(); menu.classList.contains('hidden') ? abrir() : fechar(false); });
         menu.addEventListener('click', (ev) => ev.stopPropagation());
@@ -8961,6 +9164,160 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           finally { salvar.disabled = false; }
         });
         return { atualizar, fechar };
+      })();
+
+      // --- v2.13.1: NOVIDADES DA VERSÃO --------------------------------------------------------------------------------------------
+      // app/novidades.json (mais recente primeiro): [{ versao, data, titulo, destaques: [{ icone, texto, papeis?, acao? }] }].
+      // Depois de uma atualização aparece UMA vez o que mudou desde a versão que o aparelho usava, filtrado pelo papel do usuário;
+      // "Experimentar" leva direto ao recurso. Instalação nova não vê (a versão é gravada na 1ª abertura). O menu do usuário reabre.
+      const Novidades = (() => {
+        const $n = (id) => document.getElementById(id);
+        let dados = null, carregando = null, todas = false, voltarFoco = null, acoes = [], atual = { modo: 'menu', entradas: [] }, agendado = false;
+        let pendente = cmpVersao(NOVIDADES_INICIO.vista, VERSAO_APP) < 0;
+        function cmpVersao(a, b) {
+          const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0); const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
+          for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d < 0 ? -1 : 1; }
+          return 0;
+        }
+        function carregar() {
+          if (Array.isArray(dados) && dados.length) return Promise.resolve(dados);
+          if (!carregando) {
+            carregando = fetch('novidades.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+              .then((j) => { carregando = null; if (Array.isArray(j) && j.length) dados = j; return Array.isArray(j) ? j : []; });
+          }
+          return carregando;
+        }
+        function papeis() {
+          const me = getCurrentUser();
+          if (!me || !me.id) return [];
+          if (me.role === 'fiscal') return ['fiscal'];
+          return me.role === 'admin' ? ['admin', 'chefia'] : ['chefia'];
+        }
+        const paraMim = (x) => !Array.isArray(x.papeis) || !x.papeis.length || x.papeis.some((p) => papeis().includes(p));
+        const abaExiste = (id) => !!document.querySelector(`#mobileBottomNav [data-tab="${CSS.escape(id)}"], #mainNav [data-tab="${CSS.escape(id)}"]`);
+        function acaoPossivel(a) {
+          if (!a || typeof a !== 'object') return false;
+          if (a.tipo === 'aba') return abaExiste(String(a.alvo || ''));
+          return a.tipo === 'menu';
+        }
+        function executar(a) {
+          fechar(false);
+          if (a.tipo === 'menu') { setTimeout(() => $n('btnMenuUsuario')?.click(), 60); return; }
+          if (a.alvo === 'documentos') { DocsFiscais.abrirConsulta({ painel: a.painel || 'consultar' }); return; }
+          switchTab(a.alvo);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (a.foco) setTimeout(() => { const e = $n(a.foco); if (e && e.offsetParent) { e.scrollIntoView({ block: 'center' }); try { e.focus(); } catch (x) {} } }, 200);
+        }
+        function desenhar(entradas) {
+          acoes = [];
+          const html = entradas.map((v) => {
+            const itens = (v.destaques || []).filter(paraMim);
+            if (!itens.length) return '';
+            return `<section class="space-y-2" data-nov-versao="${escapeHtml(v.versao)}">
+              <div><h3 class="text-sm font-extrabold text-[#3d4146]">Versão ${escapeHtml(v.versao)}${v.data ? ` <span class="font-normal text-slate-500">· ${escapeHtml(dataBR(v.data))}</span>` : ''}</h3>
+                ${v.titulo ? `<p class="text-xs text-slate-600">${escapeHtml(v.titulo)}</p>` : ''}</div>
+              <ul class="space-y-2">${itens.map((x) => {
+                const i = acoes.push(x.acao || null) - 1;
+                return `<li class="flex items-start gap-3 rounded-2xl border border-slate-200 p-3" data-nov-item>
+                  <span class="shrink-0 w-9 h-9 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center" aria-hidden="true"><i data-lucide="${escapeHtml(x.icone || 'sparkles')}" class="w-5 h-5"></i></span>
+                  <div class="flex-1 min-w-0 space-y-2"><p class="text-sm leading-snug">${escapeHtml(x.texto)}</p>
+                    ${acaoPossivel(x.acao) ? `<button type="button" data-nov-acao="${i}" class="min-h-[44px] px-4 rounded-xl bg-[#3d4146] text-white text-xs font-extrabold">Experimentar</button>` : ''}</div></li>`;
+              }).join('')}</ul></section>`;
+          }).join('');
+          $n('novCorpo').innerHTML = html || '<p class="text-sm text-slate-500">Sem novidades para o seu perfil nesta versão.</p>';
+          $n('novCorpo').scrollTop = 0;
+          try { lucide.createIcons(); } catch (e) {}
+        }
+        // modo 'atualizacao': o que mudou desde a versão que o aparelho usava; 'menu': a versão atual (e "Ver todas as versões")
+        async function abrir(modo = 'menu') {
+          const lista = await carregar();
+          if (!lista.length) { if (modo === 'menu') showToast('Não foi possível carregar as novidades agora. Tente com internet.', 'warning'); return false; }
+          let entradas = modo === 'atualizacao'
+            ? lista.filter((v) => cmpVersao(v.versao, NOVIDADES_INICIO.vista) > 0 && cmpVersao(v.versao, VERSAO_APP) <= 0)
+            : lista.filter((v) => v.versao === VERSAO_APP);
+          if (!entradas.length) entradas = lista.slice(0, 1);
+          if (modo === 'atualizacao' && !entradas.some((v) => (v.destaques || []).some(paraMim))) return false;
+          atual = { modo, entradas }; todas = false;
+          $n('novTitulo').textContent = `Novidades da versão ${VERSAO_APP}`;
+          $n('novSub').textContent = modo === 'atualizacao' ? `O que mudou desde a versão ${NOVIDADES_INICIO.vista} que você usava` : 'O que mudou nesta versão';
+          $n('btnNovTodas').textContent = 'Ver todas as versões';
+          desenhar(entradas);
+          if ($n('modalNovidades').classList.contains('hidden')) voltarFoco = document.activeElement;
+          $n('modalNovidades').classList.remove('hidden');
+          prenderFoco(true);
+          try { $n('btnNovEntendi').focus(); } catch (e) {}
+          return true;
+        }
+        // diálogo modal de verdade: enquanto aberto, o resto da página fica inerte (o Tab não sai do painel), como no visualizador de PDF
+        function prenderFoco(sim) {
+          for (const el of Array.from(document.body.children)) {
+            if (['modalNovidades', 'toastContainer', 'avisoAtualizacao'].includes(el.id) || el.tagName === 'SCRIPT') continue;
+            if (sim) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.dataset.novInert = '1'; } }
+            else if (el.dataset.novInert) { el.removeAttribute('inert'); delete el.dataset.novInert; }
+          }
+        }
+        function fechar(devolver) {
+          const m = $n('modalNovidades'); if (m.classList.contains('hidden')) return;
+          m.classList.add('hidden');
+          prenderFoco(false);
+          if (devolver && voltarFoco && voltarFoco.focus && document.contains(voltarFoco)) { try { voltarFoco.focus(); } catch (e) {} }
+        }
+        // chamado quando o usuário entra (online, offline ou ambiente de testes): mostra uma vez depois de atualizar
+        function aoEntrar() {
+          if (!pendente || agendado) return;
+          agendado = true;
+          setTimeout(async () => {
+            agendado = false;
+            const me = getCurrentUser();
+            if (!pendente || !me || !me.id || !$n('loginScreen').classList.contains('hidden')) return;   // ex.: troca de senha obrigatória: depois
+            const mostrou = await abrir('atualizacao');
+            if (mostrou || (dados && dados.length)) { pendente = false; try { localStorage.setItem(NOVIDADES_KEY, VERSAO_APP); } catch (e) {} }
+          }, 600);
+        }
+        $n('btnNovFechar')?.addEventListener('click', () => fechar(true));
+        $n('btnNovEntendi')?.addEventListener('click', () => fechar(true));
+        $n('modalNovidades')?.addEventListener('click', (ev) => { if (ev.target.id === 'modalNovidades') fechar(true); });
+        $n('btnNovTodas')?.addEventListener('click', async () => {
+          todas = !todas;
+          desenhar(todas ? await carregar() : atual.entradas);
+          $n('btnNovTodas').textContent = todas ? (atual.modo === 'atualizacao' ? 'Só o que mudou agora' : 'Só a versão atual') : 'Ver todas as versões';
+        });
+        $n('novCorpo')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-nov-acao]'); if (!b) return;
+          const a = acoes[Number(b.dataset.novAcao)]; if (a) executar(a);
+        });
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$n('modalNovidades').classList.contains('hidden') && !PdfViewer.aberto()) fechar(true); });
+        $n('btnMenuNovidades')?.addEventListener('click', () => { MenuUsuario.fechar(false); abrir('menu'); });
+        $n('btnMenuMeusDocs')?.addEventListener('click', () => { MenuUsuario.fechar(false); DocsFiscais.abrirConsulta({}); });
+        // aviso do service worker: um toque recarrega na versão nova (o rascunho da ficha aberta é gravado antes) e o painel aparece em seguida
+        function avisarAtualizacao() {
+          const a = $n('avisoAtualizacao'); if (!a) return;
+          a.classList.remove('hidden');
+          try { lucide.createIcons(); } catch (e) {}
+        }
+        // A gravação na nuvem pode não terminar antes de recarregar (sinal fraco, envio de fotos): a ficha entra ANTES na fila do
+        // aparelho (é reenviada ao abrir a versão nova, e o que foi digitado prevalece sobre a cópia do servidor); se a resposta
+        // chegar a tempo (até 4 s), ela já sai da fila e a versão nova abre sem nada pendente.
+        $n('btnAtualizarAgora')?.addEventListener('click', async () => {
+          const b = $n('btnAtualizarAgora'); if (b.disabled) return;
+          b.disabled = true;
+          let d = null;
+          try { if (currentEditingId && state.currentTab === 'ficha') { clearTimeout(autoSaveTimer); d = collectFichaIntoDemanda(false); } } catch (e) {}
+          if (d && !d.isTest) {
+            try { addOfflineQueueId(d.id); } catch (e) {}
+            const envio = upsertChains.get(d.id);
+            if (envio && cloudReady()) {
+              b.textContent = 'Salvando a ficha…';
+              await Promise.race([envio, new Promise((ok) => setTimeout(ok, 4000))]);
+            }
+          }
+          try { saveState(); } catch (e) {}
+          setTimeout(() => window.location.reload(), 250);
+        });
+        $n('btnAtualizarDepois')?.addEventListener('click', () => $n('avisoAtualizacao').classList.add('hidden'));
+        const api = { abrir, fechar, aoEntrar, avisarAtualizacao, cmpVersao, pendente: () => pendente };
+        if (DFP_CONFIG.debug === true) window.__DFP_NOVIDADES__ = api;
+        return api;
       })();
 
       // --- 2. MODO OFFLINE + FILA DE SINCRONIZAÇÃO AUTOMÁTICA ---
@@ -12278,6 +12635,181 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       // linha do tempo, vínculos, defesas/recursos e resultados, cobrança do auto. Estatísticas (chefia) com mapa de calor.
       // O banco decide o alcance: fiscal vê os documentos que lavrou; chefia, os do município.
       // =====================================================================
+      // =====================================================================
+      // v2.13.1 — DOCUMENTOS GUARDADOS NO APARELHO (consulta do fiscal em campo sem sinal e no ambiente de testes)
+      // • Índice dos documentos DO PRÓPRIO usuário: os emitidos neste aparelho e os vindos das consultas online (até 500, sem PDF).
+      // • Ambiente de testes: os documentos SIMULADOS ficam só aqui (metadados + PDF, os últimos 50) — nada vai ao banco.
+      // Tudo cifrado com a chave da fila segura (AES-GCM 256, não exportável) e separado por município + usuário; sair da conta apaga.
+      // =====================================================================
+      const DocsLocais = (() => {
+        const DB = 'dfp_campo_docs_locais_v1', ST = 'reg', MAX_INDICE = 500, MAX_SIM = 50;
+        let dbp = null, fila = Promise.resolve();
+        const aquecidoEm = {};
+        function db() {
+          if (!dbp) dbp = new Promise((res, rej) => {
+            const r = indexedDB.open(DB, 1);
+            r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST); };
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => { dbp = null; rej(r.error); };
+          });
+          return dbp;
+        }
+        async function ler(k) {
+          const d = await db();
+          return new Promise((res) => { const rq = d.transaction(ST, 'readonly').objectStore(ST).get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); });
+        }
+        async function gravar(k, v) {
+          const d = await db();
+          return new Promise((res, rej) => {
+            const tx = d.transaction(ST, 'readwrite');
+            if (v == null) tx.objectStore(ST).delete(k); else tx.objectStore(ST).put(v, k);
+            tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+          });
+        }
+        async function chaves(prefixo) {
+          const d = await db();
+          return new Promise((res) => { const rq = d.transaction(ST, 'readonly').objectStore(ST).getAllKeys(); rq.onsuccess = () => res((rq.result || []).filter((k) => String(k).startsWith(prefixo))); rq.onerror = () => res([]); });
+        }
+        const disponivel = () => !!(window.indexedDB && window.crypto && crypto.subtle);
+        function dono() { const me = getCurrentUser(); return me && me.id ? `${TenantCore.getActiveTenantId() || '-'}:${me.id}` : ''; }
+        async function lerObj(k) { const r = await ler(k); if (!r) return null; try { return await OfflineCryptoSyncEngine.decifrar(r); } catch (e) { return null; } }
+        async function gravarObj(k, o) { await gravar(k, await OfflineCryptoSyncEngine.cifrar(o)); }
+        // gravações em série: duas atualizações ao mesmo tempo não se sobrescrevem
+        function emSerie(fn) { const p = fila.then(fn); fila = p.catch(() => {}); return p; }
+
+        // ---- normalização (o mesmo formato dos itens de dfp_documentos_consulta; CPF sempre mascarado, como na lista do servidor)
+        const alnum = (v) => String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+        const mascararTexto = (v) => String(v || '').replace(/(\d{3})\.?(\d{3})\.?(\d{3})-?(\d{2})/g, '***.$2.$3-**');
+        function mascararDoc(v) {
+          const s = String(v || ''); const d = s.replace(/\D/g, '');
+          return d.length === 11 && !/[A-Za-z]/.test(s) ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : s;
+        }
+        const CAMPOS = ['id', 'origem', 'demanda_id', 'numero', 'tipo', 'status_doc', 'cancelado', 'emitido_em', 'data_fato', 'fiscal_id', 'fiscal_nome', 'razao',
+          'inscricao', 'endereco', 'natureza', 'documento', 'assinatura_meio', 'entrega_situacao', 'ciencia_em', 'prazo_vencimento', 'prazo_vencido', 'codigo',
+          'pdf_path', 'pdf_assinado', 'recursos', 'cobranca', 'multa', 'simulacao', 'local', 'fila', 't'];
+        function normalizar(d) { const o = {}; CAMPOS.forEach((k) => { if (d[k] !== undefined && d[k] !== null && d[k] !== '') o[k] = d[k]; }); return o; }
+        const ordenar = (lista) => lista.sort((a, b) => String(b.emitido_em || '').localeCompare(String(a.emitido_em || '')) || (b.t || 0) - (a.t || 0) || String(b.id).localeCompare(String(a.id)));
+
+        // ---- índice dos documentos do próprio usuário (consulta offline)
+        async function indice() { if (!disponivel() || !dono()) return []; const o = await lerObj(`idx:${dono()}`); return (o && Array.isArray(o.itens)) ? o.itens : []; }
+        function juntar(novos) {
+          const k = dono(); if (!disponivel() || !k || !novos.length) return Promise.resolve();
+          return emSerie(async () => {
+            const o = (await lerObj(`idx:${k}`)) || { itens: [] };
+            const mapa = new Map((o.itens || []).map((x) => [x.id, x]));
+            novos.forEach((x) => { if (x && x.id) mapa.set(x.id, normalizar(x)); });
+            await gravarObj(`idx:${k}`, { itens: ordenar([...mapa.values()]).slice(0, MAX_INDICE), atualizado_em: new Date().toISOString() });
+          });
+        }
+        // itens vindos do servidor: só os documentos do próprio usuário (a chefia vê o município, mas o índice guarda só os dela)
+        function mesclar(itens) {
+          const me = getCurrentUser();
+          return juntar((itens || []).filter((x) => x && x.fiscal_id && x.fiscal_id === me.id).map((x) => ({ ...x, local: false, fila: false })));
+        }
+        function registrar(meta) { return juntar([meta]); }
+        // documento recusado pelo servidor (ou descartado da fila segura) sai do índice; o sincronizado deixa de estar "na fila"
+        function alterar(id, fn) {
+          const k = dono(); if (!disponivel() || !k || !id) return Promise.resolve();
+          return emSerie(async () => {
+            const o = await lerObj(`idx:${k}`); if (!o || !Array.isArray(o.itens) || !o.itens.some((x) => x.id === id)) return;
+            await gravarObj(`idx:${k}`, { ...o, itens: fn(o.itens) });
+          });
+        }
+        const remover = (id) => alterar(id, (itens) => itens.filter((x) => x.id !== id));
+        const sincronizado = (id) => alterar(id, (itens) => itens.map((x) => (x.id === id ? normalizar({ ...x, fila: false }) : x)));
+        // abre o app com sinal: guarda os 100 documentos mais recentes do fiscal (no máximo a cada 30 min), para a consulta sem sinal
+        async function aquecer() {
+          const me = getCurrentUser();
+          if (!me || !me.id || isChefia(me) || !cloudReady() || !disponivel()) return;
+          const k = dono(); if (Date.now() - (aquecidoEm[k] || 0) < 30 * 60000) return;
+          aquecidoEm[k] = Date.now();
+          try {
+            const { data, error } = await sbClient.rpc('dfp_documentos_consulta', { p: { limite: 100, offset: 0 } });
+            if (!error && data && (getCurrentUser() || {}).id === me.id) await mesclar(data.itens || []);
+          } catch (e) {}
+        }
+
+        // ---- ambiente de testes: documentos simulados (metadados + PDF), os últimos 50, só neste aparelho
+        async function simulados() { if (!disponivel() || !dono()) return []; const o = await lerObj(`sim:${dono()}`); return (o && Array.isArray(o.itens)) ? o.itens : []; }
+        async function blobB64(blob) { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+        function guardarSimulado(meta, blob) {
+          const k = dono(); if (!disponivel() || !k) return Promise.resolve();
+          return emSerie(async () => {
+            const o = (await lerObj(`sim:${k}`)) || { itens: [] };
+            const lista = ordenar([normalizar({ ...meta, simulacao: true, local: true }), ...(o.itens || []).filter((x) => x.id !== meta.id)]);
+            const fica = lista.slice(0, MAX_SIM); const sai = lista.slice(MAX_SIM);
+            if (blob) await gravarObj(`simpdf:${k}:${meta.id}`, { b64: await blobB64(blob), nome: `${meta.numero || meta.id}.pdf` });
+            for (const x of sai) await gravar(`simpdf:${k}:${x.id}`, null);
+            await gravarObj(`sim:${k}`, { itens: fica });
+          });
+        }
+        async function pdfSimulado(id) {
+          const o = await lerObj(`simpdf:${dono()}:${id}`); if (!o || !o.b64) return null;
+          const bin = atob(o.b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          return new Blob([u], { type: 'application/pdf' });
+        }
+        function limparSimulados() {
+          const k = dono(); if (!disponivel() || !k) return Promise.resolve();
+          return emSerie(async () => { for (const c of await chaves(`simpdf:${k}:`)) await gravar(c, null); await gravar(`sim:${k}`, null); });
+        }
+        // sair da conta (LGPD, aparelho compartilhado): apaga o índice e os simulados deste usuário
+        function esquecer() {
+          const k = dono(); if (!disponivel() || !k) return Promise.resolve();
+          delete aquecidoEm[k];
+          return emSerie(async () => { for (const c of [...await chaves(`simpdf:${k}:`), `sim:${k}`, `idx:${k}`]) await gravar(c, null); });
+        }
+
+        // ---- busca local: os MESMOS filtros da consulta do servidor (número, sujeito sem acento/CPF/CNPJ, tipo, situação, período, origem)
+        const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        function seqAno(numero) {
+          const m = /(\d{4})\D+0*(\d{1,8})\s*$/.exec(String(numero || ''));
+          if (m) return { ano: Number(m[1]), seq: Number(m[2]) };
+          const s = /0*(\d{1,8})\s*$/.exec(String(numero || ''));
+          return { ano: null, seq: s ? Number(s[1]) : null };
+        }
+        function numeroConfere(numero, busca) {
+          const q = alnum(busca); if (!q) return true;
+          if (alnum(numero).includes(q)) return true;
+          const m = /^\s*([A-Z]{1,6})?[\s\-/.]*(\d{4})?[\s\-/.]*0*(\d{1,8})\s*$/.exec(String(busca || '').toUpperCase());
+          if (!m) return false;
+          const sa = seqAno(numero);
+          return sa.seq === Number(m[3]) && (!m[2] || sa.ano === Number(m[2])) && (!m[1] || String(numero || '').toUpperCase().startsWith(m[1]));
+        }
+        function sujeitoConfere(d, busca) {
+          const s = String(busca || '').trim().slice(0, 200); if (!s) return true;
+          const toks = semAcento(s).split(/\s+/).filter(Boolean).slice(0, 8);
+          const campos = [d.razao, d.endereco, d.inscricao].map(semAcento);
+          if (toks.length && toks.every((t) => campos.some((c) => c.includes(t)))) return true;
+          let q = alnum(s);
+          if (q.length < 3 || !/\d/.test(q)) return false;
+          // CPF guardado mascarado (***.456.789-**): o CPF completo digitado confere pelos 6 dígitos do meio
+          if (/\*/.test(String(d.documento || '')) && /^\d{11}$/.test(q)) q = q.slice(3, 9);
+          return alnum(d.documento).includes(q);
+        }
+        function situacaoConfere(d, sit) {
+          if (!sit) return true;
+          if ((d.origem || 'APP') === 'PAPEL') return false;
+          if (sit === 'CANCELADO') return !!d.cancelado;
+          if (d.cancelado) return false;
+          const ciente = d.entrega_situacao === 'CIENTE' && !!d.ciencia_em;
+          if (sit === 'AGUARDANDO_ASSINATURA') return !d.assinatura_meio;
+          if (sit === 'SEM_CIENCIA') return !!d.assinatura_meio && !ciente;
+          if (sit === 'CIENTE') return ciente;
+          if (sit === 'PRAZO_VENCIDO') return !!d.prazo_vencido;
+          return true;
+        }
+        function filtrar(itens, f) {
+          const campo = f.campo_data === 'fato' ? 'data_fato' : 'emitido_em';
+          const dia = (d) => String(d[campo] || '').slice(0, 10);
+          return (itens || []).filter((d) => (!f.origem || (d.origem || 'APP') === f.origem) && (!f.tipo || d.tipo === f.tipo)
+            && numeroConfere(d.numero, f.numero) && sujeitoConfere(d, f.sujeito) && situacaoConfere(d, f.situacao)
+            && (!f.de || (dia(d) && dia(d) >= f.de)) && (!f.ate || (dia(d) && dia(d) <= f.ate)));
+        }
+        return { disponivel, indice, mesclar, registrar, remover, sincronizado, aquecer, simulados, guardarSimulado, pdfSimulado, limparSimulados, esquecer, filtrar,
+          mascararDoc, mascararTexto, MAX_SIM };
+      })();
+      window.DocsLocais = DocsLocais;
+
       const DocsFiscais = (() => {
         const $d = (id) => document.getElementById(id);
         const TIPO = { 'AUTO DE INFRAÇÃO': ['Auto', 'bg-rose-100 text-rose-900'], 'INTIMAÇÃO': ['Intimação', 'bg-amber-100 text-amber-950'],
@@ -12297,11 +12829,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           DIVIDA_ATIVA: 'inscrito em dívida ativa', EXECUCAO_FISCAL: 'execução fiscal', PARCELADO: 'parcelado', PAGO: 'pago', EXTINTO: 'extinto / cancelado' };
         let usuario = null;          // dono do estado: trocar de usuário no aparelho limpa tudo (nada vaza entre sessões)
         let painel = null;
-        const cons = { itens: [], total: 0, filtros: null, pedido: 0, feita: false };
+        const cons = { itens: [], total: 0, filtros: null, pedido: 0, feita: false, local: null };
         const pend = { itens: [], contagem: {}, filtro: '' };
         let est = { dados: null, mapa: null, camada: null, tipoMapa: '', grafico: null, pedido: 0 };
         const chefia = () => isChefia(getCurrentUser());
-        function disponivel() { return Direitos.tem('campo_core') && !modoSandbox(); }
+        // v2.13.1: a aba existe também no AMBIENTE DE TESTES (documentos simulados guardados só no aparelho) e sem sinal (índice local)
+        function disponivel() { return Direitos.tem('campo_core') || modoSandbox(); }
+        const local = () => modoSandbox() || !cloudReady();   // consulta no aparelho: simulação ou sem internet
         // resumo da fila do fiscal: contador na aba e cartão "próxima ação" em Minhas Demandas (atualiza no máx. 1x/min)
         const resumo = { usuario: null, total: 0, contagem: {}, em: 0, pedindo: false };
         function pendencias() { const me = getCurrentUser(); return me && resumo.usuario === me.id && !chefia() ? resumo.total : 0; }
@@ -12313,6 +12847,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         async function atualizarResumo(forcar = false) {
           const me = getCurrentUser();
+          try { desenharBuscaRapida(); } catch (e) {}
+          if (me && me.id && !chefia() && cloudReady()) DocsLocais.aquecer();   // índice para a consulta sem sinal (no máx. a cada 30 min)
           if (!me || !disponivel() || chefia() || !cloudReady() || resumo.pedindo) { desenharProximaAcao(); return; }
           if (!forcar && resumo.usuario === me.id && Date.now() - resumo.em < 60000) { desenharProximaAcao(); return; }
           resumo.pedindo = true;
@@ -12343,11 +12879,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           usuario = null; painel = null;
           resumo.usuario = null; resumo.total = 0; resumo.contagem = {}; resumo.em = 0;
           try { desenharProximaAcao(); } catch (e) {}
-          cons.itens = []; cons.total = 0; cons.filtros = null; cons.feita = false; cons.pedido++;
+          cons.itens = []; cons.total = 0; cons.filtros = null; cons.feita = false; cons.local = null; cons.pedido++;
           pend.itens = []; pend.contagem = {}; pend.filtro = '';
           ['docConsResultados', 'docPendLista', 'docPendFiltros', 'docEstKpis', 'docEstBarras', 'docEstFiscais', 'docLoteResultado'].forEach((id) => { const e = $d(id); if (e) e.innerHTML = ''; });
           ['docConsResumo', 'docPendTotal', 'docEstMapaNota'].forEach((id) => { const e = $d(id); if (e) e.textContent = ''; });
-          try { $d('docConsultaForm').reset(); $d('docEstForm').reset(); } catch (e) {}
+          aviso('');
+          try { $d('docConsultaForm').reset(); $d('docEstForm').reset(); $d('mdBuscaDocs').reset(); $d('mdBuscaDocsDatas').classList.add('hidden'); } catch (e) {}
+          periodoMd = ''; try { marcarChips(); } catch (e) {}
           ['docConsFiscal', 'docEstFiscal'].forEach((id) => { const e = $d(id); if (e) e.innerHTML = '<option value="">Todos</option>'; });
           $d('docConsFiscalLbl')?.classList.add('hidden');
           est.pedido = (est.pedido || 0) + 1; detPedido++;
@@ -12356,17 +12894,25 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           est = { dados: null, mapa: null, camada: null, tipoMapa: '', grafico: null, pedido: (est.pedido || 0) + 1 };
           fecharDetalhe();
         }
+        function assumir() { const me = getCurrentUser(); if (usuario !== me.id) { limpar(); usuario = me.id; } }
         async function render() {
+          assumir();
           const me = getCurrentUser();
-          if (usuario !== me.id) { limpar(); usuario = me.id; }
-          if (!cloudReady()) { $d('docEscopo').textContent = 'O controle de documentos precisa de internet.'; return; }
-          $d('docEscopo').textContent = chefia()
-            ? 'Todos os documentos do município — autos, intimações, notificações e termos.'
-            : 'Os documentos que você lavrou — autos, intimações, notificações e termos.';
-          $d('docSegPend').classList.toggle('hidden', chefia());
-          $d('docSegEst').classList.toggle('hidden', !chefia());
-          $d('docAbas').className = 'grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1';   // 2 abas por papel (fiscal: Pendências/Consultar; chefia: Consultar/Estatísticas)
-          mostrar(painel || (chefia() ? 'consultar' : 'pendencias'));
+          const sb = modoSandbox(); const loc = local();
+          $d('docEscopo').textContent = sb
+            ? 'Ambiente de testes — os documentos simulados ficam guardados só neste aparelho (sem valor legal; nada vai ao banco).'
+            : chefia() ? 'Todos os documentos do município — autos, intimações, notificações e termos.'
+              : 'Os documentos que você lavrou — autos, intimações, notificações e termos.';
+          $d('docSegPend').classList.toggle('hidden', chefia() || sb);
+          $d('docSegEst').classList.toggle('hidden', !chefia() || sb);
+          // 2 abas por papel (fiscal: Pendências/Consultar; chefia: Consultar/Estatísticas); no ambiente de testes, só a consulta
+          $d('docAbas').className = sb ? 'hidden' : 'grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1';
+          if (cons.local !== null && cons.local !== loc) cons.feita = false;   // mudou de online para offline (ou o contrário): refaz a busca
+          // v2.13.1: para o fiscal, abre direto em Consultar quando não há pendências (ou sem sinal / simulação)
+          const semPend = loc || (resumo.usuario === me.id && !resumo.total);
+          let alvo = painel || (chefia() || sb || semPend ? 'consultar' : 'pendencias');
+          if ((alvo === 'pendencias' && (chefia() || sb)) || (alvo === 'estatisticas' && (!chefia() || sb))) alvo = 'consultar';
+          mostrar(alvo);
         }
         function mostrar(qual) {
           painel = qual;
@@ -12386,6 +12932,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         // ------------------------------------------------------------------ PENDÊNCIAS (próxima ação, 1 toque)
         async function carregarPendencias() {
           const meu = usuario;
+          if (local()) {   // v2.13.1: sem sinal, as pendências (do servidor) não carregam; a consulta usa o que está no aparelho
+            $d('docPendFiltros').innerHTML = ''; $d('docLoteBox').classList.add('hidden'); $d('docPendTotal').textContent = '';
+            $d('docPendLista').innerHTML = `<div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-center space-y-2">
+              <p class="text-sm font-extrabold text-amber-950">Sem internet</p>
+              <p class="text-[11px] text-amber-950">As pendências vêm do servidor e voltam quando houver sinal. A consulta funciona com o que está guardado neste aparelho.</p>
+              <button type="button" data-doc-ir="consultar" class="min-h-[44px] px-4 rounded-xl bg-white border border-amber-300 text-xs font-bold">Consultar documentos</button></div>`;
+            return;
+          }
           $d('docPendLista').innerHTML = '<p class="text-xs text-slate-500">Carregando…</p>';
           const { data, error } = await sbClient.rpc('dfp_documentos_proximas_acoes');
           if (meu !== usuario) return;
@@ -12508,45 +13062,69 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             situacao: $d('docConsSituacao').value, campo_data: $d('docConsCampoData').value, de: $d('docConsDe').value, ate: $d('docConsAte').value,
             fiscal_id: $d('docConsFiscal').value, origem: $d('docConsOrigem').value };
         }
+        // v2.13.1: cartões grandes — tocar no cartão abre o detalhe; Ver PDF e Entrega logo abaixo. Na consulta pelo aparelho (sem sinal ou
+        // simulação), "Simulação" / "guardado no aparelho" aparecem no cartão e só o que funciona sem servidor fica habilitado.
         function cartao(d) {
           const papel = d.origem === 'PAPEL';
+          const naoServidor = !!cons.local;
           const situ = papel ? '<span class="px-1.5 py-0.5 rounded bg-stone-200 text-stone-800 font-bold">talão de papel</span>'
             : d.cancelado ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${d.status_doc === 'RETIFICADO' ? 'retificado' : 'cancelado'}</span>`
-            : `<span class="px-1.5 py-0.5 rounded ${d.entrega_situacao === 'CIENTE' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700'}">${escapeHtml(SITU[d.entrega_situacao] || d.entrega_situacao || '—')}</span>`;
-          const recursos = (d.recursos || []).map((r) => { const [rot, cor] = RECURSO[r.status] || [r.status, 'bg-slate-100']; return `<span class="px-1.5 py-0.5 rounded ${cor}">${escapeHtml(r.tipo.toLowerCase())}: ${escapeHtml(rot)}</span>`; }).join('');
-          return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-cons-doc="${escapeHtml(d.id)}">
-            <div class="flex flex-wrap items-center gap-1.5">${badgeTipo(d.tipo)}<strong class="text-sm">${escapeHtml(d.numero || '—')}</strong>${situ}${d.prazo_vencido ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">prazo vencido</span>' : ''}${recursos}${d.cobranca ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900">cobrança: ${escapeHtml(COBRANCA[d.cobranca] || d.cobranca)}</span>` : ''}</div>
-            <p class="font-semibold text-slate-900">${escapeHtml(d.razao || '—')}${d.documento ? ` <span class="font-normal text-slate-600">· ${escapeHtml(d.documento)}</span>` : ''}${d.inscricao ? ` <span class="font-normal text-slate-600">· IM ${escapeHtml(d.inscricao)}</span>` : ''}</p>
-            ${d.endereco ? `<p class="text-slate-600">${escapeHtml(d.endereco)}</p>` : ''}
-            <p class="text-slate-600">${papel ? 'Vistoria' : 'Emitido'} em ${escapeHtml(dataBR(d.emitido_em))}${!papel ? ` · fato em ${escapeHtml(dataBR(d.data_fato))}` : ''}${d.fiscal_nome ? ` · ${escapeHtml(d.fiscal_nome)}` : ''}${d.ciencia_em ? ` · ciência em ${escapeHtml(dataBR(d.ciencia_em))}` : ''}${d.prazo_vencimento ? ` · prazo até ${escapeHtml(dataBR(d.prazo_vencimento))}` : ''}</p>
+            : d.simulacao ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold">Simulação</span>'
+            : `<span class="px-1.5 py-0.5 rounded ${d.entrega_situacao === 'CIENTE' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700'}">${escapeHtml(SITU[d.entrega_situacao] || d.entrega_situacao || (d.assinatura_meio ? 'assinado' : 'falta assinar'))}</span>`;
+          const recursos = (d.recursos || []).map((r) => { const [rot, cor] = RECURSO[r.status] || [r.status, 'bg-slate-100']; return `<span class="px-1.5 py-0.5 rounded ${cor}">${escapeHtml(String(r.tipo || '').toLowerCase())}: ${escapeHtml(rot)}</span>`; }).join('');
+          const marcaLocal = naoServidor && !d.simulacao ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-950">${d.fila ? 'na fila do aparelho' : 'guardado no aparelho'}</span>` : '';
+          const podePdf = d.simulacao || (!naoServidor && d.pdf_path);
+          return `<div class="rounded-2xl border border-slate-200 bg-white p-3 text-xs space-y-2" data-cons-doc="${escapeHtml(d.id)}">
+            <${papel ? 'div' : 'button type="button"'} ${papel ? '' : `data-cons-det="${escapeHtml(d.id)}" aria-label="${escapeHtml(`${(TIPO[d.tipo] || [d.tipo])[0]} ${d.numero || ''} — ${d.razao || ''}: abrir detalhes`)}"`} class="block w-full text-left space-y-1.5">
+              <span class="flex flex-wrap items-center gap-1.5">${badgeTipo(d.tipo)}<strong class="text-base leading-tight">${escapeHtml(d.numero || '—')}</strong>${situ}${marcaLocal}${d.prazo_vencido ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">prazo vencido</span>' : ''}${recursos}${d.cobranca ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900">cobrança: ${escapeHtml(COBRANCA[d.cobranca] || d.cobranca)}</span>` : ''}</span>
+              <span class="block text-sm font-bold text-slate-900 leading-snug">${escapeHtml(d.razao || '—')}${d.documento ? ` <span class="font-normal text-slate-600">· ${escapeHtml(d.documento)}</span>` : ''}${d.inscricao ? ` <span class="font-normal text-slate-600">· IM ${escapeHtml(d.inscricao)}</span>` : ''}</span>
+              ${d.endereco ? `<span class="block text-slate-600">${escapeHtml(d.endereco)}</span>` : ''}
+              <span class="block text-slate-600">${papel ? 'Vistoria' : 'Emitido'} em ${escapeHtml(dataBR(d.emitido_em))}${!papel ? ` · fato em ${escapeHtml(dataBR(d.data_fato))}` : ''}${d.fiscal_nome ? ` · ${escapeHtml(d.fiscal_nome)}` : ''}${d.ciencia_em ? ` · ciência em ${escapeHtml(dataBR(d.ciencia_em))}` : ''}${d.prazo_vencimento ? ` · prazo até ${escapeHtml(dataBR(d.prazo_vencimento))}` : ''}</span>
+            </${papel ? 'div' : 'button'}>
             ${papel ? '<p class="text-[11px] text-stone-700">Lavrado no talão de papel e registrado na ficha de vistoria (foto na ficha).</p>' : `<div class="grid grid-cols-3 gap-1.5">
               <button type="button" data-cons-det="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Detalhes</button>
-              <button type="button" data-cons-pdf="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-blue-300 bg-blue-50 text-blue-900 font-bold" ${d.pdf_path ? '' : 'disabled'}>Ver PDF${d.pdf_assinado ? ' ✓' : ''}</button>
-              <button type="button" data-cons-abrir="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-slate-300 bg-white font-bold" ${d.cancelado ? 'disabled' : ''}>Entrega</button>
+              <button type="button" data-cons-pdf="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-blue-300 bg-blue-50 text-blue-900 font-bold" ${podePdf ? '' : 'disabled'} ${naoServidor && !d.simulacao ? 'title="O PDF precisa de internet"' : ''}>Ver PDF${d.pdf_assinado ? ' ✓' : ''}</button>
+              <button type="button" data-cons-abrir="${escapeHtml(d.id)}" class="min-h-[44px] rounded-lg border border-slate-300 bg-white font-bold" ${d.cancelado || naoServidor ? 'disabled' : ''}>Entrega</button>
             </div>`}</div>`;
         }
+        function aviso(t) { const e = $d('docConsAviso'); if (!e) return; e.textContent = t || ''; e.classList.toggle('hidden', !t); }
         function desenharConsulta() {
-          $d('docConsResultados').innerHTML = cons.itens.length ? cons.itens.map(cartao).join('') : '<p class="text-xs text-slate-500">Nenhum documento encontrado com esses filtros.</p>';
-          $d('docConsResumo').textContent = cons.total ? `${cons.total} documento(s) encontrado(s)${cons.itens.length < cons.total ? ` — mostrando os ${cons.itens.length} mais recentes` : ''}.` : '';
+          $d('docConsResultados').innerHTML = cons.itens.length ? cons.itens.map(cartao).join('') : `<p class="text-xs text-slate-500">${cons.local && !cons.total && !temFiltro(cons.filtros) ? (modoSandbox() ? 'Nenhum documento simulado ainda. Emita um documento na ficha e ele aparece aqui.' : 'Nenhum documento guardado neste aparelho ainda.') : 'Nenhum documento encontrado com esses filtros.'}</p>`;
+          $d('docConsResumo').textContent = cons.total ? `${cons.total} documento(s) encontrado(s)${cons.local ? ' neste aparelho' : ''}${cons.itens.length < cons.total ? ` — mostrando os ${cons.itens.length} mais recentes` : ''}.` : '';
           const mais = $d('docConsMais');
           const tinhaFoco = document.activeElement === mais;
           mais.classList.toggle('hidden', cons.itens.length >= cons.total);
           if (tinhaFoco && mais.classList.contains('hidden')) { try { $d('docConsResultados').lastElementChild?.querySelector('button')?.focus(); } catch (e) {} }
+          if (cons.rolar) { cons.rolar = false; setTimeout(() => { try { $d('docConsResumo').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 60); }
+        }
+        const temFiltro = (f) => !!f && ['numero', 'sujeito', 'tipo', 'situacao', 'de', 'ate', 'origem', 'fiscal_id'].some((k) => f[k]);
+        function contarFiltros(f) {
+          // "Mais filtros" (recolhido): conta só o que está lá dentro — data do fato, origem e fiscal
+          const n = [f.campo_data === 'fato', !!f.origem, !!f.fiscal_id].filter(Boolean).length;
+          $d('docConsFiltrosAtivos').textContent = n ? `· ${n} ativo(s)` : '';
         }
         async function buscar(mais = false, limite = 20) {
-          if (!cloudReady()) { $d('docConsResumo').textContent = 'A consulta precisa de internet.'; return; }
+          if (local()) return buscarLocal(mais, limite);
+          const f0 = mais && cons.filtros ? cons.filtros : lerFiltros();
+          if (f0.de && f0.ate && f0.de > f0.ate) { $d('docConsResumo').textContent = 'A data inicial é posterior à final.'; return; }
           const meu = ++cons.pedido; const dono = usuario;
           // "Mostrar mais" usa os MESMOS filtros da lista exibida (não o que estiver digitado agora)
-          const f = mais && cons.filtros ? cons.filtros : lerFiltros();
-          const n = ['tipo', 'situacao', 'de', 'ate', 'fiscal_id', 'origem'].filter((k) => f[k]).length;
-          $d('docConsFiltrosAtivos').textContent = n ? `· ${n} ativo(s)` : '';
+          const f = f0;
+          contarFiltros(f);
           $d('docConsResumo').textContent = 'Buscando…';
           const { data, error } = await sbClient.rpc('dfp_documentos_consulta', { p: { ...f, limite, offset: mais ? cons.itens.length : 0 } });
           if (meu !== cons.pedido || dono !== usuario) return;   // resposta de uma busca antiga ou de outro usuário
-          if (error) { $d('docConsResumo').textContent = erroDfp(error); return; }
+          if (error) {
+            // a rede caiu no meio: busca no que está guardado neste aparelho
+            if (!navigator.onLine || /fetch|network|failed/i.test(String(error.message || ''))) return buscarLocal(mais, limite, f);
+            $d('docConsResumo').textContent = erroDfp(error); return;
+          }
+          aviso('');
+          cons.local = false;
           cons.filtros = f;
           cons.total = Number(data.total) || 0;
           cons.itens = mais ? cons.itens.concat(data.itens || []) : (data.itens || []);
+          DocsLocais.mesclar(data.itens || []).catch(() => {});   // os documentos do próprio fiscal ficam para a consulta sem sinal
           const fiscais = Array.isArray(data.fiscais) ? data.fiscais : [];
           $d('docConsFiscalLbl').classList.toggle('hidden', data.escopo !== 'municipio');
           if (data.escopo === 'municipio') {
@@ -12557,13 +13135,43 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           cons.feita = true;
           desenharConsulta();
         }
+        // v2.13.1: consulta NO APARELHO — sem sinal (índice dos documentos do próprio fiscal) ou no ambiente de testes (simulados)
+        async function buscarLocal(mais = false, limite = 20, filtros = null) {
+          const meu = ++cons.pedido; const dono = usuario; const sb = modoSandbox();
+          const f = filtros || (mais && cons.filtros ? cons.filtros : lerFiltros());
+          if (f.de && f.ate && f.de > f.ate) { $d('docConsResumo').textContent = 'A data inicial é posterior à final.'; return; }
+          contarFiltros(f);
+          $d('docConsResumo').textContent = 'Buscando no aparelho…';
+          let todos = [];
+          try { todos = sb ? await DocsLocais.simulados() : await DocsLocais.indice(); } catch (e) {}
+          if (meu !== cons.pedido || dono !== usuario) return;
+          const achados = DocsLocais.filtrar(todos, f);
+          cons.filtros = f; cons.local = true; cons.total = achados.length;
+          cons.itens = achados.slice(0, (mais ? cons.itens.length : 0) + limite);
+          $d('docConsFiscalLbl').classList.add('hidden');
+          aviso(sb ? `Ambiente de testes: ${todos.length} documento(s) simulado(s) guardado(s) só neste aparelho (os ${DocsLocais.MAX_SIM} mais recentes). Nada vai ao banco.`
+            : `Sem internet — mostrando o que está guardado neste aparelho (${todos.length} documento(s) seu(s)). Com sinal, a consulta volta a ser no servidor.`);
+          cons.feita = true;
+          desenharConsulta();
+        }
         async function baixarPdf(caminho) {
           const { data: arq, error } = await sbClient.storage.from('dfp-documentos').download(caminho);
           if (error || !arq) throw new Error((error && error.message) || 'PDF não encontrado');
           return new Blob([await arq.arrayBuffer()], { type: 'application/pdf' });
         }
         async function verPdf(d, botao) {
+          if (d.simulacao) {   // simulação: o PDF está guardado (cifrado) só neste aparelho
+            botao.disabled = true;
+            try {
+              const blob = await DocsLocais.pdfSimulado(d.id);
+              if (!blob) throw new Error('PDF da simulação não está mais guardado neste aparelho');
+              PdfViewer.abrir(blob, `${d.numero || d.id}.pdf`, { titulo: `${d.tipo} ${d.numero || ''}`.trim(), sub: 'Simulação — sem valor legal', voltarFoco: botao });
+            } catch (e) { showToast('Não foi possível abrir o PDF: ' + (e.message || e), 'error'); }
+            finally { botao.disabled = false; if (PdfViewer.aberto()) { try { $d('btnVerPdfFechar').focus(); } catch (x) {} } }
+            return;
+          }
           if (!d.pdf_path) return;
+          if (local()) { showToast('O PDF precisa de internet.', 'warning'); return; }
           botao.disabled = true;
           try {
             const blob = await baixarPdf(d.pdf_path);
@@ -12574,10 +13182,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
 
         // ------------------------------------------------------------------ DETALHE
-        let detAtual = null; let detVoltar = null; let detPedido = 0;
+        let detAtual = null; let detVoltar = null; let detPedido = 0; let detLocal = null;
         function fecharDetalhe() {
           const m = $d('modalDocDetalhe'); if (!m || m.classList.contains('hidden')) return;
-          m.classList.add('hidden'); detAtual = null;
+          m.classList.add('hidden'); detAtual = null; detLocal = null;
           if (detVoltar && detVoltar.focus) { try { detVoltar.focus(); } catch (e) {} }
         }
         async function abrirDetalhe(id, origem) {
@@ -12592,6 +13200,31 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (error) { $d('docDetCorpo').innerHTML = `<p class="text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
           detAtual = data;
           desenharDetalhe(data);
+        }
+        // v2.13.1: detalhe de um documento guardado no aparelho (sem sinal ou simulação) — só o que está guardado, sem servidor
+        function abrirDetalheLocal(d, origem) {
+          detVoltar = origem || document.activeElement; detPedido++; detAtual = null; detLocal = d;
+          const m = $d('modalDocDetalhe'); m.classList.remove('hidden');
+          const [rot] = TIPO[d.tipo] || [d.tipo];
+          $d('docDetTitulo').textContent = `${rot} ${d.numero || ''}`;
+          $d('docDetSub').textContent = d.simulacao ? 'Simulação — sem valor legal (guardada só neste aparelho)' : 'Guardado neste aparelho — sem internet, a situação pode estar desatualizada';
+          const ciente = d.entrega_situacao === 'CIENTE' && d.ciencia_em;
+          const linha = (r, v) => (v ? `<p><span class="text-slate-500">${escapeHtml(r)}:</span> <strong>${escapeHtml(v)}</strong></p>` : '');
+          $d('docDetCorpo').innerHTML = `
+            <section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Sujeito passivo</h4>
+              <p class="text-sm font-bold">${escapeHtml(d.razao || '—')}</p>
+              <p class="text-slate-600">${[d.documento, d.inscricao ? 'IM ' + d.inscricao : '', d.natureza === 'PJ' ? 'pessoa jurídica' : d.natureza === 'PF' ? 'pessoa física' : ''].filter(Boolean).map(escapeHtml).join(' · ')}</p>
+              ${d.endereco ? `<p class="text-slate-600">${escapeHtml(d.endereco)}</p>` : ''}</section>
+            <section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Situação</h4>
+              ${linha('Emitido em', dataBR(d.emitido_em))}${linha('Data do fato', d.data_fato ? dataBR(d.data_fato) : '')}${linha('Fiscal', d.fiscal_nome)}
+              ${linha('Situação', d.simulacao ? 'simulação (sem valor legal)' : d.cancelado ? 'cancelado / retificado' : (SITU[d.entrega_situacao] || (d.assinatura_meio ? 'assinado' : 'falta assinar')))}
+              ${linha('Ciência', ciente ? dataBR(d.ciencia_em) : '')}${linha('Prazo até', d.prazo_vencimento ? dataBR(d.prazo_vencimento) : '')}${linha('Multa', d.multa)}
+              ${d.fila ? '<p class="text-amber-900 font-bold">Emitido sem internet: está na fila segura e será registrado ao sincronizar.</p>' : ''}</section>
+            <section class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-det-local="pdf" class="min-h-[48px] rounded-xl border border-blue-300 bg-blue-50 text-blue-900 font-extrabold" ${d.simulacao ? '' : 'disabled title="O PDF precisa de internet"'}>Ver PDF</button>
+              <button type="button" data-det-local="fechar" class="min-h-[48px] rounded-xl bg-[#3d4146] text-white font-extrabold">Fechar</button>
+            </section>`;
+          try { $d('btnDocDetFechar').focus(); } catch (e) {}
         }
         function desenharDetalhe(d) {
           const [rot] = TIPO[d.tipo] || [d.tipo];
@@ -12672,6 +13305,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const CORES = { 'AUTO DE INFRAÇÃO': '#b91c1c', 'INTIMAÇÃO': '#d97706', 'NOTIFICAÇÃO': '#0369a1', 'TERMO DE ORIENTAÇÃO': '#047857' };
         async function carregarEstatisticas() {
           if (!chefia()) return;
+          if (local()) { $d('docEstKpis').innerHTML = '<p class="col-span-full text-xs text-amber-900">As estatísticas precisam de internet.</p>'; return; }
           const dono = usuario;
           if (!$d('docEstAte').value) { $d('docEstAte').value = todayISO(); const d = new Date(`${todayISO()}T12:00:00`); d.setDate(d.getDate() - 364); $d('docEstDe').value = d.toISOString().slice(0, 10); }
           $d('docEstKpis').innerHTML = '<p class="col-span-full text-xs text-slate-500">Calculando…</p>';
@@ -12788,6 +13422,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         });
         $d('docLoteInput')?.addEventListener('change', (ev) => { const fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) enviarLote(fs); });
         $d('docConsultaForm')?.addEventListener('submit', (ev) => { ev.preventDefault(); buscar(false); });
+        $d('docConsultaForm')?.addEventListener('reset', () => setTimeout(() => { marcarChips(); legendaPeriodo(); }, 0));
         $d('docConsLimpar')?.addEventListener('click', () => { $d('docConsultaForm').reset(); buscar(false); });
         $d('docConsMais')?.addEventListener('click', () => buscar(true));
         $d('docConsResultados')?.addEventListener('click', (ev) => {
@@ -12795,12 +13430,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const id = b.dataset.consPdf || b.dataset.consAbrir || b.dataset.consDet;
           const d = cons.itens.find((x) => x.id === id); if (!d) return;
           if (b.dataset.consPdf) verPdf(d, b);
-          else if (b.dataset.consDet) abrirDetalhe(d.id, b);
-          else EntregaDoc.abrirExistente({ id: d.id, numero: d.numero, tipo: d.tipo, razao: d.razao, codigo: d.codigo, natureza: d.natureza });
+          else if (b.dataset.consDet) { if (cons.local) abrirDetalheLocal(d, b); else abrirDetalhe(d.id, b); }
+          else if (!cons.local) EntregaDoc.abrirExistente({ id: d.id, numero: d.numero, tipo: d.tipo, razao: d.razao, codigo: d.codigo, natureza: d.natureza });
         });
         $d('btnDocDetFechar')?.addEventListener('click', fecharDetalhe);
         $d('modalDocDetalhe')?.addEventListener('click', (ev) => { if (ev.target.id === 'modalDocDetalhe') fecharDetalhe(); });
         $d('docDetCorpo')?.addEventListener('submit', aoEnviarDetalhe);
+        $d('docDetCorpo')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-det-local]'); if (!b || !detLocal) return;
+          if (b.dataset.detLocal === 'pdf') verPdf(detLocal, b); else fecharDetalhe();
+        });
         $d('docDetCorpo')?.addEventListener('click', async (ev) => {
           const b = ev.target.closest('[data-det-acao]'); if (!b || !detAtual) return;
           const d = detAtual;
@@ -12815,8 +13454,119 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!ev.target.closest('[data-proxima-acao]')) return;
           painel = 'pendencias'; switchTab('documentos'); window.scrollTo({ top: 0, behavior: 'smooth' });
         });
-        return { disponivel, render, limpar, mostrar, buscar, pendencias, atualizarResumo };
+
+        // ------------------------------------------------------------------ v2.13.1: PERÍODO COM UM TOQUE + CONSULTA RÁPIDA NO MODO DE CAMPO
+        const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias'], ['ano', 'Este ano'], ['escolher', 'Escolher datas']];
+        function intervalo(k) {
+          const hoje = todayISO();
+          const menos = (n) => { const d = new Date(`${hoje}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+          if (k === 'hoje') return { de: hoje, ate: hoje };
+          if (k === '7d') return { de: menos(6), ate: hoje };
+          if (k === '30d') return { de: menos(29), ate: hoje };
+          if (k === 'ano') return { de: `${hoje.slice(0, 4)}-01-01`, ate: hoje };
+          return null;
+        }
+        const periodoDe = (de, ate) => (PERIODOS.find(([k]) => { const i = intervalo(k); return i && i.de === de && i.ate === ate; }) || [(de || ate) ? 'escolher' : ''])[0];
+        let periodoMd = '';
+        function chipsHtml(sel) {
+          return PERIODOS.map(([k, rot]) => `<button type="button" data-periodo="${k}" aria-pressed="${sel === k}" class="min-h-[44px] px-3 rounded-full border text-xs font-bold ${sel === k ? 'bg-[#3d4146] text-white border-[#3d4146]' : 'bg-white text-slate-800 border-slate-300'}">${rot}</button>`).join('');
+        }
+        function marcarChips() {
+          const c = document.querySelector('[data-periodo-chips="cons"]'); if (c) c.innerHTML = chipsHtml(periodoDe($d('docConsDe').value, $d('docConsAte').value));
+          const m = document.querySelector('[data-periodo-chips="md"]'); if (m) m.innerHTML = chipsHtml(periodoMd);
+        }
+        function legendaPeriodo() { const l = $d('docConsPeriodoLegenda'); if (l) l.textContent = $d('docConsCampoData').value === 'fato' ? 'Data do fato' : 'Data de emissão'; }
+        document.querySelector('[data-periodo-chips="cons"]')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-periodo]'); if (!b) return;
+          const i = intervalo(b.dataset.periodo);
+          if (!i) { marcarChipsEscolher(); try { $d('docConsDe').focus(); } catch (e) {} return; }
+          $d('docConsDe').value = i.de; $d('docConsAte').value = i.ate; marcarChips(); buscar(false);
+        });
+        function marcarChipsEscolher() { const c = document.querySelector('[data-periodo-chips="cons"]'); if (c) c.innerHTML = chipsHtml('escolher'); }
+        ['docConsDe', 'docConsAte'].forEach((id) => $d(id)?.addEventListener('change', marcarChips));
+        $d('docConsCampoData')?.addEventListener('change', legendaPeriodo);
+        marcarChips();
+
+        // o texto da busca rápida vira o filtro certo: nº do documento ("INT-2026-0012", "AI 12", "0971") ou CNPJ/CPF/razão social
+        function interpretarBusca(texto) {
+          const t = String(texto || '').trim(); if (!t) return {};
+          const u = t.toUpperCase();
+          let pref = [];
+          try { pref = ['AI', 'INT', 'NOT', 'TO'].map((s) => TenantCore.prefixo(s)); } catch (e) {}
+          const prefixos = new Set(['AI', 'INT', 'NOT', 'TO', 'DOC', ...pref]);
+          // só dígitos: até 6 é a sequência do talão ("0971"); 7 ou mais é CPF/CNPJ (raiz do CNPJ "11222333", miolo do CPF)
+          if (/^\d{1,6}$/.test(u)) return { numero: t };
+          if (/^(TESTE[\s\-/.]*)?[A-Z]{1,6}[\s\-/.]*\d{4}[\s\-/.]+\d{1,8}$/.test(u)) return { numero: t };
+          const m = /^(?:TESTE[\s\-/.]*)?([A-Z]{1,6})[\s\-/.]*\d{1,8}$/.exec(u);
+          if (m && prefixos.has(m[1])) return { numero: t };
+          return { sujeito: t };
+        }
+        // abre Documentos › Consultar já filtrado (busca rápida, "Meus documentos", "Experimentar" das novidades)
+        function abrirConsulta(f = {}) {
+          assumir();
+          const form = $d('docConsultaForm'); if (form) form.reset();
+          if (f.sujeito) $d('docConsSujeito').value = f.sujeito;
+          if (f.numero) $d('docConsNumero').value = f.numero;
+          if (f.de) $d('docConsDe').value = f.de;
+          if (f.ate) $d('docConsAte').value = f.ate;
+          setTimeout(marcarChips, 0);
+          painel = f.painel || 'consultar';
+          cons.feita = false;
+          cons.rolar = !!(f.sujeito || f.numero || f.de || f.ate);   // busca rápida: o resultado aparece logo abaixo do resumo
+          switchTab('documentos');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function irDaBuscaRapida(k) {
+          const f = interpretarBusca($d('mdBuscaDocsTexto').value);
+          let p = null;
+          if (k && k !== 'escolher') p = intervalo(k);
+          else if (!$d('mdBuscaDocsDatas').classList.contains('hidden')) p = { de: $d('mdBuscaDocsDe').value, ate: $d('mdBuscaDocsAte').value };
+          if (p && p.de && p.ate && p.de > p.ate) { showToast('A data inicial é posterior à final.', 'warning'); return; }
+          abrirConsulta({ ...f, ...(p || {}) });
+        }
+        function desenharBuscaRapida() {
+          const form = $d('mdBuscaDocs'); if (!form) return;
+          const me = getCurrentUser();
+          const ok = !!(me && me.id) && disponivel() && !chefia();
+          form.classList.toggle('hidden', !ok);
+          if (!ok) return;
+          $d('mdBuscaDocsNota').textContent = modoSandbox() ? 'simulação: busca no aparelho' : !cloudReady() ? 'sem internet: busca no aparelho' : '';
+          marcarChips();
+        }
+        $d('mdBuscaDocs')?.addEventListener('submit', (ev) => { ev.preventDefault(); irDaBuscaRapida(periodoMd === 'escolher' ? 'escolher' : ''); });
+        document.querySelector('[data-periodo-chips="md"]')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-periodo]'); if (!b) return;
+          if (b.dataset.periodo === 'escolher') {
+            const abrir = $d('mdBuscaDocsDatas').classList.contains('hidden');
+            $d('mdBuscaDocsDatas').classList.toggle('hidden', !abrir);
+            periodoMd = abrir ? 'escolher' : ''; marcarChips();
+            if (abrir) { if (!$d('mdBuscaDocsAte').value) $d('mdBuscaDocsAte').value = todayISO(); try { $d('mdBuscaDocsDe').focus(); } catch (e) {} }
+            return;
+          }
+          irDaBuscaRapida(b.dataset.periodo);   // um toque: abre a consulta já filtrada pelo período (e pelo texto, se houver)
+        });
+        // sinal caiu ou voltou com a aba aberta: a consulta passa a ser no aparelho (ou volta ao servidor)
+        const aoMudarRede = () => setTimeout(() => {
+          try { desenharBuscaRapida(); if (state.currentTab === 'documentos' && getCurrentUser().id) { cons.feita = false; render(); } } catch (e) {}
+        }, 300);
+        window.addEventListener('online', aoMudarRede);
+        window.addEventListener('offline', aoMudarRede);
+
+        // emissão: o documento entra no índice do aparelho (simulação: metadados + PDF, só aqui; nada vai ao banco)
+        function guardarEmitido(doc, blob, sincronizado) {
+          const me = getCurrentUser();
+          if (!me || !me.id) return Promise.resolve();
+          const meta = { id: doc.id, origem: 'APP', numero: doc.numero, tipo: doc.tipo, status_doc: 'EMITIDO', cancelado: false, emitido_em: todayISO(),
+            data_fato: doc.dataFato || todayISO(), fiscal_id: me.id, fiscal_nome: me.nome || '', razao: DocsLocais.mascararTexto(doc.razao),
+            inscricao: doc.inscricao || '', endereco: DocsLocais.mascararTexto(doc.endereco), natureza: doc.sujeitoNatureza || '',
+            documento: DocsLocais.mascararDoc(doc.cnpj), codigo: doc.codigoVerificacao || '', multa: doc.multa || '', pdf_path: doc.pdfPath || '',
+            simulacao: !!doc.simulacao, local: true, fila: !doc.simulacao && !sincronizado, t: Date.now() };
+          if (cons.local !== null) cons.feita = false;   // a próxima consulta já mostra o documento novo
+          return doc.simulacao ? DocsLocais.guardarSimulado(meta, blob) : DocsLocais.registrar(meta);
+        }
+        return { disponivel, render, limpar, mostrar, buscar, pendencias, atualizarResumo, abrirConsulta, desenharBuscaRapida, guardarEmitido, interpretarBusca };
       })();
+      window.DocsFiscais = DocsFiscais;
 
       const btnEdFecha = document.getElementById('btnFecharEmitirDoc');
       if (btnEdFecha) btnEdFecha.addEventListener('click', () => document.getElementById('modalEmitirDoc').classList.add('hidden'));
@@ -12955,7 +13705,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             }
             const fileName = `${numero}.pdf`;
             const online = cloudReady();
-            let blob = null, tmpId = null, sincronizado = false;
+            let blob = null, tmpId = null, sincronizado = false, recusado = false;
             // v2.11: se a regra de ciência do município mudou entre o PDF e o registro, gera de novo (mesmo número) com a regra vigente
             for (let tentativa = 0; tentativa < 2; tentativa++) {
               docData.ciencia = regraCiencia;
@@ -13018,8 +13768,19 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                     continue;
                   }
                   if (['42501', '22023', '23505'].includes(err.code)) {
+                    recusado = true;   // não vai para a consulta do aparelho como "na fila": nunca será registrado
                     await OfflineCryptoSyncEngine.marcarConflito(tmpId, err.message);
                     showToast('Documento recusado pelo servidor: ' + err.message, 'error');
+                    // a ficha recebeu o número antes do envio (para a emissão sem sinal): o recusado não existe — desfaz a anotação
+                    if (!emissaoSemFicha && document.getElementById('formFichaVistoria')) {
+                      const par = { 'NOTIFICAÇÃO': ['fvNotificado', 'fvNotificadoNum'], 'INTIMAÇÃO': ['fvIntimado', 'fvIntimadoNum'], 'AUTO DE INFRAÇÃO': ['fvAutuado', 'fvAutuadoNum'] }[tipo];
+                      const campo = par && document.getElementById(par[1]);
+                      if (campo && campo.value === numero) {
+                        campo.value = ''; const c = document.getElementById(par[0]); if (c) c.checked = false;
+                        try { atualizarDocsPapel(); } catch (e) {}
+                        try { scheduleAutoSave(); updateFichaProgressPills(); } catch (e) {}
+                      }
+                    }
                   } else {
                     showToast('Sem confirmação do servidor agora; o documento ficou na fila segura e será registrado automaticamente.', 'warning');
                   }
@@ -13031,6 +13792,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             }
 
             currentEmittedDoc = { ...docData, pdfBlob: blob, pdfFileName: fileName, assinadoGovbr: false, sincronizado };
+            // v2.13.1: o documento entra na consulta do aparelho (sem sinal; no ambiente de testes, metadados + PDF só aqui) —
+            // menos o RECUSADO pelo servidor: ele fica só na fila segura, marcado com o motivo, até ser descartado
+            if (!recusado) { try { DocsFiscais.guardarEmitido(docData, blob, sincronizado).catch(() => {}); } catch (e) {} }
             try { SugestaoIntimacao.aplicar(); } catch (e) {}   // emitido: sugestões param e somem
             try { AvisoMesmoAlvo.limpar(); } catch (e) {}
             // o documento ABRE NA TELA; salvar/compartilhar/baixar ficam no visualizador (e em "Ver PDF", no passo 2)
@@ -13038,8 +13802,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               sub: docData.simulacao ? 'Simulação — sem valor legal' : `Confira. Para assinar no gov.br, toque em "${PdfViewer.rotuloSalvar()}".`,
               voltarFoco: document.getElementById('btnEdVerPdf') });
 
-            // Reflete a medida na ficha aberta (evita redigitar o número)
-            if (!emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
+            // Reflete a medida na ficha aberta (evita redigitar o número) — não o documento RECUSADO pelo servidor (não existe oficialmente)
+            if (!recusado && !emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
               if (tipo === 'AUTO DE INFRAÇÃO') {
                 const c = document.getElementById('fvAutuado'); if (c) c.checked = true;
                 const n = document.getElementById('fvAutuadoNum'); if (n && !n.value) n.value = numero;
@@ -13051,8 +13815,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               scheduleAutoSave();
             }
 
-            document.getElementById('edStatusBadge').textContent = `${docData.simulacao ? 'Simulação — falta assinar' : sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
-            document.getElementById('edStatusBadge').className = `px-2.5 py-0.5 rounded-full ${sincronizado ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
+            document.getElementById('edStatusBadge').textContent = `${docData.simulacao ? 'Simulação — falta assinar' : recusado ? 'Recusado pelo servidor (veja a fila segura)' : sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
+            document.getElementById('edStatusBadge').className = `px-2.5 py-0.5 rounded-full ${recusado ? 'bg-rose-600 text-white' : sincronizado ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
             DocumentIntegrityEngine.setModalLocked(true, docData);
             AuditTrailEngine.log('CRIAR', 'documento', numero, {
               tipo, hash_pdf_sha256: docData.hashPdf, hash_manifesto_sha256: docData.hashManifesto,
@@ -13812,6 +14576,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                   const blob = await (await fetch('data:application/pdf;base64,' + plain.pdfBase64)).blob();
                   const res = await DocumentoEmissor.sincronizar({ ...plain.pDoc, offline: item.offline !== false }, blob);
                   await removeItem(item.temp_uuid);
+                  try { DocsLocais.sincronizado(plain.pDoc.id).catch(() => {}); } catch (e) {}   // índice do aparelho: já não está "na fila"
                   if (currentEmittedDoc && currentEmittedDoc.id === plain.pDoc.id) currentEmittedDoc.sincronizado = true;
                   showToast(`Documento ${res.numero} registrado oficialmente.`, 'success');
                 } else {
@@ -13821,7 +14586,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 const definitivo = err && ['42501', '22023', '23505'].includes(err.code);
                 item.tentativas = (item.tentativas || 0) + 1;
                 item.last_error = String((err && err.message) || err);
-                if (definitivo) { item.status = 'conflict'; item.conflict_info = { error: item.last_error }; }
+                if (definitivo) {
+                  item.status = 'conflict'; item.conflict_info = { error: item.last_error };
+                  // recusado pelo servidor: nunca será registrado — sai da consulta do aparelho (fica só aqui, com o motivo)
+                  if (item.kind === 'documento') { try { const pl = await decryptObj(item.encrypted); DocsLocais.remover(pl.pDoc && pl.pDoc.id).catch(() => {}); } catch (e) {} }
+                }
                 await putItem(item);
               }
             }
@@ -13871,6 +14640,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const id = b.getAttribute('data-drop-id');
             if (!window.confirm('Descartar este item? O número reservado ficará sem uso e deve ser inutilizado pela chefia.')) return;
             AuditTrailEngine.log('DESCARTAR_FILA', 'documento', id, { motivo: 'descartado_pelo_usuario' });
+            // o documento descartado também sai da consulta do aparelho
+            try { const it = items.find((x) => x.temp_uuid === id); if (it && it.kind === 'documento') { const pl = await decryptObj(it.encrypted); await DocsLocais.remover(pl.pDoc && pl.pDoc.id); } } catch (e) {}
             await removeItem(id);
           }));
           list.querySelectorAll('[data-keep-local]').forEach((b) => b.addEventListener('click', async () => {
@@ -13893,7 +14664,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           }));
         }
 
-        const api = { enqueue, listAll, removeItem, marcarConflito, processQueue, refreshStatusUI };
+        // v2.13.1: a mesma criptografia (AES-GCM 256, chave não exportável deste aparelho) guarda o índice de documentos para a consulta offline
+        const api = { enqueue, listAll, removeItem, marcarConflito, processQueue, refreshStatusUI, cifrar: encryptObj, decifrar: decryptObj };
         if (DFP_CONFIG.debug === true) window.__DFP_FILA__ = { ...api, estado: () => ({ processando, cloudReady: cloudReady(), online: navigator.onLine, sessao: cloudSessionOk, eu: getCurrentUser().id }) };
         return api;
       })();
@@ -15394,7 +16166,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           tipo: document.getElementById('conTipo').value,
           nome: document.getElementById('conNome').value.trim(),
           endpoint_url: document.getElementById('conUrl').value.trim(),
-          eventos: ['documento.*'],
+          // o conector do sistema tributário recebe só a multa definitiva (dados do autuado); os demais, os eventos de documentos
+          eventos: document.getElementById('conTipo').value === 'TRIBUTARIO' ? ['multa.definitiva'] : ['documento.*'],
           ativo: true
         }, document.getElementById('conSegredo').value);
         if (ok) { e.target.reset(); showToast('Conector institucional salvo!', 'success'); }
@@ -15411,12 +16184,19 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             if (!w) return;
             w.addEventListener('statechange', () => {
               if (w.state === 'installed' && navigator.serviceWorker.controller) {
-                showToast('Nova versão do DFP Campo disponível — ela será aplicada ao reabrir o app.', 'info');
+                // v2.13.1: "Nova versão disponível — Atualizar agora" (recarrega; o rascunho fica salvo; as novidades aparecem em seguida)
+                try { Novidades.avisarAtualizacao(); } catch (e) { showToast('Nova versão do DFP Campo disponível — ela será aplicada ao reabrir o app.', 'info'); }
               }
             });
           };
           avisar(reg.installing);
           reg.addEventListener('updatefound', () => avisar(reg.installing));
+          // app aberto por dias no celular: ao voltar para ele, procura versão nova (no máximo 1x por hora)
+          let ultimaBusca = Date.now();
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - ultimaBusca < 3600000) return;
+            ultimaBusca = Date.now(); reg.update().catch(() => {});
+          });
         }).catch((e) => console.warn('Service Worker:', e));
       }
 

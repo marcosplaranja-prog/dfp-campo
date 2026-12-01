@@ -1,12 +1,15 @@
 /* DFP Campo v2 — Service Worker
  * - App shell em cache; a base jurídica do município (municipios/<id>/…) entra no cache no 1º uso: o app abre e funciona sem sinal.
  * - Bibliotecas de CDN em cache (stale-while-revalidate).
+ * - v2.13.1: novidades.json no app shell; a versão nova avisa a página ("Nova versão disponível — Atualizar agora").
  * - NUNCA guarda em cache chamadas ao Supabase (dados, autenticação, storage, Edge Functions).
  */
-const VERSAO = 'dfp-campo-v2.13.0';
+const VERSAO = 'dfp-campo-v2.13.1';
 const SHELL = `${VERSAO}-shell`;
 const RUNTIME = `${VERSAO}-runtime`;
 const SHELL_FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './data/faq.json', './icons/icon-192.png', './icons/icon-512.png',
+  // v2.13.1: novidades da versão (o painel "Novidades da versão X" abre também sem sinal)
+  './novidades.json',
   // v2.1: bibliotecas hospedadas no próprio domínio (necessárias para abrir sem sinal)
   // v2.13: ícones só com os usados (lucide-dfp.js); os gráficos (chart.umd.js) e o mapa de calor saem da lista obrigatória
   './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/lucide-dfp.js',

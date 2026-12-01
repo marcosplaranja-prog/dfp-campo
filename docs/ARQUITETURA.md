@@ -166,8 +166,15 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - Ciência: `dfp_ciencias` (gravação única, SHA-256); intimação com ciência posterior recalcula `dfp_revistorias.previsto_para`.
 - Portal: `dfp_portal_tokens` (só SHA-256), `dfp_portal_envios` + `dfp_portal_arquivos` (bytea ≤ 3 MB, sem acesso direto); decisão em `dfp_portal_decidir`.
 - Custódia: `dfp_apreensoes`, `dfp_apreensao_itens`, `dfp_lacres`, `dfp_custodia_eventos` (gravação única, `hash_anterior` → `hash_sha256`).
-- Contencioso: `dfp_contencioso` (1ª/2ª instância); `app.situacao_auto` (EM_PRAZO_DE_DEFESA, SUSPENSO, DEFINITIVO, ANULADO, LANCADO); lançamento enfileira `multa.definitiva` em `dfp_eventos_saida`.
+- Contencioso: `dfp_contencioso` (1ª/2ª instância); `app.situacao_auto` (AGUARDANDO_CIENCIA, CIENCIA_A_RENOVAR, EM_PRAZO_DE_DEFESA, SUSPENSO, DECIDIDO_AGUARDANDO_CIENCIA, DEFINITIVO, ANULADO, LANCADO); lançamento enfileira `multa.definitiva` em `dfp_eventos_saida` **só** para conector do tributário (`app.conector_tributario`: TRIBUTARIO, ECIDADE ou CADASTRO_BIC_REGIN que assine a multa) e recusa sem nenhum.
+  - v2.13.1 (`20261213000050_correcao_definitivo.sql`): decisão IMPROCEDENTE/PARCIAL → DECIDIDO_AGUARDANDO_CIENCIA (nunca DEFINITIVO até a ciência da decisão e o prazo recursal; revelia continua DEFINITIVO). Critério único de "lançado": `app.auto_lancado(doc, tenant)` (MULTA_LANCADA com conectores ≠ 0 e sem `MULTA_LANCAMENTO_RETIRADO` posterior), usado em `situacao_auto`, `dfp_contencioso_lancar`, `dfp_ciencia_abrir_renovacao` e `dfp_ciencia_relatorio_nao_vigentes`. Ação de auditoria `MULTA_LANCAMENTO_RETIRADO` quando a correção retirou da fila os eventos enviados a conectores genéricos.
 - Campanhas: `dfp_campanhas` + `dfp_demandas.campanha_id`.
+
+## Departamento do fiscal (v2.13.1)
+
+- `dfp_servidores.fiscalizacao_tipo_key` (FK `fiscalizacao_tipos`, padrão `posturas`; gatilho confere fiscalização ativa do município). Alteração só pela chefia (`dfp_servidor_definir_departamento`, coordenador só a própria equipe) ou `dfp_admin_salvar_servidor`; auditoria `SERVIDOR_DEPARTAMENTO_ALTERADO`; demandas em aberto acompanham.
+- Gatilho `dfp_demandas_fiscalizacao` (depois de `antes_gravar` e fase 4): com fiscal designado, `dfp_demandas.fiscalizacao_tipo_key` = departamento do fiscal (o enviado pelo app é ignorado); sem fiscal, o informado pela chefia ou o dela; concluída com o mesmo fiscal guarda o da época. Redistribuição auditada como `DEMANDA_DEPARTAMENTO_ALTERADO`. GUC local `dfp.departamento_sync = '1'` preserva `versao`/`updated_at` em realinhamentos em massa (evita "conflito" no aparelho sem sinal).
+- Leitura: a política-base já limita o fiscal às próprias demandas. `dfp_historico_contribuinte` e `dfp_dossie` filtram pelo departamento quando quem consulta é fiscal (documento de outro departamento aparece no dossiê só com data, tipo, número, situação e departamento); a chefia vê todos. `dfp_meu_perfil` informa o departamento.
 
 ## Férias e CI (Fase 6)
 

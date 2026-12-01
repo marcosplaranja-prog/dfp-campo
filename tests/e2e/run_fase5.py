@@ -123,14 +123,12 @@ def main():
             ctx = b.new_context(**celular)
             R.rotas(ctx, 'http://127.0.0.1:8766')
             page = entrar(ctx, FISCAL, SENHA_F, erros, '#view-minhas-demandas:not(.hidden)')
-            page.wait_for_selector('#ctxFiscalBar:not(.hidden) [data-ctx="obras"]', timeout=8000)
-            chips = page.inner_text('#ctxFiscalChips')
-            assert 'Tributos' in chips and 'Em breve' in chips, chips
-            page.click('[data-ctx="obras"]')
-            page.wait_for_timeout(300)
-            assert 'Bar Reincidente' not in page.inner_text('#minhasDemandasLista')
-            page.click('[data-ctx=""]')
-            R.ok('seletor de fiscalização no topo (Posturas/Obras) filtra as filas; Tributos aparece como "Em breve / A desenvolver"')
+            # 2.13.1 (departamento do fiscal): o fiscal NÃO escolhe fiscalização — sem chips; o seletor é da chefia (testado abaixo)
+            page.wait_for_selector('#minhasDemandasLista', timeout=8000)
+            page.wait_for_timeout(500)
+            assert page.is_hidden('#ctxFiscalBar') and page.locator('#ctxFiscalChips [data-ctx]').count() == 0
+            assert 'Bar Reincidente' in page.inner_text('#minhasDemandasLista')
+            R.ok('fiscal: sem seletor de fiscalização (a demanda segue o departamento do fiscal); a fila mostra as demandas do departamento dele')
 
             page.click('#btnPertoDeMim')
             page.wait_for_selector('#minhasDemandasLista [data-distancia]', timeout=8000)
@@ -207,6 +205,13 @@ def main():
             ctx = b.new_context(service_workers='block', viewport={'width': 1366, 'height': 768})
             R.rotas(ctx, 'http://127.0.0.1:8766')
             page = entrar(ctx, COORD, SENHA_C, erros, '#view-distribuicao:not(.hidden)')
+            page.wait_for_selector('#ctxFiscalBar:not(.hidden) [data-ctx="obras"]', timeout=8000)
+            chips = page.inner_text('#ctxFiscalChips')
+            assert 'Tributos' in chips and 'Em breve' in chips, chips
+            page.click('[data-ctx="obras"]')
+            page.wait_for_timeout(300)
+            page.click('[data-ctx=""]')
+            R.ok('seletor de fiscalização no topo (chefia: Posturas/Obras) filtra as filas; Tributos aparece como "Em breve / A desenvolver"')
             page.locator('[data-tab="pos-campo"]:visible').first.click()
             page.wait_for_selector('#pcCustodia [data-destinar]', timeout=8000)
             page.wait_for_timeout(600)
@@ -224,11 +229,11 @@ def main():
             page.wait_for_function(f"() => /suspensa/i.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
             page.fill(f'{auto} [data-texto]', 'Defesa improcedente: infração comprovada por fotos.')
             page.click(f'{auto} [data-decidir-proc]')
-            page.wait_for_selector(f'{auto} [data-lancar]', timeout=8000)
-            page.click(f'{auto} [data-lancar]')
-            page.wait_for_function(f"() => /Lançado/.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
-            assert R.sql("select count(*) from dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = 'd5_auto'") == '1'
-            R.ok('contencioso: defesa protocolada suspende a cobrança → decisão → auto definitivo lançado no tributário (webhook)')
+            # 2.13.1 (hotfix E0): decisão desfavorável só torna o auto definitivo depois da CIÊNCIA DA DECISÃO — não há lançamento antes
+            page.wait_for_function(f"() => /aguarda ciência da decisão/.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
+            assert page.locator(f'{auto} [data-lancar]').count() == 0
+            assert R.sql("select count(*) from dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = 'd5_auto'") == '0'
+            R.ok('contencioso: defesa protocolada suspende a cobrança → decisão improcedente → "Decidido — aguarda ciência da decisão" (sem lançamento antes da ciência)')
 
             page.locator('[data-tab="distribuicao"]:visible').first.click()
             page.click('#pgVerLista') if page.is_visible('#pgVerLista') else None

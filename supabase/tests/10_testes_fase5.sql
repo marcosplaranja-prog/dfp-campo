@@ -207,21 +207,22 @@ do $$
 declare r jsonb; s text;
 begin
   perform public.dfp_contencioso_decidir(current_setting('teste.recurso')::uuid, 'IMPROCEDENTE', 'Recurso conhecido e não provido. Mantida a autuação.');
-  r := public.dfp_contencioso_lancar(current_setting('teste.auto1'));
-  if (r->>'eventos')::int <> 1 then raise exception 'FALHOU: evento multa.definitiva para o sistema tributário %', r; end if;
+  -- 2.13.1 (correção E0): decisão sem ciência registrada não torna o auto definitivo — não lança (o lançamento é coberto no teste 16)
   select x->>'situacao' into s from jsonb_array_elements(public.dfp_contencioso_painel()->'autos') x where x->>'documento_id' = current_setting('teste.auto1');
-  if s <> 'LANCADO' then raise exception 'FALHOU: situação após lançamento (%)', s; end if;
+  if s = 'DEFINITIVO' then raise exception 'FALHOU: decisão sem ciência virou DEFINITIVO'; end if;
+  begin perform public.dfp_contencioso_lancar(current_setting('teste.auto1')); raise exception 'FALHOU: lançou auto decidido sem ciência da decisão';
+  exception when others then if sqlerrm like 'FALHOU%' then raise; end if; end;
   r := public.dfp_contencioso_registrar(current_setting('teste.auto2'), 'PROT-2026/009', current_date);
   perform set_config('teste.proc_antigo', r->>'id', false);
-  raise notice 'ok: recurso decidido pela direção; auto definitivo lançado (webhook multa.definitiva para o tributário)';
+  raise notice 'ok: recurso decidido pela direção; sem ciência da decisão o auto não é definitivo nem lançado';
 end $$;
 reset role;
 set session_replication_role = replica;
 update public.dfp_contencioso set ultima_movimentacao = now() - interval '1100 days' where id = current_setting('teste.proc_antigo')::uuid;
 set session_replication_role = origin;
 do $$ begin
-  if (select count(*) from public.dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = current_setting('teste.auto1')) <> 1 then
-    raise exception 'FALHOU: fila de saída do tributário'; end if;
+  if (select count(*) from public.dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = current_setting('teste.auto1')) <> 0 then
+    raise exception 'FALHOU: nada vai à fila do tributário antes da ciência da decisão'; end if;
 end $$;
 select set_config('request.jwt.claim.sub', :'uid_admin', false);
 set role authenticated;

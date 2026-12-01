@@ -27,6 +27,8 @@ if [ "$MUN" = demo ] && [ "$AMB" = producao ]; then echo "ERRO: município de de
 HOST="$(printf '%s' "$URL" | sed -E 's#^https://##; s#/.*$##')"
 OUT="build/publicar/$NOME"; rm -rf "$OUT"; mkdir -p "$OUT"
 node scripts/gerar-icones.mjs --conferir >/dev/null || { echo "ERRO: ícones desatualizados — rode: node scripts/gerar-icones.mjs"; exit 1; }
+# v2.13.1: "sempre que atualizar, mostrar o que mudou" — sem a entrada da versão em app/novidades.json, não publica
+node scripts/conferir-novidades.mjs || { echo "ERRO: novidades ou número da versão incompletos (veja a mensagem acima: app/novidades.json ou bash scripts/nova-versao.sh)"; exit 1; }
 cp -a app/. "$OUT/"; rm -rf "$OUT/estilos" "$OUT/config.exemplo.js"
 rm -f "$OUT/vendor/lucide.min.js"   # v2.13: o app usa lucide-dfp.js (só os ícones usados); o pacote completo fica só no repositório (fonte)
 BRASAO=""; [ -f "app/municipios/$MUN/brasao.png" ] && BRASAO="municipios/$MUN/brasao.png"

@@ -1,0 +1,161 @@
+[
+  {
+    "versao": "2.13.1",
+    "data": "2026-12-01",
+    "titulo": "Consulta dos seus documentos em campo, departamento do fiscal e novidades a cada atualização",
+    "destaques": [
+      {
+        "icone": "file-search",
+        "texto": "Consulte seus documentos em campo: em Minhas Demandas, digite CNPJ, CPF, razão social ou nº e toque no período (Hoje, 7 dias, 30 dias...).",
+        "papeis": [
+          "fiscal"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "minhas-demandas",
+          "foco": "mdBuscaDocsTexto"
+        }
+      },
+      {
+        "icone": "wifi-off",
+        "texto": "Sem sinal, a consulta mostra o que está guardado no aparelho: os documentos que você emitiu e os das últimas consultas.",
+        "papeis": [
+          "fiscal"
+        ]
+      },
+      {
+        "icone": "user-round",
+        "texto": "Novo atalho \"Meus documentos\" no menu do seu nome, no alto da tela.",
+        "papeis": [
+          "fiscal"
+        ],
+        "acao": {
+          "tipo": "menu"
+        }
+      },
+      {
+        "icone": "search",
+        "texto": "Na aba Documentos, filtros mais claros: CNPJ/CPF ou razão social (sem acento), nº, tipo, situação e data de emissão com um toque.",
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "consultar"
+        }
+      },
+      {
+        "icone": "flask-conical",
+        "texto": "No ambiente de testes, a aba Documentos aparece: os documentos simulados ficam guardados só no aparelho e nada vai ao banco.",
+        "papeis": [
+          "fiscal"
+        ]
+      },
+      {
+        "icone": "building-2",
+        "texto": "Cada fiscal tem o seu departamento (fiscalização): você vê só as demandas dele e não precisa escolher departamento.",
+        "papeis": [
+          "fiscal"
+        ]
+      },
+      {
+        "icone": "building-2",
+        "texto": "Departamento do fiscal: a administração define na Equipe; a nova demanda vai para o departamento do fiscal escolhido.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "equipe"
+        }
+      },
+      {
+        "icone": "gavel",
+        "texto": "Correção: auto com decisão de defesa ou recurso só fica definitivo após a ciência da decisão. Até lá: \"Decidido — aguarda ciência da decisão\".",
+        "papeis": [
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "plug",
+        "texto": "Integrações: novo conector \"Sistema tributário (multa definitiva)\", usado pelo botão \"Lançar multa no sistema tributário\" do contencioso.",
+        "papeis": [
+          "admin"
+        ]
+      },
+      {
+        "icone": "refresh-cw",
+        "texto": "Quando sair versão nova, toque em \"Atualizar agora\": o app atualiza na hora e o rascunho da ficha fica salvo."
+      },
+      {
+        "icone": "sparkles",
+        "texto": "Este resumo aparece uma vez depois de cada atualização. Para rever, abra o menu do seu nome e toque em \"Novidades da versão\".",
+        "acao": {
+          "tipo": "menu"
+        }
+      }
+    ]
+  },
+  {
+    "versao": "2.13.0",
+    "data": "2026-12-01",
+    "titulo": "Aba Documentos fiscais: o que falta em cada documento, com um toque",
+    "destaques": [
+      {
+        "icone": "files",
+        "texto": "Nova aba Documentos: veja o que falta em cada documento (assinar, entregar, prazo vencido) e resolva com um toque.",
+        "papeis": [
+          "fiscal"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "pendencias"
+        }
+      },
+      {
+        "icone": "clipboard-list",
+        "texto": "No início de Minhas Demandas, o cartão \"documentos esperam você\" leva direto às pendências.",
+        "papeis": [
+          "fiscal"
+        ]
+      },
+      {
+        "icone": "upload",
+        "texto": "Assinou vários documentos no gov.br? Envie todos os PDFs assinados de uma vez: o app acha cada documento pelo número.",
+        "papeis": [
+          "fiscal"
+        ]
+      },
+      {
+        "icone": "alert-triangle",
+        "texto": "Ao lavrar, o app avisa se já há documentos para a mesma empresa, pessoa ou endereço e leva ao Auto se a intimação venceu."
+      },
+      {
+        "icone": "bar-chart-3",
+        "texto": "Estatísticas dos documentos: indicadores, mapa de calor por tipo e resumo por fiscal.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "estatisticas"
+        }
+      },
+      {
+        "icone": "landmark",
+        "texto": "Processo de cobrança do auto: registre lançamento, dívida ativa e CDA, e acompanhe na consulta.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "zap",
+        "texto": "App mais leve: abre mais rápido no 4G e gasta menos dados do celular."
+      }
+    ]
+  }
+]

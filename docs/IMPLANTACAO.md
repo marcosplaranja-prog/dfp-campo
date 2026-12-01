@@ -253,7 +253,7 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 
 1. **Banco:** aplique `supabase/migrations/20261205000100_fase5_modulos.sql` (cria o cadastro de alvos e preenche os existentes; termina com `select app.instalar_trava_sandbox();`).
 2. **Funções:** nenhuma Edge Function muda. O portal público usa duas funções do banco liberadas ao papel `anon` (`dfp_portal_consultar`, `dfp_portal_enviar`), protegidas pelo token de 128 bits e limite de 5 envios/dia por documento.
-3. **Tributário:** para o lançamento automático, cadastre um conector com o evento `multa.definitiva` (ou `multa.*`).
+3. **Tributário:** para o lançamento automático, cadastre um conector **"Sistema tributário (multa definitiva)"** (tipo `TRIBUTARIO`) — ou `ECIDADE`, ou "Cadastro BIC / REGIN / e-Cidade" que assine `multa.definitiva`/`multa.*`. Desde a v2.13.1, conectores genéricos (webhook) **não recebem** a multa definitiva, e o lançamento é recusado se nenhum conector do tributário a receber.
 4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal.
 - 2.8.0 publicada (Fases 4 e 5 aplicadas no Supabase de demonstração; migração da Fase 5 aplicada a partir do arquivo do repositório).
 
@@ -282,6 +282,15 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 - 2.10.0 publicada no projeto de demonstração: as três migrações foram aplicadas, as funções `ler-documento`, `confirmar-recebimento`, `verificar-assinatura` e `sei-retorno` publicadas e o agendamento `dfp-ciencia-tacita` ficou ativo (removido pela migração da v2.11).
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
+
+## v2.13.1 — Consulta de documentos em campo, departamento do fiscal, novidades da versão e correção do auto definitivo
+
+1. **Backup** do banco.
+2. **Banco** (depois das migrações da v2.13), nesta ordem: `supabase/migrations/20261213000040_departamento_fiscal.sql` (coluna `dfp_servidores.fiscalizacao_tipo_key`; na primeira aplicação cada servidor recebe a fiscalização ativa mais frequente nas suas demandas em aberto) e `20261213000050_correcao_definitivo.sql` (auto com decisão desfavorável fica "Decidido — aguarda ciência da decisão" e não é lançado; `multa.definitiva` só para conector do tributário; eventos já na fila de conectores genéricos são retirados — o aviso da migração lista os autos afetados). Idempotentes.
+3. **Integrações:** se o município lançava a multa por um conector genérico assinando `multa.*`, cadastre em Administração → Integrações um conector **"Sistema tributário (multa definitiva)"**; até lá, registre a cobrança no Processo de cobrança do auto.
+4. **Departamentos:** com mais de uma fiscalização ativa, confira em Administração → Equipe o **departamento** de cada servidor (só a chefia altera; tudo é auditado). Município com uma só fiscalização: nada muda.
+5. **App:** `bash scripts/nova-versao.sh 2.13.1` (já feito no pacote) e `bash scripts/preparar-publicacao.sh …`. A preparação chama `scripts/conferir-novidades.mjs` e **recusa publicar** se a versão não tiver entrada em `app/novidades.json`. Depois da atualização, cada usuário vê uma vez o painel "Novidades da versão".
+6. Nenhuma Edge Function muda.
 
 ## v2.13 — Controle de documentos fiscais (aba Documentos), cobrança do auto, estatísticas; app mais leve
 
