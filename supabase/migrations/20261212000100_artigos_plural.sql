@@ -1,6 +1,7 @@
 -- v2.12 — dispositivo infringido e penalidade: aceitar a forma plural ("Arts. 191, 196, II e 201", "artigos 113 e 121").
 -- Antes só "Art. N" passava, e o banco recusava até o texto que o próprio app sugeria a partir das regras do município
 -- (ex.: "Lei nº 2.602/2008, Arts. 191, 196, II e 201"). Mesma função de 20261208000200, só muda a expressão v_art.
+-- v2.13: ficha (demanda_id) de OUTRO município nunca é vinculada (a do próprio pode chegar depois, pelo talão offline).
 -- Idempotente (create or replace).
 create or replace function public.dfp_emitir_documento(p_doc jsonb)
 returns jsonb language plpgsql security definer set search_path = ''
@@ -191,7 +192,8 @@ begin
       v_id, v_me.tenant_id, v_tipo, v_ano, v_seq, v_num, v_cod,
       'EMITIDO',
       case when coalesce((p_doc->>'offline')::boolean, false) then 'TALAO_OFFLINE' else 'ONLINE' end, v_reserva,
-      nullif(p_doc->>'demanda_id', ''), v_data_fato, left(p_doc->>'norma_versao_id', 80),
+      case when exists (select 1 from public.dfp_demandas dm where dm.id = p_doc->>'demanda_id' and dm.tenant_id <> v_me.tenant_id) then null
+           else nullif(p_doc->>'demanda_id', '') end, v_data_fato, left(p_doc->>'norma_versao_id', 80),
       coalesce(p_doc->'norma_snapshot', '{}'::jsonb), left(trim(p_doc->>'razao'), 250), left(v_doc_fiscal, 30),
       left(coalesce(p_doc->>'inscricao', ''), 30), left(trim(p_doc->>'endereco'), 300),
       left(coalesce(p_doc->>'whatsapp', ''), 30), left(lower(coalesce(p_doc->>'email', '')), 160),
