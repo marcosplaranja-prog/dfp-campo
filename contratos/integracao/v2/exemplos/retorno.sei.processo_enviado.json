@@ -1,0 +1,15 @@
+{
+  "dados": {
+    "protocolo": "NIT-050133/001001/2026"
+  },
+  "evento": "sei.processo_enviado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "558a493c-4ee5-5dd0-8f19-0e1f8e08e6d6",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "fe54099b-db5e-5faf-a6b8-17e33ad7e694"
+}

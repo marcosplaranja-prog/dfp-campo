@@ -455,7 +455,22 @@ verify_jwt = false   # pública: o token de 256 bits (e-mail, QR da entrega pess
 verify_jwt = true    # v2.11: fiscal confere o representante legal de PJ no QSA (dados abertos do CNPJ — diligência, não certidão)
 
 [functions.sei-retorno]
-verify_jwt = false   # middleware do SEI do município; autenticado por HMAC (DFP_SEI_SEGREDO)
+verify_jwt = false   # middleware SEI do município (conector SEI PUSH): contrato v2 — X-DFP-Conector + HMAC do conector, janela ±300 s, nonce único;
+                     # legado (HMAC do corpo com DFP_SEI_SEGREDO) só até DFP_SEI_LEGADO_ATE (desligado por padrão; no máximo 30 dias)
+
+# 2.14 — integração e-Cidade/SEI (contrato v2, contratos/integracao/v2): autenticação PRÓPRIA do conector, não de usuário.
+# Cada pedido: X-DFP-Conector, X-DFP-Nonce, X-DFP-Assinatura (HMAC-SHA256 por conector sobre "<t>.<nonce>.<MÉTODO> <caminho>.<corpo>")
+[functions.integracao-fila]
+verify_jwt = false   # agente do município (modo PULL): POST /pull e /ack; resposta assinada
+
+[functions.integracao-retorno]
+verify_jwt = false   # retornos ecidade.* / sei.* do agente (PULL) ou do middleware (PUSH v2), validados pelo esquema (até 256 KB)
+
+[functions.integracao-pdf]
+verify_jwt = false   # URL assinada (5 min) do PDF só para documento com evento do conector em andamento
+
+[functions.sei-direto]
+verify_jwt = false   # SEI no modo DIRETO (lote G): chamada pelo agendador, protegida pelo cabeçalho x-dfp-cron-secret
 
 [functions.leis-ia]
 verify_jwt = true    # Central de Legislação: só admin do município ou da plataforma; tudo entra pendente de revisão

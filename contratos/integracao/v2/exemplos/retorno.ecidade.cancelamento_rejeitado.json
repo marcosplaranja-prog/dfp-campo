@@ -1,0 +1,17 @@
+{
+  "dados": {
+    "codigo": "CANCELAMENTO_REQUER_BAIXA_BOLETO",
+    "mensagem": "boleto registrado",
+    "definitivo": true
+  },
+  "evento": "ecidade.cancelamento_rejeitado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0012",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "9109e977-c3fa-52dc-b2db-b689ff07dd22",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "6fe2cd49-f116-500e-a88a-91003238e82c"
+}

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retorno.sei.schema.json",
+  "title": "Envelope v2 de retorno do SEI (agente PULL, middleware PUSH ou sei-direto → DFP)",
+  "description": "Resultado de um comando sei.* (em_resposta_a = evento_uuid de origem) ou acompanhamento (assinatura no bloco, verificação). Verificação e consulta chegam sem entidade (o documento vem em dados.documento_id). O município é SEMPRE o do conector autenticado. Evento sei.* desconhecido passa pelo esquema e fica guardado como REJEITADO (reaplicável). Fault do SEI: sei.operacao_rejeitada (classe ACESSO pausa o conector). Tempo esgotado depois do envio: sei.operacao_incerta (nunca repetir sozinho). Máximo de 256 KB (a descoberta é grande).",
+  "type": "object",
+  "required": ["versao", "evento_uuid", "evento", "dados"],
+  "additionalProperties": false,
+  "properties": {
+    "versao": { "const": 2 },
+    "evento_uuid": { "$ref": "comum.schema.json#/$defs/uuid" },
+    "em_resposta_a": { "oneOf": [{ "type": "null" }, { "$ref": "comum.schema.json#/$defs/uuid" }] },
+    "evento": { "type": "string", "pattern": "^sei[.][a-z][a-z0-9_]{2,60}$" },
+    "ocorrido_em": { "$ref": "comum.schema.json#/$defs/data_hora" },
+    "tenant_id": { "$ref": "comum.schema.json#/$defs/tenant" },
+    "conector_id": { "$ref": "comum.schema.json#/$defs/conector_id" },
+    "entidade": { "oneOf": [{ "type": "null" }, { "$ref": "comum.schema.json#/$defs/entidade_retorno" }] },
+    "chave_idempotencia": { "type": ["string", "null"], "maxLength": 300 },
+    "versao_externa": { "type": ["integer", "null"], "minimum": 0, "maximum": 9000000000000000 },
+    "dados": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_registrado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/processo_registrado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.documento_registrado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/documento_registrado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.documento_assinado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/documento_assinado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "enum": ["sei.andamento_lancado", "sei.processo_enviado", "sei.processo_concluido"] } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/protocolo_apenas" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_verificado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/processo_verificado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_consultado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/processo_consultado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.operacao_rejeitada" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/operacao_rejeitada" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.operacao_incerta" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/operacao_incerta" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.descoberta" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/descoberta" } } } }
+  ],
+  "$defs": {
+    "texto": { "type": ["string", "null"], "maxLength": 2000 },
+    "lista_objetos": { "type": ["array", "null"], "maxItems": 5000, "items": { "type": "object" } },
+    "unidade": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "sigla": { "type": ["string", "null"], "maxLength": 100 },
+        "descricao": { "type": ["string", "null"], "maxLength": 500 },
+        "orgao_sigla": { "type": ["string", "null"], "maxLength": 30 }
+      }
+    },
+    "processo_registrado": {
+      "type": "object",
+      "required": ["protocolo_formatado"],
+      "properties": {
+        "protocolo_formatado": { "$ref": "comum.schema.json#/$defs/protocolo_sei" },
+        "id_procedimento": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "link_acesso": { "$ref": "comum.schema.json#/$defs/url_https_ou_nulo" },
+        "origem": { "type": ["string", "null"], "maxLength": 40 }
+      }
+    },
+    "documento_registrado": {
+      "type": "object",
+      "properties": {
+        "protocolo_processo": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "id_documento": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "documento_formatado": { "type": ["string", "null"], "maxLength": 60 },
+        "link_acesso": { "$ref": "comum.schema.json#/$defs/url_https_ou_nulo" },
+        "link_processo": { "$ref": "comum.schema.json#/$defs/url_https_ou_nulo" },
+        "tipo_sei": { "enum": ["R", "G", null] },
+        "id_bloco": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "hash_pdf_enviado": { "$ref": "comum.schema.json#/$defs/sha256_ou_nulo" },
+        "papel": { "type": ["string", "null"], "maxLength": 40 },
+        "reconciliado": { "type": ["boolean", "null"], "description": "O documento foi achado no SEI depois de uma operação incerta (S2)." },
+        "duplicados": { "type": ["array", "null"], "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 60 }, "description": "Cópias do mesmo documento achadas na reconciliação (o DFP abre SEI_DOCUMENTO_DUPLICADO)." },
+        "aviso_bloco": { "type": ["string", "null"], "maxLength": 300, "description": "Documento gerado incluído, mas o bloco de assinatura não ficou pronto (o DFP abre SEI_BLOCO_SEM_ASSINATURA)." }
+      },
+      "anyOf": [
+        { "required": ["id_documento"], "properties": { "id_documento": { "$ref": "comum.schema.json#/$defs/id_sei" } } },
+        { "required": ["documento_formatado"], "properties": { "documento_formatado": { "type": "string", "minLength": 1 } } }
+      ]
+    },
+    "documento_assinado": {
+      "type": "object",
+      "required": ["acao", "assinaturas"],
+      "properties": {
+        "id_documento": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "documento_formatado": { "type": ["string", "null"], "maxLength": 60 },
+        "processo": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "acao": { "enum": ["ASSINATURA", "AUTENTICACAO"], "description": "AUTENTICACAO não é autoria (L-05)." },
+        "assinaturas": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "nome": { "type": ["string", "null"], "maxLength": 200 },
+              "cargo": { "type": ["string", "null"], "maxLength": 200 },
+              "sigla": { "type": ["string", "null"], "maxLength": 100 },
+              "id_usuario": { "type": ["string", "integer", "null"], "maxLength": 40 },
+              "data_hora": { "type": ["string", "null"], "maxLength": 40, "description": "dd/mm/aaaa hh:mm:ss (SEI) ou ISO 8601 com fuso." }
+            }
+          }
+        },
+        "codigo_verificador": { "type": ["string", "null"], "maxLength": 60 },
+        "crc": { "type": ["string", "null"], "maxLength": 60 },
+        "legado": { "type": ["boolean", "null"] }
+      },
+      "anyOf": [{ "required": ["id_documento"] }, { "required": ["documento_formatado"] }]
+    },
+    "protocolo_apenas": {
+      "type": "object",
+      "properties": {
+        "protocolo": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "id_andamento": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" }
+      }
+    },
+    "processo_verificado": {
+      "type": "object",
+      "required": ["existe"],
+      "properties": {
+        "protocolo": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id_ou_nulo" },
+        "existe": { "type": "boolean" },
+        "unidades_abertas": { "type": ["array", "null"], "maxItems": 500, "items": { "$ref": "#/$defs/unidade" } },
+        "ultimo_andamento": { "type": ["object", "null"] },
+        "concluido": { "type": ["boolean", "null"] },
+        "peticoes": { "$ref": "#/$defs/lista_objetos" }
+      }
+    },
+    "processo_consultado": {
+      "type": "object",
+      "required": ["existe"],
+      "properties": {
+        "existe": { "type": "boolean" },
+        "protocolo_formatado": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "especificacao": { "$ref": "#/$defs/texto" },
+        "interessados": { "$ref": "#/$defs/lista_objetos" },
+        "tipo_procedimento": { "type": ["object", "null"] },
+        "assuntos": { "$ref": "#/$defs/lista_objetos" },
+        "observacoes": { "$ref": "#/$defs/lista_objetos" },
+        "unidades_abertas": { "type": ["array", "null"], "maxItems": 500, "items": { "$ref": "#/$defs/unidade" } },
+        "link_acesso": { "$ref": "comum.schema.json#/$defs/url_https_ou_nulo" },
+        "data_autuacao": { "type": ["string", "null"], "maxLength": 40 },
+        "andamento_geracao": { "type": ["object", "null"] },
+        "ultimo_andamento": { "type": ["object", "null"] },
+        "relacionados": { "$ref": "#/$defs/lista_objetos" }
+      }
+    },
+    "operacao_rejeitada": {
+      "type": "object",
+      "required": ["operacao", "classe"],
+      "properties": {
+        "operacao": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classe": { "enum": ["ACESSO", "NEGOCIO", "INFRA"], "description": "ACESSO pausa o conector; NEGOCIO abre pendência; INFRA é transitória." },
+        "fault_code": { "type": ["string", "null"], "maxLength": 200 },
+        "fault_string": { "$ref": "#/$defs/texto" },
+        "codigo": { "type": ["string", "null"], "maxLength": 80 },
+        "mensagem": { "$ref": "#/$defs/texto" },
+        "definitivo": { "type": ["boolean", "null"] }
+      }
+    },
+    "operacao_incerta": {
+      "type": "object",
+      "required": ["operacao"],
+      "properties": {
+        "operacao": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "enviado_em": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" },
+        "tentativa_reconciliacao": { "type": ["integer", "boolean", "null"] },
+        "reconciliacao": { "enum": ["NAO_ENCONTRADO", "FALHOU", null], "description": "Resultado da busca do efeito no SEI depois da falha (S2)." },
+        "marcador": { "type": ["string", "null"], "maxLength": 200, "description": "[DFP tenant=… doc=…] gravado na observação do processo: a chefia procura por ele no SEI (abertura de processo incerta)." },
+        "mensagem": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "descoberta": {
+      "type": "object",
+      "required": ["contrato_ok"],
+      "properties": {
+        "contrato_ok": { "type": "boolean", "description": "Resultado do teste de contrato do WSDL da instância (CRITICA S1): obrigatório para liberar leitura e escrita." },
+        "wsdl_sha256": { "$ref": "comum.schema.json#/$defs/sha256_ou_nulo" },
+        "versao_sei": { "type": ["string", "null"], "maxLength": 40 },
+        "divergencias": { "type": ["array", "null"], "maxItems": 500 },
+        "unidades": { "type": ["array", "null"], "maxItems": 5000, "items": { "$ref": "#/$defs/unidade" } },
+        "tipos_procedimento": { "$ref": "#/$defs/lista_objetos" },
+        "series": { "$ref": "#/$defs/lista_objetos" },
+        "hipoteses_legais": { "$ref": "#/$defs/lista_objetos" },
+        "feriados": { "$ref": "#/$defs/lista_objetos" },
+        "extensoes": { "type": ["array", "null"], "maxItems": 500 },
+        "usuarios": { "$ref": "#/$defs/lista_objetos" },
+        "ok": { "type": ["boolean", "null"] },
+        "nao_solicitada": { "type": ["boolean", "null"], "description": "Descoberta espontânea do executor (WSDL da instância mudou): sem em_resposta_a." },
+        "falhas": { "type": ["array", "null"], "maxItems": 500 },
+        "avisos": { "type": ["array", "null"], "maxItems": 500 },
+        "wsdl_sha256_completo": { "$ref": "comum.schema.json#/$defs/sha256_ou_nulo" },
+        "unidade_consultada": { "type": ["string", "null"], "maxLength": 60 },
+        "unidades_outras_omitidas": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

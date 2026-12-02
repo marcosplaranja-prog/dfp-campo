@@ -1,0 +1,32 @@
+{
+  "dados": {
+    "tipo": "ENVIO_JULGAMENTO_1A",
+    "schema": "dfp.sei.processo_enviar/2",
+    "instancia": 1,
+    "protocolo": "NIT-050133/001002/2026",
+    "id_unidade": "110000001",
+    "sin_reabrir": "S",
+    "sigla_sistema": "DFP",
+    "unidades_destino": [
+      "110000002"
+    ],
+    "sin_remover_anotacao": "N",
+    "unidade_destino_rotulo": "NIT/SMF/JUR",
+    "sin_manter_aberto_unidade": "S",
+    "sin_enviar_email_notificacao": "S"
+  },
+  "evento": "sei.processo_enviar",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0007",
+    "tipo": "documento",
+    "numero": "AI-2026-1922"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 0,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "914130eb-fad7-5ade-a7aa-9f9e67462305",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0007:sei.processo_enviar:1",
+  "sequencia_entidade": 4
+}

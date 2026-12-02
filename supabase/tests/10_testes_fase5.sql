@@ -224,6 +224,12 @@ do $$ begin
   if (select count(*) from public.dfp_eventos_saida where evento_tipo = 'multa.definitiva' and entidade_id = current_setting('teste.auto1')) <> 0 then
     raise exception 'FALHOU: nada vai à fila do tributário antes da ciência da decisão'; end if;
 end $$;
+-- 2.14 (juridico A8; STJ Tema 1.294): "PRESCRITO" só com a lei municipal de prescrição intercorrente cadastrada (sem lei, o
+-- painel mostra só o alerta de razoável duração). O teste cadastra a lei e devolve os parâmetros como estavam (vale com ou sem a 2.14).
+select set_config('teste.cobranca10', coalesce(settings->'cobranca', 'null'::jsonb)::text, false) from public.tenants where slug = 'niteroi-rj';
+update public.tenants set settings = jsonb_set(settings, '{cobranca}', coalesce(settings->'cobranca', '{}'::jsonb)
+  || jsonb_build_object('fundamento', coalesce(settings->'cobranca'->'fundamento', '{}'::jsonb) || '{"lei_prescricao_intercorrente": "Lei Municipal de teste nº 1/2026"}'::jsonb))
+ where slug = 'niteroi-rj';
 select set_config('request.jwt.claim.sub', :'uid_admin', false);
 set role authenticated;
 do $$
@@ -235,6 +241,9 @@ begin
   raise notice 'ok: processo parado há mais de 3 anos aparece como PRESCRITO (prescrição intercorrente)';
 end $$;
 reset role;
+update public.tenants set settings = case when current_setting('teste.cobranca10') = 'null' then settings - 'cobranca'
+                                         else jsonb_set(settings, '{cobranca}', current_setting('teste.cobranca10')::jsonb) end
+ where slug = 'niteroi-rj';
 
 -- ---------------------------------------------------------------- 6. Campanhas preventivas
 select set_config('request.jwt.claim.sub', :'uid_fa', false);

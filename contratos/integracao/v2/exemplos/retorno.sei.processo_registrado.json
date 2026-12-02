@@ -1,0 +1,18 @@
+{
+  "dados": {
+    "origem": "CRIADO_PELO_DFP",
+    "link_acesso": "https://sei-leste.exemplo.test/sei/processo/77001",
+    "id_procedimento": "77001",
+    "protocolo_formatado": "NIT-050133/001001/2026"
+  },
+  "evento": "sei.processo_registrado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "fd7913f9-ce8f-5dda-90dc-8eb7661dc731",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "b4d2ea27-96dc-5ef1-a4c6-fef8817e98d9"
+}

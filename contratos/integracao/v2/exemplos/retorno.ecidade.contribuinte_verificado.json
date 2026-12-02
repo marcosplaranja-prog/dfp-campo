@@ -1,0 +1,26 @@
+{
+  "dados": {
+    "situacao": "AMBIGUO",
+    "candidatos": [
+      {
+        "nome": "A",
+        "numcgm": 11
+      },
+      {
+        "nome": "B",
+        "numcgm": 12
+      }
+    ],
+    "inscricoes_ativas": []
+  },
+  "evento": "ecidade.contribuinte_verificado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0003",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "e13c0d4c-b482-55dd-8a5e-fd4c6630cc35",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "2f491d72-3a4e-5294-99b2-e0d64cbfb99d"
+}

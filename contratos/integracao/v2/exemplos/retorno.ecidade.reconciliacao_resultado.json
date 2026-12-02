@@ -1,0 +1,33 @@
+{
+  "dados": {
+    "data": "2026-12-01",
+    "lote": 1,
+    "total": 2,
+    "divergencias": [
+      {
+        "tipo": "SITUACAO_DIFERENTE",
+        "documento_id": "doc-exemplo-0001",
+        "numpre": 900001,
+        "detalhe": {
+          "dfp": "LANCADO",
+          "ecidade": "PAGO"
+        }
+      },
+      {
+        "tipo": "SO_NO_ECIDADE",
+        "documento_id": null,
+        "numpre": 900777,
+        "detalhe": {
+          "marcador": "[DFP:doc-exemplo-0099]"
+        }
+      }
+    ]
+  },
+  "evento": "ecidade.reconciliacao_resultado",
+  "versao": 2,
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "cd5234b3-7a3c-5669-a58f-305d0f35761f",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "d3485fda-9c33-508a-83bf-a162131b7074",
+  "entidade": null
+}

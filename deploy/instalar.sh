@@ -80,7 +80,8 @@ set_env FUNCTIONS_VERIFY_JWT false      # ler-documento valida o usuário por co
 for k in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_ADMIN_EMAIL SMTP_SENDER_NAME \
          DFP_AMBIENTE DFP_URL_APP DFP_URL_API DFP_DOMINIO_EMAIL DFP_IA_PROVEDOR ANTHROPIC_API_KEY ANTHROPIC_MODEL ANTHROPIC_EFFORT GEMINI_API_KEY GEMINI_MODEL \
          DFP_EMAIL_PROVEDOR RESEND_API_KEY DFP_EMAIL_FROM DFP_EMAIL_SANDBOX_PARA DFP_IP_CABECALHO DFP_EMAIL_CERTIFICADO \
-         RESEND_WEBHOOK_SECRET DFP_ASSINATURA_EXIGIR_CADEIA DFP_ASSINATURA_EXIGIR_ORIGINAL DFP_IA_AUDIO; do
+         RESEND_WEBHOOK_SECRET DFP_ASSINATURA_EXIGIR_CADEIA DFP_ASSINATURA_EXIGIR_ORIGINAL DFP_IA_AUDIO \
+         DFP_SEI_SEGREDO DFP_SEI_LEGADO_ATE DFP_WEBHOOK_REDE_INTERNA; do
   set_env "$k" "${!k:-}"
 done
 set_env DFP_MUNICIPIO "$DFP_MUNICIPIO"
@@ -91,7 +92,11 @@ if [ "${DFP_HTTPS:-externo}" = "caddy" ]; then set_env COMPOSE_PROFILES https; e
 
 # ---------------------------------------------------------------- 3. Edge Functions do DFP
 msg "Copiando as Edge Functions do DFP"
-for f in _shared ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento; do
+# todas as pastas de supabase/functions (como o atualizar.sh): uma lista fixa deixava funções novas de fora da instalação
+# nova (ex.: sei-direto) até o primeiro atualizar.sh. "main" e "hello" são do kit do Supabase e ficam como estão.
+for d in "$RAIZ"/supabase/functions/*/; do
+  f="$(basename "$d")"
+  case "$f" in main|hello) continue ;; esac
   rm -rf "volumes/functions/$f"; cp -a "$RAIZ/supabase/functions/$f" "volumes/functions/$f"
 done
 

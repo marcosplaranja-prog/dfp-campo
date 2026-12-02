@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sei.documento_registrar.schema.json",
+  "title": "dados de sei.documento_registrar (dfp.sei.documento_registrar/2)",
+  "description": "Inclui o documento do DFP no SEI (síntese §7.5): processo conhecido (incluirDocumento) ou processo a abrir (gerarProcedimento, com o marcador [DFP tenant=… doc=…] na Observação). Estratégia externo_assinado_dfp (padrão): documento externo Tipo R com o PDF assinado no DFP, obtido por integracao-pdf {documento_id, papel} e conferido pelo sha256. Estratégia gerado_bloco_sei: documento gerado Tipo G + bloco de assinatura. Minimização (§7.6, CRITICA S3): sem domicílio, sem contatos, sem CPF; Interessados só com a razão social da PJ (CNPJ só com interessado_com_documento); Especificação e Observação sem nome nem documento de pessoa física. Nunca sigiloso (nível 2).",
+  "type": "object",
+  "required": ["schema", "papel", "tipo_sei", "estrategia", "documento", "processo", "sei", "marcador"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "dfp.sei.documento_registrar/2" },
+    "papel": { "enum": ["ATO", "COMPROVANTE_CIENCIA", "DEFESA", "RECURSO", "DECISAO", "OUTRO"] },
+    "tipo_sei": { "enum": ["R", "G"] },
+    "estrategia": { "enum": ["externo_assinado_dfp", "gerado_bloco_sei"] },
+    "documento": {
+      "type": "object",
+      "required": ["documento_id", "tipo", "numero"],
+      "additionalProperties": false,
+      "properties": {
+        "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id" },
+        "tipo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "numero": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "emitido_em": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" },
+        "data_fato": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "codigo_verificacao": { "type": ["string", "null"], "maxLength": 80 },
+        "natureza": { "enum": ["PF", "PJ", null] },
+        "assinatura": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "meio": { "enum": ["ICP", "GOVBR", "SEI", "SIMULADA_DEMO", null] },
+            "status": { "type": ["string", "null"], "maxLength": 40 },
+            "data": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" }
+          }
+        },
+        "fiscal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "matricula": { "type": ["string", "null"], "maxLength": 40 },
+            "sei_sigla": { "type": ["string", "null"], "maxLength": 100 }
+          }
+        }
+      }
+    },
+    "processo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocolo": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "abrir": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["id_tipo_procedimento", "especificacao", "observacao", "nivel_acesso"],
+              "additionalProperties": false,
+              "properties": {
+                "id_tipo_procedimento": { "$ref": "comum.schema.json#/$defs/id_sei" },
+                "tipo_procedimento_rotulo": { "type": ["string", "null"], "maxLength": 300 },
+                "especificacao": { "$ref": "#/$defs/texto_sem_cpf", "maxLength": 100 },
+                "assuntos": { "type": "array", "maxItems": 20 },
+                "interessados": { "$ref": "#/$defs/interessados" },
+                "observacao": { "type": "string", "pattern": "^\\[DFP tenant=[a-z0-9_-]+ doc=[^\\]\\u0000-\\u001f]+\\]$" },
+                "nivel_acesso": { "enum": ["0", "1"] },
+                "id_hipotese_legal": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+                "demanda_id": { "type": ["string", "null"], "maxLength": 120 }
+              },
+              "if": { "properties": { "nivel_acesso": { "const": "1" } } },
+              "then": { "required": ["id_hipotese_legal"], "properties": { "id_hipotese_legal": { "$ref": "comum.schema.json#/$defs/id_sei" } } }
+            }
+          ]
+        }
+      },
+      "anyOf": [
+        { "required": ["protocolo"], "properties": { "protocolo": { "$ref": "comum.schema.json#/$defs/protocolo_sei" } } },
+        { "required": ["abrir"], "properties": { "abrir": { "type": "object" } } }
+      ]
+    },
+    "sei": {
+      "type": "object",
+      "required": ["sigla_sistema", "id_unidade", "id_serie", "tipo", "numero", "data", "descricao", "nivel_acesso", "sin_bloqueado"],
+      "additionalProperties": false,
+      "properties": {
+        "sigla_sistema": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_.-]+$" },
+        "id_unidade": { "$ref": "comum.schema.json#/$defs/id_sei" },
+        "unidade_rotulo": { "type": ["string", "null"], "maxLength": 300 },
+        "id_serie": { "$ref": "comum.schema.json#/$defs/id_sei" },
+        "serie_rotulo": { "type": ["string", "null"], "maxLength": 300 },
+        "tipo": { "enum": ["R", "G"] },
+        "numero": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "data": { "$ref": "comum.schema.json#/$defs/data_sei" },
+        "descricao": { "$ref": "#/$defs/texto_sem_cpf", "maxLength": 300 },
+        "nome_arvore": { "type": ["string", "null"], "maxLength": 100 },
+        "nivel_acesso": { "enum": ["0", "1"], "description": "0 = público (decisão para PJ, S3); 1 = restrito com hipótese legal. Sigiloso (2) nunca." },
+        "id_hipotese_legal": { "$ref": "comum.schema.json#/$defs/id_sei_ou_nulo" },
+        "acesso_rotulo": { "type": ["string", "null"], "maxLength": 300 },
+        "remetente_nome": { "type": ["string", "null"], "maxLength": 300 },
+        "sin_bloqueado": { "$ref": "comum.schema.json#/$defs/sim_nao" },
+        "interessados": { "$ref": "#/$defs/interessados" },
+        "limite_inline_bytes": { "type": ["integer", "null"], "minimum": 1024, "maximum": 209715200 },
+        "conteudo_charset": { "type": ["string", "null"], "maxLength": 20 }
+      },
+      "if": { "properties": { "nivel_acesso": { "const": "1" } } },
+      "then": { "required": ["id_hipotese_legal"], "properties": { "id_hipotese_legal": { "$ref": "comum.schema.json#/$defs/id_sei" } } }
+    },
+    "arquivo": {
+      "type": "object",
+      "required": ["papel", "nome", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "papel": { "enum": ["ATO", "COMPROVANTE_CIENCIA", "DEFESA", "RECURSO", "DECISAO", "OUTRO"] },
+        "nome": { "type": "string", "minLength": 5, "maxLength": 120, "pattern": "^[A-Za-z0-9._-]+[.]pdf$" },
+        "sha256": { "$ref": "comum.schema.json#/$defs/sha256" },
+        "assinado": { "type": "boolean" },
+        "tamanho": { "type": ["integer", "null"], "minimum": 1 },
+        "path": { "type": ["string", "null"], "maxLength": 500 }
+      }
+    },
+    "conteudo": {
+      "type": "object",
+      "required": ["formato"],
+      "additionalProperties": false,
+      "properties": {
+        "formato": { "const": "campos_do_ato" },
+        "charset": { "type": ["string", "null"], "maxLength": 20 },
+        "campos": { "type": "object", "maxProperties": 30 }
+      }
+    },
+    "bloco": {
+      "type": "object",
+      "required": ["tipo", "unidades_disponibilizacao"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": { "const": "A" },
+        "descricao": { "type": ["string", "null"], "maxLength": 100 },
+        "unidades_disponibilizacao": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "comum.schema.json#/$defs/id_sei" } },
+        "assinante_sigla": { "type": ["string", "null"], "maxLength": 100 }
+      }
+    },
+    "marcador": { "type": "string", "pattern": "^\\[DFP tenant=[a-z0-9_-]+ doc=[^\\]\\u0000-\\u001f]+\\]$" }
+  },
+  "allOf": [
+    {
+      "description": "Documento externo (R): o PDF vem de integracao-pdf e é conferido pelo sha256.",
+      "if": { "properties": { "tipo_sei": { "const": "R" } }, "required": ["tipo_sei"] },
+      "then": { "required": ["arquivo"], "properties": { "estrategia": { "const": "externo_assinado_dfp" } } }
+    },
+    {
+      "description": "Documento gerado no SEI (G): conteúdo do ato + bloco de assinatura.",
+      "if": { "properties": { "tipo_sei": { "const": "G" } }, "required": ["tipo_sei"] },
+      "then": { "required": ["conteudo", "bloco"], "properties": { "estrategia": { "const": "gerado_bloco_sei" } } }
+    }
+  ],
+  "$defs": {
+    "texto_sem_cpf": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![\\s\\S]*[0-9]{3}[.]?[0-9]{3}[.]?[0-9]{3}-?[0-9]{2}(?![0-9]))[^\\u0000-\\u001f]*$",
+      "description": "Texto que aparece na árvore/pesquisa do SEI: nunca com CPF (§7.6)."
+    },
+    "interessados": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["nome"],
+        "additionalProperties": false,
+        "properties": {
+          "nome": { "type": "string", "minLength": 1, "maxLength": 150 },
+          "cnpj": { "type": "string", "pattern": "^[0-9A-Z]{12}[0-9]{2}$" }
+        }
+      }
+    }
+  }
+}

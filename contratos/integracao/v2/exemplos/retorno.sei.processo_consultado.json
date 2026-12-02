@@ -1,0 +1,54 @@
+{
+  "dados": {
+    "existe": true,
+    "assuntos": [
+      {
+        "codigo": "01.02",
+        "descricao": "Posturas"
+      }
+    ],
+    "link_acesso": "https://sei-leste.exemplo.test/sei/processo/1234",
+    "observacoes": [
+      {
+        "unidade": {
+          "sigla": "NIT/OUV"
+        },
+        "descricao": "Reclamante pede sigilo (exemplo fictício)"
+      }
+    ],
+    "interessados": [
+      {
+        "nome": "PESSOA FICTÍCIA DE EXEMPLO",
+        "cpf": "00000000000"
+      },
+      {
+        "nome": "COMÉRCIO EXEMPLO LTDA",
+        "cnpj": "11.222.333/0001-81"
+      }
+    ],
+    "especificacao": "Denúncia sobre comércio com mesas no passeio (exemplo fictício)",
+    "unidades_abertas": [
+      {
+        "sigla": "NIT/SMF/FIPO",
+        "descricao": "Fiscalização de Posturas"
+      }
+    ],
+    "andamento_geracao": {
+      "unidade": {
+        "sigla": "NIT/OUV"
+      },
+      "data_hora": "20/11/2026 09:00:00"
+    },
+    "tipo_procedimento": {
+      "id": "100",
+      "nome": "Denúncia: posturas"
+    },
+    "protocolo_formatado": "NIT-050133/001234/2026"
+  },
+  "evento": "sei.processo_consultado",
+  "versao": 2,
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "e92b3795-f71c-57eb-a4cf-893f55f82bb1",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "abceec5f-987c-56df-a6a9-8d40c912d379"
+}

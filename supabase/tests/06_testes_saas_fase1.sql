@@ -16,10 +16,10 @@ select set_config('request.jwt.claim.sub', '', false);
 
 -- ---------------------------------------------------------------- 1. Catálogo
 do $$ begin
-  if (select count(*) from public.plans) <> 4 or (select count(*) from public.features) <> 12 then raise exception 'FALHOU: catálogo'; end if;
+  if (select count(*) from public.plans) <> 4 or (select count(*) from public.features where key not in ('integracao_ecidade', 'integracao_sei')) <> 12 then raise exception 'FALHOU: catálogo'; end if;
   if (select count(*) from public.plan_features where plan_id = 'essencial') <> 1
      or (select count(*) from public.plan_features where plan_id = 'gestao') <> 5
-     or (select count(*) from public.plan_features where plan_id = 'enterprise') <> 10
+     or (select count(*) from public.plan_features where plan_id = 'enterprise' and feature_key not in ('integracao_ecidade', 'integracao_sei')) <> 10
      or exists (select 1 from public.plan_features where plan_id = 'personalizado_cortesia') then raise exception 'FALHOU: matriz dos planos'; end if;
   if exists (select 1 from public.plan_features pf join public.features f on f.key = pf.feature_key where f.category = 'addon') then
     raise exception 'FALHOU: add-on dentro de plano'; end if;
@@ -61,7 +61,7 @@ end $$;
 insert into public.dfp_tenants (id, nome_municipio, uf, sigla_orgao, demonstracao) values ('demo-teste', 'Cidade Demonstração', 'SP', 'DEMO', true);
 do $$ declare v uuid := (select id from public.tenants where slug = 'demo-teste'); begin
   if (select plan_id from public.tenants where id = v) <> 'personalizado_cortesia'
-     or (select count(*) from public.tenant_feature_overrides where tenant_id = v and enabled) <> 12 then raise exception 'FALHOU: demonstração com todos os módulos'; end if;
+     or (select count(*) from public.tenant_feature_overrides where tenant_id = v and enabled) <> (select count(*) from public.features) then raise exception 'FALHOU: demonstração com todos os módulos'; end if;
   update public.dfp_tenants set nome_municipio = 'Cidade Demonstração II' where id = 'demo-teste';
   if (select name from public.tenants where id = v) <> 'Cidade Demonstração II' then raise exception 'FALHOU: nome sincronizado'; end if;
   raise notice 'ok: ambiente de demonstração nasce com todos os módulos; nome do município fica sincronizado';

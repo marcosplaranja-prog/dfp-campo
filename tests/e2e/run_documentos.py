@@ -62,14 +62,17 @@ def preparar():
          '{{"exigencia": "Retirar as mesas do passeio", "baseLegal": "Art. 191 do Código de Posturas"}}', 'GOVBR', 'CIENTE',
          current_date - 20, current_date - 19, current_date - 3, 'dm_venc', 'niteroi-rj/2026/INT-2026-0973_d_venc.pdf', repeat('1', 64), repeat('2', 64)),
         ('d_auto', 'niteroi-rj', 'AUTO DE INFRAÇÃO', 2026, 974, 'AI-2026-0974', 'DOCS00974', 'ASSINADO', 'u_fd', 'FISCAL DOCUMENTOS E2E',
-         'Bar Reincidente Teste Ltda', '11.444.777/0001-61', 'Avenida Autuada, 20 - Icaraí', current_date - 40, now() - interval '40 days', null,
-         '{{"multa": "Referência M2 — R$ 1.234,56 (tabela 2026)", "baseLegal": "Art. 64"}}', 'GOVBR', 'CIENTE',
-         current_date - 38, null, null, 'dm_auto', 'niteroi-rj/2026/AI-2026-0974_d_auto.pdf', repeat('3', 64), repeat('4', 64)),
+         'Bar Reincidente Teste Ltda', '11.444.777/0001-61', 'Avenida Autuada, 20 - Icaraí', current_date - 62, now() - interval '62 days', null,
+         '{{"multa": "Referência M2 — R$ 1.234,56 (tabela 2026)", "multa_valor": 1234.56, "baseLegal": "Art. 64"}}', 'GOVBR', 'CIENTE',
+         current_date - 60, null, null, 'dm_auto', 'niteroi-rj/2026/AI-2026-0974_d_auto.pdf', repeat('3', 64), repeat('4', 64)),
         ('d_outro', 'niteroi-rj', 'NOTIFICAÇÃO', 2026, 976, 'NOT-2026-0976', 'DOCS00976', 'ASSINADO', 'u_fiscal', 'FISCAL E2E',
          'Bar Reincidente Teste Ltda', '11.444.777/0001-61', 'Rua do Reincidente, 10 - Icaraí', current_date - 60, now() - interval '60 days', null,
          '{{}}', 'GOVBR', 'CIENTE', current_date - 58, null, null, 'dm_outro', 'niteroi-rj/2026/NOT-2026-0976_d_outro.pdf', repeat('5', 64), repeat('6', 64));
       insert into dfp_revistorias (tenant_id, documento_id, demanda_id, fiscal_id, numero_doc, razao_social, previsto_para)
         values ('niteroi-rj', 'd_venc', 'dm_venc', 'u_fd', 'INT-2026-0973', 'Bar Reincidente Teste Ltda', current_date - 2);
+      -- 2.14 (juridico A5/J1): cobrança só de auto DEFINITIVO — assinatura validada, valor numérico na emissão e prazo de defesa
+      -- vencido além da carência de protocolo (10 dias úteis), sem defesa
+      update dfp_documentos set assinatura_status = 'VALIDA' where id = 'd_auto';
       set session_replication_role = origin;""")
 
 
@@ -279,12 +282,20 @@ def main():
             page.fill('#docDetCobranca [name=processo]', 'PA-2026/0123')
             page.fill('#docDetCobranca [name=numero_cda]', '2026.0077')
             page.click('#docDetCobranca button')
-            page.wait_for_function("() => /inscrito em dívida ativa · processo PA-2026\\/0123 · CDA 2026\\.0077/.test(document.getElementById('docDetCorpo').textContent)", timeout=10000)
-            assert R.sql("select situacao || '|' || processo || '|' || valor from dfp_auto_cobranca where documento_id = 'd_auto'") == 'DIVIDA_ATIVA|PA-2026/0123|1234.56'
+            # 2.14 (juridico A5/B-09): dívida ativa só com o número e a data da inscrição — campos que o formulário da 2.13.1 ainda
+            # não tem (lote H); o app mostra a recusa do servidor e nada é gravado
+            page.wait_for_selector('#toastContainer :text("dívida ativa exige o número e a data da inscrição")', timeout=10000)
+            assert R.sql("select count(*) from dfp_auto_cobranca where documento_id = 'd_auto' and situacao = 'DIVIDA_ATIVA'") == '0'
+            page.select_option('#docDetCobranca [name=situacao]', 'LANCADO')
+            page.fill('#docDetCobranca [name=processo]', 'LANC-2026/0123')
+            page.fill('#docDetCobranca [name=numero_cda]', '')
+            page.click('#docDetCobranca button')
+            page.wait_for_function("() => /lançado no tributário · processo LANC-2026\\/0123/.test(document.getElementById('docDetCorpo').textContent)", timeout=10000)
+            assert R.sql("select situacao || '|' || processo || '|' || valor from dfp_auto_cobranca where documento_id = 'd_auto'") == 'LANCADO|LANC-2026/0123|1234.56'
             captura(page, '05-detalhe-cobranca-chefia')
             page.click('#btnDocDetFechar')
-            page.wait_for_function("() => /cobrança: inscrito em dívida ativa/.test(document.getElementById('docConsResultados').textContent)", timeout=10000)
-            R.ok('chefia: processo de cobrança vinculado ao auto (processo obrigatório na dívida ativa; valor sugerido da multa); aparece na consulta')
+            page.wait_for_function("() => /cobrança: lançado no tributário/.test(document.getElementById('docConsResultados').textContent)", timeout=10000)
+            R.ok('chefia: processo de cobrança vinculado ao auto definitivo (processo obrigatório; dívida ativa só com a inscrição — B-09; valor sugerido da multa); aparece na consulta')
 
             # ------------------------------------------------ estatísticas + mapa de calor + resumo por fiscal
             page.click('#docAbas [data-doc-aba="estatisticas"]')
@@ -296,7 +307,7 @@ def main():
             nota = page.inner_text('#docEstMapaNota')
             assert nota.startswith('3 documento(s) com localização · 3 sem localização'), nota
             barras = page.inner_text('#docEstBarras')
-            assert 'inscrito em dívida ativa' in barras and 'Icaraí' in barras, barras
+            assert 'lançado no tributário' in barras and 'Icaraí' in barras, barras
             page.click('#docEstMapaTipos [data-mapa-tipo="AUTO DE INFRAÇÃO"]')
             page.wait_for_function("() => /^1 documento\\(s\\) com localização/.test(document.getElementById('docEstMapaNota').textContent)", timeout=5000)
             captura(page, '06-estatisticas-mapa-fiscais')

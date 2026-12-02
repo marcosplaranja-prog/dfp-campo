@@ -91,9 +91,19 @@ begin
    where id = v_t and plan_id = 'essencial' and status = 'trial';       -- só na primeira carga
   update public.tenants set settings = jsonb_build_object(
            'canais_denuncia', jsonb_build_array('Processo', 'Colab', 'Fisc. de Ofício', 'Outros'),
-           'processo_placeholder', 'Ex.: SEI-180/000123/2026 ou Colab #12345',
+           'processo_placeholder', 'Ex.: NIT-050133/000123/2026 (SEI-Niterói) ou Colab #12345',
            'base_juridica_url', 'municipios/niteroi-rj/base-juridica.json') || settings
    where id = v_t;
+  -- 2.14: o exemplo antigo (SEI-180/…) não é o formato do SEI-Niterói; corrige só se ainda for o texto antigo da carga
+  update public.tenants set settings = jsonb_set(settings, '{processo_placeholder}', '"Ex.: NIT-050133/000123/2026 (SEI-Niterói) ou Colab #12345"')
+   where id = v_t and settings->>'processo_placeholder' = 'Ex.: SEI-180/000123/2026 ou Colab #12345';
+  -- 2.14: numeração do SEI LESTE (SEI Municípios RJ, Leste Fluminense; Niterói = órgão NIT) — sem IDs da instância (vêm do
+  -- "Testar e descobrir" do conector). Vale para validar números mesmo sem conector; o conector SEI, quando existir, prevalece.
+  update public.tenants set settings = settings || jsonb_build_object('sei_numeracao', jsonb_build_object(
+           'preset', 'SEI_LESTE', 'orgao_sigla', 'NIT', 'instancia_nome', 'SEI LESTE (SEI-Niterói)', 'exemplo', 'NIT-050133/000334/2026',
+           'legados', jsonb_build_array(jsonb_build_object('preset', 'E_CIGA_NITEROI',
+                        'observacao', 'e-CIGA: processos antigos (só consulta desde 02/01/2027); nunca recebem documentos do SEI'))))
+   where id = v_t and not (settings ? 'sei_numeracao');
   insert into public.tenant_feature_overrides (tenant_id, feature_key, enabled, reason)
   select v_t, f.key, true, 'Município parceiro: plano personalizado sem cobrança com todos os módulos'
     from public.features f

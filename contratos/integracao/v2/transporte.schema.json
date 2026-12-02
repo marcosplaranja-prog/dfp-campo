@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "transporte.schema.json",
+  "title": "Corpos HTTP das Edge Functions de integração (integracao-fila, integracao-retorno, integracao-pdf, sei-retorno)",
+  "description": "Todo pedido do conector é assinado (cabeçalhos X-DFP-Conector, X-DFP-Nonce, X-DFP-Assinatura: t=<unix>,v1=<hex>; mensagem '<t>.<nonce>.<MÉTODO> <caminho>.<corpo>'), e toda resposta a um pedido autenticado volta assinada ('<t>.<nonce>.RESPOSTA <status> <caminho>.<corpo>'). Erro: {ok:false, codigo, erro}. Ver README.md.",
+  "$defs": {
+    "pedido_pull": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limite": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Padrão 20." },
+        "agente": { "$ref": "#/$defs/agente" }
+      }
+    },
+    "pedido_ack": {
+      "type": "object",
+      "required": ["itens"],
+      "additionalProperties": false,
+      "properties": {
+        "itens": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": ["evento_uuid", "status"],
+            "additionalProperties": false,
+            "properties": {
+              "evento_uuid": { "$ref": "comum.schema.json#/$defs/uuid" },
+              "status": { "enum": ["ENTREGUE", "REJEITADO", "ADIAR"], "description": "ENTREGUE: gravado no diário do agente. REJEITADO: o agente não processa (ex.: CONTRATO_VERSAO_NAO_SUPORTADA, ESQUEMA_INVALIDO). ADIAR: volta à fila sem gastar entrega (ex.: FINGERPRINT_DIVERGENTE)." },
+              "codigo": { "$ref": "comum.schema.json#/$defs/codigo_erro" },
+              "motivo": { "type": "string", "maxLength": 500 },
+              "adiar_segundos": { "type": "integer", "minimum": 30, "maximum": 86400 }
+            }
+          }
+        },
+        "agente": { "$ref": "#/$defs/agente" }
+      }
+    },
+    "pedido_pdf": {
+      "type": "object",
+      "required": ["documento_id"],
+      "additionalProperties": false,
+      "properties": {
+        "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id" },
+        "papel": { "enum": ["ATO", "COMPROVANTE_CIENCIA"], "description": "Padrão ATO (PDF assinado do ato; o original se ainda não houver assinado)." }
+      }
+    },
+    "agente": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "versao": { "type": "string", "maxLength": 40 },
+        "pacote_ecidade": { "type": "string", "maxLength": 40 }
+      }
+    },
+    "resposta_pull": {
+      "type": "object",
+      "required": ["ok", "eventos", "agora"],
+      "properties": {
+        "ok": { "const": true },
+        "eventos": { "type": "array", "maxItems": 100, "items": { "$ref": "envelope.schema.json" } },
+        "pausado": { "type": "boolean" },
+        "motivo_pausa": { "type": ["string", "null"] },
+        "retidos": { "type": "integer", "minimum": 0, "description": "Eventos que o DFP recusou entregar por estarem fora do contrato (viram REJEITADO + pendência ESQUEMA_INVALIDO)." },
+        "agora": { "$ref": "comum.schema.json#/$defs/data_hora" }
+      }
+    },
+    "resposta_ack": {
+      "type": "object",
+      "required": ["ok", "itens", "aplicados"],
+      "properties": {
+        "ok": { "const": true },
+        "itens": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["evento_uuid", "resultado"],
+            "properties": {
+              "evento_uuid": { "type": ["string", "null"] },
+              "resultado": { "enum": ["ENTREGUE", "REJEITADO", "ADIADO", "JA_REGISTRADO", "IGNORADO", "NAO_ENCONTRADO", "INVALIDO"] },
+              "status": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "aplicados": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "resposta_retorno": {
+      "type": "object",
+      "required": ["ok", "resultado"],
+      "properties": {
+        "ok": { "const": true },
+        "resultado": { "enum": ["APLICADO", "IGNORADO_ANTIGO", "IGNORADO_DUPLICADO", "REJEITADO", "PENDENCIA"], "description": "REJEITADO/PENDENCIA = guardado na caixa de entrada; o agente NÃO deve reenviar (o DFP reaplica). Só reenvie em 5xx ou erro de rede." },
+        "entrada_id": { "type": "integer" },
+        "erro": { "type": ["string", "null"] },
+        "resultado_original": { "type": ["string", "null"] },
+        "payload_divergente": { "type": "boolean" },
+        "evento_origem": { "type": ["object", "null"] }
+      }
+    },
+    "resposta_pdf": {
+      "type": "object",
+      "required": ["ok", "url", "expira_em", "sha256", "nome", "papel"],
+      "properties": {
+        "ok": { "const": true },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "expira_em": { "$ref": "comum.schema.json#/$defs/data_hora" },
+        "sha256": { "$ref": "comum.schema.json#/$defs/sha256_ou_nulo" },
+        "nome": { "type": "string" },
+        "assinado": { "type": "boolean" },
+        "papel": { "enum": ["ATO", "COMPROVANTE_CIENCIA"] }
+      }
+    },
+    "erro": {
+      "type": "object",
+      "required": ["ok", "codigo", "erro"],
+      "properties": {
+        "ok": { "const": false },
+        "codigo": {
+          "enum": [
+            "NAO_AUTENTICADO", "ASSINATURA_INVALIDA", "FORA_DA_JANELA", "NONCE_REPETIDO",
+            "CONECTOR_INATIVO", "MODULO_INATIVO", "MODO_NAO_PERMITIDO", "PROIBIDO", "PDF_INDISPONIVEL",
+            "ROTA_DESCONHECIDA", "METODO_NAO_PERMITIDO", "CORPO_GRANDE_DEMAIS", "JSON_INVALIDO",
+            "ESQUEMA_INVALIDO", "CONTRATO_VERSAO_NAO_SUPORTADA", "INDISPONIVEL", "ERRO_INTERNO"
+          ]
+        },
+        "erro": { "type": "string" },
+        "detalhes": { "type": "array" },
+        "agora_servidor": { "type": "integer", "description": "Relógio do DFP (unix, s) nas respostas 401: o agente calcula o próprio desvio (CRITICA E18)." },
+        "desvio_s": { "type": "integer" }
+      }
+    }
+  }
+}

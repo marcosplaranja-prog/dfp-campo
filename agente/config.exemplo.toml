@@ -1,0 +1,79 @@
+# /etc/dfp-agente/config.toml — configuração do agente de integração do DFP Campo (dfp-agente).
+#
+# ESTE ARQUIVO NÃO TEM SEGREDOS (e o agente recusa qualquer chave com cara de segredo aqui).
+# Os segredos vêm, nesta ordem, de:
+#   1. credenciais do systemd (LoadCredential=, gerado pelo instalar.sh a partir de /etc/dfp-agente/segredos, root 0600);
+#   2. variáveis de ambiente DFP_AGENTE_<NOME> (Docker/Kubernetes);
+#   3. arquivos 0600 do usuário do agente em [segredos] diretorio.
+# Nomes: dfp_segredo_ecidade, dfp_segredo_sei, ecidade_senha, sei_chave_acesso, diario_chave.
+#
+# Todos os valores abaixo são FICTÍCIOS: troque pelos do seu município.
+
+[dfp]
+# Endereço das funções do DFP (nuvem: https://<projeto>.supabase.co/functions/v1; servidor próprio: o domínio do DFP + /functions/v1)
+url = "https://exemplo-projeto.supabase.co/functions/v1"
+# só HTTPS de SAÍDA; proxy da prefeitura por HTTPS_PROXY; CA própria por DENO_CERT=/caminho/ca.pem (ver README)
+tempo_limite_s = 30
+# ciclo: a cada 15 s; sem trabalho, o intervalo dobra até 60 s; DFP fora do ar, recua até 5 min
+intervalo_s = 15
+intervalo_ocioso_max_s = 60
+recuo_max_s = 300
+# eventos por busca (1 a 100)
+limite_pull = 10
+# maior PDF aceito para enviar ao SEI (MB)
+pdf_max_mb = 64
+
+[ecidade]
+ativo = true
+# conector do e-Cidade cadastrado no DFP (Integrações › e-Cidade), modo PULL
+conector = "con_exemplo_ecidade"
+# PostgreSQL do e-Cidade (papel dfp_agente — agente/sql/papeis.sql; nunca um superusuário)
+host = "ecidade-db.prefeitura.exemplo"
+porta = 5432
+banco = "ecidade"
+usuario = "dfp_agente"
+# verify-full (padrão): TLS com o nome do servidor conferido. Use "ca" se o certificado for da CA da prefeitura.
+sslmode = "verify-full"
+# ca = "/etc/dfp-agente/ca-postgres.pem"
+# SIMULAÇÃO LOCAL: com true, todo lançamento real é recusado (LANCAMENTO_REAL_DESABILITADO) — o mais restritivo vence (E3).
+# Deixe true até a ata de homologação; depois ponha false (o DFP e o DBA também têm as suas travas).
+dry_run = true
+# leitura da situação dos débitos (pago, parcelado, dívida ativa…): a cada N minutos; 0 desliga
+varredura_min = 60
+varredura_limite = 500
+# diagnóstico enviado ao DFP (funções oficiais, configuração, relógio, contadores): a cada N horas
+diagnostico_h = 24
+# erro transitório (e-Cidade fora, bloqueio): o agente tenta de novo por até N horas antes de avisar o DFP
+retentativa_max_h = 24
+# e-Cidade fora há mais de N minutos → diagnóstico com falha ao DFP (o lançamento fica bloqueado até voltar)
+inacessivel_aviso_min = 15
+conexao_tempo_limite_s = 10
+# opcional: impressões digitais aprovadas das funções do e-Cidade (o DFP também confere as que o administrador aprovou)
+# [ecidade.fingerprints_aprovados]
+# "fc_geraarrecad(integer,integer,boolean,integer,boolean)" = "<sha256 do diagnóstico homologado>"
+
+[sei]
+# modo PULL do SEI: o agente chama o SeiWS.php da instância (rede da prefeitura)
+ativo = false
+conector = "con_exemplo_sei"
+url_ws = "https://sei.exemplo.rj.gov.br/sei/ws/SeiWS.php"
+# url_wsdl = "https://sei.exemplo.rj.gov.br/sei/controlador_ws.php?servico=sei"
+sigla_sistema = "DFP"
+# sigla do órgão do município na instância (Niterói = NIT) e IDs da descoberta (Integrações › SEI › Testar e descobrir)
+orgao_sigla = "NIT"
+id_orgao = "0"
+unidade_geradora = "110000000"
+tempo_limite_s = 45
+espera_reconciliacao_s = 5
+
+[diario]
+# diário local cifrado (AES-256-GCM): eventos recebidos, confirmados, executados e retornos pendentes
+diretorio = "/var/lib/dfp-agente"
+reter_concluidos_dias = 7
+
+[log]
+# debug | info | aviso | erro — nunca com dados pessoais ou segredos
+nivel = "info"
+
+[segredos]
+diretorio = "/etc/dfp-agente/segredos"

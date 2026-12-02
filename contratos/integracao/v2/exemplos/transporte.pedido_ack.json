@@ -1,0 +1,7 @@
+{
+  "itens": [
+    { "evento_uuid": "9a1e6c1b-7f3d-5b2a-8c44-0f1e2d3c4b5a", "status": "ENTREGUE" },
+    { "evento_uuid": "4b2f7d2c-8e4e-5c3b-9d55-1a2b3c4d5e6f", "status": "REJEITADO", "codigo": "CONTRATO_VERSAO_NAO_SUPORTADA", "motivo": "dados.schema dfp.auto.definitivo/3 desconhecido por este agente" },
+    { "evento_uuid": "5c3a8e3d-9f5f-5d4c-ae66-2b3c4d5e6f70", "status": "ADIAR", "codigo": "FINGERPRINT_DIVERGENTE", "motivo": "funções do e-Cidade mudaram: aguardando aprovação", "adiar_segundos": 3600 }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "dados": {
+    "sei": {
+      "data": "01/12/2026",
+      "tipo": "R",
+      "numero": "AI-2026-1921/CC",
+      "id_serie": "505",
+      "descricao": "Comprovante de ciência — Auto de Infração AI-2026-1921",
+      "id_unidade": "110000001",
+      "nome_arvore": "AI-2026-1921/CC",
+      "interessados": [],
+      "nivel_acesso": "1",
+      "serie_rotulo": "505",
+      "acesso_rotulo": "Restrito — Informação Pessoal (art. 31 da Lei 12.527/2011)",
+      "sigla_sistema": "DFP",
+      "sin_bloqueado": "S",
+      "remetente_nome": "SMF / FIPO — DFP Campo",
+      "unidade_rotulo": "NIT/SMF/FIPO",
+      "conteudo_charset": "UTF-8",
+      "id_hipotese_legal": "4",
+      "limite_inline_bytes": 4194304
+    },
+    "papel": "COMPROVANTE_CIENCIA",
+    "schema": "dfp.sei.documento_registrar/2",
+    "arquivo": {
+      "nome": "AI-2026-1921-CC.pdf",
+      "papel": "COMPROVANTE_CIENCIA",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "assinado": false
+    },
+    "marcador": "[DFP tenant=niteroi-rj doc=doc-exemplo-0005]",
+    "processo": {
+      "protocolo": "NIT-050133/001001/2026"
+    },
+    "tipo_sei": "R",
+    "documento": {
+      "tipo": "AUTO DE INFRAÇÃO",
+      "fiscal": {
+        "matricula": "1001"
+      },
+      "numero": "AI-2026-1921",
+      "natureza": "PF",
+      "data_fato": "2026-11-21",
+      "assinatura": {
+        "data": "2026-12-01T22:14:00-03:00",
+        "meio": "ICP",
+        "status": "VALIDA"
+      },
+      "emitido_em": "2026-11-21T22:14:00-03:00",
+      "documento_id": "doc-exemplo-0005",
+      "codigo_verificacao": "SEI191921"
+    },
+    "estrategia": "externo_assinado_dfp"
+  },
+  "evento": "sei.documento_registrar",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento",
+    "numero": "AI-2026-1921"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "c7e21fed-8913-5b0e-95a1-f647992fbe18",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0005:sei.documento_registrar:cccccccccccccccc",
+  "sequencia_entidade": 3
+}

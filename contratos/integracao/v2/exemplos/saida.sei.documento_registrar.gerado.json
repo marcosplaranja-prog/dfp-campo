@@ -1,0 +1,97 @@
+{
+  "dados": {
+    "sei": {
+      "data": "21/11/2026",
+      "tipo": "G",
+      "numero": "AI-2026-1971",
+      "id_serie": "599",
+      "descricao": "Auto de Infração AI-2026-1971 (DFP Campo)",
+      "id_unidade": "110000001",
+      "nome_arvore": "AI-2026-1971",
+      "interessados": [
+        {
+          "nome": "Comércio Exemplo Ltda"
+        }
+      ],
+      "nivel_acesso": "1",
+      "serie_rotulo": "599",
+      "acesso_rotulo": "Restrito — Documento preparatório",
+      "sigla_sistema": "DFP",
+      "sin_bloqueado": "S",
+      "remetente_nome": "SMF / FIPO — DFP Campo",
+      "unidade_rotulo": "NIT/SMF/FIPO",
+      "conteudo_charset": "UTF-8",
+      "id_hipotese_legal": "18",
+      "limite_inline_bytes": 4194304
+    },
+    "bloco": {
+      "tipo": "A",
+      "descricao": "DFP - 01/12/2026 - fiscal.a",
+      "assinante_sigla": "fiscal.a",
+      "unidades_disponibilizacao": [
+        "110000001"
+      ]
+    },
+    "papel": "ATO",
+    "schema": "dfp.sei.documento_registrar/2",
+    "conteudo": {
+      "campos": {
+        "multa": "R$ 1.971,00",
+        "relato": "Mesas no passeio"
+      },
+      "charset": "UTF-8",
+      "formato": "campos_do_ato"
+    },
+    "marcador": "[DFP tenant=niteroi-rj doc=doc-exemplo-0006]",
+    "processo": {
+      "abrir": {
+        "assuntos": [
+          {
+            "codigo": "01.02"
+          }
+        ],
+        "observacao": "[DFP tenant=niteroi-rj doc=doc-exemplo-0006]",
+        "interessados": [
+          {
+            "nome": "Comércio Exemplo Ltda"
+          }
+        ],
+        "nivel_acesso": "1",
+        "especificacao": "Auto de Infração AI-2026-1971 — Departamento de Fiscalização de Posturas",
+        "id_hipotese_legal": "18",
+        "id_tipo_procedimento": "100",
+        "tipo_procedimento_rotulo": "Fiscalização de Posturas: Auto de Infração"
+      }
+    },
+    "tipo_sei": "G",
+    "documento": {
+      "tipo": "AUTO DE INFRAÇÃO",
+      "fiscal": {
+        "matricula": "1001",
+        "sei_sigla": "fiscal.a"
+      },
+      "numero": "AI-2026-1971",
+      "natureza": "PJ",
+      "data_fato": "2026-11-21",
+      "assinatura": {},
+      "emitido_em": "2026-11-21T22:14:00-03:00",
+      "documento_id": "doc-exemplo-0006",
+      "codigo_verificacao": "SEI191971"
+    },
+    "estrategia": "gerado_bloco_sei"
+  },
+  "evento": "sei.documento_registrar",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0006",
+    "tipo": "documento",
+    "numero": "AI-2026-1971"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "7deda37d-11bc-58f0-afd9-8576227d160e",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0006:sei.documento_registrar:G",
+  "sequencia_entidade": 1
+}

@@ -1,0 +1,33 @@
+{
+  "dados": {
+    "modo": "DIVERSOS",
+    "avisos": [],
+    "numcgm": 5001,
+    "numpar": [
+      1
+    ],
+    "numpre": 900001,
+    "numtot": 1,
+    "origem": "CGM",
+    "receita": 9901,
+    "coddiver": 4001,
+    "historico": 9901,
+    "cgm_criado": false,
+    "ja_existia": false,
+    "vencimento": "2026-11-01",
+    "tipo_debito": 9901,
+    "valor_lancado": 1800.0,
+    "data_lancamento": "2026-12-01"
+  },
+  "evento": "ecidade.debito_lancado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0010",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "f586c8a3-de1a-5e77-8966-e464b0c6b115",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "7ef2be01-a4d4-5fee-ab0a-19573ccfe10c",
+  "versao_externa": 1
+}

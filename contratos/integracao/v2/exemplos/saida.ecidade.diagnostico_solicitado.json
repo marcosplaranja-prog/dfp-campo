@@ -1,0 +1,14 @@
+{
+  "dados": {},
+  "evento": "ecidade.diagnostico_solicitado",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "2494514d-352d-5895-aa1d-6ecf9191190b",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj::ecidade.diagnostico:f9beb8f9-a70e-5a53-a1ab-8c0b2edb5e9f",
+  "sequencia_entidade": null
+}

@@ -1,0 +1,20 @@
+{
+  "dados": {
+    "tipo_sei": "R",
+    "link_acesso": "https://sei-leste.exemplo.test/sei/doc/88001",
+    "id_documento": "88001",
+    "hash_pdf_enviado": "1c4b0458d1bef442eb5b2ee9b5cbc40ef98cb54133e6a7a38fcf9a2cbc4e5059",
+    "protocolo_processo": "NIT-050133/001001/2026",
+    "documento_formatado": "0088001"
+  },
+  "evento": "sei.documento_registrado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "04353d2d-e84c-588f-ad56-0180c32b6254",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "b4d2ea27-96dc-5ef1-a4c6-fef8817e98d9"
+}

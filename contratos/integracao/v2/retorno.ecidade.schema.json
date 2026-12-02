@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "retorno.ecidade.schema.json",
+  "title": "Envelope v2 de retorno do e-Cidade (agente → DFP, integracao-retorno)",
+  "description": "Resultado do processamento de um evento (em_resposta_a = evento_uuid de origem) ou leitura espontânea (varredura de situações, sem em_resposta_a). O município é SEMPRE o do conector autenticado: tenant_id do corpo é ignorado. Evento ecidade.* desconhecido passa pelo esquema e fica guardado na caixa de entrada como REJEITADO (reaplicável depois de atualizar o DFP). Os 'dados' de cada evento conhecido têm os campos tipados abaixo; campos novos opcionais são aceitos (mudança compatível, §2.13). Máximo de 256 KB.",
+  "type": "object",
+  "required": ["versao", "evento_uuid", "evento", "dados"],
+  "additionalProperties": false,
+  "properties": {
+    "versao": { "const": 2 },
+    "evento_uuid": { "$ref": "comum.schema.json#/$defs/uuid", "description": "Gerado pelo agente; reenviar o MESMO retorno com o mesmo uuid é idempotente (IGNORADO_DUPLICADO)." },
+    "em_resposta_a": { "oneOf": [{ "type": "null" }, { "$ref": "comum.schema.json#/$defs/uuid" }] },
+    "evento": { "type": "string", "pattern": "^ecidade[.][a-z][a-z0-9_]{2,60}$" },
+    "ocorrido_em": { "$ref": "comum.schema.json#/$defs/data_hora" },
+    "tenant_id": { "$ref": "comum.schema.json#/$defs/tenant" },
+    "conector_id": { "$ref": "comum.schema.json#/$defs/conector_id" },
+    "entidade": { "oneOf": [{ "type": "null" }, { "$ref": "comum.schema.json#/$defs/entidade_retorno" }] },
+    "chave_idempotencia": { "type": ["string", "null"], "maxLength": 300 },
+    "versao_externa": { "type": ["integer", "null"], "minimum": 0, "maximum": 9000000000000000, "description": "Versão da situação no e-Cidade: retorno com versão ≤ à do vínculo é ignorado (IGNORADO_ANTIGO)." },
+    "dados": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.contribuinte_verificado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/contribuinte_verificado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.debito_lancado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/debito_lancado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.lancamento_simulado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/lancamento_simulado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "enum": ["ecidade.lancamento_rejeitado", "ecidade.cancelamento_rejeitado", "ecidade.situacao_rejeitada", "ecidade.contribuinte_rejeitado", "ecidade.reconciliacao_rejeitada", "ecidade.vinculo_manual_rejeitado"] } } },
+      "then": { "properties": { "dados": { "$ref": "#/$defs/rejeicao" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.situacao_atualizada" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/situacao_atualizada" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.debito_cancelado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/debito_cancelado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.reconciliacao_resultado" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/reconciliacao_resultado" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.diagnostico" } } }, "then": { "properties": { "dados": { "$ref": "#/$defs/diagnostico" } } } }
+  ],
+  "$defs": {
+    "inteiro_ou_nulo": { "type": ["integer", "null"], "minimum": 0, "maximum": 9999999999 },
+    "numero_ou_nulo": { "type": ["number", "null"], "minimum": -999999999999.99, "maximum": 999999999999.99 },
+    "contribuinte_verificado": {
+      "type": "object",
+      "required": ["situacao"],
+      "properties": {
+        "situacao": { "enum": ["ENCONTRADO", "NAO_ENCONTRADO", "AMBIGUO", "SEM_SUPORTE"] },
+        "numcgm": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "documento": { "type": ["string", "null"], "maxLength": 20 },
+        "motivo": { "type": ["string", "null"], "maxLength": 80 },
+        "candidatos": { "type": "array", "maxItems": 50, "items": { "type": "object", "properties": { "numcgm": { "$ref": "#/$defs/inteiro_ou_nulo" }, "nome": { "type": ["string", "null"], "maxLength": 200 } } } },
+        "inscricoes_ativas": { "type": "array", "maxItems": 100, "items": { "type": "object" } },
+        "avisos": { "$ref": "comum.schema.json#/$defs/lista_avisos" }
+      }
+    },
+    "lancamento": {
+      "type": "object",
+      "properties": {
+        "modo": { "enum": ["DIVERSOS", "AUTO_FISCAL_LEGADO", null] },
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" },
+        "numpar": { "type": ["array", "null"], "maxItems": 120, "items": { "type": "integer", "minimum": 0 } },
+        "numtot": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "coddiver": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "codauto": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "numcgm": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "origem": { "enum": ["CGM", "INSCRICAO", "MATRICULA", null] },
+        "inscr": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "matric": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "receita": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "tipo_debito": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "historico": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "valor_lancado": { "$ref": "#/$defs/numero_ou_nulo" },
+        "vencimento": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "data_lancamento": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "exercicio": { "type": ["integer", "null"], "minimum": 1900, "maximum": 2200 },
+        "ja_existia": { "type": ["boolean", "null"] },
+        "cgm_criado": { "type": ["boolean", "null"] },
+        "simulado": { "type": ["boolean", "null"] },
+        "avisos": { "$ref": "comum.schema.json#/$defs/lista_avisos" }
+      }
+    },
+    "debito_lancado": {
+      "allOf": [{ "$ref": "#/$defs/lancamento" }],
+      "required": ["numpre"],
+      "properties": { "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" }, "simulado": { "enum": [false, null] } }
+    },
+    "lancamento_simulado": {
+      "allOf": [{ "$ref": "#/$defs/lancamento" }],
+      "properties": { "simulado": { "const": true } }
+    },
+    "rejeicao": {
+      "type": "object",
+      "required": ["codigo"],
+      "properties": {
+        "codigo": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "mensagem": { "type": ["string", "null"], "maxLength": 2000 },
+        "campo": { "type": ["string", "null"], "maxLength": 200 },
+        "definitivo": { "type": ["boolean", "null"] }
+      }
+    },
+    "situacao_atualizada": {
+      "type": "object",
+      "required": ["numpre", "situacao"],
+      "properties": {
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+        "situacao": { "type": "string", "pattern": "^[A-Z][A-Z_]{1,39}$", "description": "LANCADO, PAGO, PARCELADO, COBRANCA_ADMINISTRATIVA, DIVIDA_ATIVA, PROTESTADO, EXECUCAO_FISCAL, SUSPENSO_JUDICIAL, EXTINTO (o DFP recusa a transição inválida na aplicação)." },
+        "motivo_extincao": { "type": ["string", "null"], "maxLength": 40 },
+        "bloqueado": { "type": ["boolean", "null"] },
+        "pagamento": { "type": ["object", "null"], "properties": { "data": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" }, "valor_total": { "$ref": "#/$defs/numero_ou_nulo" } } },
+        "parcelamento": { "type": ["object", "null"] },
+        "cobranca_adm": { "type": ["object", "null"] },
+        "divida": { "type": ["object", "null"] },
+        "cda": { "type": ["object", "null"] },
+        "execucao": { "type": ["object", "null"] },
+        "valor_atualizado": {
+          "type": ["object", "null"],
+          "properties": { "data": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" }, "total": { "$ref": "#/$defs/numero_ou_nulo" } }
+        },
+        "cadeia": { "type": ["array", "null"], "maxItems": 100 },
+        "avisos": { "$ref": "comum.schema.json#/$defs/lista_avisos" },
+        "pendencias": { "type": ["array", "null"], "maxItems": 100 }
+      }
+    },
+    "debito_cancelado": {
+      "type": "object",
+      "required": ["numpre"],
+      "properties": {
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+        "cancdebitos": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "data": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "motivo": { "type": ["string", "null"], "maxLength": 80 },
+        "versao_constituicao": { "type": ["integer", "null"], "minimum": 1 },
+        "ja_existia": { "type": ["boolean", "null"] }
+      }
+    },
+    "reconciliacao_resultado": {
+      "type": "object",
+      "properties": {
+        "data": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "total": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "lote": { "$ref": "#/$defs/inteiro_ou_nulo" },
+        "divergencias": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "object",
+            "required": ["tipo"],
+            "properties": {
+              "tipo": { "type": "string", "pattern": "^[A-Z][A-Z_]{1,39}$" },
+              "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id_ou_nulo" },
+              "numpre": { "$ref": "#/$defs/inteiro_ou_nulo" }
+            }
+          }
+        }
+      }
+    },
+    "diagnostico": {
+      "type": "object",
+      "required": ["ok"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "versao_pacote": { "type": ["string", "null"], "maxLength": 20 },
+        "falhas": { "type": ["array", "null"], "maxItems": 500 },
+        "avisos": { "type": ["array", "null"], "maxItems": 500 },
+        "fingerprints": { "type": ["object", "null"] },
+        "desvio_relogio_s": { "type": ["integer", "null"] },
+        "agora_servidor": { "type": ["string", "null"], "maxLength": 40 },
+        "colunas": { "type": ["object", "null"] },
+        "seguranca": { "type": ["object", "null"] },
+        "procdivers": { "type": ["array", "null"], "maxItems": 2000 },
+        "fiscalprocs": { "type": ["array", "null"], "maxItems": 2000 },
+        "departamentos": { "type": ["array", "null"], "maxItems": 5000 }
+      }
+    }
+  }
+}

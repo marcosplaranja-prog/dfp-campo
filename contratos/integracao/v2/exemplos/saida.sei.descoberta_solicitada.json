@@ -1,0 +1,13 @@
+{
+  "dados": {},
+  "evento": "sei.descoberta_solicitada",
+  "versao": 2,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "6704d38a-7a9d-55fd-8272-61a77cc4dd48",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj::sei.descoberta:50067046-6b73-5963-bb6c-b195884256df",
+  "sequencia_entidade": null
+}

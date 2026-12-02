@@ -1,0 +1,69 @@
+{
+  "dados": {
+    "series": [
+      {
+        "id": "501",
+        "nome": "Auto de Infração"
+      }
+    ],
+    "feriados": [
+      {
+        "data": "10/01/2027",
+        "descricao": "Feriado municipal fictício"
+      },
+      {
+        "data": "22/10/2026",
+        "descricao": "Feriado passado"
+      }
+    ],
+    "unidades": [
+      {
+        "id": "110000001",
+        "sigla": "NIT/SMF/FIPO",
+        "descricao": "Fiscalização de Posturas"
+      },
+      {
+        "id": "110000002",
+        "sigla": "NIT/SMF/JUR",
+        "descricao": "Julgamento de 1ª instância"
+      },
+      {
+        "id": "220000001",
+        "sigla": "RSD/SEMFAZ",
+        "descricao": "Fazenda de outro município"
+      }
+    ],
+    "usuarios": [
+      {
+        "id": "9001",
+        "nome": "Fiscal A",
+        "sigla": "fiscal.a"
+      }
+    ],
+    "versao_sei": "5.0.6",
+    "contrato_ok": true,
+    "wsdl_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "hipoteses_legais": [
+      {
+        "id": "4",
+        "nome": "Informação Pessoal"
+      },
+      {
+        "id": "18",
+        "nome": "Situação Econômico-Financeira"
+      }
+    ],
+    "tipos_procedimento": [
+      {
+        "id": "100",
+        "nome": "Fiscalização de Posturas: Auto de Infração"
+      }
+    ]
+  },
+  "evento": "sei.descoberta",
+  "versao": 2,
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "5c857ee7-46db-53a2-bc71-fd766e94b860",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "47fc35d0-027f-5b3b-9304-c5b6e71669c0"
+}

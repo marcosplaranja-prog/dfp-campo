@@ -1,0 +1,114 @@
+{
+  "dados": {
+    "auto": {
+      "ano": 2026,
+      "numero": "AI-2026-9842",
+      "seq_num": 9842,
+      "data_fato": "2026-08-03",
+      "emitido_em": "2026-08-03T22:13:59-03:00",
+      "documento_id": "doc-exemplo-0001",
+      "data_cessacao": null,
+      "url_validacao": "https://dfp.exemplo.test/?numero=AI-2026-9842&codigo=COB189842",
+      "assinatura_meio": "GOVBR",
+      "fiscal_matricula": "1818",
+      "codigo_verificacao": "COB189842",
+      "infracao_permanente": false,
+      "hash_pdf_assinado_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "valor": {
+      "moeda": "BRL",
+      "memoria": {},
+      "definitivo": 1800.0,
+      "originario": 1800.0,
+      "alterado_por_decisao": false
+    },
+    "schema": "dfp.auto.definitivo/2",
+    "ecidade": {
+      "cgm": {
+        "desempate": "MANUAL",
+        "enviar_contatos": false,
+        "tipo_empresa_pf": 31,
+        "tipo_empresa_pj": 36,
+        "criar_se_ausente": false,
+        "respeitar_obrigatorios": false,
+        "tipo_empresa_ambulante": null
+      },
+      "login": "dfp.integracao",
+      "instit": 1,
+      "dry_run": false,
+      "coddepto": 55,
+      "procdiver": 9901,
+      "texto_obs": "AI nº 2026-9842 - Art. 121 da Lei 2.624/2008 - Lei 2.624/2008 [DFP:doc-exemplo-0001]",
+      "fiscalproc": null,
+      "id_usuario": 4321,
+      "tipofiscaliza": null,
+      "modo_lancamento": "DIVERSOS",
+      "origem_preferida": "CGM",
+      "receita_esperada": 9901,
+      "historico_arrehist": 400,
+      "historico_esperado": 9901,
+      "tipo_debito_esperado": 9901,
+      "proced_divida_esperada": 9901,
+      "aceita_cnpj_alfanumerico": false
+    },
+    "cobranca": {
+      "exercicio": 2026,
+      "data_base_valor": "2026-11-02",
+      "data_lancamento": "2026-12-01",
+      "vencimento_pagamento": "2026-11-01"
+    },
+    "processo": {
+      "reexame": null,
+      "contencioso": [],
+      "ciencia_auto": {
+        "data": "2026-10-02",
+        "meio": null
+      },
+      "processo_sei": null,
+      "fundamento_constituicao": "REVELIA",
+      "prazo_defesa_vencimento": "2026-11-01",
+      "data_constituicao_definitiva": "2026-11-02"
+    },
+    "fundamento": {
+      "lei": "Lei 2.624/2008",
+      "chave_infracao": "*",
+      "norma_versao_id": null,
+      "dispositivo_sancao": "Art. 150 da Lei 2.624/2008",
+      "dispositivo_infringido": "Art. 121 da Lei 2.624/2008"
+    },
+    "sujeito_passivo": {
+      "nome": "Comércio Exemplo Ltda",
+      "cpf_cnpj": "18000042000198",
+      "natureza": "PJ",
+      "domicilio": {
+        "uf": "RJ",
+        "cep": null,
+        "bairro": "Centro",
+        "numero": "",
+        "origem": "ATO",
+        "logradouro": "Rua da Cobrança, 9842 - Centro",
+        "complemento": "",
+        "municipio_ibge": "3303302"
+      },
+      "matricula_imovel": null,
+      "inscricao_municipal": "1818-9842",
+      "ecidade_numcgm_conhecido": null
+    },
+    "versao_constituicao": 1
+  },
+  "evento": "auto.definitivo",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": {
+    "id": "doc-exemplo-0001",
+    "tipo": "documento",
+    "numero": "AI-2026-9842"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "332ec185-0c18-5b7e-a7f6-d0f5f9595de1",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0001:auto.definitivo:v1",
+  "sequencia_entidade": 1
+}

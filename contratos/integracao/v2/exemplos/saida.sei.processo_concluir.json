@@ -1,0 +1,23 @@
+{
+  "dados": {
+    "tipo": "CONCLUSAO",
+    "schema": "dfp.sei.processo_concluir/2",
+    "protocolo": "NIT-050133/001001/2026",
+    "id_unidade": "110000001",
+    "sigla_sistema": "DFP"
+  },
+  "evento": "sei.processo_concluir",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento",
+    "numero": "AI-2026-1921"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "fe54099b-db5e-5faf-a6b8-17e33ad7e694",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0005:sei.processo_concluir:v1",
+  "sequencia_entidade": 5
+}

@@ -1,0 +1,36 @@
+{
+  "dados": {
+    "cda": {
+      "numero": 55001,
+      "data_emissao": "2026-11-21"
+    },
+    "avisos": [],
+    "divida": {
+      "folha": 12,
+      "livro": 3,
+      "coddiv": 7001,
+      "dtinsc": "2026-11-20",
+      "numpre": 910001,
+      "proced": 9901,
+      "exercicio": 2026
+    },
+    "numpre": 900001,
+    "situacao": "DIVIDA_ATIVA",
+    "bloqueado": false,
+    "pendencias": [],
+    "valor_atualizado": {
+      "data": "2026-11-30",
+      "total": 1950.55
+    }
+  },
+  "evento": "ecidade.situacao_atualizada",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0010",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "26af7c3b-d864-5097-9b42-b4993ee050ac",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "versao_externa": 3
+}

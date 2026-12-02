@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "url": "https://armazenamento.exemplo.test/storage/v1/object/sign/dfp-documentos/niteroi-rj/2026/AI-2026-1921-assinado.pdf?token=ficticio",
+  "expira_em": "2026-12-01T15:05:00.000Z",
+  "sha256": "1c4b0458d1bef442eb5b2ee9b5cbc40ef98cb54133e6a7a38fcf9a2cbc4e5059",
+  "nome": "AI-2026-1921.pdf",
+  "assinado": true,
+  "papel": "ATO"
+}

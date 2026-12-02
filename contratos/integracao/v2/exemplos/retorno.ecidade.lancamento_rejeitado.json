@@ -1,0 +1,17 @@
+{
+  "dados": {
+    "codigo": "CGM_AMBIGUO",
+    "mensagem": "2 CGM para o documento",
+    "definitivo": true
+  },
+  "evento": "ecidade.lancamento_rejeitado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0011",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "00b82c9a-1cf1-510d-8127-114c443710c7",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "7daf8aa5-0558-5056-9c7c-f82e05dda2dd"
+}

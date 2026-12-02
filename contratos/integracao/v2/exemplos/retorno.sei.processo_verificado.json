@@ -1,0 +1,22 @@
+{
+  "dados": {
+    "existe": true,
+    "protocolo": "NIT-050133/000500/2026",
+    "ultimo_andamento": {
+      "data_hora": "01/12/2026 09:00:00",
+      "descricao": "Recebido"
+    },
+    "unidades_abertas": [
+      {
+        "sigla": "NIT/SMF/FIPO",
+        "descricao": "Fiscalização de Posturas"
+      }
+    ]
+  },
+  "evento": "sei.processo_verificado",
+  "versao": 2,
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "52d02add-a0f7-5370-8f72-7acff6583a62",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "80ba06ce-1182-5ce2-b3d5-63638e8be9ec"
+}

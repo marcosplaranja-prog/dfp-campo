@@ -1,0 +1,29 @@
+{
+  "dados": {
+    "motivo": "PETICAO",
+    "schema": "dfp.sei.processo_verificar/2",
+    "tarefas": [
+      "2",
+      "13"
+    ],
+    "retornar": {
+      "ultimo_andamento": "S",
+      "unidades_abertas": "S"
+    },
+    "protocolo": "NIT-050133/000600/2026",
+    "id_unidade": "110000001",
+    "documento_id": "doc-exemplo-0009",
+    "sigla_sistema": "DFP",
+    "peticoes_desde": "2026-11-26"
+  },
+  "evento": "sei.processo_verificar",
+  "versao": 2,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "f25f3a01-95a2-515e-8c08-167eecb86873",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0009:sei.processo_verificar:NIT-050133/000600/2026:peticao:20261201",
+  "sequencia_entidade": null
+}

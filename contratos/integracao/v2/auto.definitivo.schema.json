@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "auto.definitivo.schema.json",
+  "title": "dados de auto.definitivo e de auto.simular (dfp.auto.definitivo/2)",
+  "description": "Lançamento do auto definitivo no e-Cidade (débito em Diversos). LISTA FECHADA de campos (juridico L-01/L-08): nenhum telefone, e-mail, WhatsApp, recebedor da ciência, IP, geolocalização, fotos ou relato, em nível algum. Textos gravados no e-Cidade já saneados em Latin-1 (CRITICA E7). O bloco 'ecidade' é só para CONFERÊNCIA: o pacote do e-Cidade usa os parâmetros gravados pelo DBA (CRITICA E2). Em auto.simular o mesmo conteúdo vai com ecidade.dry_run = true (CRITICA E3: a simulação tem chave própria e nunca consome a do lançamento real).",
+  "type": "object",
+  "required": ["schema", "versao_constituicao", "auto", "sujeito_passivo", "fundamento", "valor", "processo", "cobranca", "ecidade"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "dfp.auto.definitivo/2" },
+    "versao_constituicao": { "type": "integer", "minimum": 1, "maximum": 999 },
+    "auto": {
+      "type": "object",
+      "required": ["documento_id", "numero", "emitido_em", "data_fato"],
+      "additionalProperties": false,
+      "properties": {
+        "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id" },
+        "numero": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ano": { "type": ["integer", "null"], "minimum": 2000, "maximum": 2100 },
+        "seq_num": { "type": ["integer", "null"], "minimum": 0 },
+        "codigo_verificacao": { "type": ["string", "null"], "maxLength": 80 },
+        "url_validacao": { "$ref": "comum.schema.json#/$defs/url_https_ou_nulo" },
+        "hash_pdf_assinado_sha256": { "$ref": "comum.schema.json#/$defs/sha256_ou_nulo" },
+        "assinatura_meio": { "enum": ["ICP", "GOVBR", "SEI", "SIMULADA_DEMO", null] },
+        "emitido_em": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" },
+        "data_fato": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "infracao_permanente": { "type": "boolean" },
+        "data_cessacao": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "fiscal_matricula": { "type": ["string", "null"], "maxLength": 40 }
+      }
+    },
+    "sujeito_passivo": {
+      "type": "object",
+      "required": ["natureza", "nome", "cpf_cnpj", "domicilio"],
+      "additionalProperties": false,
+      "properties": {
+        "natureza": { "enum": ["PF", "PJ"] },
+        "nome": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1" }], "minLength": 3, "maxLength": 100 },
+        "cpf_cnpj": { "$ref": "comum.schema.json#/$defs/cpf_cnpj" },
+        "inscricao_municipal": { "type": ["string", "null"], "maxLength": 40 },
+        "matricula_imovel": { "type": ["string", "null"], "maxLength": 40 },
+        "domicilio": {
+          "type": "object",
+          "required": ["logradouro", "municipio_ibge", "origem"],
+          "additionalProperties": false,
+          "properties": {
+            "logradouro": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1" }], "minLength": 1, "maxLength": 100 },
+            "numero": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1_ou_nulo" }], "maxLength": 20 },
+            "complemento": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1_ou_nulo" }], "maxLength": 100 },
+            "bairro": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1_ou_nulo" }], "maxLength": 40 },
+            "municipio_ibge": { "type": "string", "pattern": "^[0-9]{7}$" },
+            "uf": { "type": ["string", "null"], "pattern": "^([A-Z]{2})?$" },
+            "cep": { "type": ["string", "null"], "pattern": "^[0-9]{8}$" },
+            "origem": {
+              "enum": ["CADASTRO_MOBILIARIO", "BRASILAPI", "DECLARADO_AUTUADO", "CHEFIA", "ATO", "ECIDADE"],
+              "description": "ATO = local da infração: nunca cria CGM (juridico J3)."
+            }
+          }
+        },
+        "ecidade_numcgm_conhecido": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" }
+      }
+    },
+    "fundamento": {
+      "type": "object",
+      "required": ["chave_infracao"],
+      "additionalProperties": false,
+      "properties": {
+        "lei": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 300 },
+        "dispositivo_infringido": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 300 },
+        "dispositivo_sancao": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 300 },
+        "norma_versao_id": { "type": ["string", "integer", "null"], "maxLength": 120 },
+        "chave_infracao": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "dispositivo_autuacao_id (UUID do catálogo normativo) ou '*' (de-para padrão)."
+        }
+      }
+    },
+    "valor": {
+      "type": "object",
+      "required": ["originario", "definitivo", "moeda"],
+      "additionalProperties": false,
+      "properties": {
+        "originario": { "$ref": "comum.schema.json#/$defs/valor" },
+        "definitivo": { "allOf": [{ "$ref": "comum.schema.json#/$defs/valor" }], "exclusiveMinimum": 0 },
+        "moeda": { "const": "BRL" },
+        "memoria": {
+          "type": "object",
+          "maxProperties": 30,
+          "description": "Memória de cálculo (unidade, quantidade, valor da unidade, data de conversão, agravantes, atenuantes). Só números e textos do cálculo."
+        },
+        "alterado_por_decisao": { "type": "boolean" }
+      }
+    },
+    "processo": {
+      "type": "object",
+      "required": ["data_constituicao_definitiva", "fundamento_constituicao"],
+      "additionalProperties": false,
+      "properties": {
+        "processo_sei": { "$ref": "comum.schema.json#/$defs/protocolo_sei_ou_nulo" },
+        "ciencia_auto": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "data": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+            "meio": { "type": ["string", "null"], "maxLength": 40 }
+          }
+        },
+        "prazo_defesa_vencimento": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+        "contencioso": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["instancia", "resultado"],
+            "additionalProperties": false,
+            "properties": {
+              "instancia": { "type": "integer", "minimum": 1, "maximum": 3 },
+              "tipo": { "enum": ["DEFESA", "RECURSO", null] },
+              "protocolo": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 60 },
+              "protocolado_em": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+              "tempestiva": { "type": ["boolean", "null"] },
+              "conhecida": { "type": ["boolean", "null"] },
+              "resultado": { "type": "string", "maxLength": 40 },
+              "valor_resultante": { "$ref": "comum.schema.json#/$defs/valor_ou_nulo" },
+              "decidido_em": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" },
+              "autoridade_papel": { "type": ["string", "null"], "maxLength": 40 },
+              "documento_sei_decisao": { "type": ["string", "null"], "maxLength": 120 },
+              "ciencia_decisao_em": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" },
+              "prazo_recurso_vencimento": { "$ref": "comum.schema.json#/$defs/data_ou_nulo" }
+            }
+          }
+        },
+        "reexame": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "resultado": { "type": ["string", "null"], "maxLength": 40 },
+                "decidido_em": { "$ref": "comum.schema.json#/$defs/data_hora_ou_nulo" }
+              }
+            }
+          ]
+        },
+        "data_constituicao_definitiva": { "$ref": "comum.schema.json#/$defs/data" },
+        "fundamento_constituicao": { "enum": ["REVELIA", "SEM_RECURSO", "DECISAO_FINAL"] }
+      }
+    },
+    "cobranca": {
+      "type": "object",
+      "required": ["vencimento_pagamento", "data_base_valor", "exercicio", "data_lancamento"],
+      "additionalProperties": false,
+      "properties": {
+        "vencimento_pagamento": { "$ref": "comum.schema.json#/$defs/data" },
+        "data_base_valor": { "$ref": "comum.schema.json#/$defs/data" },
+        "exercicio": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "data_lancamento": {
+          "$ref": "comum.schema.json#/$defs/data",
+          "description": "Hoje no fuso do município (CRITICA E15); o pacote recusa se divergir mais de 1 dia do relógio do e-Cidade."
+        }
+      }
+    },
+    "ecidade": {
+      "type": "object",
+      "required": ["modo_lancamento", "origem_preferida", "cgm", "texto_obs", "dry_run"],
+      "additionalProperties": false,
+      "properties": {
+        "instit": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "id_usuario": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "coddepto": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "login": { "type": ["string", "null"], "maxLength": 40, "pattern": "^[A-Za-z0-9._@-]*$" },
+        "modo_lancamento": { "enum": ["DIVERSOS", "AUTO_FISCAL_LEGADO"] },
+        "procdiver": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "receita_esperada": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "tipo_debito_esperado": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "historico_esperado": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "proced_divida_esperada": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "fiscalproc": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "tipofiscaliza": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "historico_arrehist": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "origem_preferida": {
+          "enum": ["CGM", "INSCRICAO_SE_TITULAR", "MATRICULA_SE_PROPRIETARIO"],
+          "description": "Padrão CGM (CRITICA E4: a multa é pessoal do autuado). Inscrição/matrícula só com parecer da Procuradoria registrado no conector."
+        },
+        "cgm": {
+          "type": "object",
+          "required": ["criar_se_ausente", "enviar_contatos"],
+          "additionalProperties": false,
+          "properties": {
+            "criar_se_ausente": { "type": "boolean", "description": "Padrão false (J3); nunca true com domicílio de origem ATO." },
+            "desempate": { "type": ["string", "null"], "maxLength": 40 },
+            "tipo_empresa_pf": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+            "tipo_empresa_pj": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+            "tipo_empresa_ambulante": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+            "respeitar_obrigatorios": { "type": "boolean" },
+            "enviar_contatos": { "const": false, "description": "Contatos (telefone, e-mail) nunca vão ao e-Cidade (L-08)." }
+          }
+        },
+        "texto_obs": {
+          "type": "string",
+          "maxLength": 150,
+          "pattern": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,;:/()#ºª°·_-]*\\[DFP:[^\\]\\\\\"'\\u0000-\\u001f]{1,120}\\]$",
+          "description": "Texto de origem para a CDA: até 150 caracteres Latin-1 saneados, com o marcador [DFP:<documento_id>] por último (CRITICA E7/E16)."
+        },
+        "dry_run": { "type": "boolean", "description": "Simulação congelada no payload. O agente usa o MAIS RESTRITIVO entre este e o dry_run do envelope (vigente no pull)." },
+        "aceita_cnpj_alfanumerico": { "type": "boolean" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "J3: domicílio tirado do local da infração (ATO) nunca cria CGM.",
+      "if": {
+        "properties": { "sujeito_passivo": { "properties": { "domicilio": { "properties": { "origem": { "const": "ATO" } }, "required": ["origem"] } }, "required": ["domicilio"] } },
+        "required": ["sujeito_passivo"]
+      },
+      "then": {
+        "properties": { "ecidade": { "properties": { "cgm": { "properties": { "criar_se_ausente": { "const": false } } } } } }
+      }
+    },
+    {
+      "description": "Modo DIVERSOS exige a procedência de diversos (procdiver) do de-para.",
+      "if": { "properties": { "ecidade": { "properties": { "modo_lancamento": { "const": "DIVERSOS" } }, "required": ["modo_lancamento"] } }, "required": ["ecidade"] },
+      "then": { "properties": { "ecidade": { "required": ["procdiver"], "properties": { "procdiver": { "type": "integer" } } } } }
+    }
+  ]
+}

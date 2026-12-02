@@ -1,0 +1,21 @@
+{
+  "dados": {
+    "modo": "DIVERSOS",
+    "avisos": [],
+    "numcgm": 5001,
+    "numpre": 777001,
+    "origem": "CGM",
+    "simulado": true,
+    "valor_lancado": 1800.0
+  },
+  "evento": "ecidade.lancamento_simulado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0010",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "bf9d7669-8941-5756-9429-8e46086e8144",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "bbe6ba30-645e-56d4-9f15-5d0a3d76aac7"
+}

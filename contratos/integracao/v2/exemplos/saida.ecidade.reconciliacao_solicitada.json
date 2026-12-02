@@ -1,0 +1,17 @@
+{
+  "dados": {
+    "lote": 1,
+    "itens": []
+  },
+  "evento": "ecidade.reconciliacao_solicitada",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "ebdd60a1-2804-5422-ac8f-d916523e7c60",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj::ecidade.reconciliacao:2026-12-01:1",
+  "sequencia_entidade": null
+}

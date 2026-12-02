@@ -127,13 +127,13 @@ select d.id, d.tenant, '', d.status, coalesce(d.fiscal, ''), coalesce(s.email, '
          'recebedor', '', 'relatorio', '', 'docsFiscais', '[]'::jsonb, 'fotos', '[]'::jsonb,
          'validacaoStatus', 'Pendente', 'validacaoParecer', '', 'validacaoData', '', 'validacaoAutor', '', 'prazoLimite', '')
   from (values
-    ('nit_demo_01', 'niteroi-rj', 'Cadastrada', 'u_nit_fiscal1', 'SEI-000/000201/2026 (fictício)', 'Café Exemplo de Icaraí Ltda', 'Icaraí', '91.000.001/0001-91',
+    ('nit_demo_01', 'niteroi-rj', 'Cadastrada', 'u_nit_fiscal1', 'NIT-000000/000201/2026 (fictício)', 'Café Exemplo de Icaraí Ltda', 'Icaraí', '91.000.001/0001-91',
       'Alta', 'Processo', 'Rua Fictícia do Café, 10', '200.001-1', -22.9050, -43.1100, 'Verificar alvará e mesas no passeio (exemplo)', 2),
     ('nit_demo_02', 'niteroi-rj', 'Cadastrada', 'u_nit_fiscal1', 'Colab #00001 (fictício)', 'Bar Imaginário do Ingá ME', 'Ingá', '91.000.002/0001-36',
       'Normal', 'Colab', 'Av. Inventada, 200', '200.002-2', -22.9020, -43.1250, 'Som alto à noite (denúncia de exemplo)', 1),
-    ('nit_demo_03', 'niteroi-rj', 'Cadastrada', 'u_nit_fiscal2', 'SEI-000/000203/2026 (fictício)', 'Loja Modelo Santa Rosa Ltda', 'Santa Rosa', '91.000.003/0001-80',
+    ('nit_demo_03', 'niteroi-rj', 'Cadastrada', 'u_nit_fiscal2', 'NIT-000000/000203/2026 (fictício)', 'Loja Modelo Santa Rosa Ltda', 'Santa Rosa', '91.000.003/0001-80',
       'Normal', 'Processo', 'Rua das Placas Fictícias, 33', '200.003-3', -22.9000, -43.1000, 'Letreiro sem licença (exemplo)', 4),
-    ('nit_demo_04', 'niteroi-rj', 'Cadastrada', null, 'SEI-000/000204/2026 (fictício)', 'Mercearia Demonstração do Centro', 'Centro', '91.000.004/0001-25',
+    ('nit_demo_04', 'niteroi-rj', 'Cadastrada', null, 'NIT-000000/000204/2026 (fictício)', 'Mercearia Demonstração do Centro', 'Centro', '91.000.004/0001-25',
       'Normal', 'Processo', 'Rua do Exemplo, 7', '200.004-4', -22.8930, -43.1230, 'Demanda ainda sem fiscal — distribuir', 0),
     ('sp_demo_01', 'sao-paulo-sp', 'Cadastrada', 'u_sp_fiscal1', '0000.2026/0000101-1 (fictício)', 'Lanchonete Exemplo da República Ltda', 'República', '92.000.001/0001-54',
       'Alta', 'Processo', 'Rua Fictícia da República, 50', '300.001-1', -23.5430, -46.6420, 'Mesas e cadeiras na calçada sem autorização (exemplo)', 2),

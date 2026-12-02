@@ -1,0 +1,41 @@
+{
+  "dados": {
+    "ok": true,
+    "avisos": [
+      {
+        "codigo": "PROCEDENCIA_DIVIDA_MANUAL"
+      }
+    ],
+    "falhas": [],
+    "procdivers": [
+      {
+        "k03_tipo": 7,
+        "dv09_hist": 9901,
+        "dv09_tipo": 9901,
+        "dv09_proced": 9901,
+        "dv09_receit": 9901,
+        "dv09_cobranca": false,
+        "dv09_procdiver": 9901,
+        "v03_tributaria": 1
+      },
+      {
+        "k03_tipo": 7,
+        "dv09_receit": 1205,
+        "dv09_procdiver": 31,
+        "v03_tributaria": 2
+      }
+    ],
+    "versao_pacote": "1.0.0",
+    "procdivers_autorizadas": [
+      {
+        "ok": true,
+        "procdiver": 9901
+      }
+    ]
+  },
+  "evento": "ecidade.diagnostico",
+  "versao": 2,
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "f3615528-87ca-5ea4-9092-10087f16872a",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00"
+}

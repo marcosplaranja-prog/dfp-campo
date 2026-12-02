@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "auto.cancelamento.schema.json",
+  "title": "dados de auto.cancelamento_solicitado (dfp.auto.cancelamento/2)",
+  "description": "Cancelamento do débito lançado pelo DFP (recurso procedente, revisão do art. 65, decisão judicial, erro material, substituição de valor). CRITICA E12: tipo de cancelamento 1 (Normal; renúncia é proibida) e descrição curta de até 50 caracteres Latin-1 (caixa.cancdebitos.k20_descr). O texto longo vai em k23_obs/arrehist. Sai na ordem do documento: só depois do lançamento (sequencia_entidade).",
+  "type": "object",
+  "required": ["schema", "versao_constituicao", "motivo", "descricao_curta", "vinculo", "ecidade"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "dfp.auto.cancelamento/2" },
+    "versao_constituicao": { "type": "integer", "minimum": 1, "maximum": 999 },
+    "motivo": { "enum": ["RECURSO_PROCEDENTE", "REVISAO_ART65", "DECISAO_JUDICIAL", "ERRO_MATERIAL", "SUBSTITUICAO_VALOR"] },
+    "descricao_curta": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1" }], "minLength": 3, "maxLength": 50 },
+    "fundamento_texto": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 900 },
+    "processo_sei": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 60 },
+    "documento_sei_decisao": { "allOf": [{ "$ref": "comum.schema.json#/$defs/texto_latin1_ou_nulo" }], "maxLength": 60 },
+    "vinculo": {
+      "type": "object",
+      "required": ["numpre"],
+      "additionalProperties": false,
+      "properties": {
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+        "coddiver": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" },
+        "codauto": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" }
+      }
+    },
+    "ecidade": {
+      "type": "object",
+      "required": ["cancdebitostipo"],
+      "additionalProperties": false,
+      "properties": {
+        "instit": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "id_usuario": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "coddepto": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "cancdebitostipo": { "const": 1, "description": "1 = Normal. 2 (Renúncia) é proibido: anulação não é renúncia (CRITICA E12)." }
+      }
+    }
+  }
+}

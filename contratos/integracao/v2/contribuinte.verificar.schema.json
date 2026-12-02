@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contribuinte.verificar.schema.json",
+  "title": "dados de contribuinte.verificar (dfp.contribuinte.verificar/2)",
+  "description": "Só a identificação do autuado (sem domicílio e sem contatos). A resposta (ecidade.contribuinte_verificado) NÃO cria CGM: serve para levantar pendências cedo (CGM ambíguo, CNPJ alfanumérico). O pacote do e-Cidade registra cada consulta (CRITICA E2: não vira oráculo de CPF).",
+  "type": "object",
+  "required": ["schema", "sujeito_passivo"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "dfp.contribuinte.verificar/2" },
+    "sujeito_passivo": {
+      "type": "object",
+      "required": ["natureza", "cpf_cnpj"],
+      "additionalProperties": false,
+      "properties": {
+        "natureza": { "enum": ["PF", "PJ"] },
+        "nome": { "allOf": [{ "$ref": "comum.schema.json#/$defs/nome_latin1_ou_nulo" }], "maxLength": 100 },
+        "cpf_cnpj": { "$ref": "comum.schema.json#/$defs/cpf_cnpj" },
+        "inscricao_municipal": { "type": ["string", "null"], "maxLength": 40 }
+      }
+    },
+    "ecidade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instit": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" },
+        "id_usuario": { "$ref": "comum.schema.json#/$defs/codigo_ecidade" }
+      }
+    }
+  }
+}

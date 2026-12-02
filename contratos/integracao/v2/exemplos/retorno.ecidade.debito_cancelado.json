@@ -1,0 +1,20 @@
+{
+  "dados": {
+    "data": "2026-12-01",
+    "motivo": "RECURSO_PROCEDENTE",
+    "numpre": 900032,
+    "cancdebitos": 66001,
+    "versao_constituicao": 1
+  },
+  "evento": "ecidade.debito_cancelado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0002",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "8e2e27af-d1d6-5f61-ba54-35390310a3e0",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "533c3d8e-f0f7-5169-be52-82a0f246b77e",
+  "versao_externa": 2
+}

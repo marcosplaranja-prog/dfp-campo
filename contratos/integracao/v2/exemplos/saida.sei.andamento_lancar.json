@@ -1,0 +1,31 @@
+{
+  "dados": {
+    "tipo": "CIENCIA",
+    "texto": "DFP Campo: ciência do autuado em 29/11/2026 (pessoal). Prazo até 29/12/2026 — Auto de Infração AI-2026-1921.",
+    "schema": "dfp.sei.andamento_lancar/2",
+    "atributos": [
+      {
+        "nome": "DESCRICAO",
+        "valor": "DFP Campo: ciência do autuado em 29/11/2026 (pessoal). Prazo até 29/12/2026 — Auto de Infração AI-2026-1921."
+      }
+    ],
+    "id_tarefa": "65",
+    "protocolo": "NIT-050133/001001/2026",
+    "id_unidade": "110000001",
+    "sigla_sistema": "DFP"
+  },
+  "evento": "sei.andamento_lancar",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento",
+    "numero": "AI-2026-1921"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "d7c65e08-03a8-551c-ae24-8fc26bdea4f0",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0005:sei.andamento:CIENCIA:df7b9468-eb55-502d-b0f6-5cb72c3bb319",
+  "sequencia_entidade": 2
+}

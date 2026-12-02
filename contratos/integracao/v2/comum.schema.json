@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "comum.schema.json",
+  "title": "Definições comuns do contrato de integração v2 (DFP Campo 2.14)",
+  "description": "Tipos reaproveitados pelos demais esquemas (referência: comum.schema.json#/$defs/<nome>). Datas em ISO 8601: data-hora sempre com fuso (2026-12-01T14:35:00-03:00); data simples AAAA-MM-DD. Datas do SEI no formato do próprio SEI (dd/mm/aaaa [hh:mm:ss]).",
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "data": { "type": "string", "format": "date" },
+    "data_ou_nulo": { "type": ["string", "null"], "format": "date" },
+    "data_hora": { "type": "string", "format": "date-time" },
+    "data_hora_ou_nulo": { "type": ["string", "null"], "format": "date-time" },
+    "data_sei": {
+      "type": "string",
+      "pattern": "^[0-3][0-9]/[01][0-9]/[0-9]{4}$",
+      "description": "Data no formato do SEI: dd/mm/aaaa."
+    },
+    "data_hora_sei": {
+      "type": "string",
+      "pattern": "^[0-3][0-9]/[01][0-9]/[0-9]{4}( [0-2][0-9]:[0-5][0-9](:[0-5][0-9])?)?$",
+      "description": "Data e hora no formato do SEI: dd/mm/aaaa hh:mm:ss (no fuso do município)."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,62}$",
+      "description": "Identificador do município no DFP (slug). Nos retornos é ignorado: o município é SEMPRE o do conector autenticado."
+    },
+    "conector_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{3,64}$" },
+    "documento_id": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^\\u0000-\\u001f\\\\]+$" },
+    "documento_id_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/documento_id" }] },
+    "evento": { "type": "string", "pattern": "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)+$", "maxLength": 80 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "sha256_ou_nulo": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "inteiro_positivo": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "inteiro_positivo_ou_nulo": { "type": ["integer", "null"], "minimum": 1, "maximum": 2147483647 },
+    "codigo_ecidade": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9999999999,
+      "description": "Código numérico do e-Cidade (instit, usuário, departamento, procdiver, receita, tipo, histórico...)."
+    },
+    "valor": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 999999999999.99,
+      "multipleOf": 0.01,
+      "description": "Valor em reais, número JSON com no máximo 2 casas."
+    },
+    "valor_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/valor" }] },
+    "cpf_cnpj": {
+      "type": "string",
+      "pattern": "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$",
+      "description": "Só dígitos (CPF 11, CNPJ 14). CNPJ alfanumérico em maiúsculas, só com suporte declarado do e-Cidade (B-13)."
+    },
+    "texto_latin1": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,;:/()#ºª°·_-]*$",
+      "description": "Texto livre gravado no e-Cidade: LISTA FECHADA de caracteres Latin-1 (CRITICA E7 — o e-Cidade interpola textos em SQL com standard_conforming_strings=off). Sem barra invertida, aspas, apóstrofo, emoji ou controle."
+    },
+    "texto_latin1_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/texto_latin1" }] },
+    "nome_latin1": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9À-ÖØ-öø-ÿ .,;:/()#ºª°·&'_-]*$",
+      "description": "Nome e endereço no e-Cidade: a lista fechada do texto livre + '&' e o apóstrofo entre letras (D'ÁVILA). Nunca barra invertida nem aspas."
+    },
+    "nome_latin1_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/nome_latin1" }] },
+    "protocolo_sei": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60,
+      "pattern": "^[^\\u0000-\\u001f\\\\\"]+$",
+      "description": "Número do processo SEI formatado (ex.: NIT-050133/000334/2026)."
+    },
+    "protocolo_sei_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/protocolo_sei" }] },
+    "id_sei": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[0-9A-Za-z_.-]+$",
+      "description": "Identificador numérico do SEI (IdUnidade, IdSerie, IdTipoProcedimento, IdHipoteseLegal, IdDocumento...). Sempre texto."
+    },
+    "id_sei_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id_sei" }] },
+    "sim_nao": { "enum": ["S", "N"] },
+    "codigo_erro": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,79}$",
+      "description": "Código padronizado (§2.12 da síntese), ex.: ESQUEMA_INVALIDO, CGM_AMBIGUO, GERAARRECAD_5."
+    },
+    "texto_curto": { "type": "string", "maxLength": 500 },
+    "texto_curto_ou_nulo": { "type": ["string", "null"], "maxLength": 500 },
+    "url_https": { "type": "string", "maxLength": 1000, "pattern": "^https://[^\\s\\\\\"<>]+$" },
+    "url_https_ou_nulo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/url_https" }] },
+    "entidade_saida": {
+      "type": "object",
+      "required": ["tipo", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": { "const": "documento" },
+        "id": { "$ref": "#/$defs/documento_id" },
+        "numero": { "type": ["string", "null"], "maxLength": 80 }
+      }
+    },
+    "entidade_retorno": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": { "const": "documento" },
+        "id": { "$ref": "#/$defs/documento_id" },
+        "numero": { "type": ["string", "null"], "maxLength": 80 }
+      }
+    },
+    "aviso": {
+      "description": "Aviso livre do executor (texto ou objeto com código).",
+      "oneOf": [
+        { "type": "string", "maxLength": 500 },
+        { "type": "object", "properties": { "codigo": { "type": "string", "maxLength": 80 }, "mensagem": { "type": ["string", "null"], "maxLength": 1000 } } }
+      ]
+    },
+    "lista_avisos": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/aviso" } }
+  }
+}

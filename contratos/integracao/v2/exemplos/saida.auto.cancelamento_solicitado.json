@@ -1,0 +1,37 @@
+{
+  "dados": {
+    "motivo": "RECURSO_PROCEDENTE",
+    "schema": "dfp.auto.cancelamento/2",
+    "ecidade": {
+      "instit": 1,
+      "coddepto": 55,
+      "id_usuario": 4321,
+      "cancdebitostipo": 1
+    },
+    "vinculo": {
+      "numpre": 900032,
+      "codauto": null,
+      "coddiver": 4032
+    },
+    "processo_sei": "",
+    "descricao_curta": "DFP RECURSO PROCEDENTE",
+    "fundamento_texto": "Conhecida de ofício: auto nulo por erro de enquadramento.",
+    "versao_constituicao": 1,
+    "documento_sei_decisao": "NIT-0000009"
+  },
+  "evento": "auto.cancelamento_solicitado",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": {
+    "id": "doc-exemplo-0002",
+    "tipo": "documento",
+    "numero": "AI-2026-9833"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 0,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "533c3d8e-f0f7-5169-be52-82a0f246b77e",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0002:auto.cancelamento_solicitado:v1",
+  "sequencia_entidade": 2
+}

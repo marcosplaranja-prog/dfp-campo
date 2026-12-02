@@ -1,0 +1,28 @@
+{
+  "dados": {
+    "schema": "dfp.sei.processo_consultar/2",
+    "retornar": {
+      "assuntos": "S",
+      "observacoes": "S",
+      "interessados": "S",
+      "relacionados": "S",
+      "ultimo_andamento": "S",
+      "unidades_abertas": "S",
+      "andamento_geracao": "S"
+    },
+    "protocolo": "NIT-050133/001234/2026",
+    "id_unidade": "110000001",
+    "consulta_id": "7f040f9d-9a98-5a48-b681-22e99171763a",
+    "sigla_sistema": "DFP"
+  },
+  "evento": "sei.processo_consultar",
+  "versao": 2,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "abceec5f-987c-56df-a6a9-8d40c912d379",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj::sei.processo_consultar:7f040f9d-9a98-5a48-b681-22e99171763a",
+  "sequencia_entidade": null
+}

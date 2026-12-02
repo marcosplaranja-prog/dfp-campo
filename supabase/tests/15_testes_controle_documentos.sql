@@ -14,11 +14,15 @@ set session_replication_role = replica;
 insert into public.dfp_demandas (id, tenant_id, fiscal_id, razao_social, bairro, status, payload)
 values ('t15_ficha_gps', 'niteroi-rj', 'u_fa', 'Bar Mapa Quente', 'Icaraí', 'Concluída', '{"lat": -22.9035, "lng": -43.11}')
 on conflict (id) do nothing;
+-- 2.14 (cobrança só de auto DEFINITIVO — juridico A5): o auto do controle tem assinatura validada, valor numérico na emissão e
+-- prazo de defesa vencido há 28 dias (além da carência de protocolo de 10 dias úteis), sem defesa
 insert into public.dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome, razao_social, cnpj,
-                                   inscricao, endereco, data_fato, emitido_em, payload, demanda_id, assinatura_meio, entrega_situacao, ciencia_em)
+                                   inscricao, endereco, data_fato, emitido_em, payload, demanda_id, assinatura_meio, assinatura_status, entrega_situacao, ciencia_em,
+                                   prazo_vencimento)
 values ('t15_auto_mapa', 'niteroi-rj', 'AUTO DE INFRAÇÃO', 2026, 9920, 'AI-2026-9920', 'CONTROLE20', 'ASSINADO', 'u_fa', 'FISCAL A',
-        'Bar Mapa Quente Ltda', '11.222.333/0001-81', '777.001-1', 'Rua do Mapa, 20 - Icaraí', current_date - 4, now() - interval '4 days',
-        '{"multa": "Referência M10 — R$ 2.286,32 (tabela 2026)", "baseLegal": "Art. 64 da Lei 2.624/2008"}', 't15_ficha_gps', 'GOVBR', 'CIENTE', current_date - 2)
+        'Bar Mapa Quente Ltda', '11.222.333/0001-81', '777.001-1', 'Rua do Mapa, 20 - Icaraí', current_date - 60, now() - interval '60 days',
+        '{"multa": "Referência M10 — R$ 2.286,32 (tabela 2026)", "multa_valor": 2286.32, "baseLegal": "Art. 64 da Lei 2.624/2008"}', 't15_ficha_gps', 'GOVBR', 'VALIDA',
+        'CIENTE', current_date - 58, current_date - 28)
 on conflict (id) do nothing;
 insert into public.dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome, razao_social,
                                    endereco, data_fato, emitido_em, payload)
@@ -105,13 +109,14 @@ do $$ declare r jsonb; begin
   perform teste.deve_falhar($q$select public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "PAGO", "valor": "abc"}')$q$, 'valor inválido');
   perform teste.deve_falhar(format($q$select public.dfp_cobranca_registrar('t15_auto_mapa', %L)$q$, jsonb_build_object('situacao', 'PAGO', 'processo', repeat('9', 81))), 'texto longo demais');
   -- valor: número JSON (ponto decimal) e texto ("1.5", "2.286" = milhar, "2.286,32") — antes 2286.32 virava 228632
-  perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "LANCADO", "valor": 2286.32}');
+  perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "LANCADO", "processo": "LANC-2026/0099", "valor": 2286.32}');
   if (select valor from public.dfp_auto_cobranca where documento_id = 't15_auto_mapa') <> 2286.32 then raise exception 'FALHOU: valor JSON número'; end if;
   perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "LANCADO", "valor": "1.5"}');
   if (select valor from public.dfp_auto_cobranca where documento_id = 't15_auto_mapa') <> 1.5 then raise exception 'FALHOU: valor 1.5'; end if;
   perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "LANCADO", "valor": "2.286"}');
   if (select valor from public.dfp_auto_cobranca where documento_id = 't15_auto_mapa') <> 2286 then raise exception 'FALHOU: valor 2.286'; end if;
-  perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "DIVIDA_ATIVA", "processo": "PA-2026/0099", "numero_cda": "CDA 123", "valor": "2.286,32", "observacao": "Inscrito no livro 3"}');
+  perform public.dfp_cobranca_registrar('t15_auto_mapa', jsonb_build_object('situacao', 'DIVIDA_ATIVA', 'processo', 'PA-2026/0099', 'numero_cda', 'CDA 123',
+    'valor', '2.286,32', 'observacao', 'Inscrito no livro 3', 'numero_inscricao', '2026/0099', 'data_inscricao', current_date - 1));
   if not exists (select 1 from public.dfp_auditoria a where a.acao = 'COBRANCA_ATUALIZADA' and a.entidade_id = 'AI-2026-9920' and a.detalhes->>'observacao' = 'Inscrito no livro 3') then
     raise exception 'FALHOU: auditoria com todos os campos'; end if;
   perform public.dfp_cobranca_registrar('t15_auto_mapa', '{"situacao": "PARCELADO", "processo": "PA-2026/0099", "valor": "2286,32"}');

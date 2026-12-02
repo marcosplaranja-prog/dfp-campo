@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "title": "Envelope v2 de saída (DFP → conector e-Cidade/SEI)",
+  "description": "O que o agente do município recebe no pull (integracao-fila), o que o sei-direto processa e o que um endpoint PUSH v2 recebe no corpo. O município é o do conector; o PDF nunca vai no envelope (integracao-pdf). Máximo de 64 KB. Ordem por documento: o DFP só entrega o evento N+1 de um documento depois que o N terminou (sequencia_entidade). O agente deduplica por evento_uuid (diário) e o e-Cidade por chave_idempotencia.",
+  "type": "object",
+  "required": ["versao", "evento_uuid", "evento", "ocorrido_em", "tenant_id", "conector_id", "entidade", "sequencia_entidade", "chave_idempotencia", "tentativa", "dados"],
+  "additionalProperties": false,
+  "properties": {
+    "versao": { "const": 2 },
+    "evento_uuid": { "$ref": "comum.schema.json#/$defs/uuid", "description": "Identificador desta entrega lógica (muda no 'Regerar e reenviar', CRITICA E17)." },
+    "evento": {
+      "enum": [
+        "auto.definitivo", "auto.simular", "auto.cancelamento_solicitado", "contribuinte.verificar",
+        "ecidade.situacao_solicitada", "ecidade.reconciliacao_solicitada", "ecidade.vinculo_manual_solicitado", "ecidade.diagnostico_solicitado",
+        "sei.documento_registrar", "sei.andamento_lancar", "sei.processo_enviar", "sei.processo_concluir",
+        "sei.processo_verificar", "sei.processo_consultar", "sei.descoberta_solicitada"
+      ]
+    },
+    "ocorrido_em": { "$ref": "comum.schema.json#/$defs/data_hora", "description": "ISO 8601 com o fuso do município." },
+    "tenant_id": { "$ref": "comum.schema.json#/$defs/tenant" },
+    "conector_id": { "$ref": "comum.schema.json#/$defs/conector_id" },
+    "entidade": { "oneOf": [{ "type": "null" }, { "$ref": "comum.schema.json#/$defs/entidade_saida" }] },
+    "sequencia_entidade": { "type": ["integer", "null"], "minimum": 1, "description": "Ordem por documento; null em auto.simular e nos eventos sem documento." },
+    "chave_idempotencia": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 300,
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,62}:[^\\u0000-\\u001f]*:[a-z][a-z0-9_.]+(:[^\\u0000-\\u001f]*)?$",
+      "description": "Estável por intenção de negócio: {tenant}:{documento}:{evento}:v{versão} (ou {tenant}::{evento}:{…} sem documento). O e-Cidade deduplica por ela."
+    },
+    "tentativa": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "dados": { "type": "object" },
+    "dry_run": {
+      "type": "boolean",
+      "description": "Só e-Cidade: simulação vigente no conector NO MOMENTO do pull (CRITICA E3). O agente usa o mais restritivo entre este e dados.ecidade.dry_run."
+    },
+    "contrato_wsdl_sha256": {
+      "$ref": "comum.schema.json#/$defs/sha256",
+      "description": "Só SEI: impressão digital do WSDL homologado (teste de contrato do 'Testar e descobrir') vigente no conector NO MOMENTO do pull (CRITICA S1). O executor confere o WSDL da instância contra ela antes de qualquer escrita; sem ela (e sem a da última descoberta guardada no diário do agente) a escrita é adiada."
+    }
+  },
+  "allOf": [
+    { "if": { "required": ["evento"], "properties": { "evento": { "enum": ["auto.definitivo", "auto.simular"] } } },
+      "then": { "required": ["dry_run"], "properties": { "dados": { "$ref": "auto.definitivo.schema.json" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "auto.definitivo" } } },
+      "then": { "properties": { "sequencia_entidade": { "type": "integer" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "auto.simular" } } },
+      "then": { "properties": { "sequencia_entidade": { "type": "null" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "auto.cancelamento_solicitado" } } },
+      "then": { "required": ["dry_run"], "properties": { "dados": { "$ref": "auto.cancelamento.schema.json" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" }, "sequencia_entidade": { "type": "integer" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "contribuinte.verificar" } } },
+      "then": { "properties": { "dados": { "$ref": "contribuinte.verificar.schema.json" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.situacao_solicitada" } } },
+      "then": { "properties": { "dados": { "$ref": "#/$defs/ecidade_situacao_solicitada" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.reconciliacao_solicitada" } } },
+      "then": { "properties": { "dados": { "$ref": "#/$defs/ecidade_reconciliacao_solicitada" }, "entidade": { "type": "null" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.vinculo_manual_solicitado" } } },
+      "then": { "properties": { "dados": { "$ref": "#/$defs/ecidade_vinculo_manual_solicitado" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "ecidade.diagnostico_solicitado" } } },
+      "then": { "properties": { "dados": { "$ref": "#/$defs/ecidade_diagnostico_solicitado" }, "entidade": { "type": "null" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.documento_registrar" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.documento_registrar.schema.json" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.andamento_lancar" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/andamento_lancar" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_enviar" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/processo_enviar" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_concluir" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/processo_concluir" }, "entidade": { "$ref": "comum.schema.json#/$defs/entidade_saida" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_verificar" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/processo_verificar" }, "entidade": { "type": "null" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.processo_consultar" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/processo_consultar" }, "entidade": { "type": "null" } } } },
+    { "if": { "required": ["evento"], "properties": { "evento": { "const": "sei.descoberta_solicitada" } } },
+      "then": { "properties": { "dados": { "$ref": "sei.comandos.schema.json#/$defs/descoberta_solicitada" }, "entidade": { "type": "null" } } } }
+  ],
+  "$defs": {
+    "ecidade_situacao_solicitada": {
+      "type": "object",
+      "required": ["numpre"],
+      "additionalProperties": false,
+      "properties": {
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+        "coddiver": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" },
+        "codauto": { "$ref": "comum.schema.json#/$defs/inteiro_positivo_ou_nulo" }
+      }
+    },
+    "ecidade_reconciliacao_solicitada": {
+      "type": "object",
+      "required": ["lote", "itens"],
+      "additionalProperties": false,
+      "properties": {
+        "lote": { "type": "integer", "minimum": 1 },
+        "itens": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": ["documento_id", "numpre"],
+            "additionalProperties": false,
+            "properties": {
+              "documento_id": { "$ref": "comum.schema.json#/$defs/documento_id" },
+              "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+              "versao_externa": { "type": ["integer", "null"], "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "ecidade_vinculo_manual_solicitado": {
+      "type": "object",
+      "required": ["numpre"],
+      "additionalProperties": false,
+      "properties": {
+        "numpre": { "$ref": "comum.schema.json#/$defs/inteiro_positivo" },
+        "versao_constituicao": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "ecidade_diagnostico_solicitado": {
+      "type": "object",
+      "maxProperties": 20,
+      "properties": {
+        "fingerprints_aprovados": { "type": "object" }
+      }
+    }
+  }
+}

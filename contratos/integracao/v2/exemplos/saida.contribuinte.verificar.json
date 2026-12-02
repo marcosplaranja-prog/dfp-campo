@@ -1,0 +1,30 @@
+{
+  "dados": {
+    "schema": "dfp.contribuinte.verificar/2",
+    "ecidade": {
+      "instit": 1,
+      "id_usuario": 4321
+    },
+    "sujeito_passivo": {
+      "nome": "Comércio Exemplo Ltda",
+      "cpf_cnpj": "18000026000103",
+      "natureza": "PJ",
+      "inscricao_municipal": "1818-9826"
+    }
+  },
+  "evento": "contribuinte.verificar",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": {
+    "id": "doc-exemplo-0003",
+    "tipo": "documento",
+    "numero": "AI-2026-9826"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 0,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "2f491d72-3a4e-5294-99b2-e0d64cbfb99d",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0003:contribuinte.verificar:v1",
+  "sequencia_entidade": 2
+}

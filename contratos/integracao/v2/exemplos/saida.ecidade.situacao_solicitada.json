@@ -1,0 +1,21 @@
+{
+  "dados": {
+    "numpre": 900001,
+    "coddiver": 4001
+  },
+  "evento": "ecidade.situacao_solicitada",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": {
+    "id": "doc-exemplo-0001",
+    "tipo": "documento",
+    "numero": "AI-2026-9842"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "163ab13e-4501-5e63-93c7-ab9c5aa21433",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0001:ecidade.situacao_solicitada:2026120110",
+  "sequencia_entidade": 2
+}

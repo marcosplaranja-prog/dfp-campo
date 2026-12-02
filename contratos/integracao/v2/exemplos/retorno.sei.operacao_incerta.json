@@ -1,0 +1,16 @@
+{
+  "dados": {
+    "operacao": "incluirDocumento",
+    "enviado_em": "2026-12-01T10:00:00-03:00"
+  },
+  "evento": "sei.operacao_incerta",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0008",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "70253cc2-a74d-5a11-972c-d6bc607f1bee",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "24544e9c-0da5-5c74-9775-93beff8c656b"
+}

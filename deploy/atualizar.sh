@@ -11,9 +11,16 @@ for f in "$RAIZ"/supabase/migrations/*.sql; do
   ja=$(docker compose exec -T db psql -U postgres -d postgres -tAc "select count(*) from public.dfp_migracoes_aplicadas where arquivo = '$nome'")
   if [ "$ja" = "0" ]; then psql_db < "$f"; psql_db -c "insert into public.dfp_migracoes_aplicadas (arquivo) values ('$nome');"; echo "  ✓ aplicada: $nome"; fi
 done
-for f in _shared ler-documento validar-documento despachar-webhooks monitorar-leis verificar-assinatura email-eventos confirmar-recebimento; do
+# Edge Functions: TODAS as pastas de supabase/functions (corrige o B13 da 2.14 — antes era uma lista fixa e as funções novas,
+# como integracao-fila/-retorno/-pdf, sei-retorno e sei-direto, ficavam de fora). As pastas do próprio kit (main, hello) não
+# existem em supabase/functions e ficam intactas.
+for d in "$RAIZ"/supabase/functions/*/; do
+  f="$(basename "$d")"
+  case "$f" in main|hello) echo "  ! ignorada: supabase/functions/$f (nome reservado do kit)"; continue ;; esac
   rm -rf "volumes/functions/$f"; cp -a "$RAIZ/supabase/functions/$f" "volumes/functions/$f"
 done
+echo "  ✓ funções copiadas: $(cd "$RAIZ/supabase/functions" && ls -d */ | tr -d / | tr '\n' ' ')"
 docker compose build app && docker compose up -d && docker compose restart functions >/dev/null
 psql_db -c "notify pgrst, 'reload schema';"
 echo "ok: atualizado. Os aparelhos recebem a nova versão do app na próxima abertura com internet."
+echo "   Integração e-Cidade/SEI (2.14): agende a rotina — bash deploy/agendar-integracao.sh (mostra as linhas do crontab)."

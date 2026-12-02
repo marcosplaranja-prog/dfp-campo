@@ -1,0 +1,38 @@
+{
+  "dados": {
+    "motivo": "RECONCILIAR",
+    "schema": "dfp.sei.processo_verificar/2",
+    "retornar": {
+      "ultimo_andamento": "S",
+      "unidades_abertas": "S"
+    },
+    "protocolo": "NIT-050133/000500/2026",
+    "id_unidade": "110000001",
+    "reconciliar": {
+      "data": "21/11/2026",
+      "papel": "ATO",
+      "numero": "INT-2026-1931",
+      "tarefas": [
+        "2",
+        "13"
+      ],
+      "hash_pdf": "2c0a74eed034350a958255c47c464e661fd53ae76e7fb750b75d6f33580b1d79",
+      "id_serie": "502",
+      "operacao": "incluirDocumento",
+      "enviado_em": "2026-12-01T22:14:00-03:00",
+      "evento_uuid": "24544e9c-0da5-5c74-9775-93beff8c656b"
+    },
+    "documento_id": "doc-exemplo-0008",
+    "sigla_sistema": "DFP"
+  },
+  "evento": "sei.processo_verificar",
+  "versao": 2,
+  "entidade": null,
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "80ba06ce-1182-5ce2-b3d5-63638e8be9ec",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0008:sei.processo_verificar:NIT-050133/000500/2026:reconciliar:217",
+  "sequencia_entidade": null
+}

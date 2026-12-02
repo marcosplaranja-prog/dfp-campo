@@ -1,0 +1,59 @@
+# Unidade systemd do agente de integração do DFP Campo (dfp-agente) — instalada por agente/instalar.sh.
+# Só conexões de SAÍDA (HTTPS ao DFP, PostgreSQL do e-Cidade, SEI); nenhuma porta de entrada.
+# Os segredos NÃO ficam no config.toml: o instalar.sh gera /etc/systemd/system/dfp-agente.service.d/credenciais.conf com uma
+# linha LoadCredential=<nome>:/etc/dfp-agente/segredos/<nome> para cada arquivo de segredo (root, 0600); o systemd entrega ao
+# processo em $CREDENTIALS_DIRECTORY (memória, só para este serviço).
+[Unit]
+Description=DFP Campo - agente de integração (e-Cidade e SEI)
+Documentation=file:///opt/dfp-agente/README.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dfp-agente
+Group=dfp-agente
+ExecStart=/usr/local/bin/dfp-agente executar --config /etc/dfp-agente/config.toml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+TimeoutStopSec=90
+KillSignal=SIGTERM
+# CA da prefeitura (proxy TLS, PostgreSQL com certificado próprio): use o repositório do sistema
+Environment=DENO_TLS_CA_STORE=system
+# Environment=HTTPS_PROXY=http://proxy.prefeitura.exemplo:3128
+StateDirectory=dfp-agente
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/dfp-agente
+
+# endurecimento (o agente só lê a configuração, grava o diário em /var/lib/dfp-agente e abre conexões de saída)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+UMask=0077
+ReadWritePaths=/var/lib/dfp-agente
+ReadOnlyPaths=/etc/dfp-agente
+# o V8 (motor JavaScript) precisa de memória executável gerada em tempo de execução: MemoryDenyWriteExecute fica desligado
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

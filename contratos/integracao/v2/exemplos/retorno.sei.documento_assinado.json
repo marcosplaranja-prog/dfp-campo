@@ -1,0 +1,24 @@
+{
+  "dados": {
+    "acao": "ASSINATURA",
+    "processo": "NIT-050133/001971/2026",
+    "assinaturas": [
+      {
+        "nome": "Outro Servidor",
+        "sigla": "outro.servidor",
+        "data_hora": "01/12/2026 21:14:00"
+      }
+    ],
+    "id_documento": "99001",
+    "documento_formatado": "0099001"
+  },
+  "evento": "sei.documento_assinado",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0006",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "1b4ebec1-efe6-52a2-8f77-03a6195a80fe",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00"
+}

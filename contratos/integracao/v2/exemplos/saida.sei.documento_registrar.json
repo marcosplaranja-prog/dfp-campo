@@ -1,0 +1,82 @@
+{
+  "dados": {
+    "sei": {
+      "data": "21/11/2026",
+      "tipo": "R",
+      "numero": "AI-2026-1921",
+      "id_serie": "501",
+      "descricao": "Auto de Infração AI-2026-1921 (DFP Campo)",
+      "id_unidade": "110000001",
+      "nome_arvore": "AI-2026-1921",
+      "interessados": [],
+      "nivel_acesso": "1",
+      "serie_rotulo": "501",
+      "acesso_rotulo": "Restrito — Informação Pessoal (art. 31 da Lei 12.527/2011)",
+      "sigla_sistema": "DFP",
+      "sin_bloqueado": "S",
+      "remetente_nome": "SMF / FIPO — DFP Campo",
+      "unidade_rotulo": "NIT/SMF/FIPO",
+      "conteudo_charset": "UTF-8",
+      "id_hipotese_legal": "4",
+      "limite_inline_bytes": 4194304
+    },
+    "papel": "ATO",
+    "schema": "dfp.sei.documento_registrar/2",
+    "arquivo": {
+      "nome": "AI-2026-1921.pdf",
+      "papel": "ATO",
+      "sha256": "1c4b0458d1bef442eb5b2ee9b5cbc40ef98cb54133e6a7a38fcf9a2cbc4e5059",
+      "assinado": true
+    },
+    "marcador": "[DFP tenant=niteroi-rj doc=doc-exemplo-0005]",
+    "processo": {
+      "abrir": {
+        "assuntos": [
+          {
+            "codigo": "01.02"
+          }
+        ],
+        "observacao": "[DFP tenant=niteroi-rj doc=doc-exemplo-0005]",
+        "interessados": [],
+        "nivel_acesso": "1",
+        "especificacao": "Auto de Infração AI-2026-1921 — Departamento de Fiscalização de Posturas",
+        "id_hipotese_legal": "4",
+        "id_tipo_procedimento": "100",
+        "tipo_procedimento_rotulo": "Fiscalização de Posturas: Auto de Infração"
+      }
+    },
+    "tipo_sei": "R",
+    "documento": {
+      "tipo": "AUTO DE INFRAÇÃO",
+      "fiscal": {
+        "matricula": "1001"
+      },
+      "numero": "AI-2026-1921",
+      "natureza": "PF",
+      "data_fato": "2026-11-21",
+      "assinatura": {
+        "data": "2026-12-01T22:14:00-03:00",
+        "meio": "ICP",
+        "status": "VALIDA"
+      },
+      "emitido_em": "2026-11-21T22:14:00-03:00",
+      "documento_id": "doc-exemplo-0005",
+      "codigo_verificacao": "SEI191921"
+    },
+    "estrategia": "externo_assinado_dfp"
+  },
+  "evento": "sei.documento_registrar",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0005",
+    "tipo": "documento",
+    "numero": "AI-2026-1921"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_sei",
+  "evento_uuid": "b4d2ea27-96dc-5ef1-a4c6-fef8817e98d9",
+  "ocorrido_em": "2026-12-01T22:14:00-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0005:sei.documento_registrar:1c4b0458d1bef442",
+  "sequencia_entidade": 1
+}

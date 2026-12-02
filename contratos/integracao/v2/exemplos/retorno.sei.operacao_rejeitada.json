@@ -1,0 +1,18 @@
+{
+  "dados": {
+    "classe": "NEGOCIO",
+    "operacao": "gerarProcedimento",
+    "fault_code": "SOAP-ENV:Server",
+    "fault_string": "Série 501 não liberada para a unidade"
+  },
+  "evento": "sei.operacao_rejeitada",
+  "versao": 2,
+  "entidade": {
+    "id": "doc-exemplo-0013",
+    "tipo": "documento"
+  },
+  "tenant_id": "niteroi-rj",
+  "evento_uuid": "ad6d39be-7974-5aae-9b16-67c5250cdc45",
+  "ocorrido_em": "2026-12-01T10:00:00-03:00",
+  "em_resposta_a": "aeedd729-bcc4-5d6e-88eb-46d7c1114fa9"
+}

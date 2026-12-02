@@ -33,6 +33,11 @@ services:
       DFP_EMAIL_SANDBOX_PARA: ${DFP_EMAIL_SANDBOX_PARA:-}
       DFP_CRON_SECRET: ${DFP_CRON_SECRET}
       DFP_IP_CABECALHO: ${DFP_IP_CABECALHO:-x-real-ip}
+      # integração 2.14: transição do sei-retorno legado (desligado por padrão) e destinos na rede interna da prefeitura
+      # (webhooks de conectores e SEI no modo direto; "sim" só em servidor próprio dentro da rede do município)
+      DFP_SEI_SEGREDO: ${DFP_SEI_SEGREDO:-}
+      DFP_SEI_LEGADO_ATE: ${DFP_SEI_LEGADO_ATE:-}
+      DFP_WEBHOOK_REDE_INTERNA: ${DFP_WEBHOOK_REDE_INTERNA:-nao}
 
   # Aplicativo (PWA) servido por nginx, com config.js gerado a partir destas variáveis
   app:

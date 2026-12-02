@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "codigo": "FORA_DA_JANELA",
+  "erro": "Carimbo de tempo fora da janela de ±300 s: acerte o relógio do servidor do agente (NTP).",
+  "agora_servidor": 1764601200,
+  "desvio_s": 600
+}

@@ -1,0 +1,21 @@
+{
+  "dados": {
+    "numpre": 930002,
+    "versao_constituicao": 1
+  },
+  "evento": "ecidade.vinculo_manual_solicitado",
+  "versao": 2,
+  "dry_run": false,
+  "entidade": {
+    "id": "doc-exemplo-0004",
+    "tipo": "documento",
+    "numero": "AI-2026-9831"
+  },
+  "tenant_id": "niteroi-rj",
+  "tentativa": 1,
+  "conector_id": "con_exemplo_ec",
+  "evento_uuid": "799e85df-c631-5834-ae38-ad6ac5565aab",
+  "ocorrido_em": "2026-12-01T22:13:59-03:00",
+  "chave_idempotencia": "niteroi-rj:doc-exemplo-0004:ecidade.vinculo_manual:930002",
+  "sequencia_entidade": 1
+}
