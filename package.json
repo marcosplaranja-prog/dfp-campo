@@ -1,0 +1,20 @@
+{
+  "name": "dfp-campo-qualidade",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Só ferramentas de desenvolvimento do DFP Campo (ESLint e Prettier). Nada daqui entra no pacote publicado (app/ ou build/).",
+  "license": "UNLICENSED",
+  "scripts": {
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "eslint-plugin-html": "8.2.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.1"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

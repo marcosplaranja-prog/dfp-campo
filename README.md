@@ -50,18 +50,39 @@ npx supabase functions serve --env-file supabase/functions/.env.demo # IA e e-ma
 npx serve app -l 8080                                               # http://127.0.0.1:8080  (fiscal.ana@dfp-demo.test / Demo-DFP-2026)
 ```
 
-## Testes
+## Testes e integração contínua
+
+Um script roda todas as suítes, na mesma ordem e com os mesmos comandos do CI. O banco é sempre um **Postgres 16 local de teste**, nunca o projeto Supabase real.
 
 ```bash
-# Banco (PostgreSQL 15+ LOCAL; nunca no projeto real): instalação nova, v1 sem município, v1 migrada + segurança
-PGHOST=localhost PGPORT=5432 PGUSER=postgres supabase/tests/rodar_testes.sh
-
-# Ponta a ponta (Python + Playwright e os pacotes npm pdfjs-dist e pdf-lib; DFP_NODE_MODULES aponta para eles)
-PGHOST=localhost PGPORT=5432 python3 tests/e2e/run_e2e.py
-python3 tests/e2e/run_sw.py
+npm ci                                                   # ESLint e Prettier (só desenvolvimento; nada vai para o app publicado)
+bash scripts/ci-local.sh                                 # todas as etapas do CI
+bash scripts/ci-local.sh --so sql,e2e                    # só algumas: lint sql deno importador agente novidades e2e
+bash scripts/ci-local.sh --com-integracao                # + tests/integracao (precisa do cluster com a cópia do e-Cidade)
 ```
 
-Resultado na entrega da v2.1: **74/74** verificações do banco, **17/17** ponta a ponta sem erro de JavaScript e PWA reabrindo offline. Também foram testados:
+- **Padrões:**
+  - banco: `PGHOST=/tmp PGPORT=5433 PGUSER=postgres PGTZ=America/Sao_Paulo`;
+  - Deno: `DENO=<binário>`;
+  - Chrome: `DFP_CHROME=<binário>`;
+  - logs: `build/ci-logs/`, mais o resumo em `resumo.txt`.
+- **Precisa de:** Node 22, Deno 2, Python 3 com Playwright e Chromium, `psql`, `openssl`, `pdftotext` (poppler-utils) e o pacote Python `cryptography`. Este último gera as fixtures fictícias de assinatura.
+- **Código de saída:** 0 só se tudo passar.
+- **CI** (`.github/workflows/ci.yml`): roda a cada push e pull request, em jobs paralelos, e cada job chama o mesmo script:
+  - lint: ESLint e Prettier, com relatório de `deno lint` e `deno fmt`;
+  - banco: suíte SQL num Postgres 16 em container;
+  - Deno: Edge Functions e bibliotecas;
+  - Node: importador;
+  - agente;
+  - novidades da versão;
+  - ponta a ponta: 13 suítes no Chromium sem interface, incluindo o PWA offline.
+  - Não usa segredos. Quando falha, guarda os logs e as capturas de tela como artefatos.
+- **Fora do CI:** `tests/integracao`, que precisa da cópia do banco do e-Cidade (~1 GB, fora do repositório). Rode `bash scripts/ci-local.sh --com-integracao` antes de cada publicação.
+- **Mais detalhes:**
+  - linha de base e contagens: `docs/fases/FASE_0_LINHA_DE_BASE.md`;
+  - pendências do lint: `docs/fases/FASE_0_LINT_PENDENCIAS.md`.
+
+Histórico — na entrega da v2.1: **74/74** verificações do banco, **17/17** ponta a ponta sem erro de JavaScript e PWA reabrindo offline. Também foram testados:
 
 - contra o **Supabase local real** (`supabase start`): login, RLS, talão, emissão, validador, IA e e-mail simulados;
 - na **instalação de servidor próprio** (`deploy/instalar.sh`, duas execuções): login, RLS, app no navegador, 1º admin, backup e restauração.

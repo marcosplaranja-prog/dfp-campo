@@ -1,5 +1,28 @@
 # Changelog
 
+## Roteiro de evolução — Fase 0 (diagnóstico e base de segurança) · 2026-12-03
+
+> Primeira fase do roteiro `docs/ROTEIRO_EVOLUCAO.md` (plano: `docs/fases/FASE_0.md`). **Nenhum comportamento do sistema mudou**: não houve
+> alteração no app, no banco, nas Edge Functions, no agente nem na publicação.
+
+- **Diagnóstico** (`docs/DIAGNOSTICO.md`) com o mapa do front-end (cerca de 60 módulos internos do `index.html` com faixa de linhas), o banco
+  (102 tabelas, todas com RLS, 223 políticas, 526 funções `SECURITY DEFINER` com `search_path` fixo; catálogo gerado em
+  `docs/diagnostico/BANCO-CATALOGO.md` por `scripts/diagnostico/catalogo-banco.sh`), as 15 Edge Functions, o agente, as dependências
+  externas, as dívidas técnicas e a **análise de lacunas** das Fases 1–6.
+- **Auditorias de qualidade** do app e da retaguarda/testes (`docs/diagnostico/auditoria-*`, com os roteiros de reprodução): 10 defeitos
+  críticos de dado e uso em campo (ex.: ficha de um usuário gravada no município de outro pelo mesmo aparelho; ficha nova que some se a
+  sincronização cruza a primeira gravação), 20 altos; isolamento do servidor sem nenhum vazamento em 191 RPCs sondadas.
+- **Linha de base** (`docs/fases/FASE_0_LINHA_DE_BASE.md`): SQL 1.242; Deno 176; importador 40; agente 45; 13 suítes de tela com
+  191 verificações; ponta a ponta 8/51. Corrigida a soma das suítes de tela, que vinha registrada como 200.
+- **Integração contínua:** `.github/workflows/ci.yml` (lint, banco em Postgres 16, Deno, Node, agente, novidades, telas no Chrome sem
+  interface, incluindo o PWA offline) e `scripts/ci-local.sh` com as mesmas etapas (`--com-integracao` roda também o ponta a ponta com o
+  e-Cidade). O CI passa a rodar quando o repositório no GitHub for criado.
+- **Qualidade de código:**
+  - ESLint (0 erros; 12 avisos listados em `docs/fases/FASE_0_LINT_PENDENCIAS.md`).
+  - Prettier só para arquivos novos (`package.json` com dependências de desenvolvimento, fora do pacote publicado).
+  - `deno.json` ganhou `"nodeModulesDir": "none"`, para os testes Deno não procurarem pacotes `npm:` em `node_modules`.
+- **ADRs:** `docs/adr/0000-modelo.md` e `docs/adr/ADR-001-pilha-atual.md`.
+
 ## 2.14.0 — 2026-12-02 · Integração com o e-Cidade (lançamento da multa) e com o SEI LESTE; cobrança só de auto definitivo; importação de demandas em 1 clique
 
 > O auto de infração que se torna **definitivo** passa a ser **lançado no e-Cidade** por um agente instalado na rede da prefeitura, e a situação da cobrança (pago, parcelado, dívida ativa, CDA, execução) volta sozinha ao DFP. Os atos assinados entram no **SEI LESTE** (SEI Municípios RJ, Leste Fluminense; Niterói = órgão `NIT`) — no modo **manual** desde o primeiro dia, e no automático depois do teste de contrato do WSDL da instância e da homologação. **Banco, funções, agente e app da 2.14 vão juntos:** o app 2.13.1 com o banco novo não registra dívida ativa à mão. Guias: `docs/INTEGRACAO-ECIDADE.md`, `docs/INTEGRACAO-SEI.md` e `docs/integracao/`.
@@ -80,7 +103,7 @@
 - **Edge Functions com banco real:** 46 (19 etapas). **SEI DIRETO ponta a ponta** (banco + `sei-direto` + simulador): 1 (12 etapas).
 - **Agente** (unidade + integração com o DFP local, cópia real do e-Cidade e simulador do SEI): 44 (31 etapas).
 - **Pacote do e-Cidade** em cópias descartáveis do dump oficial: variante 2022 **367** e variante 2024 **367** verificações (a bateria agora remove ao fim os papéis que criou).
-- **Telas (app 2.14.0):** **187 verificações em 13 suítes**, todas verdes e sem erro de JavaScript (run_e2e 55, run_entrega_ciencia 23, run_documentos 10, run_fase3 9, run_fase4 8, run_fase5 12, run_fase6 8, run_menu_usuario 6, run_sw 3, run_consulta_campo 13, run_novidades 14, **run_integracoes 18** e **run_importacao 8**, novas). `run_integracoes` roda em 360×740 e 412×915. `run_documentos` voltou ao cenário de dívida ativa com inscrição e confere o banco; `run_fase3` confere o domicílio ATO e o declarado (CEP inválido recusado no aparelho); `run_e2e`, o domicílio pela fila do talão sem internet; `run_novidades` espera a confirmação real do servidor (antes, 12 s fixos) e confere que o município sem os módulos de integração não vê os destaques do e-Cidade e do SEI.
+- **Telas (app 2.14.0):** **191 verificações em 13 suítes** (rodada final de 03/12), todas verdes e sem erro de JavaScript (run_e2e 55, run_entrega_ciencia 23, run_documentos 11, run_fase3 9, run_fase4 8, run_fase5 12, run_fase6 8, run_menu_usuario 6, run_sw 3, run_consulta_campo 13, run_novidades 14, **run_integracoes 20** e **run_importacao 9**, novas). `run_integracoes` roda em 360×740 e 412×915. `run_documentos` voltou ao cenário de dívida ativa com inscrição e confere o banco; `run_fase3` confere o domicílio ATO e o declarado (CEP inválido recusado no aparelho); `run_e2e`, o domicílio pela fila do talão sem internet; `run_novidades` espera a confirmação real do servidor (antes, 12 s fixos) e confere que o município sem os módulos de integração não vê os destaques do e-Cidade e do SEI.
 - **Importador:** `node --test tests/importador/` — **34 testes** (26 casos de texto, com dados fictícios: SEI, Colab, e-CIGA, MP, Defensoria, LGPD, bairro por apelido, número de outro órgão…; 8 de contrato: departamento nunca escolhido, origem, HTML, quando interceptar a colagem, favorito sem chamada ao SEI).
 - **Agente na preparação da publicação:** `(cd agente && deno task testar)`, o que a preparação agora exige — 42 aprovados, 2 ignorados.
 - **Ponta a ponta (`tests/integracao/`, `bash tests/integracao/rodar.sh`):** DFP (banco com as migrações da 2.14 e Edge Functions reais por HTTP) + agente do município + **cópia real do e-Cidade** (variante 2024, com o pacote) + simulador do SEI + middleware PHP do push, juntos, com dados fictícios. **8 testes, 48 etapas, exit 0** (duas rodadas). Cenários: fluxo jurídico completo até lançado, pago, dívida ativa, execução fiscal, parcelado e cancelado (com o SEI no mesmo processo); idempotência com retornos perdidos e agente reinstalado (mesmo numpre, operação do SEI nunca repetida); modo manual do e-Cidade e do SEI e passagem ao agente sem lançar de novo; agente desligado 25 h com 50 autos; queda antes e depois do COMMIT; troca do segredo no meio de um lote; replay, rota trocada e relógio fora da janela recusados; isolamento entre municípios; concorrência real entre sessões (dois agentes no mesmo conector: nenhum débito duplicado); assinatura no SEI (`gerado_bloco_sei`); HMAC do push conferido em PHP (17 verificações) e push real. Privacidade conferida em 69 envelopes, 83 retornos, 62 pedidos SOAP e 214 linhas de log.

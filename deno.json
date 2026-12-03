@@ -1,5 +1,6 @@
 {
   "lock": false,
+  "nodeModulesDir": "none",
   "test": {
     "exclude": ["tests/integracao/"]
   }

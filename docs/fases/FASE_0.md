@@ -23,7 +23,7 @@
 | Importador de demandas (Node) | `node --test tests/importador/` | **40/40** |
 | Agente do município | `cd agente && deno task testar` | **45 passaram**, 2 ignorados (rodam com banco + e-Cidade) |
 | Novidades da versão | `node scripts/conferir-novidades.mjs` | ok (2.14.0) |
-| Ponta a ponta no navegador | `python3 tests/e2e/run_*.py` (13 suítes) | **200 verificações, 0 erros de JavaScript**; inclui `run_sw` (PWA offline: 3) |
+| Ponta a ponta no navegador | `python3 tests/e2e/run_*.py` (13 suítes) | **191 verificações, 0 erros de JavaScript**; inclui `run_sw` (PWA offline: 3) — corrigido: a soma anterior, "200", estava errada |
 | Integração completa (DFP + Edge + agente + cópia real do e-Cidade + simulador do SEI) | `bash tests/integracao/rodar.sh` | **8 testes / 51 etapas, 0 falhas** |
 
 Registro bruto: `scratchpad/v214/final.out` (vai copiado para `docs/fases/FASE_0_LINHA_DE_BASE.md` na execução).
@@ -37,7 +37,7 @@ A seção "Estrutura atual" do roteiro descreve uma versão antiga. O repositór
 | 3 Edge Functions (ler-documento, validar-documento, despachar-webhooks) | **15 Edge Functions** (inclui assinatura, ciência, férias, leis-ia, integração e-Cidade/SEI) + **agente do município** (`agente/`) |
 | `supabase/seed/` com carga CONFIDENCIAL | A carga confidencial fica **fora do repositório** (`/home/user/CONFIDENCIAL-fora-do-pacote`); `.gitignore` bloqueia `*.CONFIDENCIAL.*` |
 | 40 testes de segurança | **1.242 verificações SQL em 20 arquivos** |
-| 17 e2e + 1 offline | **13 suítes e2e (200 verificações)**, incluindo o offline, mais as suítes Deno, Node, agente e ponta a ponta |
+| 17 e2e + 1 offline | **13 suítes e2e (191 verificações)**, incluindo o offline, mais as suítes Deno, Node, agente e ponta a ponta |
 | index.html único | index.html com ~17 mil linhas, já com 2 módulos separados (`integracoes.js`, `importador.js`) carregados sob demanda com SRI |
 
 Várias entregas de fases futuras **já existem em parte**:
