@@ -226,7 +226,9 @@ etapa_deno() {
     info "fixtures de assinatura: $fx"
   fi
   info "$("$DENO" --version | head -1)"
-  DFP_FIXTURES="$fx" "$DENO" test --allow-env --allow-read --allow-net --allow-run=pdftotext,openssl --allow-write tests/ >"$LOGS/deno.log" 2>&1
+  # o setup-python do GitHub exporta LD_LIBRARY_PATH; o Deno 2 recusa criar subprocesso (pdftotext, openssl) com essa variável
+  # sem --allow-run amplo ("NotCapable … LD_LIBRARY_PATH"). Os testes não precisam dela: roda sem (não amplia permissão nenhuma).
+  DFP_FIXTURES="$fx" env -u LD_LIBRARY_PATH "$DENO" test --allow-env --allow-read --allow-net --allow-run=pdftotext,openssl --allow-write tests/ >"$LOGS/deno.log" 2>&1
   rc=$?
   res=$(grep -E '^(ok|FAILED) \|' "$LOGS/deno.log" | tail -1)
   if [ "$rc" = 0 ]; then
@@ -334,7 +336,10 @@ etapa_e2e() {
       ruins="$ruins $s"
       if [ "$rc" != 98 ]; then # 98 = portas ocupadas, já explicado acima
         if [ "$rc" = 124 ]; then info "$s: FALHOU por tempo (${E2E_TIMEOUT}s)"; else info "$s: FALHOU (saída $rc, $n ok)"; fi
-        grep -vE '^\s+✓' "$LOGS/e2e_$s.log" | tail -8 | sed 's/^/      /'
+        # onde parou: o passo da suíte (arquivo:linha), o erro e o começo do "Call log" do Playwright (a cauda do log só repete as tentativas)
+        grep -E '^  File ".*tests/e2e/|^[A-Za-z_.]*(Error|Exception)\b|AssertionError|Error: ' "$LOGS/e2e_$s.log" | tail -8 | sed 's/^/      /'
+        grep -m1 -A8 -E '^Call log:' "$LOGS/e2e_$s.log" | sed 's/^/      /'
+        grep -vE '^\s+✓' "$LOGS/e2e_$s.log" | tail -4 | sed 's/^/      /'
       fi
     fi
   done
