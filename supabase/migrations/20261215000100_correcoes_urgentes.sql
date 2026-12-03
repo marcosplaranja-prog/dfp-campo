@@ -1,13 +1,18 @@
 -- =====================================================================
 -- DFP Campo 2.14.1 — CORREÇÕES URGENTES (Fase 0.5, parte de banco). Plano: docs/fases/FASE_0_5.md.
 -- Idempotente (aplicar 2x seguidas não muda nada); sem begin/commit (pode ser reaplicada dentro de uma transação de teste);
--- termina com app.instalar_trava_sandbox(). Depende só do esquema-base, da SaaS Fase 1 e do sandbox (Fase 2); funciona com
+-- SEGURA COMANDO A COMANDO: o deploy/atualizar.sh aplica cada comando confirmado sozinho, com o app em uso — nenhuma ordem
+-- intermediária deixa evento de auditoria sem elo nem abre brecha (ver 3); a reversão (fim do arquivo) também.
+-- Termina com app.instalar_trava_sandbox(). Depende só do esquema-base, da SaaS Fase 1 e do sandbox (Fase 2); funciona com
 -- ou sem as migrações da 2.14/2.15. A REVERSÃO está comentada no fim do arquivo.
 --
---  1. APP-CONF-1 (servidor): dfp_salvar_demanda recusa, com mensagem para o usuário (22023), fiscal, coordenação e autor
---     ("criadoPor") que não sejam do município de quem grava. Fiscal e coordenação que NÃO mudam numa ficha existente
---     continuam aceitos (dados antigos). Todo o resto da função é igual à da base (dfp_base.sql:683-797).
---     Levantamento das demais RPCs: apreensão e lacre aceitavam demanda/documento de outro município (gatilho novo recusa).
+--  1. APP-CONF-1 (servidor): GATILHO em dfp_demandas (vale para a RPC dfp_salvar_demanda E para a gravação direta pela API
+--     REST): recusa, com mensagem para o usuário (22023), fiscal, coordenação e autor ("criadoPor") que não sejam do município
+--     da ficha. O que NÃO muda numa ficha existente não é reconferido (dados antigos). Sem sessão de usuário (rotinas internas,
+--     agendador, migração v1) não confere. dfp_salvar_demanda volta a ser a da base (a regra mora no gatilho).
+--     Apreensão e lacre: id de ficha/documento que não é do município (de outro município OU inexistente — mesma resposta,
+--     sem oráculo) é aceito SEM vínculo e guardado como "vínculo pendente de conferência"; quando a ficha/documento chega ao
+--     MESMO município (sincronização), o vínculo é feito sozinho.
 --  2. SRV-1: índice em dfp_documentos(demanda_id). Medido com a carga da auditoria (40 mil fichas e 160 mil documentos em
 --     Niterói): dfp_painel_indicadores > 60 s → 0,85 s (diretor) / 0,4 s (coordenador). Nenhum outro índice se justificou
 --     (as demais lentidões da chefia são de consulta — SRV-5 — e não de índice).
@@ -15,198 +20,153 @@
 --     COMMIT (gatilho de restrição adiado), e não mais no meio da transação de negócio: a trava da cadeia passa a ser a
 --     ÚLTIMA trava pedida pela transação e fica só o tempo de encadear os eventos dela. Acaba o deadlock "linha × cadeia"
 --     (chefia redistribuindo × fiscal sincronizando) e a espera de um fiscal pela transação longa de outro.
+--     Ordem de instalação: imutabilidade nova → gatilho do commit → verificação → SÓ ENTÃO o gatilho de inserção passa a deixar
+--     o evento pendente (enquanto o gatilho antigo encadeia na hora, o do commit encontra o evento já encadeado e sai).
+--     Reparo automático: o commit encadeia também evento do município que uma transação já encerrada tenha deixado sem elo.
+--     O elo só pode ser preenchido pelo próprio gatilho do commit (nenhum papel o preenche ou altera à mão; ver 3c).
 --     Consequências: dentro da transação que gravou, o evento ainda não tem seq_cadeia/hash (fica 0/''); ocorrido_em continua
 --     sendo a hora da gravação, então a ordem da cadeia (commit) pode diferir em milissegundos da ordem de ocorrido_em entre
 --     transações simultâneas; um ALTER TABLE em dfp_auditoria não pode rodar na MESMA transação depois de gravar auditoria
 --     ("pending trigger events") — migrações futuras devem alterar a tabela antes de auditar algo.
 --  4. Telemetria de erros do cliente (LGPD): tabela dfp_erros_cliente (RLS ligada, sem acesso direto), registro saneado no
---     servidor (dfp_registrar_erro_cliente), painel do admin (dfp_admin_erros_cliente) e expurgo de 90 dias.
+--     servidor (dfp_registrar_erro_cliente), painel do admin (dfp_admin_erros_cliente) e expurgo de 90 dias (agendado:
+--     supabase/sql/agendar_integracao.sql na nuvem, deploy/agendar-integracao.sh no servidor próprio).
 -- SRV-12 (rotina mensal da 2.15 numa transação só) NÃO entra aqui: o tempo está nas chamadas por linha de app.prod_cfg dentro
 -- de app.prod_apurar (não falta índice) e a correção exige transações por servidor chamadas pelo agendador (SRV-4).
+-- Revisão de segurança independente da Fase 0.5 (corrigido aqui): M1 (janela do deploy na cadeia), M3 (REST direto em
+-- dfp_demandas), B2 (elo forjável com variável de sessão), B3 (oráculo de ficha de outro município em lacre/apreensão),
+-- B4 (saneamento da telemetria e expurgo agendado).
 -- =====================================================================
 
 -- ---------------------------------------------------------------------------------------------- 1. APP-CONF-1 (servidor)
--- Pertinência ao município de QUEM CHAMA (app.tenant_atual): não serve de oráculo sobre outros municípios.
-create or replace function app.servidor_do_meu_municipio(p_servidor text) returns boolean
-language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from public.dfp_servidores s where s.id = p_servidor and s.tenant_id = app.tenant_atual()) $$;
-
--- coordenação cadastrada no município ou usada por algum servidor dele (ativo ou não)
-create or replace function app.coordenacao_do_meu_municipio(p_coord text) returns boolean
-language sql stable security definer set search_path = ''
+-- Referências da ficha ao município DELA (new.tenant_id — o gatilho app.demandas_antes_gravar, que roda antes, já garante
+-- que é o município de quem grava). Fiscal inexistente e fiscal de outro município recebem a MESMA resposta (sem oráculo).
+-- Confere a coluna e o payload (o app lê fiscalId/coord do payload). Valor "novo" = que a ficha ainda não tinha (na coluna
+-- ou no payload); o que já estava (dado antigo, ficha da v1) não é reconferido.
+create or replace function app.demandas_referencias_municipio() returns trigger
+language plpgsql security definer set search_path = ''
 as $$
-  select coalesce(btrim(p_coord), '') = ''
-      or exists (select 1 from public.dfp_coordenacoes c where c.tenant_id = app.tenant_atual() and lower(btrim(c.nome)) = lower(btrim(p_coord)))
-      or exists (select 1 from public.dfp_servidores s where s.tenant_id = app.tenant_atual() and lower(btrim(s.coord)) = lower(btrim(p_coord)))
-$$;
-
--- Gravação com controle de concorrência otimista (versão) — respeita RLS (security invoker)
-create or replace function public.dfp_salvar_demanda(p_demanda jsonb, p_versao_esperada integer default null)
-returns jsonb language plpgsql security invoker set search_path = ''
-as $$
-declare
-  v_me public.dfp_servidores := app.exigir_servidor();
-  v_id text := nullif(trim(coalesce(p_demanda->>'id', '')), '');
-  v_old public.dfp_demandas;
-  v_row public.dfp_demandas;
-  v_existe boolean := false;
-  v_payload jsonb;
-  v_fiscal text; v_status text; v_valid text; v_ficha text; v_coord text; v_fim integer;
-  v_k text; v_autor text;
+declare v text;
 begin
-  if v_id is null or length(v_id) > 80 or v_id !~ '^[A-Za-z0-9_.:-]+$' then
-    raise exception 'DFP: identificador de demanda inválido' using errcode = '22023';
-  end if;
-  if pg_column_size(p_demanda) > 600000 then
-    raise exception 'DFP: ficha excede 600 KB — anexos devem ir para o armazenamento' using errcode = '54000';
-  end if;
-  if coalesce(p_demanda->>'isTest', 'false') = 'true' then
-    raise exception 'DFP: registros do Modo Teste não são gravados na nuvem' using errcode = '22023';
-  end if;
-
-  v_payload := p_demanda - '_versao' - '_conflito' - '_pendente';
-  v_payload := v_payload || jsonb_build_object(
-    'fotos', coalesce((select jsonb_agg(f - 'dataUrl') from jsonb_array_elements(
-                        case when jsonb_typeof(v_payload->'fotos') = 'array' then v_payload->'fotos' else '[]'::jsonb end) f), '[]'::jsonb),
-    'docsFiscais', coalesce((select jsonb_agg(f - 'dataUrl') from jsonb_array_elements(
-                        case when jsonb_typeof(v_payload->'docsFiscais') = 'array' then v_payload->'docsFiscais' else '[]'::jsonb end) f), '[]'::jsonb));
-
-  select * into v_old from public.dfp_demandas d where d.id = v_id for update;
-  v_existe := found;
-
-  if v_existe then
-    if p_versao_esperada is not null and v_old.versao <> p_versao_esperada then
-      return jsonb_build_object('status', 'conflito', 'versao_servidor', v_old.versao,
-        'atualizado_por', v_old.atualizado_por, 'updated_at', v_old.updated_at,
-        'servidor', v_old.payload || jsonb_build_object('_versao', v_old.versao));
+  -- sem sessão de usuário (rotinas internas, agendador, migração v1, papel de serviço): como app.demandas_antes_gravar
+  if auth.uid() is null then return new; end if;
+  for v in select distinct x from unnest(array[new.fiscal_id, new.payload->>'fiscalId']) x where coalesce(btrim(x), '') <> '' loop
+    if (tg_op = 'INSERT' or v is distinct from old.fiscal_id and v is distinct from (old.payload->>'fiscalId'))
+       and not exists (select 1 from public.dfp_servidores s where s.id = v and s.tenant_id = new.tenant_id) then
+      raise exception 'DFP: o fiscal indicado na ficha não pertence ao seu município — a ficha não foi gravada. Escolha um fiscal da sua equipe.'
+        using errcode = '22023';
     end if;
-    v_fiscal := case when v_me.role = 'fiscal' then v_old.fiscal_id
-                     else coalesce(nullif(v_payload->>'fiscalId', ''), v_old.fiscal_id) end;
-    v_status := coalesce(nullif(v_payload->>'status', ''), v_old.status);
-    if v_me.role = 'fiscal' then
-      v_valid := coalesce(v_old.validacao_status, 'Pendente');
-      if v_valid = 'Não Validada' and v_status = 'Concluída' then v_valid := 'Pendente'; end if;
-      v_payload := v_payload || jsonb_strip_nulls(jsonb_build_object(
-        'validacaoParecer', v_old.payload->'validacaoParecer',
-        'validacaoData', v_old.payload->'validacaoData',
-        'validacaoAutor', v_old.payload->'validacaoAutor'));
-    else
-      v_valid := coalesce(nullif(v_payload->>'validacaoStatus', ''), v_old.validacao_status, 'Pendente');
-    end if;
-    v_ficha := coalesce(nullif(v_old.numero_ficha, ''), nullif(v_payload->>'numeroFicha', ''), '');
-    if v_ficha like 'PROV-%' and coalesce(v_payload->>'numeroFicha', '') not like 'PROV-%' then
-      v_ficha := coalesce(nullif(v_payload->>'numeroFicha', ''), v_ficha);
-    end if;
-  else
-    if v_me.role = 'fiscal' and coalesce(nullif(v_payload->>'fiscalId', ''), v_me.id) <> v_me.id then
-      raise exception 'DFP: o fiscal só pode criar demandas próprias (ofício)' using errcode = '42501';
-    end if;
-    v_fiscal := case when v_me.role = 'fiscal' then v_me.id else nullif(v_payload->>'fiscalId', '') end;
-    v_status := coalesce(nullif(v_payload->>'status', ''), 'Cadastrada');
-    v_valid := case when v_me.role = 'fiscal' then 'Pendente' else coalesce(nullif(v_payload->>'validacaoStatus', ''), 'Pendente') end;
-    v_ficha := coalesce(v_payload->>'numeroFicha', '');
-  end if;
-
-  -- 2.14.1 (APP-CONF-1): a ficha só referencia servidores do município de quem grava. Fiscal que não muda numa ficha
-  -- existente não é reconferido (dados antigos); fiscal novo, de outro município ou inexistente, é recusado (mesma
-  -- resposta nos dois casos: não revela o que existe em outro município).
-  if coalesce(v_fiscal, '') <> '' and (not v_existe or v_fiscal is distinct from v_old.fiscal_id)
-     and not app.servidor_do_meu_municipio(v_fiscal) then
-    raise exception 'DFP: o fiscal indicado na ficha não pertence ao seu município — a ficha não foi gravada. Escolha um fiscal da sua equipe.'
-      using errcode = '22023';
-  end if;
-  foreach v_k in array array['criadoPor', 'criado_por'] loop
-    v_autor := nullif(btrim(coalesce(v_payload->>v_k, '')), '');
-    if v_autor is not null and v_autor is distinct from nullif(btrim(coalesce(v_old.payload->>v_k, '')), '')
-       and not app.servidor_do_meu_municipio(v_autor) then
+  end loop;
+  for v in select distinct x from unnest(array[new.payload->>'criadoPor', new.payload->>'criado_por']) x where coalesce(btrim(x), '') <> '' loop
+    if (tg_op = 'INSERT' or v is distinct from (old.payload->>'criadoPor') and v is distinct from (old.payload->>'criado_por')
+                         and v is distinct from old.criado_por)
+       and not exists (select 1 from public.dfp_servidores s where s.id = btrim(v) and s.tenant_id = new.tenant_id) then
       raise exception 'DFP: o autor indicado na ficha não pertence ao seu município — a ficha não foi gravada.' using errcode = '22023';
     end if;
   end loop;
-
-  if v_status not in ('Cadastrada', 'Em atendimento', 'Concluída') then raise exception 'DFP: status inválido: %', v_status; end if;
-  if v_valid not in ('Pendente', 'Validada', 'Não Validada') then v_valid := 'Pendente'; end if;
-
-  select s.coord into v_coord from public.dfp_servidores s where s.id = v_fiscal;
-  v_coord := coalesce(nullif(v_payload->>'coord', ''), v_coord, v_old.coordenacao, '');
-  -- 2.14.1 (APP-CONF-1): coordenação nova precisa ser do município (cadastrada ou de algum servidor dele)
-  if v_coord <> '' and (not v_existe or v_coord is distinct from v_old.coordenacao) and not app.coordenacao_do_meu_municipio(v_coord) then
-    raise exception 'DFP: a coordenação "%" não está cadastrada no seu município — a ficha não foi gravada. Escolha uma coordenação da lista (Equipe › Coordenações).',
-      left(v_coord, 80) using errcode = '22023';
-  end if;
-
-  -- Número definitivo da ficha, se concluída sem número (ou com número provisório offline)
-  if v_status = 'Concluída' and v_fiscal is not null and (v_ficha = '' or v_ficha like 'PROV-%') then
-    select a.fim into v_fim from app.alocar_numeros(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, 1) a;
-    v_ficha := app.formatar_numero(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, v_fim);
-  end if;
-
-  -- Autoria da validação é definida pelo servidor, não pelo aparelho
-  if v_me.role <> 'fiscal' and v_valid is distinct from coalesce(v_old.validacao_status, 'Pendente') then
-    v_payload := v_payload || jsonb_build_object('validacaoAutor', v_me.nome,
-      'validacaoData', to_char(now() at time zone app.fuso(v_me.tenant_id), 'DD/MM/YYYY HH24:MI'));
-  end if;
-
-  v_payload := v_payload || jsonb_build_object('numeroFicha', v_ficha, 'fiscalId', v_fiscal, 'status', v_status,
-                                               'validacaoStatus', v_valid, 'coord', v_coord);
-
-  if v_existe then
-    update public.dfp_demandas d set
-      numero_ficha = v_ficha, status = v_status, fiscal_id = v_fiscal,
-      fiscal_email = coalesce((select s.email from public.dfp_servidores s where s.id = v_fiscal), ''),
-      coordenacao = v_coord,
-      referencia_sei = left(coalesce(v_payload->>'referencia', ''), 120),
-      razao_social = left(coalesce(v_payload->>'razaoSocial', ''), 250),
-      bairro = left(coalesce(v_payload->>'bairro', ''), 80),
-      cnpj = upper(regexp_replace(coalesce(v_payload->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')),
-      prazo_limite = app.data_valida(v_payload->>'prazoLimite'),
-      validacao_status = v_valid,
-      pdf_path = coalesce(nullif(v_payload->>'pdfPath', ''), d.pdf_path),
-      payload = v_payload
-    where d.id = v_id
-    returning * into v_row;
-  else
-    insert into public.dfp_demandas (id, tenant_id, numero_ficha, status, fiscal_id, fiscal_email, coordenacao,
-      referencia_sei, razao_social, bairro, cnpj, prazo_limite, validacao_status, pdf_path, payload)
-    values (v_id, v_me.tenant_id, v_ficha, v_status, v_fiscal,
-      coalesce((select s.email from public.dfp_servidores s where s.id = v_fiscal), ''), v_coord,
-      left(coalesce(v_payload->>'referencia', ''), 120), left(coalesce(v_payload->>'razaoSocial', ''), 250),
-      left(coalesce(v_payload->>'bairro', ''), 80),
-      upper(regexp_replace(coalesce(v_payload->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')),
-      app.data_valida(v_payload->>'prazoLimite'), v_valid, nullif(v_payload->>'pdfPath', ''), v_payload)
-    returning * into v_row;
-  end if;
-
-  return jsonb_build_object('status', 'ok', 'versao', v_row.versao, 'numero_ficha', v_row.numero_ficha,
-    'validacao_status', v_row.validacao_status, 'demanda', v_row.payload || jsonb_build_object('_versao', v_row.versao));
+  -- coordenação cadastrada no município ou usada por algum servidor dele (ativo ou não)
+  for v in select distinct x from unnest(array[new.coordenacao, new.payload->>'coord']) x where coalesce(btrim(x), '') <> '' loop
+    if (tg_op = 'INSERT' or v is distinct from old.coordenacao and v is distinct from (old.payload->>'coord'))
+       and not exists (select 1 from public.dfp_coordenacoes c where c.tenant_id = new.tenant_id and lower(btrim(c.nome)) = lower(btrim(v)))
+       and not exists (select 1 from public.dfp_servidores s where s.tenant_id = new.tenant_id and lower(btrim(s.coord)) = lower(btrim(v))) then
+      raise exception 'DFP: a coordenação "%" não está cadastrada no seu município — a ficha não foi gravada. Escolha uma coordenação da lista (Equipe › Coordenações).',
+        left(v, 80) using errcode = '22023';
+    end if;
+  end loop;
+  return new;
 end $$;
+do $$ begin
+  -- depois de dfp_demandas_antes_gravar (ordem alfabética dos gatilhos BEFORE), que confere sessão e município
+  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_municipio_ref') then
+    create trigger dfp_demandas_municipio_ref before insert or update of fiscal_id, coordenacao, payload on public.dfp_demandas
+      for each row execute function app.demandas_referencias_municipio();
+  end if;
+end $$;
+-- dfp_salvar_demanda: a da base (a regra acima vale para ela também). Se uma versão anterior desta migração (2.14.1 de
+-- desenvolvimento) deixou as conferências dentro da função, elas só repetem a do gatilho, com a mesma mensagem.
 
--- Levantamento das outras RPCs que recebem id de fora (sonda que procura, depois de cada uma das 191 RPCs chamadas como usuário
--- de Manaus com ids de Niterói, linha de Manaus que referencie Niterói): só dfp_salvar_demanda (acima) e, lido no código,
--- dfp_apreensao_registrar / dfp_lacre_registrar, que gravam demanda_id/documento_id do payload sem conferir o município. A ficha
--- pode ainda não ter sido sincronizada (o app manda o id da ficha aberta), então id INEXISTENTE continua aceito; id que existe
--- em OUTRO município é recusado. Gatilho (não muda as RPCs): vale para qualquer caminho de gravação.
+-- Apreensão e lacre (levantamento das RPCs que recebem id de fora: dfp_apreensao_registrar e dfp_lacre_registrar gravavam
+-- demanda_id/documento_id do payload sem conferir o município). O app manda o id da ficha ABERTA (que pode ainda não ter
+-- sincronizado), então id desconhecido não pode ser recusado; e recusar só o de outro município revelaria que ele existe
+-- (ids d_<ms> são fáceis de adivinhar). Decisão (revisão B3): id que não é de ficha/documento do MESMO município — inexistente
+-- ou de outro município, sem distinção — é aceito SEM vínculo (demanda_id/documento_id nulos) e fica em
+-- demanda_ref_pendente/documento_ref_pendente ("vínculo pendente de conferência"); a resposta é a mesma nos dois casos e nada de
+-- outro município é vinculado. Quando a ficha (ou o documento) com aquele id é gravada no MESMO município, o vínculo é feito
+-- sozinho (gatilho abaixo). Gatilho (não muda as RPCs): vale para qualquer caminho de gravação.
+do $$
+declare t text;
+begin
+  -- (só quando falta: reaplicar não trava a tabela)
+  foreach t in array array['dfp_apreensoes', 'dfp_lacres'] loop
+    if to_regclass('public.' || t) is not null then
+      if not exists (select 1 from pg_attribute a where a.attrelid = ('public.' || t)::regclass and a.attname = 'documento_ref_pendente' and not a.attisdropped) then
+        execute format('alter table public.%I add column if not exists demanda_ref_pendente text, add column if not exists documento_ref_pendente text', t);
+      end if;
+      if to_regclass('public.' || t || '_ref_pendente_idx') is null then
+        execute format('create index if not exists %I on public.%I (tenant_id) where demanda_ref_pendente is not null or documento_ref_pendente is not null',
+                       t || '_ref_pendente_idx', t);
+      end if;
+    end if;
+  end loop;
+end $$;
 create or replace function app.referencias_do_municipio() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  if coalesce(new.demanda_id, '') <> '' and (tg_op = 'INSERT' or new.demanda_id is distinct from old.demanda_id)
-     and exists (select 1 from public.dfp_demandas d where d.id = new.demanda_id and d.tenant_id is distinct from new.tenant_id) then
-    raise exception 'DFP: a ficha indicada não pertence ao seu município — nada foi gravado.' using errcode = '22023';
+  if coalesce(new.demanda_id, '') <> '' and (tg_op = 'INSERT' or new.demanda_id is distinct from old.demanda_id) then
+    if exists (select 1 from public.dfp_demandas d where d.id = new.demanda_id and d.tenant_id = new.tenant_id) then
+      if new.demanda_ref_pendente = new.demanda_id then new.demanda_ref_pendente := null; end if;
+    else
+      new.demanda_ref_pendente := left(new.demanda_id, 120);
+      new.demanda_id := null;
+    end if;
   end if;
-  if coalesce(new.documento_id, '') <> '' and (tg_op = 'INSERT' or new.documento_id is distinct from old.documento_id)
-     and exists (select 1 from public.dfp_documentos d where d.id = new.documento_id and d.tenant_id is distinct from new.tenant_id) then
-    raise exception 'DFP: o documento indicado não pertence ao seu município — nada foi gravado.' using errcode = '22023';
+  if coalesce(new.documento_id, '') <> '' and (tg_op = 'INSERT' or new.documento_id is distinct from old.documento_id) then
+    if exists (select 1 from public.dfp_documentos d where d.id = new.documento_id and d.tenant_id = new.tenant_id) then
+      if new.documento_ref_pendente = new.documento_id then new.documento_ref_pendente := null; end if;
+    else
+      new.documento_ref_pendente := left(new.documento_id, 120);
+      new.documento_id := null;
+    end if;
   end if;
   return new;
+end $$;
+-- a ficha/documento chegou ao município: liga as apreensões e os lacres DESTE município que o citavam (pendentes)
+create or replace function app.vincular_referencias_pendentes() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_table_name = 'dfp_demandas' then
+    if exists (select 1 from public.dfp_apreensoes a where a.tenant_id = new.tenant_id and a.demanda_ref_pendente = new.id) then
+      update public.dfp_apreensoes a set demanda_id = new.id where a.tenant_id = new.tenant_id and a.demanda_ref_pendente = new.id;
+    end if;
+    if exists (select 1 from public.dfp_lacres l where l.tenant_id = new.tenant_id and l.demanda_ref_pendente = new.id) then
+      update public.dfp_lacres l set demanda_id = new.id where l.tenant_id = new.tenant_id and l.demanda_ref_pendente = new.id;
+    end if;
+  else
+    if exists (select 1 from public.dfp_apreensoes a where a.tenant_id = new.tenant_id and a.documento_ref_pendente = new.id) then
+      update public.dfp_apreensoes a set documento_id = new.id where a.tenant_id = new.tenant_id and a.documento_ref_pendente = new.id;
+    end if;
+    if exists (select 1 from public.dfp_lacres l where l.tenant_id = new.tenant_id and l.documento_ref_pendente = new.id) then
+      update public.dfp_lacres l set documento_id = new.id where l.tenant_id = new.tenant_id and l.documento_ref_pendente = new.id;
+    end if;
+  end if;
+  return null;
 end $$;
 do $$
 declare t text;
 begin
+  if to_regclass('public.dfp_apreensoes') is null or to_regclass('public.dfp_lacres') is null then return; end if;
   foreach t in array array['dfp_apreensoes', 'dfp_lacres'] loop
-    if to_regclass('public.' || t) is not null and not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t)::regclass
-                                                                  and g.tgname = t || '_municipio_ref') then
+    if not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t)::regclass and g.tgname = t || '_municipio_ref') then
       execute format('create trigger %I before insert or update of demanda_id, documento_id on public.%I for each row execute function app.referencias_do_municipio()',
                      t || '_municipio_ref', t);
+    end if;
+  end loop;
+  foreach t in array array['dfp_demandas', 'dfp_documentos'] loop
+    if not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t)::regclass and g.tgname = t || '_vincular_pendentes') then
+      execute format('create trigger %I after insert on public.%I for each row execute function app.vincular_referencias_pendentes()',
+                     t || '_vincular_pendentes', t);
     end if;
   end loop;
 end $$;
@@ -223,21 +183,38 @@ create index if not exists dfp_documentos_demanda_idx on public.dfp_documentos (
 --   (a) BEFORE INSERT (app.auditoria_encadear, mesmo gatilho): só carimba ocorrido_em e deixa o evento PENDENTE (seq_cadeia 0,
 --       hash vazio) — valores de cadeia enviados por quem insere são ignorados;
 --   (b) AFTER INSERT adiado para o COMMIT (gatilho de restrição dfp_auditoria_encadear_commit): pega a trava do município, lê o
---       último elo já confirmado e preenche seq_cadeia, hash_anterior e hash (mesma fórmula: app.auditoria_hash). Os eventos de
---       uma transação entram na ordem em que foram gravados;
---   (c) a imutabilidade (dfp_auditoria_imutavel) continua recusando UPDATE/DELETE, exceto esse preenchimento único do elo de um
---       evento pendente, feito pelo próprio gatilho (todas as demais colunas iguais);
---   (d) a verificação ignora só os eventos PENDENTES gravados pela própria transação que verifica (serão encadeados no commit).
-create or replace function app.auditoria_encadear() returns trigger
-language plpgsql security definer set search_path = ''
+--       último elo já confirmado e preenche seq_cadeia, hash_anterior e hash (mesma fórmula: app.auditoria_hash) de todos os
+--       eventos pendentes VISÍVEIS do município, na ordem de gravação: os desta transação e, se houver, os que uma transação já
+--       encerrada deixou sem elo (reparo automático; os de transações em andamento não são visíveis e são encadeados no
+--       commit delas);
+--   (c) a imutabilidade (dfp_auditoria_imutavel) continua recusando UPDATE/DELETE, exceto o preenchimento único do elo de um
+--       evento pendente feito DE DENTRO do gatilho do commit: o UPDATE tem de vir de um gatilho (pg_trigger_depth() > 1),
+--       executando como o dono da função de encadeamento (SECURITY DEFINER; ninguém mais tem EXECUTE nela), e o elo tem de
+--       ser exatamente o que o mecanismo calcularia (hash_anterior = último elo do município, seq maior que o último, hash
+--       conferido, demais colunas iguais). Não depende de variável de sessão: nenhum papel (nem o de serviço, nem o dono numa
+--       sessão comum) preenche ou altera elo à mão. O papel de serviço também perde UPDATE/DELETE/TRUNCATE/TRIGGER na tabela;
+--   (d) a verificação percorre só os eventos com elo; os pendentes (desta transação — encadeados no commit — ou, se houver,
+--       os deixados sem elo por transação encerrada — encadeados no próximo commit do município) são contados, não "violada".
+-- ORDEM (segura comando a comando, com o app em uso): (c) → (b) → gatilhos → (d) → (a). Enquanto o app.auditoria_encadear antigo
+-- encadeia na hora, o gatilho do commit encontra o evento já encadeado e sai; quando (a) entra, o gatilho do commit já existe.
+create or replace function app.auditoria_imutavel() returns trigger
+language plpgsql set search_path = ''
 as $$
+declare v_ult public.dfp_auditoria;
 begin
-  new.ocorrido_em := clock_timestamp();
-  new.seq_cadeia := 0;
-  new.hash_anterior := null;
-  new.hash := '';
-  perform set_config('dfp.auditoria_pendente', 'sim', true);
-  return new;
+  if tg_op = 'UPDATE'
+     and pg_catalog.pg_trigger_depth() > 1                                          -- vem de dentro de um gatilho...
+     and current_user = (select r.rolname from pg_catalog.pg_proc p join pg_catalog.pg_roles r on r.oid = p.proowner   -- ...o do commit
+                          where p.oid = pg_catalog.to_regprocedure('app.auditoria_encadear_commit()'))
+     and old.seq_cadeia = 0 and old.hash = '' and new.seq_cadeia > 0 and new.hash ~ '^[0-9a-f]{64}$'
+     and new.hash = app.auditoria_hash(new)
+     and (to_jsonb(new) - array['seq_cadeia', 'hash_anterior', 'hash']) = (to_jsonb(old) - array['seq_cadeia', 'hash_anterior', 'hash']) then
+    select * into v_ult from public.dfp_auditoria x where x.tenant_id = new.tenant_id and x.seq_cadeia > 0 order by x.seq_cadeia desc limit 1;
+    if new.hash_anterior is not distinct from v_ult.hash and new.seq_cadeia > coalesce(v_ult.seq_cadeia, 0) then
+      return new;
+    end if;
+  end if;
+  raise exception 'DFP: registro append-only (%), alteração/exclusão proibida', tg_table_name using errcode = '42501';
 end $$;
 
 create or replace function app.auditoria_encadear_commit() returns trigger
@@ -247,33 +224,33 @@ declare a public.dfp_auditoria; v_prev text;
 begin
   -- a trava da cadeia é pedida no commit, depois de todas as travas de linha da transação
   perform pg_advisory_xact_lock(hashtext('dfp_auditoria:' || new.tenant_id));
-  select * into a from public.dfp_auditoria x where x.id = new.id;
-  if a.id is null or a.seq_cadeia <> 0 or a.hash <> '' then return null; end if;   -- já encadeado
+  -- já encadeado (pelo gatilho antigo, ou junto com um evento anterior desta transação): nada a fazer
+  if not exists (select 1 from public.dfp_auditoria x where x.id = new.id and x.seq_cadeia = 0 and x.hash = '') then return null; end if;
   select x.hash into v_prev from public.dfp_auditoria x
    where x.tenant_id = new.tenant_id and x.seq_cadeia > 0 order by x.seq_cadeia desc limit 1;
-  a.seq_cadeia := nextval('public.dfp_auditoria_cadeia_seq');
-  a.hash_anterior := v_prev;
-  a.hash := app.auditoria_hash(a);
-  perform set_config('dfp.auditoria_encadeando', 'sim', true);
-  update public.dfp_auditoria x set seq_cadeia = a.seq_cadeia, hash_anterior = a.hash_anterior, hash = a.hash where x.id = a.id;
-  perform set_config('dfp.auditoria_encadeando', '', true);
+  for a in select * from public.dfp_auditoria x where x.tenant_id = new.tenant_id and x.seq_cadeia = 0 and x.hash = '' order by x.id loop
+    a.seq_cadeia := nextval('public.dfp_auditoria_cadeia_seq');
+    a.hash_anterior := v_prev;
+    a.hash := app.auditoria_hash(a);
+    update public.dfp_auditoria x set seq_cadeia = a.seq_cadeia, hash_anterior = a.hash_anterior, hash = a.hash where x.id = a.id;
+    v_prev := a.hash;
+  end loop;
   return null;
 end $$;
-
-create or replace function app.auditoria_imutavel() returns trigger
-language plpgsql set search_path = ''
-as $$
-begin
-  if tg_op = 'UPDATE' and coalesce(current_setting('dfp.auditoria_encadeando', true), '') = 'sim'
-     and old.seq_cadeia = 0 and old.hash = '' and new.seq_cadeia > 0 and new.hash ~ '^[0-9a-f]{64}$'
-     and (to_jsonb(new) - array['seq_cadeia', 'hash_anterior', 'hash']) = (to_jsonb(old) - array['seq_cadeia', 'hash_anterior', 'hash']) then
-    return new;
+-- só o dono executa (e só como gatilho): ninguém monta outro gatilho com ela
+revoke all on function app.auditoria_encadear_commit() from public, anon, authenticated, service_role;
+-- eventos pendentes (o gatilho do commit e a verificação procuram por eles): índice parcial, quase sempre vazio. Só quando falta
+-- (reaplicar não trava a trilha). Em trilha muito grande, crie antes, fora da migração, com o MESMO nome:
+--   create index concurrently if not exists dfp_auditoria_pendentes_idx on public.dfp_auditoria (tenant_id, id) where seq_cadeia = 0;
+do $$ begin
+  if to_regclass('public.dfp_auditoria_pendentes_idx') is null then
+    create index if not exists dfp_auditoria_pendentes_idx on public.dfp_auditoria (tenant_id, id) where seq_cadeia = 0;
   end if;
-  raise exception 'DFP: registro append-only (%), alteração/exclusão proibida', tg_table_name using errcode = '42501';
 end $$;
 
 -- gatilhos só são (re)criados quando faltam ou estão diferentes: reaplicar a migração numa transação que já gravou auditoria
--- (eventos adiados pendentes) não esbarra em "pending trigger events"
+-- (eventos adiados pendentes) não esbarra em "pending trigger events". Troca da imutabilidade e criação do gatilho do commit
+-- num comando só.
 do $$ begin
   if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_auditoria'::regclass and t.tgname = 'dfp_auditoria_imutavel'
                    and t.tgfoid = 'app.auditoria_imutavel()'::regprocedure) then
@@ -288,17 +265,21 @@ do $$ begin
       deferrable initially deferred for each row execute function app.auditoria_encadear_commit();
   end if;
 end $$;
+-- a trilha é append-only: o papel de serviço insere e lê, não altera, não apaga, não esvazia, não monta gatilho nela
+revoke update, delete, truncate, trigger, references on table public.dfp_auditoria from service_role;
 
 create or replace function public.dfp_verificar_cadeia_auditoria(p_limite integer default 20000)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
-declare v public.dfp_servidores := app.exigir_servidor(); r public.dfp_auditoria; v_prev text; v_n integer := 0; v_pend integer := 0;
+declare v public.dfp_servidores := app.exigir_servidor(); r public.dfp_auditoria; v_prev text; v_n integer := 0; v_pend integer;
         v_minha boolean := coalesce(current_setting('dfp.auditoria_pendente', true), '') = 'sim';
 begin
   if v.role not in ('diretor', 'admin') then raise exception 'DFP: verificação restrita à direção/admin' using errcode = '42501'; end if;
-  for r in select * from public.dfp_auditoria a where a.tenant_id = v.tenant_id order by a.seq_cadeia asc limit greatest(1, least(p_limite, 200000)) loop
-    -- 2.14.1: evento gravado por ESTA transação, ainda sem elo (é encadeado no commit)
-    if v_minha and r.seq_cadeia = 0 and r.hash = '' then v_pend := v_pend + 1; continue; end if;
+  -- 2.14.1: evento ainda sem elo não faz parte da cadeia (é encadeado no commit — o desta transação — ou no próximo commit
+  -- do município — o que uma transação encerrada deixou sem elo): contado à parte
+  select count(*) into v_pend from public.dfp_auditoria a where a.tenant_id = v.tenant_id and a.seq_cadeia = 0 and a.hash = '';
+  for r in select * from public.dfp_auditoria a where a.tenant_id = v.tenant_id and not (a.seq_cadeia = 0 and a.hash = '')
+            order by a.seq_cadeia asc limit greatest(1, least(p_limite, 200000)) loop
     v_n := v_n + 1;
     if r.hash_anterior is distinct from v_prev or r.hash <> app.auditoria_hash(r) then
       return jsonb_build_object('status', 'violada', 'verificados', v_n, 'registro_id', r.id, 'ocorrido_em', r.ocorrido_em);
@@ -306,14 +287,29 @@ begin
     v_prev := r.hash;
   end loop;
   return jsonb_build_object('status', 'integra', 'verificados', v_n, 'ultimo_hash', v_prev)
-      || case when v_pend > 0 then jsonb_build_object('pendentes_desta_transacao', v_pend) else '{}'::jsonb end;
+      || case when v_pend > 0 then jsonb_build_object(case when v_minha then 'pendentes_desta_transacao' else 'pendentes_sem_elo' end, v_pend)
+              else '{}'::jsonb end;
+end $$;
+
+-- POR ÚLTIMO: o gatilho de inserção passa a deixar o evento pendente (o gatilho do commit já existe)
+create or replace function app.auditoria_encadear() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  new.ocorrido_em := clock_timestamp();
+  new.seq_cadeia := 0;
+  new.hash_anterior := null;
+  new.hash := '';
+  perform set_config('dfp.auditoria_pendente', 'sim', true);
+  return new;
 end $$;
 
 -- ---------------------------------------------------------------------------------------------- 4. Telemetria de erros do cliente
--- Só dados técnicos: versão, tela, código, mensagem e pilha SANEADAS no servidor (e-mail, CPF/CNPJ, telefone, tokens, query
--- string e sequências longas de dígitos são mascarados, mesmo que o app esqueça), navegador resumido (família/versão/sistema,
--- sem modelo do aparelho). Nada de nome, CPF ou conteúdo de ficha — o app não deve enviar; o servidor mascara o que reconhece.
--- Base legal: execução de política pública / interesse legítimo (servidor público em serviço); retenção de 90 dias.
+-- Só dados técnicos: versão, tela, código, mensagem e pilha SANEADAS no servidor, navegador resumido (família/versão/sistema,
+-- sem modelo do aparelho). O APP NÃO ENVIA TEXTO LIVRE (conteúdo de ficha, de formulário, argumentos de RPC): nome de pessoa
+-- não é reconhecível com segurança por padrão; o saneamento do servidor é a segunda barreira e mascara o que reconhece (ver
+-- app.erro_cliente_sanear). Base legal: execução de política pública / interesse legítimo (servidor público em serviço);
+-- retenção de 90 dias.
 create table if not exists public.dfp_erros_cliente (
   id bigint generated always as identity primary key,
   tenant_id text not null references public.dfp_tenants(id) on delete cascade,
@@ -339,32 +335,86 @@ begin
   if q is not null then execute format('revoke all on sequence %s from public, anon, authenticated', q); end if;
 end $$;
 
--- texto técnico sem dado pessoal reconhecível
+-- Texto técnico sem dado pessoal reconhecível. Mascara: e-mail (também %40), JWT/Bearer, chave=valor sensível (token, senha,
+-- CPF, RG, placa, CEP, lat/lng...), "nome:/endereço:/mãe: texto", valor de chave do Postgres (Key (x)=(...)), query string e
+-- fragmento de URL, CNPJ/CPF com qualquer pontuação ou espaço, RG, CEP, coordenadas, placa (Mercosul e antiga), telefone (com e
+-- sem DDD), endereço ("Rua/Av./Travessa ... nº"), trecho entre aspas que não seja identificador técnico ('length' fica),
+-- prováveis nomes (depois de contribuinte/autuado/Sr./Sra., 2+ palavras em MAIÚSCULAS, "Nome de Sobrenome"), sequências longas
+-- de letras+dígitos (10+) e de dígitos (6+). Não reconhece: nome isolado ou em minúsculas — por isso o app não envia texto livre.
 create or replace function app.erro_cliente_sanear(p text, p_max integer) returns text
 language plpgsql immutable set search_path = ''
 as $$
-declare v text := left(coalesce(p, ''), 8000); m text;
+declare
+  v text := left(coalesce(p, ''), 8000); m text;
+  -- fronteiras de palavra que não dependem do locale do banco (letras acentuadas contam como letra)
+  c_antes constant text := '(?<![0-9A-Za-zÀ-ÖØ-öø-ÿ_])';
+  c_depois constant text := '(?![0-9A-Za-zÀ-ÖØ-öø-ÿ_])';
+  c_mai constant text := 'A-ZÀ-ÖØ-Ý';
+  c_min constant text := 'a-zß-öø-ÿ';
 begin
   v := regexp_replace(v, '[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]', ' ', 'g');
-  -- e-mail
-  v := regexp_replace(v, '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+', '[email]', 'g');
-  -- tokens (JWT, Bearer, chave=valor sensível, link de importação)
+  -- e-mail (também codificado em URL: %40)
+  v := regexp_replace(v, '[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+', '[email]', 'gi');
+  -- tokens (JWT, Bearer)
   v := regexp_replace(v, 'eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*', '[token]', 'g');
   v := regexp_replace(v, '(bearer)\s+[A-Za-z0-9._~+/=-]{8,}', '\1 [token]', 'gi');
-  v := regexp_replace(v, '(token|access_token|refresh_token|apikey|api_key|senha|password|secret|importar|cpf|cnpj|email|telefone)(\s*[=:]\s*)[^\s&#,;"''<>)]+',
-                      '\1\2[oculto]', 'gi');
+  -- valor de chave do Postgres: Key (coluna)=(valor)
+  v := regexp_replace(v, '(key \([^)]{0,200}\)=\()[^)]*\)', '\1[oculto])', 'gi');
+  -- chave=valor / chave: valor sensível (o valor até o próximo separador)
+  v := regexp_replace(v, '(token|access_token|refresh_token|apikey|api_key|senha|password|secret|importar|cpf|cnpj|e-?mail|telefone|celular|whatsapp|'
+                         || 'identidade|renavam|chassi|inscri[cç][aã]o|matr[ií]cula|latitude|longitude)(\s*[=:]\s*)[^\s&#,;"''<>)]+', '\1\2[oculto]', 'gi');
+  v := regexp_replace(v, c_antes || '(rg|cnh|cep|placa|fone|lat|lng|lon|nis|pis)(\s*[=:]\s*)[^\s&#,;"''<>)]+', '\1\2[oculto]', 'gi');
+  -- chave: texto livre (nome, endereço...) até o próximo separador
+  v := regexp_replace(v, c_antes || '(nome|nome_?completo|m[ãa]e|pai|contribuinte|autuad[oa]|interessad[oa]|respons[áa]vel|propriet[áa]ri[oa]|raz[ãa]o_?social|'
+                         || 'razaoSocial|endere[çc]o|logradouro|complemento|bairro)(\s*[=:]\s*)[^;,\n|"''<>(){}\[\]]+', '\1\2[oculto]', 'gi');
   -- query string e fragmento de URL (o caminho e a posição arquivo:linha:coluna ficam)
   v := regexp_replace(v, '((https?|wss?)://[^\s?#"''<>()]*)\?[^\s#"''<>():]*', '\1?[...]', 'gi');
   v := regexp_replace(v, '((https?|wss?)://[^\s?#"''<>()]*)#[^\s"''<>():]*', '\1#[...]', 'gi');
-  -- CNPJ (numérico ou alfanumérico) e CPF com máscara
+  -- CNPJ alfanumérico com máscara (12.ABC.345/01DE-35; com espaços, só em maiúsculas) e numérico com qualquer pontuação
   v := regexp_replace(v, '\m[0-9A-Za-z]{2}\.[0-9A-Za-z]{3}\.[0-9A-Za-z]{3}/[0-9A-Za-z]{4}-?[0-9]{2}\M', '[cnpj]', 'g');
-  v := regexp_replace(v, '\m[0-9]{3}\.[0-9]{3}\.[0-9]{3}-?[0-9]{2}\M', '[cpf]', 'g');
+  v := regexp_replace(v, '\m[0-9A-Z]{2}[.\s][0-9A-Z]{3}[.\s][0-9A-Z]{3}[/\s][0-9A-Z]{4}[-\s]?[0-9]{2}\M', '[cnpj]', 'g');
+  v := regexp_replace(v, '\m[0-9]{2}[.\s/-]?[0-9]{3}[.\s/-]?[0-9]{3}[.\s/-]?[0-9]{4}[.\s/-]?[0-9]{2}\M', '[cnpj]', 'g');
+  -- CPF com qualquer pontuação ou espaço entre os grupos (529.982.247-25, 123 456 789 09, 123-456-789/09)
+  v := regexp_replace(v, '\m[0-9]{3}[.\s/-]?[0-9]{3}[.\s/-]?[0-9]{3}[.\s/-]?[0-9]{2}\M', '[cpf]', 'g');
   -- CNPJ alfanumérico sem máscara (só quando o dígito verificador confere)
   for m in select distinct x[1] from regexp_matches(v, '\m([0-9A-Z]{12}[0-9]{2})\M', 'g') x loop
     if m ~ '[A-Z]' and app.cnpj_valido(m) then v := replace(v, m, '[cnpj]'); end if;
   end loop;
-  -- telefone: (21) 99999-9999, 21 9999-9999, +55 21 99999 9999
+  -- RG com pontuação (12.345.678-9, 1.234.567, 1234567-X)
+  v := regexp_replace(v, '\m[0-9]{1,2}\.[0-9]{3}\.[0-9]{3}(-?[0-9Xx])?' || c_depois, '[rg]', 'g');
+  v := regexp_replace(v, '\m[0-9]{5,9}-[0-9Xx]' || c_depois, '[rg]', 'g');
+  -- CEP (24020-005, 24.020-005)
+  v := regexp_replace(v, '\m[0-9]{2}\.?[0-9]{3}-[0-9]{3}\M', '[cep]', 'g');
+  -- coordenadas: par (-22.9035,-43.2095 / -3,1190;-60,0217), valor com 4+ casas, valor negativo com 3+
+  v := regexp_replace(v, '-?\m[0-9]{1,3}[.,][0-9]{3,}\s*[,;/ ]\s*-?[0-9]{1,3}[.,][0-9]{3,}\M', '[coord]', 'g');
+  v := regexp_replace(v, '-?\m[0-9]{1,3}[.,][0-9]{4,}\M', '[coord]', 'g');
+  v := regexp_replace(v, '(^|[^0-9A-Za-z_.])-[0-9]{1,3}[.,][0-9]{3,}\M', '\1[coord]', 'g');
+  -- placa de veículo: Mercosul (ABC1D23) e antiga (ABC-1234, ABC 1234)
+  v := regexp_replace(v, c_antes || '[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}' || c_depois, '[placa]', 'g');
+  v := regexp_replace(v, c_antes || '[A-Z]{3}\s[0-9][A-Z0-9][0-9]{2}' || c_depois, '[placa]', 'g');
+  -- telefone: (21) 99999-9999, 21 9999-9999, +55 21 99999 9999, 99999-9999, 2722-1234
   v := regexp_replace(v, '(\+?55[\s.-]?)?\(?\m[0-9]{2}\)?[\s.-]?9?[0-9]{4}[\s.-]?[0-9]{4}\M', '[telefone]', 'g');
+  v := regexp_replace(v, '\m9?[0-9]{4}[\s.-][0-9]{4}\M', '[telefone]', 'g');
+  -- endereço: "Rua/Av./Travessa/R. ... nº 12" (logradouro e número)
+  v := regexp_replace(v, c_antes || '(rua|avenida|av|travessa|trav|tv|estrada|estr|rodovia|rod|alameda|al|pra[çc]a|largo|beco|ladeira|servid[ãa]o|viela)\.?\s+'
+                         || '[^0-9\n;|,()"''<>\[\]{}]{1,60}(,?\s*(n[º°o]?\.?\s*)?[0-9]+[A-Za-z]?' || c_depois || ')?', '[endereco]', 'gi');
+  v := regexp_replace(v, c_antes || 'R\.\s+[^0-9\n;|,()"''<>\[\]{}]{1,60}(,?\s*(n[º°o]?\.?\s*)?[0-9]+[A-Za-z]?' || c_depois || ')?', '[endereco]', 'g');
+  -- trecho entre aspas que não é identificador técnico ('length', "dfp_demandas_pkey", "public.x" ficam): mascarado
+  for m in select distinct x[1] from regexp_matches(v, '("[^"\n]{1,200}"|''[^''\n]{1,200}'')', 'g') x loop
+    if substr(m, 2, length(m) - 2) !~ '^[a-z_$][A-Za-z0-9_$.]*$' then
+      v := replace(v, m, left(m, 1) || '[texto]' || right(m, 1));
+    end if;
+  end loop;
+  -- prováveis nomes: depois de contribuinte/autuado/Sr./Sra...; 2+ palavras em MAIÚSCULAS; "Nome de Sobrenome"
+  v := regexp_replace(v, c_antes || '([Cc]ontribuinte|CONTRIBUINTE|[Aa]utuad[oa]|AUTUAD[OA]|[Ii]nteressad[oa]|INTERESSAD[OA]|[Rr]espons[áa]vel|RESPONS[ÁA]VEL|'
+                         || '[Pp]ropriet[áa]ri[oa]|PROPRIET[ÁA]RI[OA]|[Rr]equerente|REQUERENTE|[Dd]enunciante|DENUNCIANTE|[Nn]otificad[oa]|NOTIFICAD[OA]|'
+                         || '[Ss]rs?\.?|SRS?\.?|[Ss]ra\.?|SRA\.?|[Ss]enhora?|SENHORA?|[Dd]ona|DONA)\s+'
+                         || '[' || c_mai || '][^\s,;:|()\[\]{}"''<>]*(\s+((d[aeo]s?|e|D[AEO]S?|E)\s+)?[' || c_mai || '][^\s,;:|()\[\]{}"''<>]*)*', '\1 [nome]', 'g');
+  v := regexp_replace(v, c_antes || '[' || c_mai || ']{2,}(\s+(E\s+)?[' || c_mai || ']{2,})+' || c_depois, '[nome]', 'g');
+  v := regexp_replace(v, c_antes || '[' || c_mai || '][' || c_min || ']+(\s+[' || c_mai || '][' || c_min || ']+)*(\s+(d[aeo]s?|e)\s+[' || c_mai || '][' || c_min || ']+)+'
+                         || c_depois, '[nome]', 'g');
+  -- sequências longas de letras e dígitos misturados (protocolo, chassi, inscrição, chave): 10+ caracteres
+  v := regexp_replace(v, c_antes || '(?=[A-Za-z]*[0-9])(?=[0-9]*[A-Za-z])[A-Za-z0-9]{10,}' || c_depois, '[id]', 'g');
   -- CPF/CNPJ/telefone sem máscara e qualquer sequência longa de dígitos
   v := regexp_replace(v, '[0-9]{6,}', '[n]', 'g');
   return left(btrim(v), greatest(p_max, 0));
@@ -444,7 +494,7 @@ begin
   insert into public.dfp_erros_cliente (tenant_id, servidor_id, versao_app, tela, codigo, mensagem, pilha, user_agent, ocorrido_em, hash)
   values (v_me.tenant_id, v_me.id, v_versao, v_tela, v_codigo, v_msg, v_pilha, v_ua, v_quando, v_hash);
 
-  -- expurgo automático (90 dias), em lotes pequenos, aproveitando o registro (funciona sem agendador)
+  -- expurgo (90 dias) também aqui, em lotes pequenos, aproveitando o registro — além do agendado (dfp_srv_erros_cliente_expurgar)
   delete from public.dfp_erros_cliente e
    where e.id in (select x.id from public.dfp_erros_cliente x where x.recebido_em < now() - interval '90 days'
                    order by x.recebido_em limit 200 for update skip locked);
@@ -485,7 +535,8 @@ begin
              limit 200) g), '[]'::jsonb));
 end $$;
 
--- Expurgo completo (> 90 dias), para o agendador existente (pg_cron na nuvem; agendar-integracao.sh no servidor próprio):
+-- Expurgo completo (> 90 dias), AGENDADO uma vez por dia: pg_cron na nuvem (supabase/sql/agendar_integracao.sql, job
+-- dfp-erros-cliente-expurgo) e cron do servidor próprio (bash deploy/agendar-integracao.sh expurgo-erros):
 --   select public.dfp_srv_erros_cliente_expurgar();
 create or replace function public.dfp_srv_erros_cliente_expurgar() returns jsonb
 language plpgsql security definer set search_path = ''
@@ -501,13 +552,14 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['app.servidor_do_meu_municipio(text)', 'app.coordenacao_do_meu_municipio(text)'] loop
-    execute format('revoke all on function %s from public, anon', f);
-    execute format('grant execute on function %s to authenticated, service_role', f);   -- dfp_salvar_demanda é security invoker
+  -- funções de gatilho: ninguém além do dono executa (EXECUTE é exigido para montar gatilho com elas)
+  foreach f in array array['app.auditoria_encadear_commit()', 'app.auditoria_imutavel()', 'app.referencias_do_municipio()',
+                           'app.demandas_referencias_municipio()', 'app.vincular_referencias_pendentes()'] loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
-  foreach f in array array['app.auditoria_encadear_commit()', 'app.auditoria_imutavel()', 'app.referencias_do_municipio()', 'app.erro_cliente_sanear(text, integer)',
-                           'app.erro_cliente_ua(text)'] loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
+  -- internas (chamadas pela RPC, que é SECURITY DEFINER): só o dono
+  foreach f in array array['app.erro_cliente_sanear(text, integer)', 'app.erro_cliente_ua(text)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
   foreach f in array array['public.dfp_registrar_erro_cliente(jsonb)', 'public.dfp_admin_erros_cliente(integer)'] loop
     execute format('revoke all on function %s from public, anon', f);
@@ -522,24 +574,12 @@ notify pgrst, 'reload schema';
 select app.instalar_trava_sandbox();
 
 -- =====================================================================
--- REVERSÃO (manual, no SQL Editor / psql, papel postgres; faça backup antes). Volta ao comportamento da 2.14.0:
+-- REVERSÃO (manual, no SQL Editor / psql, papel postgres; faça backup antes). Volta ao comportamento da 2.14.0.
+-- Segura comando a comando (com o app em uso), nesta ordem: o gatilho de inserção volta a encadear na hora ANTES de o
+-- gatilho do commit sair (os eventos pendentes de transações em andamento ainda são encadeados no commit delas; o DROP
+-- TRIGGER espera essas transações terminarem).
 --
---   -- 4. telemetria (apaga os registros de erro — não há outro dado nela)
---   drop function if exists public.dfp_registrar_erro_cliente(jsonb);
---   drop function if exists public.dfp_admin_erros_cliente(integer);
---   drop function if exists public.dfp_srv_erros_cliente_expurgar();
---   drop function if exists app.erro_cliente_sanear(text, integer);
---   drop function if exists app.erro_cliente_ua(text);
---   drop table if exists public.dfp_erros_cliente;
---
---   -- 3. cadeia de auditoria: ANTES de voltar, confirme que não há transação em andamento com eventos pendentes
---   --    (select count(*) from public.dfp_auditoria where seq_cadeia = 0 and hash = '' deve dar 0 numa sessão nova).
---   drop trigger if exists dfp_auditoria_encadear_commit on public.dfp_auditoria;
---   drop function if exists app.auditoria_encadear_commit();
---   drop trigger if exists dfp_auditoria_imutavel on public.dfp_auditoria;
---   create trigger dfp_auditoria_imutavel before update or delete on public.dfp_auditoria
---     for each row execute function app.bloquear_alteracao();
---   drop function if exists app.auditoria_imutavel();
+--   -- 3. cadeia de auditoria (primeiro o gatilho de inserção, depois o do commit e a imutabilidade, por último a verificação)
 --   create or replace function app.auditoria_encadear() returns trigger
 --   language plpgsql security definer set search_path = ''
 --   as $f$
@@ -554,6 +594,16 @@ select app.instalar_trava_sandbox();
 --     new.hash := app.auditoria_hash(new);
 --     return new;
 --   end $f$;
+--   do $f$ begin
+--     drop trigger if exists dfp_auditoria_encadear_commit on public.dfp_auditoria;
+--     drop trigger if exists dfp_auditoria_imutavel on public.dfp_auditoria;
+--     create trigger dfp_auditoria_imutavel before update or delete on public.dfp_auditoria
+--       for each row execute function app.bloquear_alteracao();
+--   end $f$;
+--   drop function if exists app.auditoria_encadear_commit();
+--   drop function if exists app.auditoria_imutavel();
+--   drop index if exists public.dfp_auditoria_pendentes_idx;
+--   grant update, delete, truncate, trigger, references on table public.dfp_auditoria to service_role;
 --   -- dfp_verificar_cadeia_auditoria da base (dfp_base.sql):
 --   create or replace function public.dfp_verificar_cadeia_auditoria(p_limite integer default 20000)
 --   returns jsonb language plpgsql stable security definer set search_path = ''
@@ -572,130 +622,31 @@ select app.instalar_trava_sandbox();
 --   end $f$;
 --   -- Os eventos gravados com a 2.14.1 continuam válidos na cadeia (mesma fórmula de hash, seq_cadeia crescente).
 --
+--   -- 4. telemetria (apaga os registros de erro — não há outro dado nela). Desligue antes o agendamento do expurgo:
+--   --    nuvem: select cron.unschedule('dfp-erros-cliente-expurgo');  servidor próprio: tire a linha "expurgo-erros" do crontab
+--   drop function if exists public.dfp_registrar_erro_cliente(jsonb);
+--   drop function if exists public.dfp_admin_erros_cliente(integer);
+--   drop function if exists public.dfp_srv_erros_cliente_expurgar();
+--   drop function if exists app.erro_cliente_sanear(text, integer);
+--   drop function if exists app.erro_cliente_ua(text);
+--   drop table if exists public.dfp_erros_cliente;
+--
 --   -- 2. índice
 --   drop index if exists public.dfp_documentos_demanda_idx;
 --
---   -- 1. dfp_salvar_demanda da base (dfp_base.sql:683-797) e as funções auxiliares da 2.14.1:
---   create or replace function public.dfp_salvar_demanda(p_demanda jsonb, p_versao_esperada integer default null)
---   returns jsonb language plpgsql security invoker set search_path = ''
---   as $f$
---   declare
---     v_me public.dfp_servidores := app.exigir_servidor();
---     v_id text := nullif(trim(coalesce(p_demanda->>'id', '')), '');
---     v_old public.dfp_demandas;
---     v_row public.dfp_demandas;
---     v_existe boolean := false;
---     v_payload jsonb;
---     v_fiscal text; v_status text; v_valid text; v_ficha text; v_coord text; v_fim integer;
---   begin
---     if v_id is null or length(v_id) > 80 or v_id !~ '^[A-Za-z0-9_.:-]+$' then
---       raise exception 'DFP: identificador de demanda inválido' using errcode = '22023';
---     end if;
---     if pg_column_size(p_demanda) > 600000 then
---       raise exception 'DFP: ficha excede 600 KB — anexos devem ir para o armazenamento' using errcode = '54000';
---     end if;
---     if coalesce(p_demanda->>'isTest', 'false') = 'true' then
---       raise exception 'DFP: registros do Modo Teste não são gravados na nuvem' using errcode = '22023';
---     end if;
---
---     v_payload := p_demanda - '_versao' - '_conflito' - '_pendente';
---     v_payload := v_payload || jsonb_build_object(
---       'fotos', coalesce((select jsonb_agg(f - 'dataUrl') from jsonb_array_elements(
---                           case when jsonb_typeof(v_payload->'fotos') = 'array' then v_payload->'fotos' else '[]'::jsonb end) f), '[]'::jsonb),
---       'docsFiscais', coalesce((select jsonb_agg(f - 'dataUrl') from jsonb_array_elements(
---                           case when jsonb_typeof(v_payload->'docsFiscais') = 'array' then v_payload->'docsFiscais' else '[]'::jsonb end) f), '[]'::jsonb));
---
---     select * into v_old from public.dfp_demandas d where d.id = v_id for update;
---     v_existe := found;
---
---     if v_existe then
---       if p_versao_esperada is not null and v_old.versao <> p_versao_esperada then
---         return jsonb_build_object('status', 'conflito', 'versao_servidor', v_old.versao,
---           'atualizado_por', v_old.atualizado_por, 'updated_at', v_old.updated_at,
---           'servidor', v_old.payload || jsonb_build_object('_versao', v_old.versao));
---       end if;
---       v_fiscal := case when v_me.role = 'fiscal' then v_old.fiscal_id
---                        else coalesce(nullif(v_payload->>'fiscalId', ''), v_old.fiscal_id) end;
---       v_status := coalesce(nullif(v_payload->>'status', ''), v_old.status);
---       if v_me.role = 'fiscal' then
---         v_valid := coalesce(v_old.validacao_status, 'Pendente');
---         if v_valid = 'Não Validada' and v_status = 'Concluída' then v_valid := 'Pendente'; end if;
---         v_payload := v_payload || jsonb_strip_nulls(jsonb_build_object(
---           'validacaoParecer', v_old.payload->'validacaoParecer',
---           'validacaoData', v_old.payload->'validacaoData',
---           'validacaoAutor', v_old.payload->'validacaoAutor'));
---       else
---         v_valid := coalesce(nullif(v_payload->>'validacaoStatus', ''), v_old.validacao_status, 'Pendente');
---       end if;
---       v_ficha := coalesce(nullif(v_old.numero_ficha, ''), nullif(v_payload->>'numeroFicha', ''), '');
---       if v_ficha like 'PROV-%' and coalesce(v_payload->>'numeroFicha', '') not like 'PROV-%' then
---         v_ficha := coalesce(nullif(v_payload->>'numeroFicha', ''), v_ficha);
---       end if;
---     else
---       if v_me.role = 'fiscal' and coalesce(nullif(v_payload->>'fiscalId', ''), v_me.id) <> v_me.id then
---         raise exception 'DFP: o fiscal só pode criar demandas próprias (ofício)' using errcode = '42501';
---       end if;
---       v_fiscal := case when v_me.role = 'fiscal' then v_me.id else nullif(v_payload->>'fiscalId', '') end;
---       v_status := coalesce(nullif(v_payload->>'status', ''), 'Cadastrada');
---       v_valid := case when v_me.role = 'fiscal' then 'Pendente' else coalesce(nullif(v_payload->>'validacaoStatus', ''), 'Pendente') end;
---       v_ficha := coalesce(v_payload->>'numeroFicha', '');
---     end if;
---
---     if v_status not in ('Cadastrada', 'Em atendimento', 'Concluída') then raise exception 'DFP: status inválido: %', v_status; end if;
---     if v_valid not in ('Pendente', 'Validada', 'Não Validada') then v_valid := 'Pendente'; end if;
---
---     -- Número definitivo da ficha, se concluída sem número (ou com número provisório offline)
---     if v_status = 'Concluída' and v_fiscal is not null and (v_ficha = '' or v_ficha like 'PROV-%') then
---       select a.fim into v_fim from app.alocar_numeros(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, 1) a;
---       v_ficha := app.formatar_numero(v_me.tenant_id, 'FICHA:' || v_fiscal, 0, v_fim);
---     end if;
---
---     -- Autoria da validação é definida pelo servidor, não pelo aparelho
---     if v_me.role <> 'fiscal' and v_valid is distinct from coalesce(v_old.validacao_status, 'Pendente') then
---       v_payload := v_payload || jsonb_build_object('validacaoAutor', v_me.nome,
---         'validacaoData', to_char(now() at time zone app.fuso(v_me.tenant_id), 'DD/MM/YYYY HH24:MI'));
---     end if;
---
---     select s.coord into v_coord from public.dfp_servidores s where s.id = v_fiscal;
---     v_coord := coalesce(nullif(v_payload->>'coord', ''), v_coord, v_old.coordenacao, '');
---     v_payload := v_payload || jsonb_build_object('numeroFicha', v_ficha, 'fiscalId', v_fiscal, 'status', v_status,
---                                                  'validacaoStatus', v_valid, 'coord', v_coord);
---
---     if v_existe then
---       update public.dfp_demandas d set
---         numero_ficha = v_ficha, status = v_status, fiscal_id = v_fiscal,
---         fiscal_email = coalesce((select s.email from public.dfp_servidores s where s.id = v_fiscal), ''),
---         coordenacao = v_coord,
---         referencia_sei = left(coalesce(v_payload->>'referencia', ''), 120),
---         razao_social = left(coalesce(v_payload->>'razaoSocial', ''), 250),
---         bairro = left(coalesce(v_payload->>'bairro', ''), 80),
---         cnpj = upper(regexp_replace(coalesce(v_payload->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')),
---         prazo_limite = app.data_valida(v_payload->>'prazoLimite'),
---         validacao_status = v_valid,
---         pdf_path = coalesce(nullif(v_payload->>'pdfPath', ''), d.pdf_path),
---         payload = v_payload
---       where d.id = v_id
---       returning * into v_row;
---     else
---       insert into public.dfp_demandas (id, tenant_id, numero_ficha, status, fiscal_id, fiscal_email, coordenacao,
---         referencia_sei, razao_social, bairro, cnpj, prazo_limite, validacao_status, pdf_path, payload)
---       values (v_id, v_me.tenant_id, v_ficha, v_status, v_fiscal,
---         coalesce((select s.email from public.dfp_servidores s where s.id = v_fiscal), ''), v_coord,
---         left(coalesce(v_payload->>'referencia', ''), 120), left(coalesce(v_payload->>'razaoSocial', ''), 250),
---         left(coalesce(v_payload->>'bairro', ''), 80),
---         upper(regexp_replace(coalesce(v_payload->>'cnpj', ''), '[^0-9A-Za-z]', '', 'g')),
---         app.data_valida(v_payload->>'prazoLimite'), v_valid, nullif(v_payload->>'pdfPath', ''), v_payload)
---       returning * into v_row;
---     end if;
---
---     return jsonb_build_object('status', 'ok', 'versao', v_row.versao, 'numero_ficha', v_row.numero_ficha,
---       'validacao_status', v_row.validacao_status, 'demanda', v_row.payload || jsonb_build_object('_versao', v_row.versao));
---   end $f$;
+--   -- 1. APP-CONF-1: gatilho de dfp_demandas e vínculo de apreensão/lacre (as referências pendentes de conferência se perdem:
+--   --    consulte antes  select tenant_id, numero, demanda_ref_pendente, documento_ref_pendente from public.dfp_apreensoes
+--   --    where demanda_ref_pendente is not null or documento_ref_pendente is not null;  e o mesmo em public.dfp_lacres)
+--   drop trigger if exists dfp_demandas_municipio_ref on public.dfp_demandas;
+--   drop function if exists app.demandas_referencias_municipio();
+--   drop trigger if exists dfp_demandas_vincular_pendentes on public.dfp_demandas;
+--   drop trigger if exists dfp_documentos_vincular_pendentes on public.dfp_documentos;
+--   drop function if exists app.vincular_referencias_pendentes();
 --   drop trigger if exists dfp_apreensoes_municipio_ref on public.dfp_apreensoes;
 --   drop trigger if exists dfp_lacres_municipio_ref on public.dfp_lacres;
 --   drop function if exists app.referencias_do_municipio();
---   drop function if exists app.servidor_do_meu_municipio(text);
---   drop function if exists app.coordenacao_do_meu_municipio(text);
+--   alter table public.dfp_apreensoes drop column if exists demanda_ref_pendente, drop column if exists documento_ref_pendente;
+--   alter table public.dfp_lacres drop column if exists demanda_ref_pendente, drop column if exists documento_ref_pendente;
 --
 --   notify pgrst, 'reload schema';
 -- =====================================================================

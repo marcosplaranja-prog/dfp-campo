@@ -3,6 +3,8 @@
 #   bash deploy/agendar-integracao.sh              → imprime as linhas para o crontab (crontab -e) do usuário que roda o docker
 #   bash deploy/agendar-integracao.sh rotina       → roda agora a rotina da integração (a cada 15 min no cron)
 #   bash deploy/agendar-integracao.sh sei-direto   → chama agora a função sei-direto (a cada 5 min; só com SEI no modo DIRETO)
+#   bash deploy/agendar-integracao.sh expurgo-erros → apaga agora a telemetria de erros do app com mais de 90 dias (1x por dia no
+#                                                      cron; 2.14.1, public.dfp_srv_erros_cliente_expurgar — retenção LGPD)
 # A rotina (public.dfp_srv_integracao_rotina) faz: constituição e lançamento automático (ou simulação antes da homologação),
 # reconciliação diária com o e-Cidade, polling do SEI, expiração de eventos ENTREGUE sem retorno (E11), reservas presas,
 # pendências (DEAD_LETTER, agente sem contato) e expurgo LGPD. O segredo do agendador é lido do .env NA HORA da execução:
@@ -16,6 +18,10 @@ case "${1:-}" in
     cd "$AQUI/supabase"
     docker compose exec -T db psql -v ON_ERROR_STOP=1 -q -tA -U postgres -d postgres -c "select public.dfp_srv_integracao_rotina()" >/dev/null
     ;;
+  expurgo-erros)
+    cd "$AQUI/supabase"
+    docker compose exec -T db psql -v ON_ERROR_STOP=1 -q -tA -U postgres -d postgres -c "select public.dfp_srv_erros_cliente_expurgar()" >/dev/null
+    ;;
   sei-direto)
     SEG="$(grep -E '^DFP_CRON_SECRET=' "$ENV_FILE" | cut -d= -f2-)"
     [ -n "$SEG" ] || { echo "DFP_CRON_SECRET ausente em $ENV_FILE" >&2; exit 1; }
@@ -27,8 +33,10 @@ case "${1:-}" in
     echo "*/15 * * * * flock -n /tmp/dfp-integracao-rotina.lock bash $AQUI/agendar-integracao.sh rotina 2>&1 | logger -t dfp-integracao"
     echo "# só se algum município usar o SEI no modo DIRETO:"
     echo "*/5 * * * * flock -n /tmp/dfp-sei-direto.lock bash $AQUI/agendar-integracao.sh sei-direto 2>&1 | logger -t dfp-integracao"
+    echo "# telemetria de erros do app (2.14.1): expurgo diário do que passou de 90 dias (LGPD):"
+    echo "17 3 * * * flock -n /tmp/dfp-erros-expurgo.lock bash $AQUI/agendar-integracao.sh expurgo-erros 2>&1 | logger -t dfp-integracao"
     ;;
   *)
-    echo "uso: bash deploy/agendar-integracao.sh [rotina|sei-direto]" >&2; exit 2
+    echo "uso: bash deploy/agendar-integracao.sh [rotina|sei-direto|expurgo-erros]" >&2; exit 2
     ;;
 esac
