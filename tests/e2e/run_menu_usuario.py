@@ -69,16 +69,30 @@ def main():
             assert 'xlarge-text' in cls and 'alto-contraste' in cls and 'menos-animacao' in cls, cls
             page.mouse.click(5, 400)   # toque fora fecha
             assert not page.is_visible('#menuUsuario')
-            # toda aba da barra de baixo fica DENTRO da tela, também com a letra máxima (A++) e com a fonte do celular (que não é a
+            # toda aba da barra de baixo alcançável DENTRO da tela, também com a letra máxima (A++) e com a fonte do celular (que não é a
             # Inter do computador de desenvolvimento): antes, com fonte mais larga, as últimas abas ficavam fora da tela, sem como tocar
-            fora = page.evaluate("""() => [...document.querySelectorAll('#mobileBottomNav [data-tab]')].filter((b) => { const r = b.getBoundingClientRect();
-              return r.left < -0.5 || r.right > innerWidth + 0.5; }).map((b) => b.dataset.tab)""")
-            assert not fora, ('abas fora da tela no celular', fora)
+            # v2.14.1 (layout do celular): com muitas abas (chefia), a faixa de baixo rola de lado em vez de espremer as abas (antes
+            # chegavam a 27 px, com o rótulo cortado): a barra não passa da tela e TODA aba, levada à vista na faixa, fica inteira dentro
+            # da tela, tocável (nada por cima), com alvo ≥ 44 px e o rótulo inteiro
+            ABAS_JS = """(f) => { let s = null; if (f) { s = document.createElement('style'); s.id = '__fonteTeste';
+                s.textContent = `html, body, #mobileBottomNav * { font-family: "${f}" !important; }`; document.head.appendChild(s); }
+              const nav = document.getElementById('mobileBottomNav'); const ruins = [];
+              const n = nav.getBoundingClientRect(); if (n.left < -0.5 || n.right > innerWidth + 0.5) ruins.push('barra passa da tela');
+              for (const b of nav.querySelectorAll('[data-tab]')) {
+                b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                const rot = b.querySelector('span:last-child');
+                if (r.left < -0.5 || r.right > innerWidth + 0.5) ruins.push(b.dataset.tab + ': fora da tela');
+                else if (!e || !(e === b || b.contains(e))) ruins.push(b.dataset.tab + ': coberta');
+                if (r.width < 44 || r.height < 44) ruins.push(b.dataset.tab + `: ${Math.round(r.width)}x${Math.round(r.height)}`);
+                if (rot && rot.scrollWidth > rot.clientWidth + 1) ruins.push(b.dataset.tab + ': rótulo cortado');
+              }
+              if (s) s.remove(); return ruins; }"""
+            fora = page.evaluate(ABAS_JS, '')
+            assert not fora, ('abas da barra de baixo no celular', fora)
             for fonte in ('DejaVu Sans', 'FreeSans'):
-                fora = page.evaluate("""(f) => { const s = document.createElement('style'); s.id = '__fonteTeste'; s.textContent = `html, body, #mobileBottomNav * { font-family: "${f}" !important; }`;
-                  document.head.appendChild(s); const r = [...document.querySelectorAll('#mobileBottomNav [data-tab]')].filter((b) => { const q = b.getBoundingClientRect();
-                  return q.left < -0.5 || q.right > innerWidth + 0.5; }).map((b) => b.dataset.tab); s.remove(); return r; }""", fonte)
-                assert not fora, (f'abas fora da tela com a fonte {fonte}', fora)
+                fora = page.evaluate(ABAS_JS, fonte)
+                assert not fora, (f'abas da barra de baixo com a fonte {fonte}', fora)
             for aba in page.eval_on_selector_all('[data-tab]', 'els => [...new Set(els.filter(e => e.offsetParent).map(e => e.dataset.tab))]'):
                 page.locator(f'[data-tab="{aba}"]:visible').first.click()
                 page.wait_for_timeout(300)

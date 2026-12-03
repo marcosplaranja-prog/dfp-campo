@@ -133,9 +133,10 @@ return function(){return doc;};}});return doc;}};""",
 }
 
 
-def rotas(ctx, bridge_url):
+def rotas(ctx, bridge_url, cfg_extra=''):
+    """cfg_extra: JavaScript acrescentado ao config.js (ex.: tempos-limite menores num cenário — revisão de segurança 2.14.1, B7)"""
     fake = open(os.path.join(E2E, 'fake-supabase.js'), encoding='utf-8').read()
-    cfg = f"window.DFP_CONFIG={{supabaseUrl:'{bridge_url}',supabaseAnonKey:'sb_publishable_teste',ambiente:'producao',tenantPadrao:'niteroi-rj',dominioEmail:'fazenda.niteroi.rj.gov.br',validacaoBaseUrl:'https://dfp.niteroi.rj.gov.br/',versao:'2.0.0-e2e',debug:true,libs:{{}},sri:{{}}}};"
+    cfg = f"window.DFP_CONFIG={{supabaseUrl:'{bridge_url}',supabaseAnonKey:'sb_publishable_teste',ambiente:'producao',tenantPadrao:'niteroi-rj',dominioEmail:'fazenda.niteroi.rj.gov.br',validacaoBaseUrl:'https://dfp.niteroi.rj.gov.br/',versao:'2.0.0-e2e',debug:true,libs:{{}},sri:{{}}}};" + cfg_extra
 
     def handler(route):
         url = route.request.url

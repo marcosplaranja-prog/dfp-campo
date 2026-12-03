@@ -16,15 +16,15 @@ No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo 
 - **Encerrar sessão.**
 
 ## 3. Fiscal em campo
-**Demandas →** toque em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**).
+**Demandas →** toque no cartão da demanda (em qualquer parte dele) ou em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**).
 
 **Ficha (na ordem do trabalho em campo)** — a barra numerada no topo leva a cada seção:
-1. **Origem** e processo · 2. **Local** (estabelecimento, contatos, quem acompanhou, mapa/GPS) · 3. **Licenças** · 4. **Irregularidades** (frases prontas com um toque, botão Falar) · 5. **Fotos** (provas, logo depois das irregularidades; **Legendar fotos**) · 6. **Medidas** (notificação, intimação, auto, prazo de retorno e o botão **Emitir Intimação / Auto**) · 7. **Despacho** (**Gerar Despacho Automático** → **Copiar p/ SEI**).
+1. **Origem** e processo · 2. **Local** (estabelecimento, contatos, quem acompanhou, mapa/GPS) · 3. **Licenças** · 4. **Irregularidades** (frases prontas com um toque, botão Falar) · 5. **Fotos** (provas, logo depois das irregularidades; **Legendar fotos**) · 6. **Medidas** (botões **Termo de Orientação**, **Notificação**, **Intimação** e **Auto de Infração** para emitir pelo app; registro do que foi lavrado em papel; prazo de retorno) · 7. **Despacho** (**Gerar Despacho Automático** → **Copiar p/ SEI**).
 
 **Finalizar:** **Gerar Despacho (PDF Completo)** → numeração, repositório e PDF único (ficha, mapa, relatório, fotos e anexos) → **Enviar pelo WhatsApp / compartilhar**. Sem assinatura desenhada (não tem validade jurídica): o despacho é assinado no SEI ou com gov.br/ICP-Brasil. A situação da ficha (em atendimento / concluída) e o nome do fiscal são preenchidos sozinhos.
 
 ## 4. Emitir, assinar e entregar
-Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Os dados da ficha já vêm preenchidos e o número oficial volta para a ficha depois de emitir. Documento lavrado **em papel** (talão manual) fica no quadro recolhível **Documento lavrado em papel**: com foto ou PDF de papel anexado ali, a emissão pelo app some daquela ficha (para não duplicar o ato) e volta se você remover as fotos.
+Na seção **6. Medidas**, em **Emitir documento oficial pelo app**, toque no tipo: **Termo de Orientação**, **Notificação**, **Intimação** ou **Auto de Infração** (de qualquer ponto da ficha, a pílula **Emitir Auto / Intimação / Notificação**, no alto, leva a esses botões). O formulário abre já no tipo escolhido, com os dados da ficha, e o número oficial volta para a ficha depois de emitir. Ao tocar em **Gerar Despacho** numa ficha com irregularidade e sem documento, o app pergunta se você quer emitir agora (ou **Não, só gerar o despacho**). Documento lavrado **em papel** (talão manual) fica no quadro recolhível **Lavrei o documento em papel (só registrar o número)**: marque o tipo, digite o número e, se quiser, anexe a foto ou o PDF; com foto ou PDF de papel anexado ali, a emissão pelo app some daquela ficha (para não duplicar o ato) e volta se você remover as fotos.
 
 **Intimação** — o modelo traz, nesta ordem: qualificação do intimado · **1. Fato constatado** · **2. Exigência** (o que fazer, com prazo em dias **contado da ciência**) · **3. Fundamento legal** (dispositivo infringido) · **4. Onde e como cumprir** · **5. Consequência do descumprimento** (com o artigo da penalidade) · **6. Defesa** · **Formas de ciência** (o mínimo exigido para aquele ato) · **Recibo de entrega e ciência** (para a via assinada à mão) · QR Code e código verificador · identificação do agente.
 

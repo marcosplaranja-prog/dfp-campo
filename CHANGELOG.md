@@ -12,7 +12,8 @@
   com pendências pergunta **"Enviar agora"** ou **"Sair e manter para quando EU voltar"**.
 - **Migração do formato antigo** na primeira entrada: as fichas de cada dono vão para a partição dele; as pendentes de **outro** servidor
   ficam isoladas até ele entrar (nunca aparecem a terceiros); cópias já sincronizadas de outra sessão não passam a ninguém; o talão antigo
-  muda de chave. Nada não enviado é apagado.
+  muda de chave. Nada não enviado é apagado. (Dono = quem fez a pendência no aparelho, não o fiscal designado: ver "Correções da revisão de
+  segurança".)
 - **Ficha nova não some mais (QA-1):** registro prévio — a ficha entra na fila **antes** do envio e só sai com a resposta confirmada; a
   mesclagem com o servidor nunca descarta ficha sem versão do servidor nem com envio em andamento; "Rascunho salvo!" só com a ficha
   guardada (senão, erro visível); id órfão na fila gera aviso e registro.
@@ -37,8 +38,8 @@
   `code` "23") não é mais confundido com sessão inválida. O envio retoma sozinho quando o servidor volta.
 - **Tempo-limite (APP-CONF-8):** toda chamada ao servidor tem tempo-limite (15 s; arquivos 60 s; funções 45 s), inclusive as feitas fora do
   cliente do Supabase (validador público, confirmação de recebimento, funções com a sessão, base jurídica, brasão, FAQ e novidades) e os
-  serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); a emissão online espera
-  até 8 s e segue como "Emitido (fila)", registrada depois com o mesmo número.
+  serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); na emissão online a tela
+  é liberada em 8 s, mas o ato só abre com a decisão do servidor (ver "Correções da revisão de segurança").
 - **Barra de abas do celular:** as abas encolhem com fonte mais larga ou texto maior (antes as últimas ficavam fora da tela, sem como tocar).
 
 ### Documento certo
@@ -50,11 +51,95 @@
 - **Emoji e letras fora do Latin-1 (APP-ERR-10):** normalizados para o PDF (aspas e travessões simples, letra base, emoji fora); o fiscal vê o
   ajuste antes de emitir e o texto original fica no registro (`textos_originais`).
 
+### Uso em campo (o que o cliente encontrou testando no celular)
+- **"Não aparece a opção de gerar Auto / Intimação / Notificação":** na seção **6. Medidas** a emissão virou a ação principal — quadro
+  "Emitir documento oficial pelo app (sai com número do talão)" com **quatro botões grandes** (Termo de Orientação, Notificação, Intimação,
+  Auto de Infração; alvo ≥ 44 px), cada um abrindo o **mesmo** modal de emissão já no tipo escolhido (o mesmo evento de troca de tipo do
+  modal). As caixas Notificado / Intimado / Autuado, que serviam para registrar o documento lavrado **em papel** e eram confundidas com
+  "gerar documento", ficaram abaixo, recolhidas no quadro **"Lavrei o documento em papel (só registrar o número)"**, junto com o anexo da foto
+  ou PDF do papel — marcar, numerar, ler o papel, o bloqueio da emissão com papel fotografado e o prazo de retorno seguem iguais. O que já
+  está registrado na ficha (emitido ou de papel) aparece fora do quadro recolhido. Regras, numeração, validação e o fluxo de emissão não
+  mudaram; os ids `btnEmitirDocFicha` (agora o botão da Intimação), `fvEmitirBox` e `btnAtalhoEmitir` continuam.
+- **Pílula da barra da ficha** passou a **"Emitir Auto / Intimação / Notificação"** e leva aos quatro botões (abre a seção 6 se estiver
+  recolhida e destaca o quadro), de qualquer ponto da ficha.
+- **"Gerar Despacho" numa ficha com irregularidade (seção 4) e sem documento** — nem emitido pelo app nem registrado em papel — pergunta
+  antes: **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **"Não, só gerar o despacho"**. Não bloqueia;
+  respondido "não", a ficha não pergunta de novo. Não pergunta em ficha só para leitura, com papel fotografado, com "Resultado sem documento"
+  escolhido nem quando a seção 4 diz que não houve irregularidade.
+- **"Ao clicar em qualquer parte da ficha da demanda ela deveria abrir":** o **cartão inteiro** abre a ficha em **Minhas Demandas** (o mesmo
+  que "Iniciar Vistoria / Continuar Ficha") e na **Distribuição** da chefia (o mesmo que "Abrir Ficha"); botões, links e campos de dentro do
+  cartão (ex.: **Criar Retorno**) mantêm o próprio comportamento. O cartão é focável e abre com **Enter/Espaço** (`role="link"`,
+  `aria-label` "Abrir ficha: …", cursor de clique); arrasto/rolagem não abre. O painel "Demandas por fiscal" (linhas com caixa de seleção
+  para transferir), a fila do aparelho e as listas de documentos ficaram como estavam: lá o toque na linha seleciona ou age sobre o
+  documento, não sobre a ficha.
+- **Layout do celular nas telas principais** (entrada; 1ª tela do fiscal, do coordenador e do admin; Minhas Demandas; topo da ficha com as
+  pílulas; barra de baixo; Documentos fiscais e Pós-Campo), medido em 360x740 e 390x844: **todo botão/link com alvo ≥ 44 px** (cabeçalho,
+  filtros, pílulas da ficha, "Voltar", "Nova Fisc. de Ofício", "Nova Demanda", "Importar XLSX", mostrar senha, abas de baixo — antes de
+  21 a 42 px); a **barra de baixo** não espreme mais as abas (chegavam a 27 px, com o rótulo cortado "Docum…"): todas com o rótulo inteiro
+  e, com muitas abas (chefia/admin), a faixa rola de lado com esmaecido na borda e a aba atual sempre à vista ("Legislação" do fiscal virou
+  "Leis", como na chefia); as **pílulas da ficha ficam presas no alto ao rolar** (nada "grudava": o `overflow-x: hidden` do html/body/main
+  desligava o `sticky` — agora `clip`, com o `hidden` de antes para navegador antigo; no celular o cabeçalho rola junto, para sobrar tela);
+  respeito às **faixas do aparelho** (`viewport-fit=cover` + `env(safe-area-inset-*)` na entrada, no cabeçalho e na barra de baixo); o fim das
+  listas nunca fica embaixo da barra de baixo; a ficha aberta pela lista começa no topo. Sem rolagem lateral em nenhuma dessas telas.
+- **Testes:** `tests/e2e/run_correcoes_campo.py` ganhou `emissao_na_secao6`, `pergunta_no_despacho`, `cartao_abre_ficha` e `layout_celular`
+  (este com `tests/e2e/layout_comum.py`: falha com sobra horizontal, alvo < 44 px, botão coberto — `document.elementFromPoint` no centro de
+  cada botão — ou rótulo cortado, nas telas acima, nos dois tamanhos; `DFP_LAYOUT_SO_MEDIR=1` só mede, para comparar versões). Os quatro
+  falham na 2.14.1 anterior. `run_menu_usuario` passou a exigir, para cada aba de baixo, que ela fique inteira na tela, tocável e com o
+  rótulo inteiro; os dois cenários que geravam o despacho de ficha com irregularidade (ERR-5, CONF-8) usam ficha sem irregularidade.
+
+### Correções da revisão de segurança (regra 3 do roteiro, antes de encerrar a fase)
+> Revisão independente da Fase 0.5 (achados A1, M2, M4, B1, B5–B8 na parte do app; M1, M3, B2–B4 são da equipe do banco). Cada correção
+> tem cenário de tela que **falha antes e passa agora**. O cliente Supabase simulado dos testes (`tests/e2e/fake-supabase.js`) passou a
+> fazer o que a biblioteca real faz — lê a sessão guardada a cada chamada, o `signOut` sem rede devolve erro e **mantém** a sessão, os
+> eventos de sessão vão para as outras abas — e foi isso que escondia o A1.
+
+- **Sair sem sinal encerra a sessão de verdade (A1, alto).** A biblioteca do Supabase, quando o `/logout` do servidor falha (sem rede, sinal
+  fraco, tempo esgotado), devolve erro e mantém a sessão guardada — o app mostrava a tela de entrada e **quem abrisse depois, com internet,
+  entrava como o usuário anterior** (inclusive depois de "Sair e manter para quando EU voltar"). Agora a saída pelo servidor (escopo
+  `local`) é tentada por no máximo 3 s e, com qualquer resultado, as chaves da sessão (`dfp_campo_auth_v2`, `-code-verifier`, `-user`) são
+  apagadas do aparelho; a revogação no servidor é refeita quando a rede volta (`auth.admin.signOut(token, 'local')`; o token fica só na
+  memória da página). Vale também para a recusa do servidor ao abrir a sessão e para "Cancelar" na troca de senha.
+- **Emissão com servidor lento (M2, médio).** Um envio por ato: a fila segura (ao voltar ao app, reconectar, a cada 2 min, "Sincronizar
+  agora") não reenvia o ato cuja emissão ainda espera a resposta. "O número já foi utilizado" (23505) faz o app perguntar de novo ao
+  servidor, que é idempotente pelo id: se for o **mesmo** ato (mesmo id, número e código verificador → `ja_emitido`), é sucesso — nunca
+  "recusado", nunca fora da consulta; se for outro ato, a recusa vale. E o ato **não abre como emitido antes da decisão do servidor**: aos 8 s
+  a tela avisa "Aguardando o servidor" e fica livre (pode fechar e continuar); o PDF abre com a confirmação; recusa que chega depois nunca
+  abre como válido; sem resposta nenhuma (tempo-limite da chamada) o ato segue como emissão sem sinal ("Emitido (fila)", mesmo número).
+- **Dono das pendências antigas (M4, médio, e B1).** Na migração do formato até a 2.14.0 o dono era o fiscal designado: a ficha que a
+  coordenadora criou para o fiscal X sumia do aparelho dela e, se X entrasse ali, era gravada **com a autoria de X**. Agora o dono é quem
+  fez a pendência no aparelho (autor local registrado, ou o último usuário do formato antigo quando ele pode ser o autor: é o fiscal da
+  ficha, ela não tem fiscal, ou ele é da chefia); sem como saber, a pendência fica isolada como **"pendência antiga sem dono
+  identificado"** e aparece só para a chefia/administração do município dela, na fila do aparelho, com **Entregar ao fiscal designado**,
+  **Assumir e enviar como minha** ou **Descartar** (cada decisão na auditoria). Ficha **nunca confirmada** pelo servidor que estava fora da
+  fila antiga não é mais apagada (B1); no logout, ficha não confirmada fora da fila volta para a fila em vez de sumir.
+- **Telemetria sem dono (B5).** Erro capturado sem ninguém conectado não vai mais com a sessão do próximo usuário (era carimbado com o
+  município e o servidor dele): o erro depois de um logout é de quem acabou de sair (só vai com a sessão dele); sem dono identificável, é
+  descartado.
+- **Dono da sessão em todo envio (B6).** A partição fica vinculada ao usuário do Auth da sessão; fichas, fotos, despacho, documentos da
+  fila segura, trilha pendente, telemetria e reserva do talão conferem **na hora de cada envio** que a sessão guardada ainda é a do dono —
+  logout no meio do envio das fotos ou outra aba entrando com outra conta param o resto (o que ficou vai com o dono quando ele voltar). A
+  aba em que a sessão do aparelho muda (outra aba entrou com outro usuário ou saiu) para tudo, guarda a ficha aberta na partição do dono e
+  é reaberta com a sessão atual. A lista lida do servidor só entra na partição de quem a pediu.
+- **Tempo-limite até o fim da resposta (B7).** O limite parava na chegada dos cabeçalhos: resposta que chegava pela metade e travava
+  prendia a gravação para sempre. Agora o corpo também está dentro do limite. E a gravação abortada que o servidor **gravou** não vira
+  falso "alterada em outro aparelho": a gravação sem resposta fica anotada e, na resposta de conflito seguinte, o app compara a versão do
+  servidor com o que enviou — se é a sua, adota a versão (ou reenvia sobre ela o que mudou depois). Duas sincronizações seguidas não
+  reenviam a mesma ficha em dobro.
+- **Coordenação renomeada com edição pendente (B8).** "Manter a minha" era recusado (o nome antigo não existe mais) e a edição só saía
+  descartando. Agora o conflito mostra a coordenação do servidor e uma lista das válidas (a atual sugerida): "Manter a minha" grava a edição
+  com a coordenação escolhida; a ficha recusada por coordenação não cadastrada ganha "Gravar com esta coordenação".
+- **Testes:** `run_correcoes_urgentes` ganhou `sair_sem_sinal`, `migracao_pendencia_da_chefia`, `sessao_outra_aba`,
+  `sessao_trocada_no_meio_do_envio` e `coordenacao_renomeada`, e `vazamento_outro_municipio`, `migracao_formato_antigo` e `telemetria_dono`
+  foram refeitos para as regras novas; `run_correcoes_campo` ganhou `emissao_lenta_um_envio`, `numero_ja_utilizado_mesmo_ato`,
+  `recusa_lenta_nao_abre`, `resposta_pela_metade` e `gravado_mas_abortado`, e `emissao_pendurada` foi refeito. A ponte de teste registra o
+  `/logout` do Auth; `correcoes_comum.contexto(tempo_limite=…)` encurta os tempos-limite de um cenário.
+
 ### Rede de proteção
 - **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
   gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado
   entre aspas mascarados, nunca conteúdo de ficha nem argumentos de chamada; fila local de 30 itens e no máximo 20 envios por hora. O erro
-  de um usuário só é enviado com a sessão dele (outro usuário do aparelho não o envia); o da tela de entrada vai com o próximo login.
+  de um usuário só é enviado com a sessão dele (outro usuário do aparelho não o envia); erro sem dono identificável não é enviado por
+  ninguém (ver "Correções da revisão de segurança").
   Painel **Administração › Segurança › Saúde do app**.
 - **Suítes novas:** `tests/e2e/run_correcoes_urgentes.py` e `run_correcoes_campo.py` (QA-1, CONF-1 em 3 cenários + migração, CONF-3, -5, -6,
   -7, -8, ERR-1, -2, -5, -6, -10, telemetria, planilha); `run_fase6` (Indeferir) e `run_entrega_ciencia` (data do AR) reforçadas;

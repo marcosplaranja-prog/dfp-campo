@@ -528,6 +528,11 @@ class H(BaseHTTPRequestHandler):
                     return self._json(200, {'error': {'message': 'Invalid login credentials'}})
                 meta, _ = run_sql(f"select coalesce(raw_user_meta_data, '{{}}'::jsonb)::text from auth.users where id = {q(uid)}::uuid", role=None)
                 return self._json(200, {'session': {'access_token': f'teste.{uid}', 'user': {'id': uid, 'email': body['email'], 'user_metadata': json.loads(meta or '{}')}}})
+            if p == '/auth/logout':
+                # revisão de segurança 2.14.1 (A1): o /logout do Auth (revoga a sessão do token no servidor) — registrado para o teste
+                tok = (self.headers.get('authorization') or '').replace('Bearer ', '') or str(body.get('token') or '')
+                CHAMADAS.append({'logout': tok, 'scope': body.get('scope') or 'global'})
+                return self._json(200, {})
             if p == '/auth/otp':
                 email = body['email'].lower()
                 if not auth_user_id(email):

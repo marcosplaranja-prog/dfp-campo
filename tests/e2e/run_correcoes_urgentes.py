@@ -10,6 +10,17 @@
   Planilha: setor conferido contra as coordenações que o SERVIDOR aceita (cadastradas e as dos servidores do município)
   QA-2   mata as mutações M1 (conflito tratado como sucesso), M2 (teto de 5.000 → 500), M3 (logout apaga pendentes),
          M7 (erro do servidor tira a ficha da fila) e M8 ("Solicitar ajuste" valida)
+  Revisão de segurança da Fase 0.5 (o cliente simulado agora faz o que a biblioteca real faz: lê a sessão guardada a cada chamada,
+  o signOut sem rede MANTÉM a sessão, eventos de sessão vão para as outras abas):
+  A1     sair sem sinal (ou com o /logout pendurado) apaga a sessão do aparelho; quem abre depois vê a tela de entrada; a sessão é
+         revogada no servidor quando a rede volta
+  M4/B1  migração do formato antigo: a pendência é de quem a CRIOU no aparelho (a coordenadora), não do fiscal designado; autor
+         indeterminado → "pendência antiga sem dono identificado" para a chefia do município decidir; ficha nunca confirmada fora
+         da fila antiga não é apagada
+  B5     erro da tela de entrada (sem dono) não vai com o próximo login; erro depois do logout é de quem saiu
+  B6     outra aba entra com outro usuário: esta aba não envia a fila do anterior com o token novo (é reaberta com a sessão atual);
+         logout no meio do envio das fotos: o resto não vai com a sessão de quem entrou depois
+  B8     coordenação renomeada com edição pendente: "Manter a minha" grava a edição com a coordenação atual
 Uso: PGHOST=… PGPORT=… PGUSER=postgres python3 tests/e2e/run_correcoes_urgentes.py   (DFP_E2E_DB / DFP_E2E_PORTA_* / DFP_E2E_APP opcionais)"""
 import json
 import os
@@ -121,6 +132,7 @@ def vazamento_outro_municipio(b, s):
     C.nova_ficha(page, 'Padaria Sigilosa Ficticia Ltda', C.CNPJ_OK)
     assert C.ficha_local(page, 'Padaria Sigilosa Ficticia Ltda')
     C.sair(page, 'manter')
+    assert not C.chaves_de_sessao(page), ('A1: "Sair e manter" sem sinal deixou a sessão do fiscal no aparelho', C.chaves_de_sessao(page))
     ctx.set_offline(False)
     C.entrar(page, 'u_t2_coord')
     page.wait_for_timeout(1500)
@@ -141,6 +153,46 @@ def vazamento_outro_municipio(b, s):
     r = C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where razao_social like 'Padaria Sigilosa%'"), 30)
     assert r == 'niteroi-rj|u_fiscal|u_fiscal', ('CONF-1/M3: a ficha mantida no aparelho tem de chegar ao banco quando o DONO volta', r)
     ok('CONF-1/M3: "Sair e manter para quando EU voltar" — o dono entra de novo e a ficha é gravada no município e com a autoria dele')
+    ctx.close()
+
+
+# ------------------------------------------------------------------------------------------------------------------- A1 (revisão)
+def sair_sem_sinal(b, s):
+    """revisão de segurança A1: a biblioteca real, sem rede, devolve erro no signOut e MANTÉM a sessão — o app tem de apagá-la sempre"""
+    ctx = C.contexto(b)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    token = page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_auth_v2')).access_token")
+    ctx.set_offline(True)
+    C.nova_ficha(page, 'Sair Sem Sinal Ficticio Ltda', C.CNPJ_OK)
+    C.sair(page, 'manter')
+    assert page.is_visible('#loginScreen')
+    assert not C.chaves_de_sessao(page), ('A1: sair sem sinal deixou a sessão guardada no aparelho', C.chaves_de_sessao(page))
+    assert page.evaluate("() => window.__DFP_SESSAO__.revogacoesPendentes()") == 1
+    ok('A1: "Sair e manter" SEM sinal apaga a sessão do aparelho (nenhuma chave dfp_campo_auth_v2*); a revogação no servidor fica pendente')
+    n0 = len([c for c in C.chamadas() if c.get('logout') == token])
+    ctx.set_offline(False)
+    assert C.esperar(lambda: len([c for c in C.chamadas() if c.get('logout') == token]) > n0, 20), 'A1: a sessão tem de ser revogada no servidor quando a rede volta'
+    assert C.esperar(lambda: page.evaluate("() => window.__DFP_SESSAO__.revogacoesPendentes()") == 0, 10)
+    page.goto(C.R.APP_URL + '/index.html')
+    page.wait_for_timeout(3000)
+    assert page.is_visible('#loginScreen') and page.evaluate("() => window.__DFP_ARMAZ__.dono()") == '', \
+        ('A1: quem abre o app depois, com internet, entrou como o usuário que saiu', page.evaluate("() => window.__DFP_ARMAZ__.dono()"))
+    assert sql("select count(*) from dfp_demandas where razao_social = 'Sair Sem Sinal Ficticio Ltda'") == '0'
+    ok('A1: com a rede de volta, a sessão é revogada no servidor e quem abre o app vê a tela de entrada (não entra como quem saiu)')
+    # sinal fraco: o /logout do servidor "aceita e não responde" — a saída não espera os 15 s e a sessão sai do aparelho do mesmo jeito
+    C.entrar(page, 'u_fiscal2', goto=False)
+    presos = []
+    preso = lambda r: presos.append(r)   # noqa: E731
+    ctx.route('**/auth/logout', preso)
+    t0 = time.time()
+    C.sair(page)
+    dt = time.time() - t0
+    assert presos, 'o /logout tinha de ficar pendurado'
+    assert dt < 8, ('A1: a saída ficou presa esperando o servidor', dt)
+    assert not C.chaves_de_sessao(page), ('A1: com o /logout pendurado a sessão ficou no aparelho', C.chaves_de_sessao(page))
+    ctx.unroute('**/auth/logout', preso)
+    ok(f'A1: sinal fraco (servidor não responde ao /logout) — a saída termina em {dt:.1f} s e a sessão sai do aparelho do mesmo jeito')
     ctx.close()
 
 
@@ -204,56 +256,144 @@ def vazamento_documento(b, s):
     ctx.close()
 
 
-def migracao_formato_antigo(b, s):
-    """aparelho com o formato ANTIGO cheio: fichas pendentes de 3 donos (2 municípios), cópia de cache e um id órfão na fila"""
-    dem = lambda id_, fiscal, razao, **k: {'id': id_, 'status': 'Em atendimento', 'prioridade': 'Normal', 'fiscalId': fiscal, 'coord': 'Licenciamento',
-                                          'obsCoord': '', 'dataCriacao': HOJE, 'data': HOJE, 'horario': '09:00', 'canal': 'Fisc. de Ofício',
-                                          'tipoAcao': '1ª Diligência', 'referencia': '', 'razaoSocial': razao, 'endereco': 'Rua do Formato Antigo, 9',
-                                          'bairro': 'Centro', 'cnpj': '', 'irregularidades': 'Ficha guardada pela versão 2.14.0', 'relatorio': '',
-                                          'fotos': [], 'docsFiscais': [], 'validacaoStatus': 'Pendente', 'numeroFicha': '', **k}
-    antigo = {'currentUserId': 'u_fiscal2', 'currentTab': 'minhas-demandas', 'coordenacoes': ['Licenciamento'],
-              'users': [{'id': 'u_fiscal2', 'nome': 'FISCAL DOIS E2E', 'role': 'fiscal', 'coord': 'Licenciamento', 'matricula': '1.444.444-4'}],
-              'demandas': [dem('d_leg_a', 'u_fiscal', 'Legado Fiscal Um Ltda'), dem('d_leg_b', 'u_t2_fiscal', 'Legado Outro Municipio Ltda'),
-                           dem('d_leg_c', 'u_fiscal2', 'Legado Fiscal Dois Ltda'), dem('d_leg_d', 'u_fiscal', 'Legado Cache Antigo Ltda', _versao=3)]}
-    ctx = C.contexto(b)
-    page = C.pagina(ctx, s.erros)
+def _dem_antiga(id_, fiscal, razao, **k):
+    return {'id': id_, 'status': 'Em atendimento', 'prioridade': 'Normal', 'fiscalId': fiscal, 'coord': 'Licenciamento',
+            'obsCoord': '', 'dataCriacao': HOJE, 'data': HOJE, 'horario': '09:00', 'canal': 'Fisc. de Ofício',
+            'tipoAcao': '1ª Diligência', 'referencia': '', 'razaoSocial': razao, 'endereco': 'Rua do Formato Antigo, 9',
+            'bairro': 'Centro', 'cnpj': '', 'irregularidades': 'Ficha guardada pela versão 2.14.0', 'relatorio': '',
+            'fotos': [], 'docsFiscais': [], 'validacaoStatus': 'Pendente', 'numeroFicha': '', **k}
+
+
+def _semear_formato_antigo(page, antigo, fila):
     page.goto(C.R.APP_URL + '/index.html')
     page.evaluate("""([e, f]) => { localStorage.setItem('dfp_campo_estado_v2', JSON.stringify(e)); localStorage.setItem('dfp_campo_offline_queue_v1', JSON.stringify(f)); }""",
-                  [antigo, ['d_leg_a', 'd_leg_b', 'd_leg_c', 'd_leg_orfa']])
+                  [antigo, fila])
     page.reload()
+
+
+def _isolados(page):
+    return {x['servidor']: x['fichas'] for x in page.evaluate("() => window.__DFP_ARMAZ__.isolados()")}
+
+
+def _fila_modal(page):
+    page.click('#syncStatusPill')
+    page.wait_for_selector('#modalSyncQueue:not(.hidden)')
+    page.wait_for_timeout(500)
+    return page.inner_text('#modalSyncQueue')
+
+
+def migracao_formato_antigo(b, s):
+    """aparelho com o formato ANTIGO cheio: pendências de 3 servidores (2 municípios), uma nunca confirmada FORA da fila antiga (B1),
+    cópia de cache e id órfão. Último usuário do formato antigo: o fiscal u_fiscal2 (revisão de segurança M4: o dono é quem fez a
+    pendência no aparelho; as fichas de OUTROS fiscais que estavam ali não têm autor identificável)"""
+    antigo = {'currentUserId': 'u_fiscal2', 'currentTab': 'minhas-demandas', 'coordenacoes': ['Licenciamento'],
+              'users': [{'id': 'u_fiscal2', 'nome': 'FISCAL DOIS E2E', 'role': 'fiscal', 'coord': 'Licenciamento', 'matricula': '1.444.444-4'}],
+              'demandas': [_dem_antiga('d_leg_a', 'u_fiscal', 'Legado Fiscal Um Ltda'), _dem_antiga('d_leg_b', 'u_t2_fiscal', 'Legado Outro Municipio Ltda'),
+                           _dem_antiga('d_leg_c', 'u_fiscal2', 'Legado Fiscal Dois Ltda'), _dem_antiga('d_leg_d', 'u_fiscal', 'Legado Cache Antigo Ltda', _versao=3),
+                           _dem_antiga('d_leg_e', 'u_fiscal2', 'Legado Fora Da Fila Ltda')]}
+    ctx = C.contexto(b)
+    page = C.pagina(ctx, s.erros)
+    _semear_formato_antigo(page, antigo, ['d_leg_a', 'd_leg_b', 'd_leg_c', 'd_leg_orfa'])
     # 1º a entrar: um TERCEIRO (coordenador de outro município)
     C.entrar(page, 'u_t2_coord', goto=False)
     C.disparar_sync(page)
     page.wait_for_timeout(3000)
-    body = page.inner_text('body')
-    assert 'Legado' not in body, 'MIGRAÇÃO: ficha do formato antigo apareceu para terceiro'
-    page.click('#syncStatusPill')
-    page.wait_for_selector('#modalSyncQueue:not(.hidden)')
-    assert 'Legado' not in page.inner_text('#modalSyncQueue')
-    page.click('#btnFecharSyncModal')
+    assert 'Legado' not in page.inner_text('body'), 'MIGRAÇÃO: ficha do formato antigo apareceu para terceiro'
     assert sql("select count(*) from dfp_demandas where id like 'd_leg_%'") == '0', sql("select id || '|' || tenant_id from dfp_demandas where id like 'd_leg_%'")
     leg = page.evaluate("() => [localStorage.getItem('dfp_campo_estado_v2'), localStorage.getItem('dfp_campo_offline_queue_v1')]")
     assert leg == [None, None], 'o formato antigo é repartido na 1ª entrada (nada fica no formato que todos leem)'
-    iso = page.evaluate("() => window.__DFP_ARMAZ__.isolados()")
-    assert sorted(x['servidor'] for x in iso) == ['u_fiscal', 'u_fiscal2', 'u_t2_fiscal'] and sum(x['fichas'] for x in iso) == 3, iso
-    ok('MIGRAÇÃO: na 1ª entrada (de um terceiro), as 3 fichas pendentes do formato antigo ficam ISOLADAS por dono — não aparecem nem são enviadas')
+    iso = _isolados(page)
+    assert iso == {'u_fiscal2': 2, '_sem_dono': 2}, ('M4/B1: as do último usuário (inclusive a nunca confirmada fora da fila) ficam com ele; '
+                                                    'as de outros fiscais, sem autor identificável, ficam SEM DONO (não com o fiscal designado)', iso)
+    ok('MIGRAÇÃO (M4/B1): na 1ª entrada (de um terceiro) nada aparece nem é enviado; as pendências do último usuário — inclusive a nunca '
+       'confirmada que estava FORA da fila antiga — ficam isoladas para ele; as de outros fiscais ficam "sem dono identificado"')
+    # a chefia do município da ficha (e só ela) vê a pendência sem dono e decide
+    txt = _fila_modal(page)
+    assert 'Pendência antiga sem dono identificado' in txt and 'Legado Outro Municipio' in txt and 'Legado Fiscal Um' not in txt and 'Legado Fiscal Dois' not in txt, txt[:600]
+    page.click('[data-sem-dono-acao="entregar"][data-sem-dono-id="d_leg_b"]')
+    page.wait_for_timeout(600)
+    assert 'Legado Outro Municipio' not in page.inner_text('#modalSyncQueue')
+    page.click('#btnFecharSyncModal')
+    assert _isolados(page) == {'u_fiscal2': 2, '_sem_dono': 1, 'u_t2_fiscal': 1}, _isolados(page)
+    assert sql("select count(*) from dfp_auditoria where acao = 'MIGRACAO_PENDENCIA_SEM_DONO' and entidade_id = 'd_leg_b'") == '1'
+    ok('MIGRAÇÃO (M4): a chefia do município da ficha vê a "pendência antiga sem dono identificado" (a de Niterói não) e a entrega ao fiscal '
+       'designado — decisão registrada na auditoria')
     C.sair(page)
     C.entrar(page, 'u_fiscal')
-    assert C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = 'd_leg_a'"), 30) == 'niteroi-rj|u_fiscal|u_fiscal'
-    page.wait_for_timeout(1500)
-    body = page.inner_text('body')
-    assert 'Legado Fiscal Um' in body and 'Legado Outro Municipio' not in body and 'Legado Fiscal Dois' not in body, body[:300]
-    assert sql("select count(*) from dfp_demandas where id in ('d_leg_b', 'd_leg_c', 'd_leg_d')") == '0'
-    ok('MIGRAÇÃO: o fiscal de Niterói recebe só a ficha dele (gravada no município e com a autoria dele); as dos outros continuam isoladas')
+    C.disparar_sync(page)
+    page.wait_for_timeout(2500)
+    assert 'Legado' not in page.inner_text('body') and sql("select count(*) from dfp_demandas where id like 'd_leg_%'") == '0'
+    assert 'Legado' not in _fila_modal(page)
+    page.click('#btnFecharSyncModal')
+    ok('MIGRAÇÃO (M4): o fiscal designado NÃO recebe sozinho a pendência sem autor identificado (nunca é gravada com a autoria dele)')
+    C.sair(page)
+    C.entrar(page, 'u_coord')
+    txt = _fila_modal(page)
+    assert 'Legado Fiscal Um' in txt and 'Legado Outro Municipio' not in txt, txt[:600]
+    page.click('[data-sem-dono-acao="assumir"][data-sem-dono-id="d_leg_a"]')
+    page.click('#btnFecharSyncModal')
+    C.disparar_sync(page)
+    r = C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = 'd_leg_a'"), 30)
+    assert r == 'niteroi-rj|u_fiscal|u_coord', ('M4: a pendência assumida vai com a sessão (e a autoria) de quem decidiu', r)
+    ok('MIGRAÇÃO (M4): a coordenadora de Niterói assume a pendência sem dono — gravada no município com a autoria DELA (fiscal designado mantido)')
     C.sair(page)
     C.entrar(page, 'u_t2_fiscal')
-    assert C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id from dfp_demandas where id = 'd_leg_b'"), 30) == 'cidade-teste-sp|u_t2_fiscal'
+    assert C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = 'd_leg_b'"), 30) == 'cidade-teste-sp|u_t2_fiscal|u_t2_fiscal'
     C.sair(page)
     C.entrar(page, 'u_fiscal2')
-    assert C.esperar(lambda: sql("select tenant_id || '|' || fiscal_id from dfp_demandas where id = 'd_leg_c'"), 30) == 'niteroi-rj|u_fiscal2'
-    assert page.evaluate("() => window.__DFP_ARMAZ__.isolados()") == []
+    assert C.esperar(lambda: sql("select string_agg(id || '|' || tenant_id || '|' || coalesce(atualizado_por, ''), ';' order by id) from dfp_demandas where id in ('d_leg_c', 'd_leg_e')"), 30) \
+        == 'd_leg_c|niteroi-rj|u_fiscal2;d_leg_e|niteroi-rj|u_fiscal2', sql("select string_agg(id, ';') from dfp_demandas where id like 'd_leg_%'")
+    assert C.esperar(lambda: _isolados(page) == {}, 10), _isolados(page)
     assert sql("select count(*) from dfp_demandas where id = 'd_leg_d'") == '0', 'cópia de cache (já sincronizada) não é reenviada'
-    ok('MIGRAÇÃO: cada dono recebe a sua ficha no próprio município (inclusive o de outro município); nada não enviado foi apagado')
+    ok('MIGRAÇÃO (B1): cada pendência chega ao banco com a autoria de quem a fez (a nunca confirmada fora da fila também); nada não '
+       'enviado foi apagado; a cópia de cache não é reenviada')
+    ctx.close()
+
+
+def migracao_pendencia_da_chefia(b, s):
+    """revisão de segurança M4: no aparelho da coordenadora, a ficha que ELA criou para o fiscal X (pendente no formato 2.14.0) é dela —
+    se X entrar antes nesse aparelho, não a vê nem a grava com a autoria dele; quando ela entra, a ficha sobe com a autoria dela"""
+    antigo = {'currentUserId': 'u_coord', 'currentTab': 'distribuicao', 'coordenacoes': ['Licenciamento'], 'users': [],
+              'demandas': [_dem_antiga('d_chefia_a', 'u_fiscal', 'Distribuida Pela Chefia Ltda', status='Cadastrada', obsCoord='Prioridade da chefia')]}
+    ctx = C.contexto(b, 1280, 800)
+    page = C.pagina(ctx, s.erros)
+    _semear_formato_antigo(page, antigo, ['d_chefia_a'])
+    C.entrar(page, 'u_fiscal', goto=False)
+    C.disparar_sync(page)
+    page.wait_for_timeout(3000)
+    assert 'Distribuida Pela Chefia' not in page.inner_text('body') and 'Distribuida Pela Chefia' not in _fila_modal(page), \
+        'M4: a ficha que a COORDENADORA criou apareceu para o fiscal designado (dono = fiscalId)'
+    page.click('#btnFecharSyncModal')
+    assert sql("select count(*) from dfp_demandas where id = 'd_chefia_a'") == '0', \
+        ('M4: a ficha criada pela coordenadora foi gravada com a autoria do fiscal designado', sql("select coalesce(criado_por,'') || '|' || coalesce(atualizado_por,'') from dfp_demandas where id = 'd_chefia_a'"))
+    ok('MIGRAÇÃO (M4): o fiscal designado entra primeiro no aparelho da coordenadora — não vê nem grava a ficha que ELA criou para ele')
+    C.sair(page)
+    C.entrar(page, 'u_coord')
+    r = C.esperar(lambda: sql("select coalesce(criado_por,'') || '|' || coalesce(atualizado_por,'') || '|' || fiscal_id from dfp_demandas where id = 'd_chefia_a'"), 30)
+    assert r == 'u_coord|u_coord|u_fiscal', ('M4: a ficha tem de subir com a autoria de quem a criou (a coordenadora)', r)
+    trilha = sql("select string_agg(acao || ' por ' || coalesce(servidor_id, '?'), '; ' order by id) from dfp_auditoria where entidade_id = 'd_chefia_a'")
+    assert 'u_fiscal' not in trilha.replace('u_fiscal2', ''), trilha
+    assert C.ficha_local(page, 'Distribuida Pela Chefia Ltda'), 'a ficha que ela criou tem de estar no aparelho dela'
+    page.evaluate("() => { const e = [...document.querySelectorAll('[data-tab=\"repositorio\"]')].find((x) => x.offsetParent !== null); if (e) e.click(); }")
+    page.wait_for_selector('[data-repo-view="d_chefia_a"]', timeout=10000)
+    ok('MIGRAÇÃO (M4): a coordenadora entra e a ficha que ela criou aparece para ela e sobe com a autoria DELA (trilha sem o fiscal)')
+    ctx.close()
+    # B1: ficha do fiscal u_fiscal2 NUNCA confirmada (sem versão do servidor) e fora da fila antiga; quem entra primeiro é outro fiscal
+    antigo = {'currentUserId': 'u_fiscal2', 'currentTab': 'minhas-demandas', 'coordenacoes': ['Licenciamento'],
+              'users': [{'id': 'u_fiscal2', 'nome': 'FISCAL DOIS E2E', 'role': 'fiscal', 'coord': 'Licenciamento'}],
+              'demandas': [_dem_antiga('d_semfila', 'u_fiscal2', 'Nunca Enviada Fora Da Fila Ltda')]}
+    ctx = C.contexto(b)
+    page = C.pagina(ctx, s.erros)
+    _semear_formato_antigo(page, antigo, [])
+    C.entrar(page, 'u_fiscal', goto=False)
+    page.wait_for_timeout(2000)
+    assert 'Nunca Enviada' not in page.inner_text('body')
+    assert _isolados(page) == {'u_fiscal2': 1}, ('B1: a ficha nunca confirmada que estava fora da fila antiga foi APAGADA na migração', _isolados(page))
+    C.sair(page)
+    C.entrar(page, 'u_fiscal2')
+    C.disparar_sync(page)
+    assert C.esperar(lambda: sql("select tenant_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = 'd_semfila'") == 'niteroi-rj|u_fiscal2', 30)
+    ok('MIGRAÇÃO (B1): a ficha nunca confirmada FORA da fila antiga não é apagada — fica isolada para o dono e sobe quando ele entra')
     ctx.close()
 
 
@@ -450,7 +590,8 @@ def telemetria(b, s):
 
 def telemetria_dono(b, s):
     """dono do erro (APP-CONF-1): o erro de um usuário nunca é enviado com a sessão de OUTRO (o servidor carimba município e servidor
-    pela sessão); o da tela de entrada (sem ninguém conectado) vai com o próximo login"""
+    pela sessão). Revisão de segurança B5: o erro da tela de entrada de um app recém-aberto (sem dono) NÃO vai com o próximo login
+    (é descartado); o erro registrado depois de um logout é de quem acabou de sair e só vai com a sessão dele"""
     if sql("select count(*) from pg_proc where proname = 'dfp_registrar_erro_cliente'") == '0':
         print('  (banco sem a RPC da telemetria: cenário pulado)')
         return
@@ -460,7 +601,13 @@ def telemetria_dono(b, s):
     page.wait_for_selector('#loginScreen:not(.hidden)', timeout=15000)
     page.evaluate("() => window.__DFP_TELEMETRIA__.registrar('tela_entrada', 'erro de teste na tela de entrada')")
     C.entrar(page, 'u_fiscal2', goto=False)
-    assert C.esperar(lambda: sql("select tenant_id || '|' || servidor_id from dfp_erros_cliente where mensagem like 'erro de teste na tela de entrada%'") == 'niteroi-rj|u_fiscal2', 20)
+    page.evaluate("() => window.__DFP_TELEMETRIA__.enviar()")
+    page.wait_for_timeout(2500)
+    assert sql("select count(*) from dfp_erros_cliente where mensagem like 'erro de teste na tela de entrada%'") == '0', \
+        ('B5: o erro da tela de entrada (sem dono) foi enviado com a sessão de quem entrou depois',
+         sql("select tenant_id || '|' || servidor_id from dfp_erros_cliente where mensagem like 'erro de teste na tela de entrada%'"))
+    assert not any(x.get('codigo') == 'tela_entrada' for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()"))
+    ok('telemetria (B5): erro sem dono (tela de entrada do app recém-aberto) não fica guardado nem vai com o próximo login')
     caiu = lambda r: r.abort('connectionfailed')   # noqa: E731
     page.route('**/rpc/dfp_registrar_erro_cliente', caiu)
     page.evaluate("() => window.__DFP_TELEMETRIA__.registrar('so_do_fiscal', 'erro de teste so do fiscal de Niteroi')")
@@ -468,20 +615,176 @@ def telemetria_dono(b, s):
     page.wait_for_timeout(800)
     assert any(x.get('codigo') == 'so_do_fiscal' for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()"))
     C.sair(page)
+    # erro DEPOIS da saída (ex.: uma gravação do fiscal que falhou depois do logout): é do fiscal que saiu
+    page.evaluate("() => window.__DFP_TELEMETRIA__.registrar('depois_da_saida', 'erro de teste depois da saida do fiscal')")
     page.unroute('**/rpc/dfp_registrar_erro_cliente', caiu)
     C.entrar(page, 'u_t2_coord', goto=False)
     page.evaluate("() => window.__DFP_TELEMETRIA__.enviar()")
     page.wait_for_timeout(2500)
-    assert sql("select count(*) from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%'") == '0', \
-        ('APP-CONF-1: o erro do fiscal de Niterói foi enviado com a sessão do coordenador de outro município',
-         sql("select tenant_id || '|' || servidor_id from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%'"))
-    assert any(x.get('codigo') == 'so_do_fiscal' for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()"))
+    vazou = sql("select coalesce(string_agg(tenant_id || '|' || servidor_id || '|' || mensagem, '; '), '') from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%' or mensagem like 'erro de teste depois da saida%'")
+    assert vazou == '', ('APP-CONF-1/B5: erro do fiscal de Niterói enviado com a sessão do coordenador de outro município', vazou)
+    assert {'so_do_fiscal', 'depois_da_saida'} <= {x.get('codigo') for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()")}
     C.sair(page)
     C.entrar(page, 'u_fiscal2', goto=False)
     page.evaluate("() => window.__DFP_TELEMETRIA__.enviar()")
-    assert C.esperar(lambda: sql("select tenant_id || '|' || servidor_id from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%'") == 'niteroi-rj|u_fiscal2', 20)
+    assert C.esperar(lambda: sql("select string_agg(distinct tenant_id || '|' || servidor_id, ';') from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%' or mensagem like 'erro de teste depois da saida%'") == 'niteroi-rj|u_fiscal2', 20)
+    assert sql("select count(*) from dfp_erros_cliente where mensagem like 'erro de teste depois da saida%'") == '1'
     assert '_dono' not in sql("select coalesce(string_agg(mensagem, ' '), '') from dfp_erros_cliente")
-    ok('telemetria: o erro de um usuário só vai com a sessão DELE (outro usuário do aparelho não o envia); o da tela de entrada vai com o próximo login')
+    ok('telemetria (B5): o erro de um usuário — inclusive o registrado depois que ele saiu — só vai com a sessão DELE (outro usuário do aparelho não o envia)')
+    ctx.close()
+
+
+# ------------------------------------------------------------------------------------------------------------------- B6 (revisão)
+def _sessao_pela_ponte(uid):
+    """sessão do Auth (simulado) de outro usuário, como a que outra aba gravaria no armazenamento do aparelho"""
+    import urllib.request
+    r = urllib.request.urlopen(urllib.request.Request(C.R.PONTE_URL + '/auth/password', data=json.dumps({'email': C.EMAIL[uid], 'password': C.SENHA[uid]}).encode(),
+                                                      method='POST'))
+    return json.loads(r.read())['session']
+
+
+def sessao_outra_aba(b, s):
+    """revisão de segurança B6: o armazenamento do navegador é o mesmo para todas as abas. (1) o fiscal sai numa 2ª aba e a coordenadora
+    entra nela; (2) a sessão do aparelho é trocada por outra conta. A aba antiga não pode enviar a fila do fiscal com o token novo"""
+    ctx = C.contexto(b)
+    p1 = C.pagina(ctx, s.erros)
+    C.entrar(p1, 'u_fiscal')
+    bloqueio = {'ativo': True}
+    bloquear = lambda r: r.abort('connectionfailed') if bloqueio['ativo'] else r.continue_()   # noqa: E731
+    p1.route('**/rpc/dfp_salvar_demanda', bloquear)
+    C.nova_ficha(p1, 'Aba Antiga Ficticia Ltda', C.CNPJ_OK)
+    d = C.ficha_local(p1, 'Aba Antiga Ficticia Ltda')
+    assert d and d['id'] in C.fila(p1)
+    # (1) 2ª aba: abre com a mesma sessão; o fiscal sai nela ("manter") e a coordenadora (mesmo município) entra nela
+    p2 = C.pagina(ctx, s.erros)
+    p2.route('**/rpc/dfp_salvar_demanda', bloquear)
+    p2.goto(C.R.APP_URL + '/index.html')
+    p2.wait_for_selector('#loginScreen', state='hidden', timeout=20000)
+    p2.wait_for_timeout(1500)
+    C.sair(p2, 'manter')
+    C.entrar(p2, 'u_coord', goto=False)
+    bloqueio['ativo'] = False
+    for pg in (p1, p2):
+        try:
+            pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+        except Exception:  # noqa: BLE001 — a aba antiga pode estar sendo reaberta
+            pass
+    p2.wait_for_timeout(4000)
+    r = sql("select coalesce(string_agg(fiscal_id || '|' || coalesce(atualizado_por, ''), ';'), '') from dfp_demandas where razao_social = 'Aba Antiga Ficticia Ltda'")
+    assert r == '', ('B6: a aba antiga enviou a ficha do fiscal com a sessão de quem entrou na outra aba', r)
+    p1.wait_for_load_state()
+    assert C.esperar(lambda: p1.evaluate("() => window.__DFP_ARMAZ__ ? window.__DFP_ARMAZ__.dono() : 'x'") == '', 15), \
+        ('B6: a aba antiga continuou na partição do fiscal depois que ele saiu na outra aba', p1.evaluate("() => window.__DFP_ARMAZ__ ? window.__DFP_ARMAZ__.dono() : 'x'"))
+    assert 'Aba Antiga' not in p1.inner_text('body')
+    ok('B6: o fiscal sai numa 2ª aba e a coordenadora entra nela — a aba antiga para (sai da partição dele) e NÃO envia a fila do fiscal '
+       'com o token da coordenadora')
+    C.sair(p2)
+    C.entrar(p2, 'u_fiscal', goto=False)
+    assert C.esperar(lambda: sql("select fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where razao_social = 'Aba Antiga Ficticia Ltda'"), 30) == 'u_fiscal|u_fiscal'
+    ok('B6: a ficha guardada na partição do fiscal sobe com a sessão e a autoria DELE quando ele volta')
+    ctx.close()
+    # (2) a sessão do aparelho é trocada por OUTRA conta (outra aba entrou com outro usuário)
+    ctx = C.contexto(b)
+    q1 = C.pagina(ctx, s.erros)
+    C.entrar(q1, 'u_fiscal2')
+    bloqueio['ativo'] = True
+    q1.route('**/rpc/dfp_salvar_demanda', bloquear)
+    C.nova_ficha(q1, 'Aba Trocada Ficticia Ltda', C.CNPJ_OK)
+    assert (C.ficha_local(q1, 'Aba Trocada Ficticia Ltda') or {}).get('id') in C.fila(q1)
+    q2 = ctx.new_page()
+    q2.goto(C.R.APP_URL + '/data/faq.json')   # mesma origem, sem abrir o app: só grava a sessão de outra conta, como outra aba faria
+    q2.evaluate("(x) => localStorage.setItem('dfp_campo_auth_v2', JSON.stringify(x))", _sessao_pela_ponte('u_coord'))
+    bloqueio['ativo'] = False
+    try:
+        q1.evaluate("() => window.dispatchEvent(new Event('online'))")
+    except Exception:  # noqa: BLE001
+        pass
+    q2.wait_for_timeout(4000)
+    r = sql("select coalesce(string_agg(fiscal_id || '|' || coalesce(atualizado_por, ''), ';'), '') from dfp_demandas where razao_social = 'Aba Trocada Ficticia Ltda'")
+    assert r == '', ('B6: a aba enviou a fila do fiscal com a sessão de outra conta', r)
+    q1.wait_for_load_state()
+    assert C.esperar(lambda: q1.evaluate("() => window.__DFP_ARMAZ__ ? window.__DFP_ARMAZ__.dono() : ''") == 'niteroi-rj:u_coord', 15), \
+        q1.evaluate("() => window.__DFP_ARMAZ__ ? window.__DFP_ARMAZ__.dono() : ''")
+    assert 'Aba Trocada' not in q1.inner_text('body')
+    ok('B6: a sessão do aparelho troca para outra conta — a aba para os envios do fiscal e é reaberta com a sessão atual (sem a ficha dele)')
+    C.sair(q1)
+    C.entrar(q1, 'u_fiscal2', goto=False)
+    assert C.esperar(lambda: sql("select fiscal_id || '|' || coalesce(atualizado_por, '') from dfp_demandas where razao_social = 'Aba Trocada Ficticia Ltda'"), 30) == 'u_fiscal2|u_fiscal2'
+    ctx.close()
+
+
+def sessao_trocada_no_meio_do_envio(b, s):
+    """revisão de segurança B6: o envio das fotos de uma ficha ainda está no ar quando o fiscal sai e outra pessoa entra no mesmo app —
+    o resto do envio (fotos e ficha) não pode sair com a sessão de quem entrou"""
+    ctx = C.contexto(b)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    C.nova_ficha(page, 'Envio No Meio Ficticio Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Envio No Meio Ficticio Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    v0 = sql(f"select versao from dfp_demandas where id = '{did}'")
+    # sinal ruim: cada envio de foto leva 6 s
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.fetch = async (u, o) => {
+        if (String(u && u.url ? u.url : u).includes('/storage/upload')) await new Promise((r) => setTimeout(r, 6000));
+        return f0(u, o); }; }""")
+    foto = C.foto_jpeg(page, 800, 600, 7)
+    page.set_input_files('#inputFotosDiligencia', files=[{'name': 'f1.jpg', 'mimeType': 'image/jpeg', 'buffer': foto},
+                                                         {'name': 'f2.jpg', 'mimeType': 'image/jpeg', 'buffer': C.foto_jpeg(page, 800, 600, 8)}])
+    page.wait_for_function("() => [...document.querySelectorAll('#toastContainer > div')].some(t => /comprimida/.test(t.textContent))", timeout=60000)
+    page.wait_for_timeout(500)
+    C.sair(page, 'manter')
+    C.entrar(page, 'u_coord', goto=False)
+    page.wait_for_timeout(14000)   # o envio das fotos (6 s cada) termina com a coordenadora já conectada
+    r = sql(f"select versao || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = '{did}'")
+    assert r == f'{v0}|u_fiscal', ('B6: o envio que estava no ar terminou com a sessão de quem entrou depois (autoria trocada)', r)
+    donos = sql(f"select coalesce(string_agg(distinct coalesce(owner_id, ''), ','), '') from storage.objects where name like '%/{did}/%'")
+    assert C.auth_uid('u_coord') not in donos, ('B6: foto do fiscal enviada com a sessão da coordenadora', donos)
+    ok('B6: logout no meio do envio das fotos — o resto (fotos e ficha) não sai com a sessão de quem entrou depois')
+    C.sair(page)
+    C.entrar(page, 'u_fiscal', goto=False)
+    C.disparar_sync(page)
+    assert C.esperar(lambda: sql(f"select jsonb_array_length(coalesce(payload->'fotos', '[]')) || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = '{did}'") == '2|u_fiscal', 60)
+    ok('B6: quando o fiscal volta, as fotos e a ficha sobem com a sessão dele')
+    ctx.close()
+
+
+# ------------------------------------------------------------------------------------------------------------------- B8 (revisão)
+def coordenacao_renomeada(b, s):
+    """revisão de segurança B8: a administração renomeia a coordenação da ficha enquanto o fiscal tem uma edição pendente no aparelho;
+    "Manter a minha" era recusado (o nome antigo não existe mais) e a edição só saía descartando"""
+    ctx = C.contexto(b, 360, 740)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Coordenacao Renomeada Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Coordenacao Renomeada Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    try:
+        ctx.set_offline(True)
+        page.fill('#fvIrregularidades', 'Edição de campo feita sem sinal, antes da renomeação')
+        page.click('#btnSalvarRascunho')
+        page.wait_for_timeout(800)
+        r = C.rpc_como('u_admin', 'dfp_admin_salvar_coordenacao', {'p_nome': 'Licenciamento Urbano', 'p_nome_antigo': 'Licenciamento'})
+        assert (r.get('data') or {}).get('status') == 'ok', r
+        ctx.set_offline(False)
+        C.disparar_sync(page)
+        assert C.esperar(lambda: (C.ficha_local(page, 'Coordenacao Renomeada Ltda') or {}).get('_conflito'), 20), 'a renomeação muda a versão da ficha no servidor'
+        page.click('#syncStatusPill')
+        page.wait_for_selector('#modalSyncQueue:not(.hidden)')
+        page.wait_for_selector(f'[data-keep-local="{did}"]', timeout=10000)
+        sel = page.locator(f'[data-coord-ficha="{did}"]')
+        seletor = sel.input_value() if sel.count() else None   # a coordenação que vai com "Manter a minha" (a atual, por padrão)
+        page.click(f'[data-keep-local="{did}"]')
+        r = C.esperar(lambda: sql(f"select coordenacao || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{did}' and payload->>'irregularidades' like 'Edição de campo%'"), 15)
+        assert r == 'Licenciamento Urbano|Edição de campo feita sem sinal, antes da renomeação', \
+            ('B8: "Manter a minha" tem de gravar a edição de campo com a coordenação atual', r, C.toasts(page), (C.ficha_local(page, 'Coordenacao Renomeada Ltda') or {}).get('_erroSync'))
+        assert C.esperar(lambda: did not in C.fila(page), 10)
+        d = C.ficha_local(page, 'Coordenacao Renomeada Ltda')
+        assert not d.get('_conflito') and not d.get('_erroSync'), d
+        assert seletor == 'Licenciamento Urbano', ('a escolha da coordenação aparece no conflito, com a atual do servidor sugerida', seletor)
+        ok('B8: coordenação renomeada com edição pendente — "Manter a minha" grava a edição com a coordenação atual (nada da edição se perde)')
+    finally:
+        ctx.set_offline(False)
+        C.rpc_como('u_admin', 'dfp_admin_salvar_coordenacao', {'p_nome': 'Licenciamento', 'p_nome_antigo': 'Licenciamento Urbano'})
     ctx.close()
 
 
@@ -550,8 +853,11 @@ def main():
     procs = C.subir()
     s = C.Suite('CORREÇÕES URGENTES — perda e vazamento no aparelho (QA-1, CONF-1, CONF-3, ERR-2, telemetria, M1/M2/M3/M7/M8)')
     so = [x for x in os.environ.get('DFP_CU_CENARIOS', '').split(',') if x]
+    # o servidor limita a 6 reservas de talão por tipo e servidor a cada 24 h, e cada contexto novo reserva o talão ao entrar: os
+    # cenários que só entram com u_fiscal (sem emitir) ficam DEPOIS de fila_no_celular, que emite sem sinal com o talão do aparelho
     cenarios = [qa1, vazamento_outro_municipio, vazamento_mesmo_municipio, vazamento_documento, migracao_formato_antigo,
-                fila_no_celular, validada_somente_leitura, importacao_planilha_setor, telemetria, telemetria_dono, teto_carga]
+                fila_no_celular, validada_somente_leitura, importacao_planilha_setor, telemetria, telemetria_dono, sair_sem_sinal,
+                migracao_pendencia_da_chefia, sessao_outra_aba, sessao_trocada_no_meio_do_envio, coordenacao_renomeada, teto_carga]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)

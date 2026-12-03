@@ -2,8 +2,25 @@
   {
     "versao": "2.14.1",
     "data": "2026-12-03",
-    "titulo": "Mais segurança para o que você faz em campo: nada se perde, nada vaza para outro usuário",
+    "titulo": "Mais segurança e mais fácil no celular: nada se perde, nada vaza para outro usuário e emitir o documento fica à vista",
     "destaques": [
+      {
+        "icone": "file-badge",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Ficha, seção 6: um botão para cada documento (Termo, Notificação, Intimação, Auto). Ao gerar o despacho com irregularidade, o app pergunta se quer emitir."
+      },
+      {
+        "icone": "mouse-pointer-click",
+        "texto": "Lista de demandas: toque em qualquer parte do cartão para abrir a ficha."
+      },
+      {
+        "icone": "grid",
+        "texto": "No celular: botões maiores e fáceis de tocar, nada escondido atrás da barra de baixo, e as seções da ficha ficam presas no alto ao rolar."
+      },
       {
         "icone": "shield-check",
         "texto": "Aparelho compartilhado: cada servidor vê só o que é dele. Ao sair com algo pendente, escolha \"Enviar agora\" ou \"Manter para quando eu voltar\"."

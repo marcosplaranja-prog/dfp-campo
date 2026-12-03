@@ -5,13 +5,27 @@
   CONF-6 service worker: depois de um 503 do servidor, o app (e não a página de erro) abre com e sem sinal
   CONF-7 "sinal sem internet": reabrir com a sessão salva e o login com a senha entram no modo campo (não deslogam); servidor que
          "aceita e não responde" (tempo esgotado, que o cliente real devolve com code "23") também não desloga, e o envio retoma sozinho
-  CONF-8 emissão com o servidor pendurado: PDF na tela em poucos segundos, "Emitido (fila)", registrado depois com o mesmo número;
-         serviços de terceiros pendurados (consulta de CNPJ, mapa do despacho) e abertura do app com a rede pendurada têm tempo-limite
+  CONF-8 emissão com o servidor pendurado: em 8 s a tela é liberada ("Aguardando o servidor", pode fechar), mas o PDF só abre com a
+         decisão do servidor ou, sem resposta nenhuma (tempo-limite da chamada), como emissão sem sinal ("Emitido (fila)"); registrado
+         depois com o mesmo número; serviços de terceiros pendurados (consulta de CNPJ, mapa do despacho) e abertura do app com a rede
+         pendurada têm tempo-limite
+  Revisão de segurança da Fase 0.5:
+  M2     servidor lento (> 8 s): o PDF não abre antes da decisão; a fila segura que roda no meio NÃO reenvia o mesmo ato (um envio por
+         ato); "número já utilizado" do MESMO ato (gravação simultânea) é sucesso idempotente, não recusa; recusa que chega depois
+         dos 8 s nunca abre como válido
+  B7     o tempo-limite cobre o CORPO da resposta (resposta pela metade não prende a gravação); gravação abortada que o servidor
+         gravou não vira falso "alterada em outro aparelho" (o app relê a versão do servidor)
   ERR-1  CNPJ com dígito errado e data do fato futura barrados NO APARELHO antes de numerar (número intacto, nenhum PDF); paridade
          das regras com o banco; ato recusado pelo servidor nunca abre como PDF válido
   ERR-5  toque duplo em "Gerar despacho" grava um despacho
   ERR-6  campo inválido em seção recolhida: a seção abre, a tela rola até o campo e diz o que corrigir
   ERR-10 emoji e letras fora do Latin-1: o fiscal vê o ajuste, o PDF oficial sai legível e o texto original fica no registro
+  Uso em campo (pedido do cliente, 2.14.1):
+         seção 6 com os 4 tipos de emissão (Termo, Notificação, Intimação, Auto) abrindo o modal no tipo; papel recolhido em "Lavrei o
+         documento em papel"; a pílula leva aos botões; "Gerar Despacho" com irregularidade e sem documento pergunta antes (não com
+         documento, papel, sem irregularidade ou só leitura); o cartão inteiro da demanda abre a ficha (não "Criar Retorno"; Enter/Espaço;
+         arrasto não abre); layout do celular nas telas principais em 360x740 e 390x844 (tests/e2e/layout_comum.py: sem sobra lateral,
+         alvos ≥ 44 px, nenhum botão coberto, rótulo inteiro). DFP_LAYOUT_SO_MEDIR=1 só mede (tabela e capturas, para o "antes").
 Uso: PGHOST=… PGPORT=… PGUSER=postgres python3 tests/e2e/run_correcoes_campo.py   (DFP_E2E_DB / DFP_E2E_PORTA_* / DFP_E2E_APP opcionais)"""
 import json
 import os
@@ -32,6 +46,7 @@ import correcoes_comum as C  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ok, sql = C.ok, C.sql
+SEM_IRREG = 'Não foram constatadas irregularidades no ato da diligência.'   # a frase pronta "Regular / Sem irregularidades"
 PORTA_SW_FALHA = int(os.environ.get('DFP_E2E_PORTA_SW_FALHA', '8864'))
 
 
@@ -256,7 +271,8 @@ def tempo_limite_servicos(b, s):
     preso = lambda r: presos.append(r)   # noqa: E731
     ctx.route('**/brasilapi.com.br/**', preso)
     ctx.route('**/geocode.arcgis.com/**', preso)
-    C.nova_ficha(page, 'Consulta Pendurada Ltda', C.CNPJ_OK)
+    # (sem irregularidade: o "Gerar Despacho" não pergunta pela emissão — 2.14.1 — e o envio do formulário gera direto)
+    C.nova_ficha(page, 'Consulta Pendurada Ltda', C.CNPJ_OK, irreg=SEM_IRREG)
     page.evaluate("() => document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove())")
     t0 = time.time()
     page.click('#btnBuscarCnpj')
@@ -277,31 +293,247 @@ def tempo_limite_servicos(b, s):
 
 
 # ------------------------------------------------------------------------------------------------------------------- CONF-8
+def _vigiar_pdf(page):
+    """marca se o visualizador do PDF abriu em algum momento (mesmo que feche depois)"""
+    page.evaluate("""() => { window.__abriuPdf = false; const m = document.getElementById('modalVerPdf');
+      new MutationObserver(() => { if (!m.classList.contains('hidden')) window.__abriuPdf = true; }).observe(m, { attributes: true, attributeFilter: ['class'] }); }""")
+
+
+def _gatilho_documentos(nome, corpo):
+    sql(f"""create or replace function public.{nome}() returns trigger language plpgsql as $$ begin {corpo} return new; end $$;
+           drop trigger if exists {nome} on public.dfp_documentos;
+           create trigger {nome} before insert on public.dfp_documentos for each row execute function public.{nome}()""")
+
+
+def _sem_gatilho(nome):
+    sql(f"drop trigger if exists {nome} on public.dfp_documentos; drop function if exists public.{nome}()")
+
+
+def _envios_do_ato(numero):
+    return [c for c in C.chamadas() if c.get('rpc') == 'dfp_emitir_documento' and ((c.get('args') or {}).get('p_doc') or {}).get('numero_reservado') == numero]
+
+
 def emissao_pendurada(b, s):
-    ctx = C.contexto(b, 412, 915)
+    ctx = C.contexto(b, 412, 915, tempo_limite={'padrao': 11000})   # chamada ao servidor: 11 s (produção: 15 s)
     page = C.pagina(ctx, s.erros)
     C.entrar(page, 'u_fiscal')
     C.nova_ficha(page, 'Quiosque Pendurado Ltda', C.CNPJ_OK)
     C.abrir_termo(page, C.CNPJ_OK)
+    _vigiar_pdf(page)
     presos = []
     preso = lambda r: presos.append(r)   # noqa: E731 — o servidor aceita a conexão e nunca responde
     ctx.route('**/rpc/dfp_emitir_documento', preso)
     t0 = C.time.time()
     page.click('#btnEdGerarPdf')
-    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=14000)
+    page.wait_for_timeout(9500)
+    assert not page.evaluate("() => window.__abriuPdf"), 'M2: o PDF abriu como emitido antes de o servidor decidir'
+    page.wait_for_function("() => /Aguardando o servidor/.test(document.getElementById('edStatusBadge').textContent)", timeout=5000)
     dt = C.time.time() - t0
-    page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=5000)
     numero = page.input_value('#edNumero')
     assert any(i['status'] == 'pending' for i in C.fila_docs(page)), C.fila_docs(page)
-    ok(f'CONF-8: servidor pendurado na emissão — o PDF abre em {dt:.1f} s com "Emitido (fila)" e o ato fica na fila segura')
+    ok(f'CONF-8/M2: servidor pendurado na emissão — em {dt:.1f} s a tela avisa "Aguardando o servidor" (pode fechar), o ato está na fila '
+       'segura e o PDF NÃO abre antes da decisão')
+    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=12000)
+    page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=5000)
+    ok('CONF-8: sem resposta nenhuma (tempo-limite da chamada), o ato segue como emissão sem sinal: PDF na tela com "Emitido (fila)"')
     page.click('#btnVerPdfFechar')
     page.click('#btnFecharEmitirDoc')
+    # 2º ato: o fiscal FECHA a janela enquanto espera — nada abre sozinho depois; o ato fica na fila e em Documentos
+    C.abrir_termo(page, C.CNPJ_OK)
+    page.evaluate("() => { window.__abriuPdf = false; }")
+    page.click('#btnEdGerarPdf')
+    page.wait_for_function("() => /Aguardando o servidor/.test(document.getElementById('edStatusBadge').textContent)", timeout=14000)
+    numero2 = page.input_value('#edNumero')
+    page.click('#btnFecharEmitirDoc')
+    assert C.esperar(lambda: any('sem confirmação do servidor' in t for t in C.toasts(page)), 15), C.toasts(page)
+    assert not page.evaluate("() => window.__abriuPdf") and not page.is_visible('#modalEmitirDoc')
+    ok('CONF-8/M2: a janela fechada durante a espera não abre o PDF sozinha depois; o aviso diz que o ato ficou na fila segura')
     ctx.unroute('**/rpc/dfp_emitir_documento', preso)
-    page.wait_for_timeout(16000)   # a chamada presa estoura o tempo-limite do app (não fica pendurada para sempre)
     C.disparar_sync(page)
-    assert C.esperar(lambda: sql(f"select count(*) from dfp_documentos where numero_doc = '{numero}'") == '1', 30)
-    assert C.esperar(lambda: not C.fila_docs(page), 15)
-    ok(f'CONF-8: com o servidor de volta, o {numero} é registrado com o MESMO número e sai da fila')
+    assert C.esperar(lambda: sql(f"select count(*) from dfp_documentos where numero_doc in ('{numero}', '{numero2}')") == '2', 30)
+    assert C.esperar(lambda: not C.fila_docs(page), 15), C.fila_docs(page)
+    ok(f'CONF-8: com o servidor de volta, o {numero} e o {numero2} são registrados com os MESMOS números e saem da fila')
+    ctx.close()
+
+
+def emissao_lenta_um_envio(b, s):
+    """revisão de segurança M2: servidor lento (10 s para gravar o ato). Antes: aos 8 s o PDF abria como "Emitido (fila)", a fila segura
+    (voltar ao app, reconectar, a cada 2 min) reenviava o MESMO ato ao mesmo tempo, o servidor respondia "número já utilizado" e o app
+    marcava o ato VÁLIDO como recusado e o tirava da consulta"""
+    _gatilho_documentos('teste_emissao_lenta', "if new.razao_social like 'Emissao Lenta%' then perform pg_sleep(10); end if;")
+    try:
+        ctx = C.contexto(b, 412, 915)
+        page = C.pagina(ctx, s.erros)
+        C.entrar(page, 'u_fiscal')
+        C.nova_ficha(page, 'Emissao Lenta Ficticia Ltda', C.CNPJ_OK)
+        page.wait_for_timeout(1500)
+        C.abrir_termo(page, C.CNPJ_OK)
+        _vigiar_pdf(page)
+        page.click('#btnEdGerarPdf')
+        page.wait_for_timeout(9000)
+        assert not page.evaluate("() => window.__abriuPdf"), 'M2: o PDF abriu como emitido antes de o servidor decidir (servidor lento)'
+        page.wait_for_function("() => /Aguardando o servidor/.test(document.getElementById('edStatusBadge').textContent)", timeout=5000)
+        numero = page.input_value('#edNumero')
+        # o fiscal vai ao WhatsApp e volta: a fila segura e a sincronização rodam enquanto a emissão ainda espera a resposta
+        page.evaluate("() => window.__DFP_FILA__.processQueue()")
+        C.disparar_sync(page)
+        page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=25000)
+        badge = page.inner_text('#edStatusBadge')
+        assert 'falta assinar' in badge and 'fila' not in badge and 'Aguardando' not in badge, badge   # registrado (não "Emitido (fila)")
+        page.wait_for_timeout(2500)
+        assert sql(f"select count(*) from dfp_documentos where numero_doc = '{numero}'") == '1'
+        assert not C.fila_docs(page), ('M2: o ato válido ficou na fila (recusado/conflito)', C.fila_docs(page))
+        assert len(_envios_do_ato(numero)) == 1, ('M2: o mesmo ato foi enviado mais de uma vez', len(_envios_do_ato(numero)))
+        ok(f'M2: servidor lento — o {numero} só abre com a confirmação (registrado, "falta assinar"); a fila que rodou no meio NÃO reenviou o '
+           'mesmo ato (1 envio); nada fica como recusado')
+        page.click('#btnVerPdfFechar')
+        ctx.close()
+    finally:
+        _sem_gatilho('teste_emissao_lenta')
+
+
+def numero_ja_utilizado_mesmo_ato(b, s):
+    """revisão de segurança M2: a gravação simultânea do MESMO ato (outra aba, reenvio que cruzou uma resposta lenta) faz o servidor
+    responder "o número X já foi utilizado" — o app confere com o servidor (idempotente pelo id) e trata como gravado, não como recusa"""
+    ctx = C.contexto(b, 412, 915)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Mesmo Ato Corrida Ltda', C.CNPJ_OK)
+    page.wait_for_timeout(1500)
+    vez = {'n': 0}
+
+    def corrida(route):
+        vez['n'] += 1
+        if vez['n'] == 1:
+            route.fetch()   # o servidor GRAVA o ato (o envio "simultâneo")…
+            num = json.loads(route.request.post_data)['args']['p_doc']['numero_reservado']
+            # …e esta resposta é a do outro envio, que perdeu a corrida
+            return route.fulfill(status=200, content_type='application/json',
+                                 body=json.dumps({'data': None, 'error': {'code': '23505', 'message': f'DFP: o número {num} já foi utilizado'}}))
+        return route.continue_()
+    page.route('**/rpc/dfp_emitir_documento', corrida)
+    # (1) na emissão online
+    C.abrir_termo(page, C.CNPJ_OK)
+    page.click('#btnEdGerarPdf')
+    page.wait_for_function("() => !document.getElementById('modalVerPdf').classList.contains('hidden') || /Recusado/.test(document.getElementById('edStatusBadge').textContent)", timeout=20000)
+    assert 'Recusado' not in page.inner_text('#edStatusBadge'), ('M2: o MESMO ato (gravação simultânea) foi marcado como recusado pelo servidor', page.inner_text('#edStatusBadge'),
+                                                                 page.inner_text('#edValidationAlert'))
+    numero = page.input_value('#edNumero')
+    badge = page.inner_text('#edStatusBadge')
+    assert 'falta assinar' in badge and 'fila' not in badge and 'Recusado' not in badge, badge   # registrado (não recusado, não "na fila")
+    assert sql(f"select count(*) from dfp_documentos where numero_doc = '{numero}'") == '1' and not C.fila_docs(page), C.fila_docs(page)
+    ok(f'M2: "o número {numero} já foi utilizado" para o MESMO ato (gravação simultânea) — o app confere com o servidor e o trata como '
+       'emitido (não como recusa)')
+    page.click('#btnVerPdfFechar')
+    page.click('#btnFecharEmitirDoc')
+    # (2) no reenvio da fila segura (ato emitido sem sinal)
+    vez['n'] = 0
+    ctx.set_offline(True)
+    C.abrir_termo(page, C.CNPJ_OK)
+    page.click('#btnEdGerarPdf')
+    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=15000)
+    numero2 = page.input_value('#edNumero')
+    page.click('#btnVerPdfFechar')
+    page.click('#btnFecharEmitirDoc')
+    ctx.set_offline(False)
+    C.disparar_sync(page)
+    assert C.esperar(lambda: sql(f"select count(*) from dfp_documentos where numero_doc = '{numero2}'") == '1', 30)
+    assert C.esperar(lambda: not C.fila_docs(page), 15), ('M2: a fila marcou como recusado um ato que o servidor registrou', C.fila_docs(page))
+    page.unroute('**/rpc/dfp_emitir_documento', corrida)
+    ok(f'M2: o mesmo vale para o reenvio da fila segura — o {numero2} sai da fila como registrado (antes: "recusado", fora da consulta)')
+    ctx.close()
+
+
+def recusa_lenta_nao_abre(b, s):
+    """revisão de segurança M2: a recusa do servidor chega DEPOIS dos 8 s (regra que só o servidor confere) — antes, o PDF já tinha
+    aberto como "Emitido (fila)"; documento recusado nunca abre como válido"""
+    _gatilho_documentos('teste_recusa_lenta', "if new.razao_social like 'Recusa Lenta%' then perform pg_sleep(10); "
+                                              "raise exception 'DFP: regra conferida só no servidor (teste)' using errcode = '22023'; end if;")
+    try:
+        ctx = C.contexto(b, 412, 915)
+        page = C.pagina(ctx, s.erros)
+        C.entrar(page, 'u_fiscal2')
+        C.nova_ficha(page, 'Recusa Lenta Ficticia Ltda', C.CNPJ_OK)
+        page.wait_for_timeout(1500)
+        C.abrir_termo(page, C.CNPJ_OK)
+        _vigiar_pdf(page)
+        page.click('#btnEdGerarPdf')
+        page.wait_for_timeout(9500)
+        assert not page.evaluate("() => window.__abriuPdf"), 'M2/ERR-1: o PDF abriu como emitido antes da decisão do servidor (que depois recusou o ato)'
+        page.wait_for_function("() => /Recusado/.test(document.getElementById('edStatusBadge').textContent)", timeout=25000)
+        page.wait_for_timeout(800)
+        assert not page.evaluate("() => window.__abriuPdf"), 'M2/ERR-1: o PDF do ato que o servidor RECUSOU abriu na tela como emitido'
+        assert 'NÃO foi emitido' in page.inner_text('#edValidationAlert') and 'só no servidor' in page.inner_text('#edValidationAlert')
+        assert sql("select count(*) from dfp_documentos where razao_social like 'Recusa Lenta%'") == '0'
+        assert any(i['status'] == 'conflict' for i in C.fila_docs(page)), C.fila_docs(page)
+        ok('M2/ERR-1: recusa do servidor depois dos 8 s — o PDF nunca abriu como válido; "Recusado pelo servidor: não emitido", com o motivo')
+        ctx.close()
+    finally:
+        _sem_gatilho('teste_recusa_lenta')
+
+
+# ------------------------------------------------------------------------------------------------------------------- B7 (revisão)
+def resposta_pela_metade(b, s):
+    """revisão de segurança B7: o tempo-limite parava na chegada dos cabeçalhos — uma resposta que chega pela metade e trava prendia a
+    gravação para sempre (e a ficha nunca saía da fila). E a gravação abortada que o servidor GRAVOU não pode virar falso conflito"""
+    ctx = C.contexto(b, 412, 915, tempo_limite={'padrao': 4000})
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Resposta Pela Metade Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Resposta Pela Metade Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    v1 = int(sql(f"select versao from dfp_demandas where id = '{did}'"))
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; window.fetch = async (u, o) => {
+        if (!String(u && u.url ? u.url : u).includes('/rpc/dfp_salvar_demanda')) return f0(u, o);
+        const r = await f0(u, o); const txt = await r.text();   // o servidor GRAVOU; a resposta chega pela metade e trava
+        const corpo = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(txt.slice(0, Math.floor(txt.length / 2)))); } });
+        return new Response(corpo, { status: 200, headers: { 'Content-Type': 'application/json' } }); }; }""")
+    page.fill('#fvIrregularidades', 'Texto gravado no servidor com a resposta pela metade')
+    t0 = time.time()
+    page.click('#btnSalvarRascunho')
+    assert C.esperar(lambda: (C.ficha_local(page, 'Resposta Pela Metade Ltda') or {}).get('_envioIncerto'), 15), \
+        'B7: resposta pela metade sem tempo-limite — a gravação ficou presa'
+    dt = time.time() - t0
+    assert sql(f"select versao || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{did}'") == f'{v1 + 1}|Texto gravado no servidor com a resposta pela metade'
+    ok(f'B7: resposta que chega pela metade e trava — o tempo-limite cobre o corpo ({dt:.1f} s) e a gravação fica anotada como "talvez gravada"')
+    page.evaluate("() => { window.fetch = window.__f0; document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove()); }")
+    C.disparar_sync(page)
+    assert C.esperar(lambda: not C.fila(page), 20), C.fila(page)
+    d = C.ficha_local(page, 'Resposta Pela Metade Ltda')
+    assert not d.get('_conflito') and not d.get('_envioIncerto') and d.get('_versao') == v1 + 1, d
+    assert not any('outro aparelho' in t for t in C.toasts(page)), C.toasts(page)
+    assert sql(f"select versao from dfp_demandas where id = '{did}'") == str(v1 + 1)
+    ok('B7: depois, o app relê a versão do servidor, reconhece a gravação DELE e não acusa "alterada em outro aparelho" (nada regravado)')
+    ctx.close()
+
+
+def gravado_mas_abortado(b, s):
+    """revisão de segurança B7: a gravação é abortada (tempo esgotado) DEPOIS de o servidor gravar; o fiscal continua editando — o
+    reenvio, com a versão antiga, voltava como falso "alterada em outro aparelho" e a edição ficava presa em conflito"""
+    ctx = C.contexto(b, 412, 915)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    C.nova_ficha(page, 'Gravada Mas Abortada Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Gravada Mas Abortada Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    v1 = int(sql(f"select versao from dfp_demandas where id = '{did}'"))
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; window.fetch = async (u, o) => {
+        if (!String(u && u.url ? u.url : u).includes('/rpc/dfp_salvar_demanda')) return f0(u, o);
+        await f0(u, o);   // o servidor GRAVOU…
+        throw new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError'); }; }""")   # …e a resposta se perdeu
+    page.fill('#fvIrregularidades', 'Primeira edição: gravada no servidor, resposta perdida')
+    page.click('#btnSalvarRascunho')
+    assert C.esperar(lambda: sql(f"select versao from dfp_demandas where id = '{did}'") == str(v1 + 1), 10)   # o servidor gravou
+    page.wait_for_timeout(1500)
+    page.evaluate("() => { window.fetch = window.__f0; document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove()); }")
+    page.fill('#fvIrregularidades', 'Segunda edição, feita depois da resposta perdida')
+    page.click('#btnSalvarRascunho')
+    r = C.esperar(lambda: sql(f"select versao || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{did}' and payload->>'irregularidades' like 'Segunda%'"), 15)
+    d = C.ficha_local(page, 'Gravada Mas Abortada Ltda')
+    assert r == f'{v1 + 2}|Segunda edição, feita depois da resposta perdida', ('B7: falso conflito com a própria gravação abortada', r, d and d.get('_conflito'), C.toasts(page))
+    assert C.esperar(lambda: not C.fila(page), 10) and not (C.ficha_local(page, 'Gravada Mas Abortada Ltda') or {}).get('_conflito')
+    assert not any('outro aparelho' in t for t in C.toasts(page)), C.toasts(page)
+    ok('B7: gravação abortada que o servidor gravou + nova edição — sem falso "alterada em outro aparelho": a edição nova é gravada sobre a versão do próprio aparelho')
     ctx.close()
 
 
@@ -384,7 +616,7 @@ def despacho_duplo_e_secao(b, s):
     ctx = C.contexto(b, 412, 915)
     page = C.pagina(ctx, s.erros)
     C.entrar(page, 'u_fiscal')
-    C.nova_ficha(page, 'Duplo Toque Ltda', C.CNPJ_OK)
+    C.nova_ficha(page, 'Duplo Toque Ltda', C.CNPJ_OK, irreg=SEM_IRREG)   # sem irregularidade: o despacho não pergunta pela emissão
     page.wait_for_timeout(1500)
     antes = int(sql("select count(*) from storage.objects where name like '%/despachos/%'"))
     # toque duplo de verdade: o 2º toque chega ~120 ms depois do 1º (dois envios no MESMO milissegundo cairiam no mesmo caminho do
@@ -442,13 +674,378 @@ def emoji_no_pdf(b, s):
     ctx.close()
 
 
+# ------------------------------------------------------------------------------------------------------------------- uso em campo (2.14.1)
+def _hoje(delta=0):
+    return (date.fromisoformat(sql("select to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD')")) + timedelta(days=delta)).isoformat()
+
+
+def semear_demanda(id_, fiscal, razao, status='Cadastrada', validacao='Pendente', coord='Licenciamento', ficha='', **extra):
+    """demanda semeada direto no banco (superusuário, sem RLS), como se viesse da chefia ou de outro aparelho"""
+    hoje = _hoje()
+    payload = {'id': id_, 'status': status, 'prioridade': 'Normal', 'fiscalId': fiscal, 'coord': coord, 'obsCoord': '', 'dataCriacao': hoje, 'data': hoje,
+               'horario': '10:30', 'canal': 'Fisc. de Ofício', 'tipoAcao': '1ª Diligência', 'referencia': '', 'razaoSocial': razao,
+               'endereco': 'Rua Fictícia da Semente, 1', 'bairro': 'Centro', 'cnpj': '', 'irregularidades': 'Mesas no passeio', 'relatorio': '',
+               'fotos': [], 'docsFiscais': [], 'validacaoStatus': validacao, 'numeroFicha': ficha}
+    payload.update(extra)
+    sql(f"""insert into dfp_demandas (id, tenant_id, numero_ficha, status, fiscal_id, coordenacao, razao_social, bairro, cnpj, validacao_status, payload, criado_por)
+            values ('{id_}', 'niteroi-rj', '{ficha}', '{status}', '{fiscal}', '{coord}', $r${razao}$r$, $b${payload['bairro']}$b$, '', '{validacao}',
+                    $j${json.dumps(payload, ensure_ascii=False)}$j$::jsonb, 'u_coord') on conflict (id) do nothing""")
+
+
+def liberar_talao(uid):
+    """a suíte entra com o mesmo fiscal em muitos "aparelhos" (contextos) e cada entrada reserva uma faixa do talão por tipo; o banco
+    limita a 6 faixas por tipo a cada 24 h. Antes de emitir num aparelho novo, as faixas dos aparelhos ANTERIORES (já fechados) são
+    inutilizadas — o mesmo que a chefia faz com aparelho trocado ou perdido (faixa inutilizada não conta no limite)"""
+    sql(f"update dfp_numeracao_reservas set inutilizada_em = now() where servidor_id = '{uid}' and inutilizada_em is null")
+
+
+def _capturas():
+    pasta = os.environ.get('DFP_LAYOUT_CAPTURAS') or os.path.join(C.R.RAIZ, 'build', 'capturas-uso-campo')
+    os.makedirs(pasta, exist_ok=True)
+    return pasta
+
+
+def icones(ctx):
+    """os ícones de verdade (o arnês troca o Lucide por um vazio): botão só com ícone tem o tamanho real e a captura fica fiel"""
+    arq = os.path.join(C.R.APP, 'vendor', 'lucide-dfp.js')
+    ctx.route('**/vendor/lucide-dfp.js', lambda r: r.fulfill(status=200, content_type='application/javascript', path=arq))
+
+
+def _despachos():
+    return int(sql("select count(*) from storage.objects where name like '%/despachos/%'"))
+
+
+AJUDA_DO_TIPO = {'TERMO DE ORIENTAÇÃO': ('#edBoxInformativo', 'Preventivo'), 'NOTIFICAÇÃO': ('#edBoxInformativo', 'Só informa'),
+                 'INTIMAÇÃO': ('#edBoxIntimacao', 'Ordem de fazer'), 'AUTO DE INFRAÇÃO': ('#edBoxAuto', 'Punitivo')}
+
+
+def emissao_na_secao6(b, s):
+    """"não aparece a opção de gerar Auto / Intimação / Notificação": na seção 6 a emissão é a ação principal (um botão por tipo,
+    ≥ 44 px, abrindo o MESMO modal já no tipo); o registro de papel fica abaixo, recolhido; a pílula da barra leva aos botões"""
+    ctx = C.contexto(b, 360, 740)
+    icones(ctx)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    C.nova_ficha(page, 'Padaria Fictícia da Seção Seis Ltda', C.CNPJ_OK)
+    page.evaluate("() => document.getElementById('sec-medidas').scrollIntoView({ block: 'start' })")
+    page.wait_for_timeout(300)
+    page.evaluate("() => document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove())")
+    page.screenshot(path=os.path.join(_capturas(), 'secao6_emitir_360x740.png'))
+    tipos = page.evaluate("""() => [...document.querySelectorAll('#fvEmitirBox [data-emitir-tipo]')].map((b) => { const r = b.getBoundingClientRect();
+        return [b.dataset.emitirTipo, b.textContent.replace(/\\s+/g, ' ').trim(), Math.round(r.width), Math.round(r.height), !!b.offsetParent]; })""")
+    assert [t[0] for t in tipos] == list(AJUDA_DO_TIPO), tipos
+    assert [t[1] for t in tipos] == ['Termo de Orientação', 'Notificação', 'Intimação', 'Auto de Infração'], tipos
+    assert all(t[2] >= 44 and t[3] >= 44 and t[4] for t in tipos), ('os quatro botões à vista, com alvo ≥ 44 px', tipos)
+    assert 'Emitir documento oficial pelo app (sai com número do talão)' in page.inner_text('#fvEmitirBox')
+    assert page.get_attribute('#btnEmitirDocFicha', 'data-emitir-tipo') == 'INTIMAÇÃO'   # o id de sempre continua (testes e roteiros)
+    # o registro de papel fica ABAIXO, recolhido, com o rótulo que diz para que serve
+    assert page.eval_on_selector('#fvDocsPapel', 'e => e.open') is False and not page.is_visible('#fvIntimadoNum') and not page.is_visible('#fvNotificado')
+    assert 'Lavrei o documento em papel (só registrar o número)' in page.inner_text('#fvDocsPapel summary')
+    assert page.evaluate("() => document.getElementById('fvEmitirBox').getBoundingClientRect().bottom <= document.getElementById('fvDocsPapel').getBoundingClientRect().top")
+    ok('seção 6: "Emitir documento oficial pelo app" com os 4 tipos (Termo, Notificação, Intimação, Auto) em botões ≥ 44 px; '
+       'o registro de papel fica abaixo, recolhido em "Lavrei o documento em papel (só registrar o número)"')
+    for tipo, (caixa, ajuda) in AJUDA_DO_TIPO.items():
+        page.click(f'#fvEmitirBox [data-emitir-tipo="{tipo}"]')
+        page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+        assert page.input_value('#edTipo') == tipo, (tipo, page.input_value('#edTipo'))
+        assert page.is_visible(caixa) and ajuda in page.inner_text('#edTipoAjuda'), (tipo, page.inner_text('#edTipoAjuda'))
+        assert page.input_value('#edRazao') == 'Padaria Fictícia da Seção Seis Ltda'
+        page.click('#btnFecharEmitirDoc')
+    ok('cada botão abre o MESMO modal de emissão já no tipo escolhido (campos do tipo e ajuda trocados, dados da ficha preenchidos)')
+    # papel: o quadro abre, marca e numera como antes; o que está registrado aparece fora do quadro recolhido
+    page.click('#fvDocsPapel summary')
+    page.check('#fvNotificado')
+    page.fill('#fvNotificadoNum', 'NP-55/2026')
+    page.click('#fvDocsPapel summary')
+    assert page.is_visible('#fvMedidasResumo') and 'Notificação nº NP-55/2026' in page.inner_text('#fvMedidasResumo')
+    assert page.is_visible('#btnEmitirDocFicha'), 'número de papel sem foto não esconde a emissão (como antes)'
+    page.click('#fvDocsPapel summary')
+    page.uncheck('#fvNotificado')
+    page.fill('#fvNotificadoNum', '')
+    ok('papel: marcar e numerar continua igual, dentro do quadro; o que foi registrado fica à vista com o quadro recolhido')
+    # pílula da barra: leva aos 4 botões (abre a seção 6 se estiver recolhida), sem abrir o modal direto
+    page.click('#sec-medidas')   # recolhe a seção 6
+    page.wait_for_timeout(200)
+    assert not page.is_visible('#fvEmitirBox')
+    page.evaluate("() => window.scrollTo(0, 0)")
+    assert page.inner_text('#btnAtalhoEmitir').strip() == 'Emitir Auto / Intimação / Notificação'
+    page.click('#btnAtalhoEmitir')
+    page.wait_for_timeout(1200)
+    assert not page.is_visible('#modalEmitirDoc') and page.is_visible('#fvEmitirBox')
+    assert page.evaluate("() => { const r = document.getElementById('fvEmitirBox').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }")
+    assert page.evaluate("() => document.activeElement && document.activeElement.dataset.emitirTipo") == 'TERMO DE ORIENTAÇÃO'
+    # de qualquer ponto da ficha: lá embaixo, a barra de pílulas continua presa no alto e a pílula, tocável
+    page.evaluate("() => document.getElementById('sec-finalizar').scrollIntoView({ block: 'end' })")
+    page.wait_for_timeout(300)
+    assert page.evaluate("""() => { const b = document.getElementById('btnAtalhoEmitir'); const r = b.getBoundingClientRect();
+        const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.height >= 44 && (e === b || b.contains(e)); }""")
+    page.click('#btnAtalhoEmitir')
+    page.wait_for_timeout(1200)
+    assert page.evaluate("() => { const r = document.getElementById('fvEmitirBox').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }")
+    ok('pílula "Emitir Auto / Intimação / Notificação": de qualquer ponto da ficha leva aos 4 botões (abre a seção 6 recolhida), sem abrir o modal direto')
+    ctx.close()
+
+
+def pergunta_no_despacho(b, s):
+    """"Gerar Despacho" numa ficha com irregularidade e SEM documento pergunta antes (4 tipos + "Não, só gerar o despacho"); não
+    bloqueia; não pergunta com documento emitido, com papel registrado, sem irregularidade nem com a ficha só para leitura"""
+    semear_demanda('d_ro_pergunta', 'u_fiscal', 'Ficha Fictícia Validada Ltda', status='Concluída', validacao='Validada', ficha='F-RO-9',
+                   irregularidades='Mesas e cadeiras no passeio sem autorização')
+    liberar_talao('u_fiscal')
+    ctx = C.contexto(b, 360, 740)
+    icones(ctx)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+
+    def gerar(perguntou):
+        """toca em Gerar Despacho; perguntou=True: a pergunta tem de aparecer (e nada é gerado ainda)"""
+        n0 = _despachos()
+        page.evaluate("() => { const b = document.getElementById('btnGerarDespacho'); b.scrollIntoView({ block: 'center' }); }")
+        page.click('#btnGerarDespacho')
+        if perguntou:
+            page.wait_for_selector('#dlgEmitirAntesDespacho[open]', timeout=5000)
+            page.wait_for_timeout(600)   # o 2º toque de um toque duplo é ignorado nos primeiros instantes
+            assert _despachos() == n0, 'a pergunta vem ANTES: nenhum despacho gerado ainda'
+            return n0
+        assert C.esperar(lambda: _despachos() == n0 + 1, 25), 'sem pergunta, o despacho tem de sair direto'
+        assert not page.is_visible('#dlgEmitirAntesDespacho')
+        return n0
+
+    C.nova_ficha(page, 'Lanchonete Fictícia Sem Documento Ltda', C.CNPJ_OK)   # irregularidade: mesas no passeio
+    gerar(True)
+    txt = page.inner_text('#dlgEmitirAntesDespacho')
+    assert 'Foi constatada irregularidade. Emitir documento agora?' in txt and 'Não, só gerar o despacho' in txt, txt
+    assert all(t in txt for t in ('Termo de Orientação', 'Notificação', 'Intimação', 'Auto de Infração')), txt
+    alturas = page.eval_on_selector_all('#dlgEmitirAntesDespacho button', 'els => els.map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))')
+    assert min(alturas) >= 44, alturas
+    page.evaluate("() => document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove())")
+    page.screenshot(path=os.path.join(_capturas(), 'pergunta_despacho_360x740.png'))
+    page.click('#dlgEmitirAntesDespacho [data-emitir-tipo="AUTO DE INFRAÇÃO"]')
+    page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+    assert page.input_value('#edTipo') == 'AUTO DE INFRAÇÃO' and page.is_visible('#edBoxAuto') and not page.is_visible('#dlgEmitirAntesDespacho')
+    page.click('#btnFecharEmitirDoc')
+    ok('"Gerar Despacho" com irregularidade e sem documento: pergunta "Foi constatada irregularidade. Emitir documento agora?" com os 4 tipos; '
+       'o tipo escolhido abre a emissão nele')
+    n0 = gerar(True)
+    page.click('#btnSoGerarDespacho')
+    assert C.esperar(lambda: _despachos() == n0 + 1, 25), 'não bloqueia: "Não, só gerar o despacho" gera o despacho'
+    page.wait_for_timeout(800)
+    n1 = _despachos()
+    page.click('#btnGerarDespacho')
+    page.wait_for_timeout(1500)
+    assert not page.is_visible('#dlgEmitirAntesDespacho'), 'já respondido nesta ficha: não pergunta de novo'
+    assert _despachos() >= n1
+    ok('não bloqueia: "Não, só gerar o despacho" gera o despacho; já respondido, a ficha não pergunta de novo')
+    # documento emitido pelo app (o Termo nem marca as caixas da seção 6) → não pergunta
+    C.nova_ficha(page, 'Banca Fictícia Com Termo Ltda', C.CNPJ_OK)
+    page.click('#fvEmitirBox [data-emitir-tipo="TERMO DE ORIENTAÇÃO"]')
+    page.wait_for_selector('#modalEmitirDoc:not(.hidden)')
+    page.fill('#edCnpj', C.CNPJ_OK)
+    page.fill('#edTextoInformativo', 'Orientado a retirar a banca do passeio até o fim do dia.')
+    page.click('#btnEdGerarPdf')
+    try:
+        page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=20000)
+    except Exception:
+        print('DIAG', page.inner_text('#edStatusBadge'), '|', page.inner_text('#edValidationAlert') if page.is_visible('#edValidationAlert') else '-', '|', C.toasts(page), flush=True)
+        page.screenshot(path=os.path.join(_capturas(), 'diag_termo.png'), full_page=True)
+        raise
+    page.click('#btnVerPdfFechar')
+    page.click('#btnFecharEmitirDoc')
+    gerar(False)
+    # documento de papel registrado (número digitado, sem foto) → não pergunta
+    C.nova_ficha(page, 'Quitanda Fictícia Com Papel Ltda', C.CNPJ_OK)
+    page.click('#fvDocsPapel summary')
+    page.check('#fvIntimado')
+    page.fill('#fvIntimadoNum', '123/2026')
+    gerar(False)
+    # sem irregularidade ("Regular / Sem irregularidades") → não pergunta
+    C.nova_ficha(page, 'Loja Fictícia Regular Ltda', C.CNPJ_OK, irreg=SEM_IRREG)
+    gerar(False)
+    ok('não pergunta com documento emitido pelo app (Termo), com documento de papel registrado nem sem irregularidade — o despacho sai direto')
+    # ficha só para leitura (validada pela chefia) → não pergunta; o despacho é baixado
+    C.ir_aba(page, 'minhas-demandas')
+    page.wait_for_selector('[data-start-ficha="d_ro_pergunta"]', timeout=15000)
+    page.click('[data-start-ficha="d_ro_pergunta"]')
+    page.wait_for_selector('#view-ficha:not(.hidden)')
+    assert page.is_visible('#fichaSomenteLeituraBanner') and not page.is_visible('#fvEmitirBox')
+    with page.expect_download(timeout=20000) as dl:
+        page.evaluate("() => document.getElementById('btnGerarDespacho').scrollIntoView({ block: 'center' })")
+        page.click('#btnGerarDespacho')
+    assert dl.value.suggested_filename.startswith('Despacho_') and not page.is_visible('#dlgEmitirAntesDespacho')
+    ok('ficha só para leitura (validada): não pergunta — o despacho é baixado direto')
+    ctx.close()
+
+
+def cartao_abre_ficha(b, s):
+    """"ao clicar em qualquer parte da ficha da demanda ela deveria abrir": o cartão inteiro abre a ficha (fiscal e chefia), menos os
+    botões de dentro (Criar Retorno); teclado (Enter/Espaço) e arrasto (não abre)"""
+    semear_demanda('d_cartao_1', 'u_fiscal', 'Sorveteria Fictícia do Cartão Ltda')
+    semear_demanda('d_cartao_2', 'u_fiscal', 'Oficina Fictícia do Teclado Ltda', status='Em atendimento')
+    semear_demanda('d_cartao_ret', 'u_fiscal', 'Ferragem Fictícia do Retorno Ltda', status='Concluída', intimado=True, intimadoNum='INT-777/2026')
+    ctx = C.contexto(b, 360, 740)
+    icones(ctx)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    C.ir_aba(page, 'minhas-demandas')
+    cartao = '#minhasDemandasLista [data-cartao-ficha="d_cartao_1"]'
+    page.wait_for_selector(cartao, timeout=15000)
+    a = page.evaluate(f"""() => {{ const c = document.querySelector('{cartao}');
+        return [c.getAttribute('role'), c.getAttribute('tabindex'), c.getAttribute('aria-label'), getComputedStyle(c).cursor]; }}""")
+    assert a[0] == 'link' and a[1] == '0' and a[2].startswith('Abrir ficha: Sorveteria Fictícia do Cartão Ltda') and a[3] == 'pointer', a
+    page.evaluate(f"() => document.querySelector('{cartao}').scrollIntoView({{ block: 'center' }})")
+    page.wait_for_timeout(300)
+    page.evaluate("() => document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove())")
+    page.screenshot(path=os.path.join(_capturas(), 'lista_demandas_360x740.png'))
+    # arrasto (mouse/caneta) sobre o cartão: não abre
+    r = page.eval_on_selector(cartao, 'e => { const q = e.getBoundingClientRect(); return [q.left + 40, q.top + 50]; }')
+    page.mouse.move(r[0], r[1])
+    page.mouse.down()
+    page.mouse.move(r[0] + 5, r[1] + 70, steps=8)
+    page.mouse.up()
+    page.wait_for_timeout(600)
+    assert page.is_visible('#view-minhas-demandas') and not page.is_visible('#view-ficha'), 'arrasto sobre o cartão não pode abrir a ficha'
+    # toque no corpo do cartão (no endereço, longe do botão): abre a ficha, como o botão principal (Cadastrada → Em atendimento)
+    page.click(f'{cartao} p')
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert page.input_value('#fvRazaoSocial') == 'Sorveteria Fictícia do Cartão Ltda'
+    assert (C.ficha_local(page, 'Sorveteria Fictícia do Cartão Ltda') or {}).get('status') == 'Em atendimento'
+    ok('Minhas Demandas: toque em qualquer parte do cartão abre a ficha (como "Iniciar Vistoria"); arrasto sobre o cartão não abre')
+    # teclado: o cartão é focável e abre com Enter e com Espaço
+    for tecla, (id_, razao) in (('Enter', ('d_cartao_2', 'Oficina Fictícia do Teclado Ltda')), ('Space', ('d_cartao_1', 'Sorveteria Fictícia do Cartão Ltda'))):
+        C.ir_aba(page, 'minhas-demandas')
+        sel = f'#minhasDemandasLista [data-cartao-ficha="{id_}"]'
+        page.wait_for_selector(sel)
+        page.focus(sel)
+        assert page.evaluate("() => document.activeElement && document.activeElement.dataset.cartaoFicha") == id_
+        page.keyboard.press(tecla)
+        page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+        assert page.input_value('#fvRazaoSocial') == razao, (tecla, page.input_value('#fvRazaoSocial'))
+    ok('teclado: o cartão focado abre a ficha com Enter e com Espaço (aria-label "Abrir ficha: …", cursor de clique)')
+    C.sair(page)
+    # chefia (Distribuição): "Criar Retorno" faz só o dele; o corpo do cartão abre a ficha
+    C.entrar(page, 'u_coord', goto=False)
+    C.ir_aba(page, 'distribuicao')
+    if page.is_visible('#pgVerLista'):
+        page.click('#pgVerLista')
+    cartao = '#distLista [data-cartao-ficha="d_cartao_ret"]'
+    page.wait_for_selector(cartao, timeout=15000)
+    page.click(f'{cartao} [data-criar-retorno="d_cartao_ret"]')
+    page.wait_for_function("() => window.__DFP_ARMAZ__.estado().demandas.some((x) => x.id.startsWith('d_ret_') && x.razaoSocial === 'Ferragem Fictícia do Retorno Ltda')", timeout=10000)
+    page.wait_for_timeout(500)
+    assert page.is_visible('#view-distribuicao') and not page.is_visible('#view-ficha'), '"Criar Retorno" não pode abrir a ficha'
+    page.click(f'{cartao} h4')
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert page.input_value('#fvRazaoSocial') == 'Ferragem Fictícia do Retorno Ltda'
+    ok('Distribuição (chefia): "Criar Retorno" só cria o retorno (a ficha não abre); toque no corpo do cartão abre a ficha')
+    ctx.close()
+
+
+def layout_celular(b, s):
+    """layout do celular nas telas principais de cada papel (360x740 e 390x844): sem sobra horizontal, alvos ≥ 44 px e nenhum botão
+    coberto (barra de baixo, cabeçalho, faixas). DFP_LAYOUT_SO_MEDIR=1 só mede (tabela + capturas, sem falhar): usado para o ANTES."""
+    import layout_comum as L
+    so_medir = os.environ.get('DFP_LAYOUT_SO_MEDIR') == '1'
+    pasta = _capturas()
+    pref = os.environ.get('DFP_LAYOUT_PREFIXO', 'layout')
+    longo = 'Comércio de Alimentos, Bebidas e Conveniência Nome Fantasia Muito Comprido Ltda'
+    semear_demanda('d_lay_1', 'u_fiscal', longo, endereco='Avenida Visconde do Rio Branco, 1234, bloco B, loja 05 (fictício)',
+                   bairro='Centro', prioridade='Urgente', prazoLimite=_hoje(-2), obsCoord='Levar trena e o talão; contribuinte pediu atendimento à tarde.',
+                   referencia='SEI-9999.000123/2026-00')
+    semear_demanda('d_lay_2', 'u_fiscal', 'Bar Fictício da Esquina', status='Em atendimento', intimado=True, intimadoNum='INT-0000/2026',
+                   prazoLimite=_hoje(1), referencia='Colab 123456')
+    semear_demanda('d_lay_3', 'u_fiscal', 'Mercearia Fictícia Concluída', status='Concluída', validacao='Pendente', ficha='F-LAY-3')
+    # um documento emitido (lista de Documentos fiscais e Pós-Campo não ficam vazias)
+    liberar_talao('u_fiscal')
+    ctx = C.contexto(b, 390, 844)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal')
+    C.nova_ficha(page, 'Quiosque Fictício do Layout Ltda', C.CNPJ_OK)
+    C.abrir_termo(page, C.CNPJ_OK)
+    page.click('#btnEdGerarPdf')
+    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=20000)
+    page.click('#btnVerPdfFechar')
+    page.click('#btnFecharEmitirDoc')
+    ctx.close()
+
+    medidas = []
+
+    def foto(page, nome):
+        page.screenshot(path=os.path.join(pasta, f'{pref}_{nome}.png'))
+
+    def tela(page, rotulo, arquivo, escopos=None, sem_rolar=False):   # captura ANTES de medir (a medição rola a página e as faixas)
+        foto(page, arquivo)
+        medidas.append(L.medir(page, rotulo, escopos, sem_rolar))
+
+    for (w, h) in ((360, 740), (390, 844)):
+        tam = f'{w}x{h}'
+        ctx = C.contexto(b, w, h)
+        icones(ctx)
+        page = C.pagina(ctx, s.erros)
+        page.goto(C.R.APP_URL + '/index.html')
+        page.wait_for_selector('#loginScreen:not(.hidden)', timeout=15000)
+        page.wait_for_timeout(600)
+        tela(page, 'login', f'login_{tam}', ['#loginScreen'])
+        # FISCAL: 1ª tela = Minhas Demandas
+        C.entrar(page, 'u_fiscal', goto=False)
+        C.ir_aba(page, 'minhas-demandas')
+        page.wait_for_selector('#minhasDemandasLista [data-start-ficha="d_lay_1"]', timeout=15000)
+        page.wait_for_timeout(500)
+        tela(page, 'fiscal: 1ª tela / Minhas Demandas', f'fiscal_minhas_demandas_{tam}')
+        page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(300)
+        foto(page, f'fiscal_minhas_demandas_fim_{tam}')
+        # ficha: topo com as pílulas de seção (e as pílulas presas no alto depois de rolar a ficha)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.click('[data-start-ficha="d_lay_1"]')
+        page.wait_for_selector('#view-ficha:not(.hidden)')
+        page.wait_for_timeout(600)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        tela(page, 'ficha: topo e pílulas', f'ficha_topo_{tam}', ['header', '#view-ficha > :not(form)', '#mobileBottomNav', '#offlineBanner'])
+        page.evaluate("() => document.getElementById('sec-medidas').scrollIntoView({ block: 'center' })")
+        page.wait_for_timeout(400)
+        # (no celular o cabeçalho rola junto com a página, de propósito: as pílulas ficam presas no alto e a barra de baixo, fixa)
+        tela(page, 'ficha: pílulas ao rolar', f'ficha_rolada_{tam}', ['#view-ficha > div.sticky', '#mobileBottomNav'], sem_rolar=True)
+        # Documentos fiscais e Pós-Campo
+        for aba, rot in (('documentos', 'fiscal: Documentos fiscais'), ('pos-campo', 'fiscal: Pós-Campo')):
+            C.ir_aba(page, aba)
+            page.wait_for_timeout(1500)
+            tela(page, rot, f'{aba}_fiscal_{tam}')
+        C.sair(page)
+        # COORDENADOR e ADMIN: 1ª tela depois do login (+ Pós-Campo da chefia)
+        for uid, papel in (('u_coord', 'coordenador'), ('u_admin', 'admin')):
+            C.entrar(page, uid, goto=False)
+            page.wait_for_timeout(1200)
+            tela(page, f'{papel}: 1ª tela', f'{papel}_inicio_{tam}')
+            if uid == 'u_coord':
+                C.ir_aba(page, 'pos-campo')
+                page.wait_for_timeout(1500)
+                tela(page, 'coordenador: Pós-Campo', f'pos-campo_coord_{tam}')
+            C.sair(page)
+        ctx.close()
+
+    print(L.tabela(medidas), flush=True)
+    det = L.detalhes(medidas)
+    if det:
+        print(det, flush=True)
+    with open(os.path.join(pasta, f'{pref}_medidas.json'), 'w', encoding='utf-8') as f:
+        json.dump(medidas, f, ensure_ascii=False, indent=1)
+    if so_medir:
+        return
+    ruins = [m for m in medidas if L.problemas(m)]
+    assert not ruins, 'layout do celular: ' + det
+    ok(f'layout do celular nas telas principais ({len(medidas)} medições em 360x740 e 390x844): nada passa da largura, '
+       'todo botão/link com alvo ≥ 44 px e nenhum coberto pela barra de baixo, pelo cabeçalho ou por avisos')
+
+
 def main():
     C.preparar_banco()
     procs = C.subir()
-    s = C.Suite('CORREÇÕES URGENTES — campo e documento (CONF-5/6/7/8, ERR-1/5/6/10)')
+    s = C.Suite('CORREÇÕES URGENTES — campo e documento (CONF-5/6/7/8, ERR-1/5/6/10, revisão M2/B7)')
     so = [x for x in os.environ.get('DFP_CU_CENARIOS', '').split(',') if x]
-    cenarios = [regras_antes_de_numerar, emoji_no_pdf, despacho_duplo_e_secao, emissao_pendurada, sinal_sem_internet, sinal_pendurado,
-                tempo_limite_servicos, fotos, sw_503, recusado_nao_abre]
+    cenarios = [regras_antes_de_numerar, emoji_no_pdf, despacho_duplo_e_secao, emissao_pendurada, emissao_lenta_um_envio,
+                numero_ja_utilizado_mesmo_ato, recusa_lenta_nao_abre, resposta_pela_metade, gravado_mas_abortado, sinal_sem_internet,
+                sinal_pendurado, tempo_limite_servicos, fotos, sw_503, recusado_nao_abre, emissao_na_secao6, pergunta_no_despacho,
+                cartao_abre_ficha, layout_celular]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)

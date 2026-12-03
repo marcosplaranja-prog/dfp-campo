@@ -115,7 +115,7 @@
     "admin"
    ],
    "p": "Como começo uma vistoria?",
-   "r": "Na aba <strong>Demandas</strong>, toque em <strong>Iniciar Vistoria</strong> na demanda. Para algo que você encontrou na rua, toque em <strong>Nova Fisc. de Ofício</strong>. A ficha já abre com os dados da demanda."
+   "r": "Na aba <strong>Demandas</strong>, toque no cartão da demanda (em qualquer parte dele) ou em <strong>Iniciar Vistoria</strong>. Para algo que você encontrou na rua, toque em <strong>Nova Fisc. de Ofício</strong>. A ficha já abre com os dados da demanda."
   },
   {
    "cat": "campo",
@@ -260,7 +260,7 @@
     "fiscal"
    ],
    "p": "Lavrei o documento no talão de papel. Onde registro?",
-   "r": "Na ficha, seção <strong>6. Medidas</strong>, abra <strong>Documento lavrado em papel</strong>: marque Notificado, Intimado ou Autuado, informe o número e anexe a foto ou o PDF (o app lê os dados). Com foto ou PDF de papel anexado, o botão de emitir pelo app some daquela ficha, para não duplicar o ato; se anexou por engano, remova a foto e ele volta."
+   "r": "Na ficha, seção <strong>6. Medidas</strong>, abra <strong>Lavrei o documento em papel (só registrar o número)</strong>: marque Notificado, Intimado ou Autuado, informe o número e, se quiser, anexe a foto ou o PDF (o app lê os dados). Com foto ou PDF de papel anexado, os botões de emitir pelo app somem daquela ficha, para não duplicar o ato; se anexou por engano, remova a foto e eles voltam."
   },
   {
    "cat": "documentos",
@@ -522,7 +522,7 @@
     "admin"
    ],
    "p": "Onde emito a intimação ou o auto durante a vistoria?",
-   "r": "Na seção <strong>6. Medidas</strong>, botão <strong>Emitir Intimação / Auto</strong>. Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação)."
+   "r": "Na seção <strong>6. Medidas</strong>, em <strong>Emitir documento oficial pelo app</strong>, toque no tipo: <strong>Termo de Orientação</strong>, <strong>Notificação</strong>, <strong>Intimação</strong> ou <strong>Auto de Infração</strong> (de qualquer ponto da ficha, a pílula <strong>Emitir Auto / Intimação / Notificação</strong>, no alto, leva até eles). Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação). Se você tocar em <strong>Gerar Despacho</strong> com irregularidade e sem documento, o app pergunta se quer emitir agora."
   },
   {
    "cat": "documentos",

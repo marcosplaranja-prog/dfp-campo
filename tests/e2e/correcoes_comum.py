@@ -82,10 +82,11 @@ def navegador(p):
     return p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
 
 
-def contexto(b, largura=412, altura=915, sw='block', jspdf_real=False):
+def contexto(b, largura=412, altura=915, sw='block', jspdf_real=False, tempo_limite=None):
     ctx = b.new_context(service_workers=sw, viewport={'width': largura, 'height': altura}, is_mobile=largura < 640, has_touch=largura < 640,
                         locale='pt-BR', timezone_id='America/Sao_Paulo', accept_downloads=True)
-    R.rotas(ctx, R.PONTE_URL)
+    # tempo_limite: {"padrao": 4000, …} — tempos-limite do app menores só neste contexto (o cenário não espera os 15 s de produção)
+    R.rotas(ctx, R.PONTE_URL, f'window.DFP_CONFIG.tempoLimite={json.dumps(tempo_limite)};' if tempo_limite else '')
     if jspdf_real:   # o gerador de PDF de verdade (o mesmo que vai para produção), para conferir o texto do PDF
         arq = os.path.join(R.APP, 'vendor', 'jspdf.umd.min.js')
         ctx.route('**/*jspdf*', lambda r: r.fulfill(status=200, content_type='application/javascript', path=arq))
@@ -144,6 +145,15 @@ def fila(page):
 
 def ficha_local(page, razao):
     return next((d for d in estado(page).get('demandas', []) if d.get('razaoSocial') == razao), None)
+
+
+def chaves_de_sessao(page):
+    """chaves da sessão do Supabase que ficaram no aparelho (revisão de segurança 2.14.1, A1: depois de sair, nenhuma)"""
+    return page.evaluate("() => Object.keys(localStorage).filter((k) => k.startsWith('dfp_campo_auth_v2'))")
+
+
+def auth_uid(uid):
+    return sql(f"select id from auth.users where lower(email) = lower('{EMAIL[uid]}')")
 
 
 def toasts(page):

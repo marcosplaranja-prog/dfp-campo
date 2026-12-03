@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>DFP Campo — Sistema de Fiscalização de Posturas</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#3d4146" />
@@ -92,6 +92,40 @@
     .view-animate { animation: fadeSlideUp 0.2s ease-out; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* ===== v2.14.1 — layout do celular nas telas principais (login, 1ª tela de cada papel, Minhas Demandas, topo da ficha,
+       barra de baixo, Documentos e Pós-Campo). Conferido por tests/e2e/run_correcoes_campo.py (cenário layout_celular) em
+       360x740 e 390x844: nada passa da largura, todo botão/link com alvo ≥ 44 px, nenhum coberto, rótulo inteiro. ===== */
+    /* "clip" corta a sobra lateral SEM virar contêiner de rolagem: com "hidden" no html/body/main, nada "grudava" (cabeçalho e
+       pílulas da ficha rolavam junto com a página). Navegador antigo sem "clip" fica com o "hidden" de antes. */
+    html, body, .dfp-clip-x { overflow-x: hidden; overflow-x: clip; }
+    /* faixas do aparelho (entalhe, barra de gestos do iPhone/Android): nada fica embaixo delas */
+    header[role="banner"] { padding-top: env(safe-area-inset-top, 0px); background-color: #3d4146; }
+    #loginScreen { padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); }
+    #mobileBottomNav { padding: 0.375rem max(0.25rem, env(safe-area-inset-right, 0px)) calc(0.375rem + env(safe-area-inset-bottom, 0px)) max(0.25rem, env(safe-area-inset-left, 0px)); }
+    /* pílulas da ficha e assuntos da Administração grudam logo abaixo do cabeçalho (no celular o cabeçalho rola junto: 0) */
+    #fichaPilulas { top: var(--dfp-topo, 0px); }
+    #adminGrupos { top: calc(var(--dfp-topo, 0px) + 0.5rem); }
+    @media (max-width: 639.98px) {
+      header[role="banner"] { position: relative; }   /* no celular o cabeçalho não fica preso: sobra tela para a ficha */
+      #mainContent { padding-bottom: calc(var(--dfp-inferior, 4.5rem) + 1.5rem); padding-left: max(0.75rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
+      #toastContainer { bottom: calc(var(--dfp-inferior, 4.5rem) + 0.75rem); }
+      #btnNovaOficio { flex: 1 1 100%; }   /* ação principal do fiscal: largura toda */
+    }
+    /* barra de baixo: abas com alvo ≥ 44 px e rótulo inteiro; com muitas abas (chefia/admin) ela rola de lado, e o esmaecido na
+       borda mostra que há mais abas (antes as abas encolhiam até 27 px e o rótulo virava "Docum…") */
+    #mobileNavTrilho > .nav-tab-btn { flex: 1 0 auto; min-width: 48px; min-height: 48px; padding-left: 0.25rem; padding-right: 0.25rem; }
+    #mobileNavTrilho.dfp-mais-dir { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    #mobileNavTrilho.dfp-mais-esq { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+    #mobileNavTrilho.dfp-mais-esq.dfp-mais-dir { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+    /* alvo de toque ≥ 44 px (inclui elementos cujas classes o próprio app troca, como as pílulas) */
+    #syncStatusPill, #btnNotificacoes, #btnAbrirAjuda, #btnMenuUsuario, #btnModeloXlsx { min-width: 44px; min-height: 44px; }
+    #fichaPilulas a, #fichaPilulas button, .fstatus-pill, #btnVoltarLista, #btnRotaDiaMaps, #btnPertoDeMim, #btnNovaOficio, #btnAtividadeExterna,
+    #btnCampanha, #btnNovaDemandaToggle, #btnPrimeiroAcesso, #lnkSuporteLogin, #btnAbrirValidadorPublico, [data-status-fiscal],
+    label:has(> #inputImportXlsx) { min-height: 44px; }
+    #fichaPilulas a, #lnkSuporteLogin:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; }
+    #btnToggleSenha { position: absolute; top: 50%; right: 0; transform: translateY(-50%); min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+    #loginSenhaInput { padding-right: 3rem; }
   </style>
 </head>
 <body class="bg-[#f7f5f0] text-slate-800 min-h-screen flex flex-col">
@@ -320,7 +354,7 @@
   <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-28 sm:bottom-10 right-3 sm:right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-1.5rem)] pointer-events-none"></div>
 
   <!-- Main Content -->
-  <main id="mainContent" role="main" tabindex="-1" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-28 sm:pb-12 flex-1 overflow-x-hidden">
+  <main id="mainContent" role="main" tabindex="-1" class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-28 sm:pb-12 flex-1 dfp-clip-x">
 
     <!-- VIEW 1: DISTRIBUIÇÃO DE DEMANDAS (COORDENADOR / DIRETOR / ADMIN) -->
     <section id="view-distribuicao" class="view-section space-y-5">
@@ -1015,10 +1049,11 @@
       <div id="fichaValidacaoBanner" class="hidden rounded-xl p-3 text-xs flex items-start gap-2 border"></div>
 
       <!-- Barra Interativa de Atalhos da Ficha (ótimo no celular) -->
-      <div class="sticky top-0 md:top-[106px] z-20 bg-slate-100/95 backdrop-blur-xs py-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
+      <div id="fichaPilulas" class="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-xs py-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <!-- v2.13: um toque de qualquer ponto da ficha (some quando a ficha já tem documento de papel com foto) -->
-          <button type="button" id="btnAtalhoEmitir" class="shrink-0 px-2.5 py-1.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-extrabold shadow-2xs">Emitir documento</button>
+          <!-- v2.13: um toque de qualquer ponto da ficha (some quando a ficha já tem documento de papel com foto);
+               v2.14.1: leva aos quatro botões de emissão da seção 6 (Termo, Notificação, Intimação, Auto) -->
+          <button type="button" id="btnAtalhoEmitir" aria-controls="fvEmitirBox" class="shrink-0 px-2.5 py-1.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-extrabold shadow-2xs">Emitir Auto / Intimação / Notificação</button>
           <a href="#sec-origem" data-pill-sec="1" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">1. Origem</a>
           <a href="#sec-local" data-pill-sec="2" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">2. Local</a>
           <a href="#sec-licenca" data-pill-sec="3" class="ficha-pill shrink-0 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-[#3d4146] shadow-2xs">3. Licenças</a>
@@ -1289,17 +1324,47 @@
         </div>
 
         <!-- 5. MEDIDAS FISCAIS ADOTADAS -->
+        <!-- v2.14.1 (uso em campo): a EMISSÃO pelo app é a ação principal da seção (um botão por tipo); o registro de documento
+             lavrado EM PAPEL fica abaixo, recolhido (antes as caixas "Notificado / Intimado / Autuado" pareciam o lugar de gerar o
+             documento). Um só bloco abaixo da barra: recolher/abrir a seção não mexe no que está escondido de propósito lá dentro. -->
         <div class="space-y-4">
           <div id="sec-medidas" class="section-bar scroll-mt-24">6. Medidas Fiscais Adotadas</div>
-          <div id="fvEmitirBox" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
-            <span class="text-xs text-amber-950">Vai intimar ou autuar agora? Emita aqui com número oficial; o número volta para esta ficha.</span>
-            <button id="btnEmitirDocFicha" type="button" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-sm flex items-center justify-center gap-2 transition shrink-0">
-              <i data-lucide="file-badge" class="w-4 h-4"></i>
-              Emitir Intimação / Auto
-            </button>
+          <div id="fvMedidasCorpo" class="space-y-4">
+          <div id="fvEmitirBox" role="group" aria-labelledby="fvEmitirTitulo" class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3 space-y-2.5 scroll-mt-24 transition">
+            <div>
+              <h4 id="fvEmitirTitulo" class="text-sm font-extrabold text-amber-950 flex items-start gap-1.5">
+                <i data-lucide="file-badge" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                <span>Emitir documento oficial pelo app (sai com número do talão)</span>
+              </h4>
+              <p class="text-[11px] text-amber-950 mt-0.5">Toque no tipo: o formulário abre com os dados desta ficha e o número volta para cá.</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-emitir-tipo="TERMO DE ORIENTAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-400 text-emerald-900 text-sm font-extrabold leading-tight shadow-sm flex items-center justify-center gap-1.5 text-center transition">
+                <i data-lucide="info" class="w-4 h-4 shrink-0"></i><span>Termo de Orientação</span>
+              </button>
+              <button type="button" data-emitir-tipo="NOTIFICAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-white hover:bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm font-extrabold leading-tight shadow-sm flex items-center justify-center gap-1.5 text-center transition">
+                <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i><span>Notificação</span>
+              </button>
+              <button id="btnEmitirDocFicha" type="button" data-emitir-tipo="INTIMAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 border-2 border-amber-500 text-slate-950 text-sm font-extrabold leading-tight shadow-sm flex items-center justify-center gap-1.5 text-center transition">
+                <i data-lucide="file-warning" class="w-4 h-4 shrink-0"></i><span>Intimação</span>
+              </button>
+              <button type="button" data-emitir-tipo="AUTO DE INFRAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 border-2 border-transparent text-white text-sm font-extrabold leading-tight shadow-sm flex items-center justify-center gap-1.5 text-center transition">
+                <i data-lucide="gavel" class="w-4 h-4 shrink-0"></i><span>Auto de Infração</span>
+              </button>
+            </div>
           </div>
           <p id="fvEmitirBloqueado" class="hidden rounded-xl bg-slate-100 border border-slate-300 p-3 text-xs font-semibold text-slate-800">
             Esta ficha tem documento fiscal <strong>lavrado em papel</strong> (foto anexada abaixo): a emissão pelo app fica indisponível para não duplicar o ato. Para emitir pelo app, remova as fotos dos documentos de papel.</p>
+          <!-- o que já está registrado nesta ficha (emitido pelo app ou lavrado em papel) fica à vista mesmo com o quadro de papel recolhido -->
+          <p id="fvMedidasResumo" role="status" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-900"></p>
+
+          <details id="fvDocsPapel" class="rounded-xl border border-slate-300 bg-white">
+            <summary class="min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
+              <span>Lavrei o documento em papel (só registrar o número)</span>
+              <span id="fvDocsPapelResumo" class="font-semibold text-slate-500"></span>
+            </summary>
+            <div class="p-3 pt-0 space-y-3">
+              <p class="text-[11px] text-slate-600">Só para o documento preenchido no <strong>talão de papel</strong>: marque o tipo e digite o número. Para emitir pelo app, use os botões acima.</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5 bg-slate-50/50">
               <label class="flex items-center gap-2 text-sm font-bold text-slate-800 cursor-pointer">
@@ -1336,14 +1401,7 @@
               </div>
             </div>
           </div>
-
-          <details id="fvDocsPapel" class="rounded-xl border border-slate-200 bg-white">
-            <summary class="min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-              <span>Anexar documento lavrado em papel (talão manual)</span>
-              <span id="fvDocsPapelResumo" class="font-semibold text-slate-500"></span>
-            </summary>
-            <div class="p-3 pt-0 space-y-3">
-              <p class="text-[11px] text-slate-600">Foto ou PDF do documento de papel: o app lê número, data, prazo e valor e marca a medida acima. Com anexo de papel, a emissão pelo app fica indisponível nesta ficha (para não duplicar o ato).</p>
+              <p class="text-[11px] text-slate-600">Foto ou PDF do documento de papel (opcional): o app lê número, data, prazo e valor e marca a medida acima. Com anexo de papel, a emissão pelo app fica indisponível nesta ficha (para não duplicar o ato).</p>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white border border-amber-300 hover:bg-amber-50 text-[11px] font-bold text-amber-900 cursor-pointer shadow-2xs transition">
                 <i data-lucide="scan-text" class="w-3.5 h-3.5 text-amber-700"></i>
@@ -1383,6 +1441,7 @@
               <label for="fvPrazoLimite" class="block text-xs font-bold text-amber-950 mb-1">Data Limite de Retorno (calculada)</label>
               <input id="fvPrazoLimite" type="date" class="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800" />
             </div>
+          </div>
           </div>
 
         </div>
@@ -2505,6 +2564,38 @@
     </div>
   </div>
 
+  <!-- v2.14.1 (uso em campo): "Gerar Despacho" numa ficha com irregularidade e SEM documento (nem emitido nem de papel) pergunta antes.
+       Não bloqueia: "Não, só gerar o despacho" segue com o despacho. -->
+  <dialog id="dlgEmitirAntesDespacho" aria-labelledby="dlgEmitirAntesDespachoTitulo" aria-describedby="dlgEmitirAntesDespachoTexto" class="rounded-2xl p-0 w-[min(94vw,420px)] backdrop:bg-slate-900/60">
+    <div class="p-4 space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <h3 id="dlgEmitirAntesDespachoTitulo" tabindex="-1" class="text-base font-extrabold text-[#3d4146] flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+          <span>Foi constatada irregularidade. Emitir documento agora?</span>
+        </h3>
+        <button type="button" data-pergunta-voltar aria-label="Voltar à ficha" class="shrink-0 min-w-[44px] min-h-[44px] rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="dlgEmitirAntesDespachoTexto" class="text-xs text-slate-600">Esta ficha ainda não tem documento emitido nem registrado em papel. Escolha o documento (sai com número do talão) ou siga só com o despacho.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-emitir-tipo="TERMO DE ORIENTAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-400 text-emerald-900 text-sm font-extrabold leading-tight flex items-center justify-center gap-1.5 text-center transition">
+          <i data-lucide="info" class="w-4 h-4 shrink-0"></i><span>Termo de Orientação</span>
+        </button>
+        <button type="button" data-emitir-tipo="NOTIFICAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-white hover:bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm font-extrabold leading-tight flex items-center justify-center gap-1.5 text-center transition">
+          <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i><span>Notificação</span>
+        </button>
+        <button type="button" data-emitir-tipo="INTIMAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 border-2 border-amber-500 text-slate-950 text-sm font-extrabold leading-tight flex items-center justify-center gap-1.5 text-center transition">
+          <i data-lucide="file-warning" class="w-4 h-4 shrink-0"></i><span>Intimação</span>
+        </button>
+        <button type="button" data-emitir-tipo="AUTO DE INFRAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 border-2 border-transparent text-white text-sm font-extrabold leading-tight flex items-center justify-center gap-1.5 text-center transition">
+          <i data-lucide="gavel" class="w-4 h-4 shrink-0"></i><span>Auto de Infração</span>
+        </button>
+      </div>
+      <button type="button" id="btnSoGerarDespacho" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold text-slate-800 transition">Não, só gerar o despacho</button>
+    </div>
+  </dialog>
+
   <div id="modalEmitirDoc" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden my-auto max-h-[94vh] flex flex-col">
       <div class="dfp-navy text-white px-5 py-3.5 flex items-center justify-between shrink-0">
@@ -3116,19 +3207,27 @@
         function ler(k) { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
         function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
         // dono do erro (APP-CONF-1): o erro de um usuário só é enviado com a sessão DELE (o servidor carimba município e servidor pela
-        // sessão); o de outro usuário do aparelho espera ele voltar. Erro sem ninguém conectado (tela de entrada) vai com o próximo login.
-        function donoAtual() { try { return Particao.rotulo(); } catch (e) { return ''; } }   // Particao ainda não existe no início da página
+        // sessão); o de outro usuário do aparelho espera ele voltar.
+        // Revisão de segurança 2.14.1 (B5): erro sem ninguém conectado NÃO vai mais com o próximo login (seria carimbado com o
+        // município e o servidor de outra pessoa). Depois de um logout, o erro é de quem acabou de sair NESTA página (inclui as
+        // operações dele que terminam depois da saída) e só vai com a sessão dele; sem dono identificável (tela de entrada de um app
+        // recém-aberto), o erro é descartado.
+        function donoAtual() {
+          try { return Particao.rotulo() || Particao.anterior(); } catch (e) { return ''; }   // Particao ainda não existe no início da página
+        }
         function registrar(codigo, mensagem, pilha) {
           try {
             const item = {
               versao_app: VERSAO_APP, tela: tela(), codigo: mascarar(codigo || 'erro', 40), mensagem: mascarar(mensagem, 300),
               pilha: pilhaSegura(pilha), user_agent: navegador(), ocorrido_em: new Date().toISOString()
             };
-            const assinatura = `${item.codigo}|${item.mensagem}|${item.tela}`;
+            const dono = donoAtual();
+            if (!dono) return item;   // B5: sem dono, não fica guardado (nunca vai com a sessão de outra pessoa)
+            const assinatura = `${item.codigo}|${item.mensagem}|${item.tela}|${dono}`;
             if (Date.now() - (recentes.get(assinatura) || 0) < JANELA_REPETIDO) return item;
             recentes.set(assinatura, Date.now());
-            const fila = ler(CHAVE);
-            fila.push({ ...item, _id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, _dono: donoAtual() });
+            const fila = ler(CHAVE).filter((x) => x && x._dono);   // itens sem dono (versões anteriores) não são enviados por ninguém
+            fila.push({ ...item, _id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, _dono: dono });
             gravar(CHAVE, fila.slice(-MAX_FILA));
             agendar(1500);
             return item;
@@ -3140,12 +3239,15 @@
           if (enviando || Date.now() < rpcAusenteAte) return;
           let pronto = false;
           try { pronto = typeof cloudReady === 'function' && cloudReady() && !!sbClient; } catch (e) { pronto = false; }
-          const eu = donoAtual();
+          let eu = '';
+          try { eu = Particao.rotulo(); } catch (e) { eu = ''; }
           if (!pronto || !eu) return;
           enviando = true;
           try {
             for (;;) {
-              const item = ler(CHAVE).find((x) => x && (!x._dono || x._dono === eu));
+              // B5/B6: só o erro DESTE usuário, e só enquanto a sessão do aparelho for a dele (conferido a cada envio)
+              if (!sessaoDoDonoOk(eu)) break;
+              const item = ler(CHAVE).find((x) => x && x._dono && x._dono === eu);
               if (!item) break;
               const hora = Date.now() - 3600000;
               const envios = ler(CHAVE_ENVIOS).filter((t) => t > hora);
@@ -3321,14 +3423,30 @@
         const limite = tempoLimite > 0 ? tempoLimite : /\/storage\/v1\/|\/storage\/(upload|download)/.test(url) ? TEMPO_LIMITE.arquivo
           : /\/functions\/v1\//.test(url) ? TEMPO_LIMITE.funcao : TEMPO_LIMITE.padrao;
         const ctl = new AbortController();
-        const timer = setTimeout(() => {
-          try { ctl.abort(new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError')); } catch (e) { ctl.abort(); }
-        }, limite);
+        let timer = null;
+        // revisão de segurança 2.14.1 (B7): o limite vale até o FIM da resposta, não só até os cabeçalhos — uma resposta que chega pela
+        // metade e trava (sinal fraco) também esgota o tempo. O corpo é lido aqui dentro (respostas do app são pequenas; os arquivos
+        // têm limite próprio) e entregue inteiro a quem chamou; esgotado o tempo, a chamada falha como falha de rede.
+        const esgotado = new Promise((_, falhar) => {
+          timer = setTimeout(() => {
+            let erro;
+            try { erro = new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError'); } catch (e) { erro = Object.assign(new Error('Tempo esgotado: o servidor não respondeu'), { name: 'TimeoutError' }); }
+            try { ctl.abort(erro); } catch (e) { ctl.abort(); }
+            falhar(erro);
+          }, limite);
+        });
+        esgotado.catch(() => {});
         if (opcoes.signal) {
           if (opcoes.signal.aborted) ctl.abort(opcoes.signal.reason);
           else opcoes.signal.addEventListener('abort', () => ctl.abort(opcoes.signal.reason), { once: true });
         }
-        return fetch(input, { ...opcoes, signal: ctl.signal }).finally(() => clearTimeout(timer));
+        const pedido = (async () => {
+          const res = await fetch(input, { ...opcoes, signal: ctl.signal });
+          if (!res.body || res.type === 'opaque' || res.type === 'opaqueredirect' || !(res.status >= 200 && res.status <= 599) || [204, 205, 304].includes(res.status)) return res;
+          const corpo = await res.arrayBuffer();
+          return new Response(corpo, { status: res.status, statusText: res.statusText, headers: res.headers });
+        })();
+        return Promise.race([pedido, esgotado]).finally(() => clearTimeout(timer));
       }
 
       function initSupabaseClient() {
@@ -3350,7 +3468,11 @@
 
       function cloudReady() {
         // Fase 2: o usuário do ambiente de testes nunca grava nem lê dados operacionais do banco oficial
-        return !!(sbClient && cloudSessionOk && navigator.onLine) && !modoSandbox();
+        // revisão de segurança 2.14.1 (B6): e só com a sessão do DONO da partição ativa (outra aba pode ter trocado a sessão do aparelho)
+        return !!(sbClient && cloudSessionOk && navigator.onLine) && !modoSandbox() && sessaoDoDonoOk();
+      }
+      function sessaoDoDonoOk(dono) {
+        try { return SessaoDono.confere(dono); } catch (e) { return false; }   // SessaoDono é criado mais abaixo no arquivo
       }
       function modoSandbox() {
         try { return Direitos.sandbox(); } catch (e) { return false; }
@@ -3835,7 +3957,7 @@
             <span class="flex-1 min-w-0 text-xs"><span class="font-bold text-slate-900 break-words">${escapeHtml(d.razao || 'Sem nome')}</span>
               <span class="block text-[11px] text-slate-500">${escapeHtml(d.bairro || '')} · ${d.idade_dias} d · ${escapeHtml(d.referencia || '')}</span>
               <span class="flex flex-wrap gap-1 mt-0.5 text-[10px]">${badges}</span></span>
-            <button type="button" data-abrir="${escapeHtml(d.id)}" class="shrink-0 min-h-[36px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Abrir</button></div>`;
+            <button type="button" data-abrir="${escapeHtml(d.id)}" class="shrink-0 min-h-[44px] min-w-[44px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Abrir</button></div>`;
         }
         function cartao(f, lista, media) {
           const total = Number(f.total) || 0;
@@ -4840,8 +4962,44 @@
       function lightDemandaPayload(d) {
         const strip = (arr) => (arr || []).map((x) => { const c = { ...x }; delete c.dataUrl; return c; });
         const c = { ...d, docsFiscais: strip(d.docsFiscais), fotos: strip(d.fotos) };
-        delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync; delete c._dono;   // marcas só do aparelho
+        delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync; delete c._dono; delete c._envioIncerto;   // marcas só do aparelho
         return c;
+      }
+      // Revisão de segurança 2.14.1 (B7): assinatura do CONTEÚDO de uma ficha como o servidor a guarda — sem as marcas do aparelho e
+      // sem os campos que o próprio servidor decide (número, fiscal, situação, validação, coordenação). Serve para reconhecer, numa
+      // resposta de "conflito", que a versão do servidor é a MESMA que este aparelho enviou numa gravação abortada (tempo esgotado
+      // depois de o servidor gravar) — aí não é conflito com outro aparelho.
+      function assinaturaFicha(p) {
+        const fora = new Set(['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto', 'numeroFicha', 'fiscalId', 'status',
+          'validacaoStatus', 'coord', 'validacaoParecer', 'validacaoData', 'validacaoAutor', 'fiscalizacao']);
+        const estavel = (v) => {
+          if (Array.isArray(v)) return '[' + v.map(estavel).join(',') + ']';
+          if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined && k !== 'dataUrl').sort().map((k) => JSON.stringify(k) + ':' + estavel(v[k])).join(',') + '}';
+          return JSON.stringify(v === undefined ? null : v);
+        };
+        const base = {};
+        Object.keys(p || {}).forEach((k) => { if (!fora.has(k)) base[k] = p[k]; });
+        const s = estavel(base);
+        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53: só para comparar (não é segurança)
+        for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + s.length;
+      }
+      // B6: grava o resultado de um envio que terminou DEPOIS de o dono sair (outra partição ativa) direto na partição do dono —
+      // nunca na de quem está conectado agora
+      function atualizarFichaNaParticaoDoDono(dono, id, aplicar, tirarDaFila) {
+        try {
+          const kE = Particao.chaveDe(ESTADO_V3, dono), kF = Particao.chaveDe(FILA_V3, dono);
+          if (!kE) return;
+          const est = JSON.parse(localStorage.getItem(kE) || 'null');
+          const ficha = est && Array.isArray(est.demandas) ? est.demandas.find((x) => x && x.id === id) : null;
+          if (ficha) { aplicar(ficha); localStorage.setItem(kE, JSON.stringify(est)); }
+          if (tirarDaFila && kF) {
+            const q = JSON.parse(localStorage.getItem(kF) || '[]');
+            if (Array.isArray(q)) localStorage.setItem(kF, JSON.stringify(q.filter((x) => x !== id)));
+          }
+        } catch (e) {}
       }
 
       const upsertChains = new Map(); // serializa gravações da mesma ficha (evita conflito consigo mesmo)
@@ -4849,6 +5007,7 @@
       // descarta a cópia local enquanto houver envio, e a ficha só sai da fila quando o ÚLTIMO envio foi confirmado
       const enviosEmAndamento = new Map();
       const envioEmAndamento = (id) => (enviosEmAndamento.get(id) || 0) > 0;
+      const ultimoEnvio = new Map();   // id → promessa do envio mais novo da ficha
 
       const SharePointAdapter = {   // nome mantido por compatibilidade com o restante do app
         async loadDemandas() {
@@ -4885,28 +5044,64 @@
           // QA-1 — REGISTRO PRÉVIO: a ficha entra na fila do aparelho ANTES de qualquer envio (sem rede, tempo esgotado, app fechado
           // ou a sincronização automática cruzando a gravação: ela continua guardada e é reenviada). Só sai com resposta confirmada.
           if (!d._dono && Particao.atual()) d._dono = Particao.rotulo();
+          // revisão 2.14.1 (B7): o reenvio pela FILA de uma ficha que já tem envio no ar (duas sincronizações seguidas: reconexão +
+          // sincronização automática) não vira um segundo envio igual — espera o que está no ar (as edições continuam gerando o seu)
+          if (opts.daFila && envioEmAndamento(d.id) && ultimoEnvio.has(d.id)) return ultimoEnvio.get(d.id).catch(() => ({ status: 'erro' }));
           addOfflineQueueId(d.id);
           enviosEmAndamento.set(d.id, (enviosEmAndamento.get(d.id) || 0) + 1);
           const prev = upsertChains.get(d.id) || Promise.resolve();
           const next = prev.then(() => this._upsertDemanda(d, opts)).finally(() => {
             const n = (enviosEmAndamento.get(d.id) || 1) - 1;
             if (n > 0) enviosEmAndamento.set(d.id, n); else enviosEmAndamento.delete(d.id);
+            if (ultimoEnvio.get(d.id) === next) ultimoEnvio.delete(d.id);
           });
           upsertChains.set(d.id, next.catch(() => {}));
+          ultimoEnvio.set(d.id, next);
           return next;
         },
 
         async _upsertDemanda(d, opts) {
+          // APP-CONF-1 / revisão de segurança (B6): só o DONO envia a ficha — se ele saiu (ou outra partição está ativa), a ficha já
+          // está na fila DELE (registro prévio) e espera ele voltar; nada é posto na fila de quem está conectado agora
+          const dono = donoDe(d);
+          const daParticaoAtiva = () => !!Particao.atual() && Particao.rotulo() === dono;
+          if (!daParticaoAtiva()) return { status: 'ignorado' };
           if (!cloudReady()) { addOfflineQueueId(d.id); return { status: 'pendente' }; }
-          if (d._dono && Particao.atual() && d._dono !== Particao.rotulo()) return { status: 'ignorado' };   // APP-CONF-1
+          // grava o resultado na partição do dono: a ativa (normal) ou, se ele saiu enquanto a resposta vinha, direto na dele
+          const guardar = (tirarDaFila) => {
+            if (daParticaoAtiva()) { if (tirarDaFila) removeOfflineQueueId(d.id); saveState(); return; }
+            const copia = JSON.parse(JSON.stringify(d, function (k, v) { return k === 'dataUrl' && this && this.stored && this.sha256 ? undefined : v; }));
+            atualizarFichaNaParticaoDoDono(dono, d.id, (f) => { Object.keys(f).forEach((k) => { delete f[k]; }); Object.assign(f, copia); }, tirarDaFila);
+          };
+          let enviada = false, expected = null, payload = null;
           try {
-            await EvidenceStore.uploadPending(d);
-            const expected = opts.force ? (opts.serverVersion != null ? opts.serverVersion : null)
+            await EvidenceStore.uploadPending(d, dono);
+            // B6: confere de novo NA HORA do envio (as fotos podem ter levado minutos; logout ou outra aba no meio do caminho)
+            if (!cloudReady() || !sessaoDoDonoOk(dono)) return { status: 'pendente' };
+            expected = opts.force ? (opts.serverVersion != null ? opts.serverVersion : null)
               : (typeof d._versao === 'number' ? d._versao : null);
-            const { data, error } = await sbClient.rpc('dfp_salvar_demanda', { p_demanda: lightDemandaPayload(d), p_versao_esperada: expected });
+            payload = lightDemandaPayload(d);
+            enviada = true;
+            let { data, error } = await sbClient.rpc('dfp_salvar_demanda', { p_demanda: payload, p_versao_esperada: expected });
             if (error) throw error;
+            // revisão de segurança (B7): uma gravação abortada pelo tempo-limite pode ter sido GRAVADA no servidor. Antes de acusar
+            // "alterada em outro aparelho", relê a versão do servidor (vem na resposta de conflito): se é a que ESTE aparelho enviou,
+            // não é conflito — adota a versão (ou reenvia o que mudou depois, sobre ela)
+            const inc = d._envioIncerto;
+            if (data && data.status === 'conflito' && inc && !opts._releitura
+                && (inc.esperada == null || Number(data.versao_servidor) > Number(inc.esperada))
+                && (inc.assinaturas || []).includes(assinaturaFicha(data.servidor || {}))) {
+              delete d._envioIncerto;
+              if (assinaturaFicha(payload) === assinaturaFicha(data.servidor || {})) {   // nada mudou aqui desde então: já está gravada
+                data = { status: 'ok', versao: data.versao_servidor, demanda: data.servidor };
+              } else {
+                return SharePointAdapter._upsertDemanda(d, { ...opts, force: true, serverVersion: data.versao_servidor, _releitura: true });
+              }
+            }
             if (data && data.status === 'conflito') {
               d._conflito = { versaoServidor: data.versao_servidor, atualizadoPor: data.atualizado_por, em: data.updated_at, servidor: data.servidor };
+              delete d._envioIncerto;
+              if (!daParticaoAtiva()) { guardar(false); return { status: 'conflito' }; }
               addOfflineQueueId(d.id);
               saveState();
               showToast(`A ficha ${d.numeroFicha || d.razaoSocial || ''} foi alterada em outro aparelho. Resolva na fila de sincronização.`, 'warning');
@@ -4916,23 +5111,33 @@
             d._versao = data.versao;
             delete d._conflito;
             delete d._erroSync;
+            delete d._envioIncerto;
             if (data.numero_ficha && data.numero_ficha !== d.numeroFicha) d.numeroFicha = data.numero_ficha;
             if (data.validacao_status) d.validacaoStatus = data.validacao_status;
             if (data.demanda) {
               ['validacaoAutor', 'validacaoData', 'validacaoParecer', 'coord'].forEach((k) => { if (k in data.demanda) d[k] = data.demanda[k]; });
             }
             // sai da fila só se nenhum envio mais novo desta ficha estiver esperando (o mais novo é que confirma)
-            if ((enviosEmAndamento.get(d.id) || 0) <= 1) removeOfflineQueueId(d.id);
-            saveState();
+            guardar((enviosEmAndamento.get(d.id) || 0) <= 1);
             return { status: 'ok' };
           } catch (e) {
             const msg = friendlyDbError(e);
+            const rede = ERRO_REDE.test(String((e && e.message) || e || ''));
             if (e && ['42501', '22023', '54000', '23505'].includes(e.code)) {
               d._erroSync = msg;
-              showToast('Não sincronizado: ' + msg, 'error');
-              saveState();
+              delete d._envioIncerto;   // recusa: o servidor não gravou
+              if (daParticaoAtiva()) showToast('Não sincronizado: ' + msg, 'error');
+              guardar(false);
+            } else if (enviada && rede && payload) {
+              // B7: sem resposta DEPOIS de enviar (tempo esgotado, conexão caiu): talvez o servidor tenha gravado — fica anotado para
+              // a próxima resposta de "conflito" ser conferida antes de virar alerta
+              const ant = d._envioIncerto;
+              d._envioIncerto = { esperada: ant && ant.esperada != null ? Math.min(ant.esperada, expected == null ? ant.esperada : expected) : expected,
+                assinaturas: [...((ant && ant.assinaturas) || []), assinaturaFicha(payload)].slice(-5), em: new Date().toISOString() };
+              guardar(false);
             }
-            if (!ERRO_REDE.test(String((e && e.message) || e || ''))) { try { Telemetria.registrar('SALVAR_FICHA_' + String((e && e.code) || 'ERRO'), String((e && e.message) || e)); } catch (x) {} }
+            if (!rede) { try { Telemetria.registrar('SALVAR_FICHA_' + String((e && e.code) || 'ERRO'), String((e && e.message) || e)); } catch (x) {} }
+            if (!daParticaoAtiva()) return { status: 'erro', erro: msg };   // B6: a ficha já está na fila do dono (registro prévio)
             addOfflineQueueId(d.id);
             return { status: 'erro', erro: msg };
           }
@@ -4940,12 +5145,16 @@
 
         async uploadPdf(blob, filename, d) {
           if (!cloudReady() || !d || d.isTest) return false;
+          // B6: o despacho pode levar segundos para ser gerado — vai para o município e com a sessão do DONO da ficha, conferidos na hora
+          const dono = donoDe(d);
+          if (!sessaoDoDonoOk(dono)) return false;
           try {
             const safeName = String(filename || 'despacho.pdf').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 90);
-            const path = `${TenantCore.getActiveTenantId()}/despachos/${d.id}/${Date.now()}_${safeName}`;
+            const path = `${municipioDoDono(dono)}/despachos/${d.id}/${Date.now()}_${safeName}`;
             const { error } = await sbClient.storage.from('dfp-documentos').upload(path, blob, { contentType: 'application/pdf', upsert: false });
             if (error) return false;
             d.pdfPath = path;
+            if (!sessaoDoDonoOk(dono)) return false;
             await this.upsertDemanda(d);
             return true;
           } catch (e) { return false; }
@@ -5002,19 +5211,79 @@
       const LEGADO_FILA_KEY = 'dfp_campo_offline_queue_v1';     // até a 2.14.0
       const Particao = (() => {
         let dono = null;   // { t: município, s: servidor }
+        let anterior = '';   // revisão de segurança (B5): quem saiu por último NESTA página (só na memória)
         const limpo = (v) => String(v || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64);
         return {
-          definir(t, s) { dono = { t: String(t), s: String(s) }; },
-          limpar() { dono = null; },
+          definir(t, s) { dono = { t: String(t), s: String(s) }; anterior = ''; },
+          limpar() { if (dono) anterior = `${dono.t}:${dono.s}`; dono = null; },
           atual() { return dono ? { ...dono } : null; },
           eh(t, s) { return !!dono && dono.t === String(t) && dono.s === String(s); },
           rotulo() { return dono ? `${dono.t}:${dono.s}` : ''; },
-          chave(base) { return dono ? `${base}__${limpo(dono.t)}__${limpo(dono.s)}` : ''; }
+          anterior() { return anterior; },
+          chave(base) { return dono ? `${base}__${limpo(dono.t)}__${limpo(dono.s)}` : ''; },
+          // chave da partição de um dono qualquer ("município:servidor") — para gravar o resultado de um envio que terminou depois
+          // de o dono sair (revisão de segurança B6), sem tocar na partição de quem está conectado
+          chaveDe(base, rotulo) {
+            const i = String(rotulo || '').indexOf(':');
+            return i > 0 ? `${base}__${limpo(rotulo.slice(0, i))}__${limpo(rotulo.slice(i + 1))}` : '';
+          }
         };
       })();
 
+      // =====================================================================
+      // Revisão de segurança da 2.14.1 (B6) — DONO DA SESSÃO. A partição ativa (município + servidor) fica VINCULADA à sessão do
+      // Supabase com que o usuário entrou (id do usuário do Auth; no modo campo sem sessão, o e-mail do perfil). Todo envio confere,
+      // NO MOMENTO DO ENVIO, que a sessão guardada no aparelho (a que a biblioteca usa em cada chamada) ainda é a do dono do que
+      // está sendo enviado: logout no meio de um envio, outra aba que entrou com outro usuário ou sessão apagada → nada sai.
+      // =====================================================================
+      const AUTH_STORAGE_KEY = 'dfp_campo_auth_v2';
+      const SessaoDono = (() => {
+        let vinculo = null;   // { rotulo, uid, email }
+        let cacheRaw = null, cacheSessao = null;
+        function sessaoGuardada() {
+          let raw = null;
+          try { raw = localStorage.getItem(AUTH_STORAGE_KEY); } catch (e) { raw = null; }
+          if (raw !== cacheRaw) {
+            cacheRaw = raw;
+            try { const s = JSON.parse(raw || 'null'); cacheSessao = s && s.user && s.user.id ? s : null; } catch (e) { cacheSessao = null; }
+          }
+          return cacheSessao;
+        }
+        const normEmail = (e) => String(e || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        function vincular(rotulo, uid, email) { vinculo = { rotulo: String(rotulo || ''), uid: String(uid || ''), email: normEmail(email) }; }
+        function limpar() { vinculo = null; }
+        // a sessão s é do dono vinculado?
+        function ehDoDono(s) {
+          if (!vinculo || !s || !s.user) return false;
+          return vinculo.uid ? s.user.id === vinculo.uid : (!!vinculo.email && normEmail(s.user.email) === vinculo.email);
+        }
+        // pode enviar dados de "dono" (padrão: a partição ativa) agora?
+        function confere(dono) {
+          if (!vinculo || !vinculo.rotulo || Particao.rotulo() !== vinculo.rotulo) return false;
+          if (dono !== undefined && dono !== vinculo.rotulo) return false;
+          return ehDoDono(sessaoGuardada());
+        }
+        return { vincular, limpar, confere, ehDoDono, sessaoGuardada, atual: () => (vinculo ? { ...vinculo } : null) };
+      })();
+      // dono (rótulo "município:servidor") de uma ficha guardada, ou o da partição ativa
+      const donoDe = (d) => (d && d._dono) || Particao.rotulo();
+      const municipioDoDono = (rotulo) => { const i = String(rotulo || '').indexOf(':'); return i > 0 ? rotulo.slice(0, i) : TenantCore.getActiveTenantId(); };
+
       // Migração do formato antigo e entrega das fichas isoladas ao dono (roda em ativarParticao, antes de qualquer tela)
+      // Revisão de segurança da 2.14.1 (M4/B1):
+      //  - o DONO de uma pendência antiga é quem a criou/alterou NAQUELE aparelho — o autor local registrado, ou o usuário que estava
+      //    conectado no formato antigo (currentUserId) quando ele pode ser o autor (é o fiscal da ficha, a ficha não tem fiscal, ou
+      //    ele é da chefia) —, nunca o fiscal designado só por ser o designado (a coordenadora que criou uma ficha para o fiscal X
+      //    continua dona dela; a ficha não é gravada com a autoria de X);
+      //  - sem como determinar o autor, a pendência fica ISOLADA (não vai para ninguém) no grupo "_sem_dono" e aparece para a
+      //    CHEFIA/ADMINISTRAÇÃO do município dela na fila do aparelho, como "pendência antiga sem dono identificado", para decisão
+      //    (entregar ao fiscal designado, assumir como sua ou descartar com registro na auditoria);
+      //  - nada que o servidor não confirmou é apagado: ficha sem versão do servidor (nunca aceita), mesmo fora da fila antiga, é
+      //    pendência; só a cópia já sincronizada (tem versão e não está pendente) deixa de ser copiada (está no servidor).
+      const CHEFIA_PAPEIS = new Set(['admin', 'diretor', 'coordenador']);
+      const naoConfirmada = (d, filaIds) => !!d && ((filaIds && filaIds.has(d.id)) || !!d._conflito || !!d._erroSync || !!d.isTest || typeof d._versao !== 'number');
       const MigracaoLocal = (() => {
+        const SEM_DONO = '_sem_dono';
         const lerJson = (k, padrao) => { try { const r = localStorage.getItem(k); return r == null ? padrao : JSON.parse(r); } catch (e) { return padrao; } };
         function lerIsolados() { const o = lerJson(ISOLADOS_KEY, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
         function gravarIsolados(o) {
@@ -5023,23 +5292,41 @@
           const limpo = {}; k.forEach((s) => { limpo[s] = o[s]; });
           localStorage.setItem(ISOLADOS_KEY, JSON.stringify(limpo));
         }
-        // junta fichas na partição ATIVA: a pendente que chega prevalece sobre a cópia que não está pendente aqui
+        function isolar(iso, chave, d, naFila) {
+          iso[chave] = iso[chave] || { demandas: [], fila: [], origem: 'formato anterior à 2.14.1', em: new Date().toISOString() };
+          const i = iso[chave].demandas.findIndex((x) => x.id === d.id);
+          if (i < 0) iso[chave].demandas.push(d); else iso[chave].demandas[i] = d;
+          if (naFila && !iso[chave].fila.includes(d.id)) iso[chave].fila.push(d.id);
+        }
+        // junta fichas na partição ATIVA: a pendente que chega prevalece sobre a cópia que não está pendente aqui; a nunca confirmada
+        // pelo servidor entra na fila (B1: senão ficaria guardada sem nunca subir)
         function absorver(lista, filaIds) {
           const filaAtual = new Set(getOfflineQueue());
+          const pendIds = new Set(filaIds || []);
           let n = 0;
           for (const d of (lista || [])) {
             if (!d || !d.id) continue;
             const i = state.demandas.findIndex((x) => x.id === d.id);
-            const pendente = (filaIds || []).includes(d.id) || !!d._conflito || !!d._erroSync || !!d.isTest;
+            const pendente = naoConfirmada(d, pendIds);
             if (i < 0) { state.demandas.unshift(d); n++; } else if (pendente && !filaAtual.has(d.id)) { state.demandas[i] = d; n++; }
+            if (pendente && !d.isTest) pendIds.add(d.id);
           }
           const q = getOfflineQueue();
-          for (const id of (filaIds || [])) if (!q.includes(id) && state.demandas.some((x) => x.id === id)) q.push(id);
+          for (const id of pendIds) if (!q.includes(id) && state.demandas.some((x) => x.id === id)) q.push(id);
           gravarFila(q);
           return n;
         }
-        function executar(t, s) {
-          const rel = { movidas: 0, isoladas: 0, entregues: 0, cache_descartado: 0, talao: 0 };
+        // autor provável de uma ficha do formato antigo (ver acima); '' = não dá para saber
+        function autorLocal(d, ultimo, papelUltimo) {
+          const explicito = String(d._autorLocal || d.criadoPorLocal || d.atualizadoPorLocal || '').trim();
+          if (explicito) return explicito;
+          if (d._dono && String(d._dono).includes(':')) return String(d._dono).split(':').slice(1).join(':');
+          if (!ultimo) return '';
+          if (!d.fiscalId || d.fiscalId === ultimo) return ultimo;
+          return CHEFIA_PAPEIS.has(papelUltimo) ? ultimo : '';
+        }
+        function executar(t, s, papel) {
+          const rel = { movidas: 0, isoladas: 0, sem_dono: 0, entregues: 0, cache_descartado: 0, talao: 0 };
           const rawEst = localStorage.getItem(LEGADO_ESTADO_KEY);
           const rawFila = localStorage.getItem(LEGADO_FILA_KEY);
           if (rawEst !== null || rawFila !== null) {
@@ -5047,30 +5334,38 @@
             let filaLeg = lerJson(LEGADO_FILA_KEY, []);
             if (!Array.isArray(filaLeg)) filaLeg = [];
             const pend = new Set(filaLeg);
-            const ultimo = leg.currentUserId || '';
+            const ultimo = String(leg.currentUserId || '');
+            const usuarioUltimo = (Array.isArray(leg.users) ? leg.users : []).find((u) => u && u.id === ultimo);
+            const papelUltimo = (usuarioUltimo && usuarioUltimo.role) || (ultimo === s ? papel : '') || '';
+            const municipioAntigo = TenantCore.getActiveTenantId() || '';   // o do formato antigo (ainda não trocado pelo login atual)
             const iso = lerIsolados();
             const minhas = [], minhaFila = [];
             for (const d of (Array.isArray(leg.demandas) ? leg.demandas : [])) {
               if (!d || !d.id) continue;
-              const pendente = pend.has(d.id) || !!d._conflito || !!d._erroSync || !!d.isTest;
-              // dono da ficha antiga: o fiscal responsável (o id do servidor é único no sistema todo)
-              const donoLeg = String(d.fiscalId || (pendente ? ultimo : '') || '');
-              if (donoLeg === s || (!pendente && ultimo === s)) {
+              const pendente = naoConfirmada(d, pend);
+              if (!pendente) {
+                // cópia já sincronizada (está no servidor): só fica com quem a tinha na tela e podia vê-la (a própria ficha, ou chefia)
+                if (ultimo === s && (!d.fiscalId || d.fiscalId === s || CHEFIA_PAPEIS.has(papelUltimo))) minhas.push({ ...d, _dono: `${t}:${s}` });
+                else rel.cache_descartado++;
+                continue;
+              }
+              const autor = autorLocal(d, ultimo, papelUltimo);
+              if (autor && autor === s) {
                 minhas.push({ ...d, _dono: `${t}:${s}` });
-                if (pend.has(d.id)) minhaFila.push(d.id);
-              } else if (pendente) {
-                const chave = donoLeg || '_sem_dono';
-                iso[chave] = iso[chave] || { demandas: [], fila: [], origem: 'formato anterior à 2.14.1', em: new Date().toISOString() };
-                if (!iso[chave].demandas.some((x) => x.id === d.id)) iso[chave].demandas.push(d);
-                if (pend.has(d.id) && !iso[chave].fila.includes(d.id)) iso[chave].fila.push(d.id);
+                if (!d.isTest) minhaFila.push(d.id);
+              } else if (autor) {
+                isolar(iso, autor, d, !d.isTest);
                 rel.isoladas++;
               } else {
-                rel.cache_descartado++;   // cópia de ficha já sincronizada, de outra sessão: está no servidor; não vai para ninguém
+                // M4: autor indeterminado — isolada; a chefia do município decide (nunca vai com a autoria do fiscal designado)
+                isolar(iso, SEM_DONO, { ...d, _semDono: { ultimo, municipio: municipioAntigo, em: new Date().toISOString() } }, !d.isTest);
+                rel.sem_dono++;
               }
             }
             // ids na fila antiga sem ficha guardada: registrados (sem conteúdo), não somem em silêncio
             const semFicha = filaLeg.filter((id) => !(leg.demandas || []).some((d) => d && d.id === id));
             if (semFicha.length) { try { Telemetria.registrar('MIGRACAO_FILA_ORFA', `${semFicha.length} id(s) da fila antiga sem ficha guardada`); } catch (e) {} }
+            if (rel.sem_dono) { try { Telemetria.registrar('MIGRACAO_SEM_DONO', `${rel.sem_dono} pendência(s) antiga(s) sem autor identificado (isoladas para a chefia)`); } catch (e) {} }
             // grava PRIMEIRO o destino (isolados e partição); só então apaga o formato antigo — se faltar espaço, tenta de novo na próxima entrada
             gravarIsolados(iso);
             rel.movidas = absorver(minhas, minhaFila);
@@ -5086,6 +5381,19 @@
             if (!saveState()) throw new Error('armazenamento cheio ao receber fichas isoladas');
             delete iso[s];
             gravarIsolados(iso);
+          }
+          // sem dono cujo último usuário era ESTE servidor e ele é da chefia (o papel não estava no formato antigo): é dele
+          if (iso[SEM_DONO] && CHEFIA_PAPEIS.has(papel)) {
+            const minhasSD = (iso[SEM_DONO].demandas || []).filter((d) => d._semDono && d._semDono.ultimo === s);
+            if (minhasSD.length) {
+              const ids = new Set(minhasSD.map((d) => d.id));
+              rel.entregues += absorver(minhasSD.map((d) => { const c = { ...d, _dono: `${t}:${s}` }; delete c._semDono; return c; }),
+                (iso[SEM_DONO].fila || []).filter((id) => ids.has(id)));
+              if (!saveState()) throw new Error('armazenamento cheio ao receber fichas isoladas');
+              iso[SEM_DONO].demandas = iso[SEM_DONO].demandas.filter((d) => !ids.has(d.id));
+              iso[SEM_DONO].fila = (iso[SEM_DONO].fila || []).filter((id) => !ids.has(id));
+              gravarIsolados(iso);
+            }
           }
           // talão digital antigo deste servidor (chave só com o servidor) → chave do município + servidor
           const kTalaoLeg = `dfp_talao_v2_${s}`;
@@ -5103,18 +5411,60 @@
             localStorage.setItem(kNovo, JSON.stringify(atual));
             localStorage.removeItem(kTalaoLeg);
           }
-          if (rel.movidas || rel.isoladas || rel.entregues || rel.talao) {
+          if (rel.movidas || rel.isoladas || rel.sem_dono || rel.entregues || rel.talao) {
             try { AuditTrailEngine.log('MIGRACAO_ARMAZENAMENTO_LOCAL', 'aparelho', 'v2.14.1', rel); } catch (e) {}
           }
           return rel;
         }
+        // ficha de OUTRO dono que (por falha antiga) estava na partição ativa: a não confirmada vai para os isolados do dono, nunca some
+        function isolarAlheias(lista) {
+          const iso = lerIsolados();
+          let n = 0;
+          for (const d of (lista || [])) {
+            if (!d || !d.id || !naoConfirmada(d) || !String(d._dono || '').includes(':')) continue;
+            isolar(iso, String(d._dono).split(':').slice(1).join(':'), d, !d.isTest); n++;
+          }
+          if (n) gravarIsolados(iso);
+          return n;
+        }
+        // M4: pendências antigas sem dono identificado que a chefia/administração conectada pode decidir — só as do município dela:
+        // a ficha com fiscal designado é do município desse fiscal (diretório do servidor carregado pela chefia); sem fiscal, vale o
+        // município guardado na migração
+        function semDonoParaMim() {
+          const me = getCurrentUser(); const p = Particao.atual();
+          if (!p || !me || !CHEFIA_PAPEIS.has(me.role)) return [];
+          const pacote = lerIsolados()[SEM_DONO];
+          if (!pacote) return [];
+          const doMunicipio = new Set((state.users || []).filter((u) => u && u.id).map((u) => u.id));
+          return (pacote.demandas || []).filter((d) => d && (d.fiscalId ? doMunicipio.has(d.fiscalId) : !!(d._semDono && d._semDono.municipio && d._semDono.municipio === p.t)));
+        }
+        // decisão da chefia sobre uma pendência sem dono: 'entregar' (ao fiscal designado, quando ele entrar), 'assumir' (passa a
+        // ser desta pessoa e é enviada com a sessão dela) ou 'descartar'. Sempre registrada na auditoria (sem dado pessoal).
+        function decidirSemDono(id, decisao) {
+          const alvo = semDonoParaMim().find((d) => d.id === id);
+          if (!alvo || !['entregar', 'assumir', 'descartar'].includes(decisao) || (decisao === 'entregar' && !alvo.fiscalId)) return false;
+          const iso = lerIsolados(); const pacote = iso[SEM_DONO];
+          const d = pacote.demandas.find((x) => x.id === id);
+          const naFila = (pacote.fila || []).includes(id);
+          pacote.demandas = pacote.demandas.filter((x) => x.id !== id);
+          pacote.fila = (pacote.fila || []).filter((x) => x !== id);
+          const limpa = { ...d }; delete limpa._semDono;
+          if (decisao === 'entregar' && d.fiscalId) isolar(iso, d.fiscalId, limpa, naFila || naoConfirmada(d));
+          gravarIsolados(iso);
+          if (decisao === 'assumir') {
+            absorver([{ ...limpa, _dono: Particao.rotulo() }], naFila || naoConfirmada(d) ? [id] : []);
+            saveState();
+          }
+          try { AuditTrailEngine.log('MIGRACAO_PENDENCIA_SEM_DONO', 'demanda', id, { decisao, fiscal_designado: d.fiscalId || '' }); } catch (e) {}
+          return true;
+        }
         // sem dado pessoal: só contagens (para o aviso do logout e para os testes)
         function isoladosResumo() { const o = lerIsolados(); return Object.keys(o).map((s) => ({ servidor: s, fichas: (o[s].demandas || []).length })); }
-        return { executar, isoladosResumo };
+        return { executar, isoladosResumo, isolarAlheias, semDonoParaMim, decidirSemDono };
       })();
 
       // ativa a partição do servidor que entrou (online ou modo campo). Chamada ANTES de qualquer uso de state.demandas.
-      function ativarParticao(tenantId, servidorId) {
+      function ativarParticao(tenantId, servidorId, papel) {
         if (!tenantId || !servidorId) return;
         if (Particao.eh(tenantId, servidorId)) return;
         if (Particao.atual()) saveState();
@@ -5125,11 +5475,13 @@
         if (!Array.isArray(novo.users)) novo.users = [];
         if (!Array.isArray(novo.coordenacoes) || !novo.coordenacoes.length) novo.coordenacoes = [...DEFAULT_COORDENACOES];
         if (typeof novo.testSeq !== 'number') novo.testSeq = 0;
-        // defesa em profundidade: o que estiver na partição com outro dono carimbado não é deste usuário
+        // defesa em profundidade: o que estiver na partição com outro dono carimbado não é deste usuário (B1: a ficha dele ainda não
+        // confirmada pelo servidor vai para os isolados dele — nunca some)
         const eu = Particao.rotulo();
+        try { MigracaoLocal.isolarAlheias(novo.demandas.filter((d) => d && d._dono && d._dono !== eu)); } catch (e) {}
         novo.demandas = novo.demandas.filter((d) => d && (!d._dono || d._dono === eu));
         state = novo;
-        try { MigracaoLocal.executar(String(tenantId), String(servidorId)); } catch (e) {
+        try { MigracaoLocal.executar(String(tenantId), String(servidorId), String(papel || '')); } catch (e) {
           try { Telemetria.registrar('MIGRACAO_FALHOU', String(e && e.message)); } catch (x) {}
           showToast('Não foi possível reorganizar os dados antigos deste aparelho agora (armazenamento cheio?). Eles continuam guardados.', 'warning');
         }
@@ -5151,6 +5503,7 @@
       // sai da partição (logout): grava e volta ao estado vazio de "ninguém entrou"
       function desativarParticao() {
         if (Particao.atual()) saveState();
+        SessaoDono.limpar();   // B6: nada mais sai com o vínculo desta partição
         Particao.limpar();
         state = getDefaultState();
         state.testSeq = 0;
@@ -5237,11 +5590,15 @@
         function extOf(mime) {
           return mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
         }
-        async function uploadPending(d) {
+        async function uploadPending(d, donoFicha) {
           if (!cloudReady() || !d) return;
-          const tenant = TenantCore.getActiveTenantId();
+          // revisão de segurança (B6): cada foto vai com a sessão do DONO da ficha e para o município dele — conferido antes de cada
+          // envio (uma foto pode levar minutos em 2G; logout ou outra aba no meio param o resto)
+          const dono = donoFicha || donoDe(d);
+          const tenant = municipioDoDono(dono);
           for (const it of [...(d.fotos || []), ...(d.docsFiscais || [])]) {
             if (!it || it.path) continue;
+            if (!cloudReady() || !sessaoDoDonoOk(dono)) return;
             try {
               if (!it.sha256 && it.dataUrl) await store(it);
               if (!it.sha256) continue;
@@ -5250,6 +5607,7 @@
               const blob = await (await fetch(dataUrl)).blob();
               const mime = it.type || blob.type || 'image/jpeg';
               const path = `${tenant}/${d.id}/${it.sha256}.${extOf(mime)}`;
+              if (!sessaoDoDonoOk(dono)) return;
               const { error } = await sbClient.storage.from('dfp-evidencias').upload(path, blob, { contentType: mime, upsert: false });
               if (!error || /exist|duplicate/i.test(error.message || '')) it.path = path;
             } catch (e) { console.warn('evidência não enviada', e); }
@@ -5586,7 +5944,7 @@
           tabs = [
             { id: 'minhas-demandas', label: 'Minhas Demandas', short: 'Demandas', icon: 'clipboard-list', badge: minhasPend, tier: 'equal' },
             { id: 'ficha', label: 'Ficha de Vistoria', short: 'Vistoria', icon: 'file-edit', badge: 0, tier: 'equal' },
-            { id: 'legislacao', label: 'Legislação & Multas', short: 'Legislação', icon: 'scale', badge: 0, tier: 'equal' }
+            { id: 'legislacao', label: 'Legislação & Multas', short: 'Leis', icon: 'scale', badge: 0, tier: 'equal' }
           ];
         }
 
@@ -5632,37 +5990,28 @@
           `;
         }).join('');
 
-        // Mobile bottom tabs: 3 equal tabs in Campo; weighted primary vs compact secondary in Gerencial
-        // (min-w-0: com fonte mais larga — a do celular, não a do computador — ou texto maior, as abas encolhem e o rótulo é cortado;
-        // antes as últimas abas ficavam FORA da tela, sem como tocar)
-        mobileNav.innerHTML = tabs.map(t => {
+        // Mobile bottom tabs: abas iguais no Campo; na chefia, as principais com fundo e as demais discretas.
+        // v2.14.1 (layout do celular): toda aba com alvo ≥ 44 px e o rótulo INTEIRO (antes encolhiam até 27 px e o rótulo virava
+        // "Docum…"). Cabendo, ocupam a largura toda; com muitas abas (chefia/admin), a faixa rola de lado — nenhuma fica fora de
+        // alcance —, a aba atual fica à vista e um esmaecido na borda mostra que há mais abas.
+        mobileNav.innerHTML = `<div id="mobileNavTrilho" class="flex items-stretch gap-0.5 w-full overflow-x-auto no-scrollbar">${tabs.map(t => {
           const active = state.currentTab === t.id;
           const badgeHtml = t.badge > 0 ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow">${t.badge}</span>` : '';
-          if (isCampoMode || t.tier === 'equal') {
-            return `
-              <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-95 ${active ? 'dfp-navy text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
-                <div class="relative">
-                  <i data-lucide="${t.icon}" class="w-5 h-5"></i>
-                  ${badgeHtml}
-                </div>
-                <span class="text-[10px] mt-1 leading-none font-bold truncate max-w-full">${t.short}</span>
-              </button>
-            `;
-          }
-          const isPrimary = t.tier === 'primary';
-          const cls = isPrimary
-            ? (active ? 'flex-[1.25] py-2 px-1 dfp-navy text-white shadow-sm' : 'flex-[1.25] py-2 px-1 bg-slate-50/90 border border-slate-200/80 text-slate-900 hover:bg-slate-100')
-            : (active ? 'flex-[0.82] py-1.5 px-0.5 bg-slate-700 text-white shadow-xs' : 'flex-[0.82] py-1.5 px-0.5 text-slate-500 hover:bg-slate-100');
+          const principal = isCampoMode || t.tier !== 'secondary';
+          const cls = principal
+            ? (active ? 'dfp-navy text-white shadow-sm' : (isCampoMode || t.tier === 'equal' ? 'text-slate-700 hover:bg-slate-100' : 'bg-slate-50/90 border border-slate-200/80 text-slate-900 hover:bg-slate-100'))
+            : (active ? 'bg-slate-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100');
           return `
-            <button type="button" data-tab="${t.id}" class="nav-tab-btn relative min-w-0 flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${cls}">
-              <div class="relative">
-                <i data-lucide="${t.icon}" class="${isPrimary ? 'w-5 h-5' : 'w-4 h-4'}"></i>
+            <button type="button" data-tab="${t.id}"${active ? ' aria-current="page"' : ''} class="nav-tab-btn relative flex flex-col items-center justify-center py-1.5 px-1.5 rounded-xl transition-all active:scale-95 ${cls}">
+              <span class="relative">
+                <i data-lucide="${t.icon}" class="w-5 h-5"></i>
                 ${badgeHtml}
-              </div>
-              <span class="${isPrimary ? 'text-[10px] font-extrabold' : 'text-[9px] font-semibold'} mt-1 leading-none truncate max-w-full">${t.short}</span>
+              </span>
+              <span class="text-[10px] mt-1 leading-none ${principal ? 'font-extrabold' : 'font-bold'} whitespace-nowrap">${t.short}</span>
             </button>
           `;
-        }).join('');
+        }).join('')}</div>`;
+        try { trilhoDasAbas(); } catch (e) {}
 
         try { posicionarFaixaDemo(); } catch (e) {}
         document.querySelectorAll('.nav-tab-btn').forEach(btn => {
@@ -5692,6 +6041,32 @@
       }
       window.addEventListener('resize', () => { try { posicionarFaixaDemo(); } catch (e) {} });
       try { new ResizeObserver(() => { try { posicionarFaixaDemo(); } catch (e) {} }).observe(document.getElementById('mobileBottomNav')); } catch (e) {}
+
+      // v2.14.1 (layout do celular): faixa de abas de baixo — a aba atual fica à vista e o esmaecido marca o lado com mais abas
+      function trilhoDasAbas() {
+        const tr = document.getElementById('mobileNavTrilho');
+        if (!tr) return;
+        const ativo = tr.querySelector('[aria-current="page"]');
+        if (ativo && (ativo.offsetLeft < tr.scrollLeft || ativo.offsetLeft + ativo.offsetWidth > tr.scrollLeft + tr.clientWidth)) {
+          tr.scrollLeft = Math.max(0, ativo.offsetLeft - (tr.clientWidth - ativo.offsetWidth) / 2);
+        }
+        const marcar = () => {
+          tr.classList.toggle('dfp-mais-esq', tr.scrollLeft > 2);
+          tr.classList.toggle('dfp-mais-dir', tr.scrollLeft + tr.clientWidth < tr.scrollWidth - 2);
+        };
+        marcar();
+        tr.onscroll = marcar;
+      }
+      // v2.14.1: altura do cabeçalho quando ele fica preso no alto (computador/tablet; no celular ele rola junto = 0) — as pílulas da
+      // ficha e os assuntos da Administração grudam logo abaixo dele (antes nada grudava: o overflow do html/body desligava o "sticky")
+      function posicionarTopo() {
+        const h = document.querySelector('header[role="banner"]');
+        const preso = !!h && getComputedStyle(h).position === 'sticky';
+        document.documentElement.style.setProperty('--dfp-topo', `${preso ? Math.round(h.getBoundingClientRect().height) : 0}px`);
+      }
+      window.addEventListener('resize', () => { try { posicionarTopo(); trilhoDasAbas(); } catch (e) {} });
+      try { new ResizeObserver(() => { try { posicionarTopo(); } catch (e) {} }).observe(document.querySelector('header[role="banner"]')); } catch (e) {}
+      try { posicionarTopo(); } catch (e) {}
 
       function switchTab(tabId) {
         state.currentTab = tabId;
@@ -5798,7 +6173,7 @@
         listEl.innerHTML = filtered.map(d => {
           const fiscal = getUserById(d.fiscalId);
           return `
-            <div class="border border-slate-200 rounded-2xl p-4 hover:border-[#3d4146]/40 transition bg-slate-50/40 flex flex-col justify-between gap-3">
+            <div ${atributosCartaoFicha(d)} class="border border-slate-200 rounded-2xl p-4 hover:border-[#3d4146]/40 transition bg-slate-50/40 flex flex-col justify-between gap-3 cursor-pointer">
               <div class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -5824,8 +6199,8 @@
                   <div class="text-[11px] text-slate-500 mt-0.5 break-words">${escapeHtml(fiscal.coord)} • Mat. ${escapeHtml(fiscal.matricula)}${d.numeroFicha ? ` • <span class="font-mono font-bold text-[#3d4146]">${escapeHtml(d.numeroFicha)}</span>` : ''}</div>
                 </div>
                 <div class="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
-                  ${(d.notificado || d.intimado) ? `<button type="button" data-criar-retorno="${d.id}" class="flex-1 sm:flex-none px-2.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold text-center">Criar Retorno</button>` : ''}
-                  <button type="button" data-open-ficha="${d.id}" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] text-center">Abrir Ficha</button>
+                  ${(d.notificado || d.intimado) ? `<button type="button" data-criar-retorno="${d.id}" class="flex-1 sm:flex-none min-h-[44px] px-2.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold text-center">Criar Retorno</button>` : ''}
+                  <button type="button" data-open-ficha="${d.id}" class="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] text-center">Abrir Ficha</button>
                 </div>
               </div>
             </div>
@@ -5838,7 +6213,37 @@
         listEl.querySelectorAll('[data-criar-retorno]').forEach(btn => {
           btn.addEventListener('click', () => criarDemandaRetorno(btn.getAttribute('data-criar-retorno')));
         });
+        cartaoAbreFicha(listEl, (id) => openFichaForDemanda(id));
         lucide.createIcons();
+      }
+
+      // v2.14.1 (uso em campo): "ao clicar em qualquer parte da ficha da demanda ela deveria abrir". O cartão inteiro abre a ficha (o mesmo que
+      // o botão principal dele), menos quando o toque é num controle de dentro do cartão (botão, link, campo): esse mantém o próprio
+      // comportamento. Teclado: o cartão é focável e abre com Enter/Espaço. Arrasto/rolagem não abre (o toque que rola a lista não vira
+      // clique no celular; com mouse/caneta, um arrasto de mais de 10 px é ignorado).
+      const CONTROLE_NO_CARTAO = 'a, button, input, select, textarea, label, summary, details, [contenteditable="true"], [data-cartao-ignorar]';
+      function atributosCartaoFicha(d) {
+        const rotulo = [d.razaoSocial || d.referencia || 'demanda sem nome', [d.endereco, d.bairro].filter(Boolean).join(' — '), d.status].filter(Boolean).join(', ');
+        return `data-cartao-ficha="${escapeHtml(d.id)}" tabindex="0" role="link" aria-label="${escapeHtml(`Abrir ficha: ${rotulo}`)}"`;
+      }
+      function cartaoAbreFicha(listEl, abrir) {
+        if (!listEl || listEl.dataset.cartaoLigado === '1') return;   // delegação: a lista é redesenhada, os ouvintes ficam
+        listEl.dataset.cartaoLigado = '1';
+        let inicio = null;
+        listEl.addEventListener('pointerdown', (ev) => { inicio = { x: ev.clientX, y: ev.clientY }; }, { passive: true });
+        listEl.addEventListener('click', (ev) => {
+          const cartao = ev.target.closest('[data-cartao-ficha]');
+          if (!cartao || !listEl.contains(cartao)) return;
+          const controle = ev.target.closest(CONTROLE_NO_CARTAO);
+          if (controle && cartao.contains(controle)) return;   // "Criar Retorno", "Abrir Ficha", mapa, telefone…: cada um faz o seu
+          if (ev.detail > 0 && inicio && Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) > 10) return;   // arrasto, não toque
+          abrir(cartao.getAttribute('data-cartao-ficha'), cartao);
+        });
+        listEl.addEventListener('keydown', (ev) => {
+          const cartao = ev.target;   // só o próprio cartão focado: Enter/Espaço num botão de dentro é do botão
+          if (!cartao.matches || !cartao.matches('[data-cartao-ficha]') || ev.repeat) return;
+          if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); abrir(cartao.getAttribute('data-cartao-ficha'), cartao); }
+        });
       }
 
       // VIEW 2: MINHAS DEMANDAS (FISCAL / AMBIENTE DE TESTES)
@@ -5901,7 +6306,7 @@
         }
 
         listEl.innerHTML = filtered.map(d => `
-          <div class="border border-slate-200 rounded-2xl p-4 bg-white shadow-xs flex flex-col justify-between gap-3">
+          <div ${atributosCartaoFicha(d)} class="border border-slate-200 rounded-2xl p-4 bg-white shadow-xs hover:border-[#3d4146]/40 transition flex flex-col justify-between gap-3 cursor-pointer">
             <div class="space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5">
@@ -5922,7 +6327,7 @@
             </div>
             <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
               <span class="text-[11px] text-slate-400">${escapeHtml(d.canal)} • ${escapeHtml(d.tipoAcao)}</span>
-              <button type="button" data-start-ficha="${d.id}" class="px-3.5 py-2 rounded-xl dfp-navy hover:bg-[#2d3034] text-white text-xs font-bold flex items-center gap-1.5">
+              <button type="button" data-start-ficha="${d.id}" class="shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 rounded-xl dfp-navy hover:bg-[#2d3034] text-white text-xs font-bold flex items-center gap-1.5">
                 <i data-lucide="file-edit" class="w-3.5 h-3.5"></i>
                 ${d.status === 'Cadastrada' ? 'Iniciar Vistoria' : d.status === 'Em atendimento' ? 'Continuar Ficha' : 'Ver / Editar Ficha'}
               </button>
@@ -5931,18 +6336,20 @@
         `).join('');
 
         listEl.querySelectorAll('[data-start-ficha]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-start-ficha');
-            const dem = state.demandas.find(x => x.id === id);
-            if (dem && dem.status === 'Cadastrada') {
-              dem.status = 'Em atendimento';
-              saveState();
-              if (!dem.isTest) SharePointAdapter.upsertDemanda(dem);
-            }
-            openFichaForDemanda(id);
-          });
+          btn.addEventListener('click', () => iniciarFichaDaLista(btn.getAttribute('data-start-ficha')));
         });
+        cartaoAbreFicha(listEl, iniciarFichaDaLista);   // v2.14.1: o cartão inteiro faz o mesmo que o botão principal dele
         lucide.createIcons();
+      }
+      // botão "Iniciar Vistoria / Continuar Ficha / Ver / Editar Ficha" (e o toque no cartão): a demanda cadastrada passa a "Em atendimento"
+      function iniciarFichaDaLista(id) {
+        const dem = state.demandas.find(x => x.id === id);
+        if (dem && dem.status === 'Cadastrada') {
+          dem.status = 'Em atendimento';
+          saveState();
+          if (!dem.isTest) SharePointAdapter.upsertDemanda(dem);
+        }
+        openFichaForDemanda(id);
       }
 
       // VIEW 3: FICHA DE VISTORIA
@@ -6139,6 +6546,7 @@
         checkReincidenciaRemota();
         updateFichaProgressPills();
         switchTab('ficha');
+        window.scrollTo(0, 0);   // v2.14.1 (layout do celular): a ficha abre pelo topo (antes abria no meio, na altura do cartão tocado)
       }
 
       // v2.14.1 (APP-ERR-2): ficha validada abre SÓ PARA LEITURA, com o motivo; o despacho continua podendo ser baixado
@@ -6284,7 +6692,11 @@
           .filter(([c]) => (document.getElementById(c) || {}).checked)
           .map(([, n, r]) => { const v = ((document.getElementById(n) || {}).value || '').trim(); return v ? `${r} nº ${v}` : r; });
         const resumo = [fotos ? `${fotos} foto(s)/PDF de papel` : '', ...(fotos ? marc : [])].filter(Boolean).join(' · ');
-        const el = document.getElementById('fvDocsPapelResumo'); if (el) el.textContent = resumo ? `(${resumo})` : '(nenhum)';
+        // v2.14.1: as caixas ficam dentro do quadro de papel (recolhido); sem foto, a medida marcada pode ter vindo da emissão pelo app —
+        // o título do quadro não a chama de "papel" e o que está registrado aparece logo acima, fora do quadro
+        const el = document.getElementById('fvDocsPapelResumo'); if (el) el.textContent = resumo ? `(${resumo})` : (marc.length ? '' : '(nenhum)');
+        const reg = document.getElementById('fvMedidasResumo');
+        if (reg) { reg.textContent = marc.length ? `Registrado nesta ficha: ${marc.join(' · ')}` : ''; reg.classList.toggle('hidden', !marc.length); }
         const somenteLeitura = !!document.getElementById('formFichaVistoria')?.classList.contains('ficha-somente-leitura');   // APP-ERR-2
         document.getElementById('fvEmitirBox')?.classList.toggle('hidden', fotos > 0 || somenteLeitura);
         document.getElementById('btnAtalhoEmitir')?.classList.toggle('hidden', fotos > 0 || somenteLeitura);
@@ -8352,6 +8764,64 @@
         } catch (e) {}
       }
 
+      // =====================================================================
+      // Revisão de segurança da 2.14.1 (A1) — SAIR SEMPRE ENCERRA A SESSÃO NO APARELHO, com ou sem sinal.
+      // A biblioteca do Supabase (gotrue-js), quando o /logout do servidor falha por rede ou tempo esgotado, devolve o erro e MANTÉM
+      // a sessão guardada — quem abrisse o app depois, com internet, entrava como quem "saiu". Agora: a saída pelo servidor é tentada
+      // por no máximo 3 s; com qualquer resultado, as chaves da sessão são apagadas do aparelho; e, se o servidor não confirmou, a
+      // revogação da sessão é refeita quando a rede voltar (o token fica SÓ na memória desta página, nunca gravado).
+      // =====================================================================
+      function apagarChavesDaSessao() {
+        [AUTH_STORAGE_KEY, AUTH_STORAGE_KEY + '-code-verifier', AUTH_STORAGE_KEY + '-user'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      }
+      const RevogacaoPendente = (() => {
+        const tokens = [];
+        let timer = null, tentando = false;
+        async function tentar() {
+          if (tentando || !tokens.length || !sbClient || !navigator.onLine) return;
+          tentando = true;
+          try {
+            for (const t of [...tokens]) {
+              let erro = null;
+              const adm = sbClient.auth && sbClient.auth.admin;
+              if (adm && typeof adm.signOut === 'function') {
+                try { const r = await adm.signOut(t, 'local'); erro = r && r.error; } catch (e) { erro = e; }
+              }
+              // sem resposta (rede, tempo, servidor fora): tenta de novo depois; feito ou recusado (sessão já encerrada): sai da lista
+              const semResposta = erro && (ERRO_REDE.test(`${erro.name || ''} ${erro.message || ''}`) || !erro.status || Number(erro.status) >= 500);
+              if (!semResposta) tokens.splice(tokens.indexOf(t), 1);
+            }
+          } finally { tentando = false; }
+          clearTimeout(timer);
+          if (tokens.length) timer = setTimeout(tentar, 60000);
+        }
+        function agendar(token) {
+          if (token && !tokens.includes(token)) tokens.push(token);
+          clearTimeout(timer);
+          timer = setTimeout(tentar, navigator.onLine ? 1500 : 60000);
+        }
+        window.addEventListener('online', () => { clearTimeout(timer); timer = setTimeout(tentar, 1500); });
+        return { agendar, tentar, pendentes: () => tokens.length };
+      })();
+      async function encerrarSessaoLocal() {
+        const s = SessaoDono.sessaoGuardada();
+        const token = (s && s.access_token) || '', uid = (s && s.user && s.user.id) || '';
+        let resultado = { pendente: true };
+        if (sbClient && s && navigator.onLine) {
+          const saida = (async () => { try { return await sbClient.auth.signOut({ scope: 'local' }); } catch (e) { return { error: e }; } })();
+          resultado = await Promise.race([saida, new Promise((ok) => setTimeout(() => ok({ pendente: true }), 3000))]);
+          // a saída que ainda estava no ar e terminar depois nunca deixa a sessão de quem saiu (a de quem entrou depois fica)
+          saida.then(() => {
+            const g = SessaoDono.sessaoGuardada(); const v = SessaoDono.atual();
+            if (g && uid && g.user.id === uid && !(v && v.uid === uid)) apagarChavesDaSessao();
+          });
+        }
+        apagarChavesDaSessao();   // SEMPRE — com ou sem resposta do servidor, nenhuma chave de sessão fica no aparelho
+        cloudSessionOk = false;
+        if (token && (resultado.pendente || (resultado && resultado.error))) RevogacaoPendente.agendar(token);
+      }
+      if (DFP_CONFIG.debug === true) window.__DFP_SESSAO__ = { revogacoesPendentes: () => RevogacaoPendente.pendentes(), dono: () => SessaoDono.atual() };
+
       // v2.14.1 (APP-CONF-7): recusa de verdade do servidor ao abrir a sessão — mensagem do DFP (acesso negado, sem servidor, sem
       // contrato), SQLSTATE de autorização/autenticação ou token inválido/expirado. Todo o resto (rede, tempo, 5xx) é falha de comunicação.
       function recusaDoServidor(err) {
@@ -8362,7 +8832,8 @@
 
       function applyPerfil(perfil) {
         // v2.14.1 (APP-CONF-1): primeiro a partição DESTE servidor (e a migração do formato antigo); só depois qualquer dado
-        ativarParticao((perfil && perfil.tenant && perfil.tenant.id) || (perfil && perfil.servidor && perfil.servidor.tenant_id), perfil && perfil.servidor && perfil.servidor.id);
+        ativarParticao((perfil && perfil.tenant && perfil.tenant.id) || (perfil && perfil.servidor && perfil.servidor.tenant_id), perfil && perfil.servidor && perfil.servidor.id,
+          perfil && perfil.servidor && perfil.servidor.role);
         currentProfile = perfil;
         if (Array.isArray(perfil.coordenacoes) && perfil.coordenacoes.length) state.coordenacoes = perfil.coordenacoes;
         TenantCore.setFromPerfil(perfil.tenant);
@@ -8396,7 +8867,8 @@
             showLoginError('loginErrorMsg', 'Sem resposta do servidor agora (sinal fraco ou sem internet). Sua sessão continua neste aparelho: tente de novo em instantes.');
             return false;
           }
-          try { await sbClient.auth.signOut(); } catch (e) {}
+          SessaoDono.limpar();
+          await encerrarSessaoLocal();   // A1: recusa do servidor encerra a sessão no aparelho de verdade
           showLoginScreen(session.user && session.user.email);
           const em = String(err && err.message);
           showLoginError('loginErrorMsg', /sem contrato ativo/i.test(em)
@@ -8405,6 +8877,8 @@
           return false;
         }
         applyPerfil(perfil);
+        // revisão de segurança (B6): a partição fica vinculada ao usuário do Auth desta sessão — todo envio confere isso na hora
+        SessaoDono.vincular(Particao.rotulo(), session.user && session.user.id, session.user && session.user.email);
         await Direitos.carregar();
         await loadBaseJuridica();
         await saveOfflineProfile(perfil, senhaDigitada);
@@ -8443,6 +8917,9 @@
         }
         cloudSessionOk = false;
         applyPerfil(o.perfil);
+        // B6: no modo campo, o vínculo é a sessão guardada DESTE e-mail (se houver; o envio retoma com ela) ou só o e-mail do perfil
+        { const sg = SessaoDono.sessaoGuardada(); const meu = sg && normalizeEmail(sg.user.email) === o.email;
+          SessaoDono.vincular(Particao.rotulo(), meu ? sg.user.id : '', o.email); }
         Direitos.aplicar();
         await loadBaseJuridica();
         state.currentUserId = o.perfil.servidor.id;
@@ -8581,7 +9058,7 @@
       document.getElementById('btnCancelarTroca').addEventListener('click', async () => {
         if (trocaSenhaObrigatoria) return;
         if (currentProfile) { hideLoginScreen(); return; }
-        try { await sbClient.auth.signOut(); } catch (err) {}
+        await encerrarSessaoLocal();   // A1
         showLoginScreen();
       });
 
@@ -8643,8 +9120,11 @@
           }
         }
         try { await AuditTrailEngine.log('LOGOUT', 'sessao', state.currentUserId || '', {}); } catch (e) {}
-        try { if (sbClient) await sbClient.auth.signOut(); } catch (e) {}
+        // revisão de segurança (B6): a partir daqui nada deste usuário é enviado — envios ainda no ar param no próximo passo
+        SessaoDono.limpar();
         cloudSessionOk = false;
+        // revisão de segurança (A1): a sessão sai do aparelho SEMPRE, mesmo sem sinal (a revogação no servidor é refeita depois)
+        await encerrarSessaoLocal();
         currentProfile = null;
         currentEditingId = null;
         try { await DocsLocais.esquecer(); } catch (e) {}   // v2.13.1: índice de documentos e simulações deste usuário saem do aparelho
@@ -8656,7 +9136,14 @@
         try { AdminGrupos.limpar(); ['pcIntegracoes', 'pcContencioso'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; }); } catch (e) {}   // v2.14: telas da integração saem com o usuário
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
         // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu, que fica na partição DESTE servidor)
+        // revisão de segurança (B1): "não subiu" inclui a ficha nunca confirmada pelo servidor, em conflito, recusada ou com envio no
+        // ar, mesmo que (por falha antiga) esteja fora da fila — ela volta para a fila em vez de sumir
         const pendIds = new Set(getOfflineQueue());
+        state.demandas.forEach((d) => {
+          if (d && !pendIds.has(d.id) && !d.isTest && (typeof d._versao !== 'number' || d._conflito || d._erroSync || envioEmAndamento(d.id))) {
+            pendIds.add(d.id); addOfflineQueueId(d.id);
+          }
+        });
         state.demandas = state.demandas.filter((d) => pendIds.has(d.id));
         state.users = [];
         state.currentUserId = null;
@@ -8750,13 +9237,15 @@
       // Sincronização segura: envia primeiro o que está pendente no aparelho e só depois mescla com a nuvem.
       async function syncDemandasFromCloud() {
         if (!cloudReady()) return null;
+        const eu = Particao.rotulo();
         await flushOfflineQueue();
         const remote = await SharePointAdapter.loadDemandas();
         if (!remote) return null;
+        // revisão de segurança (B6): a lista lida do servidor só entra na partição de quem a pediu (troca de usuário no meio → descarta)
+        if (Particao.rotulo() !== eu || !sessaoDoDonoOk(eu)) return null;
         const pend = new Set(getOfflineQueue());
         const localById = new Map(state.demandas.map((d) => [d.id, d]));
         const marcarGuardado = (arr) => (arr || []).map((x) => ({ ...x, stored: !!x.sha256 }));
-        const eu = Particao.rotulo();
         // QA-1: a cópia local prevalece se estiver na fila, em conflito ou com envio em andamento (a lista do servidor pode ter
         // sido lida ANTES da gravação que está no ar)
         const protegida = (l) => pend.has(l.id) || !!l._conflito || envioEmAndamento(l.id);
@@ -9593,6 +10082,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const form = e.currentTarget;
         const invalido = [...form.elements].find((el) => el.willValidate && !el.disabled && !el.checkValidity());
         if (invalido) { mostrarCampoInvalido(invalido); return; }
+        // v2.14.1 (uso em campo): irregularidade constatada e nenhum documento (emitido ou de papel) → pergunta antes; não bloqueia
+        if (EmissaoNaFicha.perguntarAntesDoDespacho()) return;
         await handleGerarDespacho(false);
       });
 
@@ -10456,7 +10947,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const txt = document.getElementById('offlineBannerText');
         if (!banner || !txt) return;
         const q = getOfflineQueue();
-        const atencao = (Particao.atual() ? state.demandas.filter((d) => d._conflito || d._erroSync).length : 0) + filaDocsAtencao;
+        let semDono = 0;
+        try { semDono = Particao.atual() ? MigracaoLocal.semDonoParaMim().length : 0; } catch (e) { semDono = 0; }   // M4: decisão da chefia
+        const atencao = (Particao.atual() ? state.demandas.filter((d) => d._conflito || d._erroSync).length : 0) + filaDocsAtencao + semDono;
         banner.classList.toggle('bg-amber-500', atencao === 0);
         banner.classList.toggle('bg-rose-600', atencao > 0);
         banner.classList.toggle('text-white', atencao > 0);
@@ -10484,6 +10977,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         const eu = Particao.rotulo();
         let synced = 0;
         for (const id of [...getOfflineQueue()]) {
+          if (!sessaoDoDonoOk(eu)) break;   // revisão de segurança (B6): logout ou outra aba no meio — o resto espera o dono
           const d = state.demandas.find(x => x.id === id);
           if (!d) {
             // QA-1: id sem ficha guardada não some em silêncio — fica registrado (sem conteúdo) e o usuário é avisado
@@ -10499,8 +10993,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (d._erroSync) continue;
           if (d._dono && d._dono !== eu) continue;   // APP-CONF-1: ficha de outro dono nunca é enviada por este usuário
           if (!(d.fiscalId === me.id || isChefia(me))) continue; // ficha de outro servidor aguarda o login dele
-          const r = await SharePointAdapter.upsertDemanda(d);
-          if (r.status === 'ok') synced++;
+          const r = await SharePointAdapter.upsertDemanda(d, { daFila: true });
+          if (r && r.status === 'ok') synced++;
         }
         updateOfflineBanner();
         if (synced > 0) showToast(`${synced} ficha(s) salva(s) offline sincronizada(s)!`, 'success');
@@ -12727,12 +13221,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         async function reservar(tipo, qtd) {
           if (!cloudReady()) throw new Error('Sem conexão/sessão para reservar números.');
+          // revisão de segurança (B6): os números reservados para este servidor vão para o talão DELE, mesmo que outra pessoa entre
+          // enquanto a resposta vem (nunca para o talão de quem está conectado depois)
+          const kTalao = Particao.chave(TALAO_V3);
           const { data, error } = await sbClient.rpc('dfp_reservar_talao', { p_tipo: tipo, p_qtd: qtd || LOTE[tipo], p_dispositivo_id: getDeviceId() });
           if (error) throw new Error(friendlyDbError(error));
-          const t = load();
+          let t = {};
+          try { t = JSON.parse(localStorage.getItem(kTalao) || '{}') || {}; } catch (e) { t = {}; }
           t[tipo] = [...(t[tipo] || []), ...(data.numeros || []).map((n) => ({ numero: n.numero, seq: n.seq, ano: data.ano, reserva_id: data.reserva_id }))];
-          save(t);
-          renderStatus();
+          if (kTalao === Particao.chave(TALAO_V3)) { save(t); renderStatus(); }
+          else { try { localStorage.setItem(kTalao, JSON.stringify(t)); } catch (e) {} }
           return data;
         }
         function consumir(tipo) {
@@ -12791,9 +13289,35 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function pdfPath(numero, id, sufixo = '') {
           return `${TenantCore.getActiveTenantId()}/${String(numero).split('-')[1] || new Date().getFullYear()}/${numero}_${id}${sufixo}.pdf`;
         }
-        async function sincronizar(docIn, pdfBlob) {
+        // Revisão de segurança 2.14.1 (M2): UM envio por ato. A emissão online (que espera a resposta em segundo plano depois de 8 s)
+        // e a fila segura (que roda ao voltar ao app, ao reconectar, a cada 2 min, em "Sincronizar agora") nunca enviam o mesmo ato
+        // ao mesmo tempo: quem chega depois recebe a MESMA promessa do envio que está no ar.
+        const emAndamento = new Map();   // id do documento → promessa do envio
+        function enviando(id) { return !!id && emAndamento.has(id); }
+        function sincronizar(docIn, pdfBlob, dono) {
+          const id = docIn && docIn.id;
+          if (id && emAndamento.has(id)) return emAndamento.get(id);
+          const p = sincronizarAgora(docIn, pdfBlob, dono === undefined ? Particao.rotulo() : dono)
+            .finally(() => { if (emAndamento.get(id) === p) emAndamento.delete(id); });
+          if (id) emAndamento.set(id, p);
+          return p;
+        }
+        // M2: "o número já foi utilizado" (23505) pode ser o MESMO ato, gravado por outro envio simultâneo (outra aba, reenvio que
+        // cruzou uma resposta lenta). O servidor é idempotente pelo id (devolve "ja_emitido" para o mesmo id e o mesmo fiscal): o app
+        // pergunta de novo e só aceita como gravado se for este ato — mesmo id, mesmo número e mesmo código verificador.
+        const so = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        function mesmoAto(r, doc) {
+          return !!r && r.status === 'ja_emitido' && r.id === doc.id && so(r.numero) === so(doc.numero_reservado)
+            && (!r.codigo_verificacao || so(r.codigo_verificacao) === so(doc.codigo_verificacao));
+        }
+        async function sincronizarAgora(docIn, pdfBlob, dono) {
           const { portal_token: tokenPortal, ...doc } = docIn;   // o token nunca vai para o payload do documento
-          const path = doc.pdf_path || pdfPath(doc.numero_reservado, doc.id);
+          // revisão de segurança (B6): o ato vai com a sessão do DONO (conferida antes de cada envio) e para o município dele
+          const conferirDono = () => {
+            if (!sessaoDoDonoOk(dono)) throw Object.assign(new Error('Sessão deste aparelho mudou: o documento continua na fila de quem o emitiu.'), { name: 'TypeError', sessaoTrocada: true });
+          };
+          conferirDono();
+          const path = doc.pdf_path || `${municipioDoDono(dono)}/${String(doc.numero_reservado).split('-')[1] || new Date().getFullYear()}/${doc.numero_reservado}_${doc.id}.pdf`;
           const up = await sbClient.storage.from('dfp-documentos').upload(path, pdfBlob, { contentType: 'application/pdf', upsert: false });
           if (up.error && !/exist|duplicate/i.test(up.error.message || '')) throw new Error('Falha ao enviar o PDF: ' + up.error.message);
           if (up.error) {
@@ -12806,12 +13330,22 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               throw Object.assign(new Error('O PDF já guardado no servidor para este número não confere com o documento gerado. Gere o documento de novo.'), { code: '22023' });
             }
           }
-          const { data, error } = await sbClient.rpc('dfp_emitir_documento', { p_doc: { ...doc, pdf_path: path } });
+          conferirDono();
+          let { data, error } = await sbClient.rpc('dfp_emitir_documento', { p_doc: { ...doc, pdf_path: path } });
+          if (error && String(error.code || '') === '23505') {
+            // M2: pergunta de novo — se a gravação simultânea foi DESTE ato, o servidor responde "ja_emitido" (sucesso idempotente);
+            // se o número é de OUTRO ato, a recusa se repete e vale
+            conferirDono();
+            const r2 = await sbClient.rpc('dfp_emitir_documento', { p_doc: { ...doc, pdf_path: path } });
+            if (!r2.error && mesmoAto(r2.data, doc)) { data = r2.data; error = null; }
+            else if (!r2.error && r2.data && r2.data.status !== 'ja_emitido') { data = r2.data; error = null; }   // gravado agora (a outra gravação não foi confirmada)
+            else if (r2.error && ERRO_REDE.test(String(r2.error.message || ''))) error = r2.error;   // sem resposta: fica na fila (não é recusa)
+          }
           if (error) throw Object.assign(new Error(friendlyDbError(error)), { code: error.code });
           if (tokenPortal) { try { await sbClient.rpc('dfp_portal_ativar', { p_documento_id: doc.id, p_token: tokenPortal }); } catch (e) { /* o QR fica inativo; não bloqueia a emissão */ } }
           return { ...data, pdf_path: path };
         }
-        return { gerarCodigo, formatarCodigo, sha256HexBlob, sincronizar, pdfPath };
+        return { gerarCodigo, formatarCodigo, sha256HexBlob, sincronizar, enviando, pdfPath };
       })();
 
       // --- IA AUDITÁVEL: contexto real da vistoria + confirmação explícita do fiscal ---
@@ -14927,9 +15461,88 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       if (edTipoEl) edTipoEl.addEventListener('change', toggleEmitirDocBoxes);
       const btnEdEnq = document.getElementById('btnEdEnquadrarIa');
       if (btnEdEnq) btnEdEnq.addEventListener('click', enquadrarAutoComIa);
-      const btnEmitirFicha = document.getElementById('btnEmitirDocFicha');
-      if (btnEmitirFicha) btnEmitirFicha.addEventListener('click', () => { if (!emissaoBloqueadaNaFicha()) openEmitirDocModal(false); });
-      document.getElementById('btnAtalhoEmitir')?.addEventListener('click', () => { if (btnEmitirFicha) btnEmitirFicha.click(); });
+      // v2.14.1 (uso em campo): "não aparece a opção de gerar Auto / Intimação / Notificação". A emissão a partir da ficha virou um botão
+      // por tipo (seção 6 e a pergunta do despacho), todos abrindo o MESMO modal já no tipo escolhido (mesmo evento de troca de tipo do
+      // modal); o atalho da barra leva a esses botões; "Gerar Despacho" com irregularidade e sem documento pergunta antes — sem bloquear.
+      // Regras, numeração, validação e o fluxo de emissão não mudam: só o caminho até eles.
+      const EmissaoNaFicha = (() => {
+        const $e = (id) => document.getElementById(id);
+        const emitidos = new Map();     // id da ficha → tipos emitidos pelo app nesta sessão (o Termo de Orientação não marca as caixas da seção 6)
+        const dispensadas = new Set();  // fichas em que o fiscal já respondeu "Não, só gerar o despacho" (não pergunta de novo)
+        let perguntaAbertaEm = 0;
+        function abrirNoTipo(tipo) {
+          if (emissaoBloqueadaNaFicha()) return;
+          openEmitirDocModal(false);
+          const t = $e('edTipo');
+          if (t && [...t.options].some((o) => o.value === tipo)) { t.value = tipo; t.dispatchEvent(new Event('change')); }
+        }
+        // atalho da barra: abre a seção 6 (se recolhida), rola até os quatro botões e destaca o quadro por um instante
+        function irParaBotoes() {
+          const box = $e('fvEmitirBox');
+          if (!box || box.classList.contains('hidden')) return;
+          $e('fvMedidasCorpo')?.classList.remove('hidden');
+          const reduzir = document.documentElement.classList.contains('menos-animacao') || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+          try { box.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' }); } catch (e) { box.scrollIntoView(); }
+          box.classList.add('ring-2', 'ring-amber-400');
+          setTimeout(() => box.classList.remove('ring-2', 'ring-amber-400'), 1800);
+          const primeiro = box.querySelector('[data-emitir-tipo]');
+          if (primeiro) { try { primeiro.focus({ preventScroll: true }); } catch (e) {} }
+        }
+        function registrarEmitido(fichaId, tipo) {
+          if (!fichaId) return;
+          emitidos.set(fichaId, [...(emitidos.get(fichaId) || []), tipo]);
+          try { atualizarDocsPapel(); } catch (e) {}
+        }
+        // seção 4: texto vazio ou "sem irregularidade" (frase pronta "Regular / Sem irregularidades") não conta como irregularidade
+        const SEM_IRREG = /^(nao (foram|foi) constatad[ao]s?( nenhumas?)? irregularidades?|nao (ha|houve|existem?) irregularidades?|sem irregularidades?|nenhuma irregularidade|regular\b|situacao regular)/;
+        function temIrregularidade() {
+          const t = normStr(($e('fvIrregularidades') || {}).value || '').replace(/\s+/g, ' ').trim();
+          return !!t && !SEM_IRREG.test(t);
+        }
+        function devePerguntar() {
+          const id = currentEditingId;
+          if (!id || dispensadas.has(id)) return false;
+          const form = $e('formFichaVistoria');
+          if (!form || form.classList.contains('ficha-somente-leitura')) return false;   // somente leitura: o despacho só é baixado
+          if (tempDocsFiscais.length) return false;                                         // papel com foto: emissão indisponível nesta ficha
+          const box = $e('fvEmitirBox');
+          if (!box || box.classList.contains('hidden')) return false;                       // emissão não disponível nesta ficha
+          if ((($e('fvDesfecho') || {}).value || '').trim()) return false;                  // "Resultado sem documento" escolhido (regularizado/improcedente)
+          if (['fvNotificado', 'fvIntimado', 'fvAutuado'].some((c) => !!($e(c) || {}).checked)) return false;   // documento emitido ou de papel
+          if ((emitidos.get(id) || []).length) return false;                                // emitido pelo app nesta sessão (ex.: Termo)
+          return temIrregularidade();
+        }
+        // chamado pelo "Gerar Despacho" (depois da validação dos campos): true = a pergunta está na tela e o despacho espera a resposta
+        function perguntarAntesDoDespacho() {
+          if (!devePerguntar()) return false;
+          const dlg = $e('dlgEmitirAntesDespacho');
+          if (!dlg || typeof dlg.showModal !== 'function') return false;   // navegador sem <dialog>: segue com o despacho, como antes
+          if (!dlg.open) { dlg.showModal(); perguntaAbertaEm = Date.now(); }
+          try { $e('dlgEmitirAntesDespachoTitulo').focus(); } catch (e) {}
+          return true;
+        }
+        document.querySelectorAll('#fvEmitirBox [data-emitir-tipo]').forEach((b) => b.addEventListener('click', () => abrirNoTipo(b.dataset.emitirTipo)));
+        $e('btnAtalhoEmitir')?.addEventListener('click', irParaBotoes);
+        $e('dlgEmitirAntesDespacho')?.addEventListener('click', (ev) => {
+          const dlg = ev.currentTarget;
+          if (Date.now() - perguntaAbertaEm < 350) return;   // o 2º toque de um toque duplo em "Gerar Despacho" não escolhe nada aqui
+          const b = ev.target.closest('button');
+          if (!b) {   // toque fora do quadro (no fundo escuro) = voltar à ficha
+            const r = dlg.getBoundingClientRect();
+            if (ev.target === dlg && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) dlg.close();
+            return;
+          }
+          if (b.dataset.emitirTipo) { dlg.close(); abrirNoTipo(b.dataset.emitirTipo); return; }
+          if (b.id === 'btnSoGerarDespacho') {
+            dlg.close();
+            if (currentEditingId) dispensadas.add(currentEditingId);
+            handleGerarDespacho(false);
+            return;
+          }
+          if (b.hasAttribute('data-pergunta-voltar')) dlg.close();
+        });
+        return { abrirNoTipo, irParaBotoes, registrarEmitido, perguntarAntesDoDespacho, devePerguntar };
+      })();
       (() => {   // o atalho aparece exatamente quando o quadro "Emitir" da seção 6 aparece (papel com foto, permissões etc.)
         const box = document.getElementById('fvEmitirBox'); const atalho = document.getElementById('btnAtalhoEmitir');
         if (box && atalho) new MutationObserver(() => atalho.classList.toggle('hidden', box.classList.contains('hidden')))
@@ -15004,6 +15617,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const dfIso = preCheck.dataFato || todayISO();
             const me = getCurrentUser();
             document.getElementById('edNumero').value = numero;
+            // M2 (revisão de segurança): a resposta do servidor pode chegar depois de o fiscal fechar esta janela ou abrir outra ficha —
+            // o que mexe na tela só mexe se ela ainda mostra ESTE ato; a ficha da emissão e o dono ficam guardados desde já
+            const fichaDaEmissao = emissaoSemFicha ? null : currentEditingId;
+            const donoEmissao = Particao.rotulo();
+            const naTela = () => !document.getElementById('modalEmitirDoc').classList.contains('hidden') && document.getElementById('edNumero').value === numero;
+            const mesmaFichaAberta = () => !!fichaDaEmissao && currentEditingId === fichaDaEmissao;
+            let esperouServidor = false;
             // o número oficial volta para a ficha (seção Medidas), sem redigitar
             if (!emissaoSemFicha && document.getElementById('formFichaVistoria') && tipo === 'NOTIFICAÇÃO') {
               document.getElementById('fvNotificado').checked = true; document.getElementById('fvNotificadoNum').value = numero;
@@ -15130,30 +15750,36 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 showToast(`Simulação: ${tipo} ${numero} gerado só neste aparelho (sem valor legal, nada gravado no banco oficial).`, 'info');
               } else if (online) {
                 try {
-                  // v2.14.1 (APP-CONF-8): a emissão online espera no máximo alguns segundos. Sem resposta, o ato (já na fila segura)
-                  // segue como "Emitido (fila)" e abre na tela; se a resposta chegar depois, ele sai da fila sozinho (o servidor é
-                  // idempotente pelo id: um reenvio devolve "já emitido" com o mesmo número)
-                  const envio = DocumentoEmissor.sincronizar({ ...pDoc, offline: false }, blob);
-                  const corrida = await Promise.race([
-                    envio.then((v) => ({ ok: v }), (e) => ({ erro: e })),
-                    new Promise((ok) => setTimeout(() => ok({ tempo: true }), TEMPO_LIMITE.emissao))
-                  ]);
+                  // v2.14.1 (APP-CONF-8) + revisão de segurança (M2): a tela espera a resposta por no máximo alguns segundos; depois
+                  // ela é LIBERADA (o fiscal pode fechar e continuar), mas o ato NÃO abre como emitido antes da decisão do servidor —
+                  // documento recusado nunca abre como válido. A resposta continua sendo esperada (no máximo o tempo-limite da
+                  // chamada); o mesmo ato nunca é enviado duas vezes ao mesmo tempo (a fila segura espera este envio terminar).
+                  const envio = DocumentoEmissor.sincronizar({ ...pDoc, offline: false }, blob, donoEmissao);
+                  const resultado = envio.then((v) => ({ ok: v }), (e) => ({ erro: e }));
+                  let corrida = await Promise.race([resultado, new Promise((ok) => setTimeout(() => ok({ tempo: true }), TEMPO_LIMITE.emissao))]);
                   if (corrida.tempo) {
-                    const idTmp = tmpId, idDoc = docId;
-                    envio.then(async (res) => {
-                      try { await OfflineCryptoSyncEngine.removeItem(idTmp); } catch (e) {}
-                      try { await DocsLocais.sincronizado(idDoc); } catch (e) {}
-                      if (currentEmittedDoc && currentEmittedDoc.id === idDoc) { currentEmittedDoc.sincronizado = true; currentEmittedDoc.pdfPath = res.pdf_path; }
-                    }).catch(() => { /* fica na fila segura; a sincronização reenvia */ });
-                    showToast('O servidor demorou a responder: o documento ficou na fila segura e será registrado automaticamente (mesmo número).', 'warning');
-                  } else if (corrida.erro) {
-                    throw corrida.erro;
-                  } else {
-                    const res = corrida.ok;
-                    await OfflineCryptoSyncEngine.removeItem(tmpId);
-                    docData.pdfPath = res.pdf_path;
-                    sincronizado = true;
+                    esperouServidor = true;
+                    if (naTela()) {
+                      const badgeEsp = document.getElementById('edStatusBadge');
+                      badgeEsp.textContent = `Aguardando o servidor: ${numero} (ainda não pode ser entregue)`;
+                      badgeEsp.className = 'px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold';
+                      const boxEsp = document.getElementById('edValidationAlert');
+                      if (boxEsp) {
+                        boxEsp.classList.remove('hidden');
+                        boxEsp.innerHTML = `<div class="font-extrabold">O servidor está demorando para confirmar o documento ${escapeHtml(numero)}.</div>`
+                          + '<div>Ele só abre para entrega depois da confirmação (assim nenhum ato recusado é entregue). Está guardado na fila segura com este número.</div>'
+                          + '<div class="mt-1">Pode fechar esta janela e continuar o trabalho: o aviso chega aqui e na fila do aparelho.</div>';
+                      }
+                    }
+                    showToast('O servidor está demorando: o documento só abre depois que ele confirmar. Ele está na fila segura com o mesmo número — pode continuar o trabalho.', 'warning');
+                    corrida = await resultado;
+                    if (naTela()) { const boxEsp = document.getElementById('edValidationAlert'); if (boxEsp) boxEsp.classList.add('hidden'); }
                   }
+                  if (corrida.erro) throw corrida.erro;
+                  const res = corrida.ok;
+                  await OfflineCryptoSyncEngine.removeItem(tmpId);
+                  docData.pdfPath = res.pdf_path;
+                  sincronizado = true;
                 } catch (err) {
                   if (tentativa === 0 && /regra de ciência do município mudou/i.test(String(err.message || ''))) {
                     await OfflineCryptoSyncEngine.removeItem(tmpId);
@@ -15166,7 +15792,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                     await OfflineCryptoSyncEngine.marcarConflito(tmpId, err.message);
                     showToast('Documento recusado pelo servidor: ' + err.message, 'error');
                     // a ficha recebeu o número antes do envio (para a emissão sem sinal): o recusado não existe — desfaz a anotação
-                    if (!emissaoSemFicha && document.getElementById('formFichaVistoria')) {
+                    if (fichaDaEmissao && (!esperouServidor || mesmaFichaAberta()) && document.getElementById('formFichaVistoria')) {
                       const par = { 'NOTIFICAÇÃO': ['fvNotificado', 'fvNotificadoNum'], 'INTIMAÇÃO': ['fvIntimado', 'fvIntimadoNum'], 'AUTO DE INFRAÇÃO': ['fvAutuado', 'fvAutuadoNum'] }[tipo];
                       const campo = par && document.getElementById(par[1]);
                       if (campo && campo.value === numero) {
@@ -15185,8 +15811,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               break;
             }
 
+            // a tela ainda mostra este ato? (depois de esperar o servidor, o fiscal pode ter fechado a janela ou aberto outro ato)
+            const telaDoAto = !esperouServidor || naTela();
             // v2.14.1 (APP-ERR-1): o ato RECUSADO pelo servidor não existe oficialmente — nunca abre na tela como se valesse
             if (recusado) {
+              try { Telemetria.registrar('EMISSAO_RECUSADA', 'ato recusado pelo servidor na emissão online'); } catch (e) {}
+              if (!telaDoAto) return;   // o aviso ficou no toast e na fila do aparelho ("Precisa de você")
               const box = document.getElementById('edValidationAlert');
               const motivo = (await OfflineCryptoSyncEngine.listAll().catch(() => [])).find((i) => i.temp_uuid === tmpId);
               if (box) {
@@ -15200,13 +15830,28 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               document.getElementById('edStatusBadge').textContent = `Recusado pelo servidor: ${numero} (não emitido)`;
               document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold';
               currentEmittedDoc = null;
-              try { Telemetria.registrar('EMISSAO_RECUSADA', 'ato recusado pelo servidor na emissão online'); } catch (e) {}
               return;
             }
-            currentEmittedDoc = { ...docData, pdfBlob: blob, pdfFileName: fileName, assinadoGovbr: false, sincronizado };
             // v2.13.1: o documento entra na consulta do aparelho (sem sinal; no ambiente de testes, metadados + PDF só aqui) —
             // menos o RECUSADO pelo servidor: ele fica só na fila segura, marcado com o motivo, até ser descartado
             if (!recusado) { try { DocsFiscais.guardarEmitido(docData, blob, sincronizado).catch(() => {}); } catch (e) {} }
+            // v2.14.1 (uso em campo): com documento emitido, "Gerar Despacho" não pergunta mais por ele (o Termo não marca a seção 6)
+            if (fichaDaEmissao) { try { EmissaoNaFicha.registrarEmitido(fichaDaEmissao, tipo); } catch (e) {} }
+            AuditTrailEngine.log('CRIAR', 'documento', numero, {
+              tipo, hash_pdf_sha256: docData.hashPdf, hash_manifesto_sha256: docData.hashManifesto,
+              retifica: docData.retificaDocumentoId, ia_revisao: ia.revisao, sincronizado
+            });
+            if (!telaDoAto) {
+              // M2: a janela foi fechada enquanto o servidor respondia — o ato fica em Documentos (para assinar e entregar); nada abre sozinho
+              showToast(sincronizado ? `${tipo} ${numero} registrado oficialmente. Abra em Documentos para conferir, assinar e entregar.`
+                : `${tipo} ${numero}: sem confirmação do servidor — ficou na fila segura e em Documentos (mesmo número).`, sincronizado ? 'success' : 'warning');
+              if (mesmaFichaAberta() && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
+                const par = tipo === 'AUTO DE INFRAÇÃO' ? ['fvAutuado', 'fvAutuadoNum'] : ['fvIntimado', 'fvIntimadoNum'];
+                const n = document.getElementById(par[1]); if (n && !n.value) { n.value = numero; const c = document.getElementById(par[0]); if (c) c.checked = true; try { scheduleAutoSave(); } catch (e) {} }
+              }
+              return;
+            }
+            currentEmittedDoc = { ...docData, pdfBlob: blob, pdfFileName: fileName, assinadoGovbr: false, sincronizado };
             try { SugestaoIntimacao.aplicar(); } catch (e) {}   // emitido: sugestões param e somem
             try { AvisoMesmoAlvo.limpar(); } catch (e) {}
             // o documento ABRE NA TELA; salvar/compartilhar/baixar ficam no visualizador (e em "Ver PDF", no passo 2)
@@ -15215,7 +15860,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               voltarFoco: document.getElementById('btnEdVerPdf') });
 
             // Reflete a medida na ficha aberta (evita redigitar o número) — não o documento RECUSADO pelo servidor (não existe oficialmente)
-            if (!recusado && !emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
+            if (!recusado && (!esperouServidor || mesmaFichaAberta()) && !emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
               if (tipo === 'AUTO DE INFRAÇÃO') {
                 const c = document.getElementById('fvAutuado'); if (c) c.checked = true;
                 const n = document.getElementById('fvAutuadoNum'); if (n && !n.value) n.value = numero;
@@ -15230,10 +15875,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             document.getElementById('edStatusBadge').textContent = `${docData.simulacao ? 'Simulação — falta assinar' : recusado ? 'Recusado pelo servidor (veja a fila segura)' : sincronizado ? 'Emitido — falta assinar' : 'Emitido (fila)'}: ${numero}`;
             document.getElementById('edStatusBadge').className = `px-2.5 py-0.5 rounded-full ${recusado ? 'bg-rose-600 text-white' : sincronizado ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-slate-950'} text-[10px] font-extrabold`;
             DocumentIntegrityEngine.setModalLocked(true, docData);
-            AuditTrailEngine.log('CRIAR', 'documento', numero, {
-              tipo, hash_pdf_sha256: docData.hashPdf, hash_manifesto_sha256: docData.hashManifesto,
-              retifica: docData.retificaDocumentoId, ia_revisao: ia.revisao, sincronizado
-            });
             IaEnquadramento.limpar();
             if (sincronizado) showToast(`${tipo} ${numero} emitido. Agora assine (gov.br, ICP-Brasil ou SEI) para poder entregar.`, 'success');
             EntregaDoc.atualizar();
@@ -15986,7 +16627,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const items = todos.filter(doUsuario);
           const deOutros = todos.length - items.length;
           const demandasConflito = Particao.atual() ? state.demandas.filter((d) => d._conflito || d._erroSync) : [];
-          const conflitos = items.filter((i) => i.status === 'conflict').length + demandasConflito.length;
+          // M4 (revisão de segurança): pendências antigas sem dono identificado, do município desta chefia, esperando decisão
+          let semDono = [];
+          try { semDono = MigracaoLocal.semDonoParaMim(); } catch (e) { semDono = []; }
+          const conflitos = items.filter((i) => i.status === 'conflict').length + demandasConflito.length + semDono.length;
           const pill = document.getElementById('syncStatusPill');
           const dot = document.getElementById('syncStatusDot');
           const txt = document.getElementById('syncStatusText');
@@ -16021,13 +16665,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               txt.textContent = 'Online';
             }
           }
-          renderSyncModalList(items, demandasConflito, deOutros);
+          renderSyncModalList(items, demandasConflito, deOutros, semDono);
         }
 
         async function processQueue() {
           if (processando) return;
           if (!cloudReady()) { await refreshStatusUI(); return; }
           const me = getCurrentUser();
+          const dono = Particao.rotulo();
           const items = (await listAll()).filter((i) => i.owner_id === me.id && doUsuario(i) && i.status !== 'conflict');
           if (!items.length) { await refreshStatusUI(); return; }
           processando = true;
@@ -16035,11 +16680,17 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           await refreshStatusUI();
           try {
             for (const item of items) {
+              // revisão de segurança (B6): cada item confere, na hora, que a sessão do aparelho ainda é a do dono da fila
+              if (!cloudReady() || !sessaoDoDonoOk(dono)) break;
               try {
                 const plain = await decryptObj(item.encrypted);
                 if (item.kind === 'documento') {
+                  // M2: o ato cuja emissão online ainda espera a resposta não é reenviado ao mesmo tempo (um envio por ato); e o que
+                  // já saiu da fila enquanto esta volta andava (resposta da emissão chegou) não é reenviado
+                  if (DocumentoEmissor.enviando(plain.pDoc && plain.pDoc.id)) continue;
+                  if (!(await listAll()).some((i) => i.temp_uuid === item.temp_uuid && i.status !== 'conflict')) continue;
                   const blob = await (await fetch('data:application/pdf;base64,' + plain.pdfBase64)).blob();
-                  const res = await DocumentoEmissor.sincronizar({ ...plain.pDoc, offline: item.offline !== false }, blob);
+                  const res = await DocumentoEmissor.sincronizar({ ...plain.pDoc, offline: item.offline !== false }, blob, dono);
                   await removeItem(item.temp_uuid);
                   try { DocsLocais.sincronizado(plain.pDoc.id).catch(() => {}); } catch (e) {}   // índice do aparelho: já não está "na fila"
                   if (currentEmittedDoc && currentEmittedDoc.id === plain.pDoc.id) currentEmittedDoc.sincronizado = true;
@@ -16048,6 +16699,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                   await removeItem(item.temp_uuid); // tipos antigos da v1 não são mais usados
                 }
               } catch (err) {
+                if (err && err.sessaoTrocada) break;   // B6: o item fica como está, na fila do dono
                 const definitivo = err && ['42501', '22023', '23505'].includes(err.code);
                 item.tentativas = (item.tentativas || 0) + 1;
                 item.last_error = String((err && err.message) || err);
@@ -16067,7 +16719,27 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
 
         let ultimaListaFila = '';
-        function renderSyncModalList(items, demandasConflito, deOutros = 0) {
+        // B8 (revisão de segurança): coordenações que o servidor aceita agora, para manter a edição de campo quando a coordenação da
+        // ficha foi renomeada (ou trocada) no servidor — a primeira é a sugerida
+        const ERRO_COORDENACAO = /coordena[çc][ãa]o .{0,90}n[ãa]o est[áa] cadastrada/i;
+        function coordenacoesParaEscolha(sugerida, local) {
+          const lista = [];
+          const add = (c) => { const v = String(c || '').trim(); if (v && !lista.some((x) => normCoordenacao(x) === normCoordenacao(v))) lista.push(v); };
+          add(sugerida);
+          if (local && coordenacaoDoMunicipio(local)) add(coordenacaoDoMunicipio(local));
+          (currentProfile && Array.isArray(currentProfile.coordenacoes) ? currentProfile.coordenacoes : []).forEach(add);
+          (state.users || []).forEach((u) => add(u && u.coord));
+          return lista;
+        }
+        function seletorCoordenacao(d, sugerida) {
+          const opcoes = coordenacoesParaEscolha(sugerida, d.coord);
+          if (!opcoes.length) return '';
+          return `<label class="block mt-1.5 text-[11px] font-bold text-slate-700">Coordenação para gravar a sua versão
+              <select data-coord-ficha="${escapeHtml(d.id)}" class="mt-0.5 block w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold">
+                ${opcoes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}${normCoordenacao(c) === normCoordenacao(sugerida) ? ' (atual no servidor)' : ''}</option>`).join('')}
+              </select></label>`;
+        }
+        function renderSyncModalList(items, demandasConflito, deOutros = 0, semDono = []) {
           const sum = document.getElementById('syncModalSummary');
           const list = document.getElementById('syncQueueList');
           if (!sum || !list) return;
@@ -16078,13 +16750,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const aguardando = idsFila.map((id) => state.demandas.find((d) => d.id === id)).filter((d) => d && !comAtencao.has(d.id));
           const pendFichas = idsFila.length;
           const notaOutros = deOutros ? ` · ${deOutros} item(ns) de outro usuário guardado(s) neste aparelho (não aparecem aqui; voltam quando ele entrar)` : '';
-          if (!items.length && !demandasConflito.length && !pendFichas) {
+          if (!items.length && !demandasConflito.length && !pendFichas && !semDono.length) {
             sum.textContent = (navigator.onLine ? 'Tudo sincronizado. Nenhum item seu pendente neste aparelho.' : 'Sem sinal — novos registros ficam guardados no aparelho.') + notaOutros;
             list.innerHTML = '<div class="text-slate-400 text-center py-4">Fila vazia.</div>';
             ultimaListaFila = '';
             return;
           }
-          sum.textContent = `${items.length} documento(s) na fila criptografada · ${pendFichas} ficha(s) aguardando envio · ${demandasConflito.length} ficha(s) com atenção.${notaOutros}`;
+          sum.textContent = `${items.length} documento(s) na fila criptografada · ${pendFichas} ficha(s) aguardando envio · ${demandasConflito.length} ficha(s) com atenção.${semDono.length ? ` · ${semDono.length} pendência(s) antiga(s) sem dono identificado para decidir.` : ''}${notaOutros}`;
           const htmlDocs = items.map((it) => `
             <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${it.status === 'conflict' ? 'bg-rose-50 border-rose-300' : 'bg-amber-50/70 border-amber-200'}" data-fila-doc="${escapeHtml(it.temp_uuid)}">
               <div class="min-w-0">
@@ -16106,21 +16778,40 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               <div class="min-w-0">
                 <div class="font-extrabold text-slate-900 break-words">Ficha ${escapeHtml(d.numeroFicha || '')} — ${escapeHtml(d.razaoSocial || '')}</div>
                 <div class="text-[11px] font-bold text-rose-700">${d._conflito
-                  ? `Alterada em outro aparelho por ${escapeHtml(getUserById(d._conflito.atualizadoPor).nome)} em ${escapeHtml(new Date(d._conflito.em).toLocaleString('pt-BR'))}.`
+                  ? `Alterada em outro aparelho por ${escapeHtml(getUserById(d._conflito.atualizadoPor).nome)} em ${escapeHtml(new Date(d._conflito.em).toLocaleString('pt-BR'))}.${d._erroSync ? ' ' + escapeHtml(d._erroSync) : ''}`
                   : escapeHtml(d._erroSync || '')}</div>
+                ${d._conflito && (normCoordenacao((d._conflito.servidor || {}).coord) !== normCoordenacao(d.coord) || ERRO_COORDENACAO.test(d._erroSync || ''))
+                  ? `<div class="text-[11px] text-slate-700 mt-1">A coordenação mudou no servidor (de “${escapeHtml(d.coord || '—')}” para “${escapeHtml((d._conflito.servidor || {}).coord || '—')}”, renomeada ou trocada pela chefia). “Manter a minha” grava a sua versão com a coordenação escolhida abaixo — nada mais da sua edição se perde.</div>${seletorCoordenacao(d, (d._conflito.servidor || {}).coord)}`
+                  : ''}
+                ${!d._conflito && ERRO_COORDENACAO.test(d._erroSync || '') ? seletorCoordenacao(d, getUserById(d.fiscalId).coord || '') : ''}
               </div>
               ${d._conflito ? `<div class="flex flex-wrap gap-1.5">
                 <button type="button" data-keep-local="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Manter a minha</button>
                 <button type="button" data-use-server="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Usar a do servidor</button>
               </div>` : `<div class="flex flex-wrap gap-1.5">
+                ${ERRO_COORDENACAO.test(d._erroSync || '') ? `<button type="button" data-gravar-coord="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Gravar com esta coordenação</button>` : ''}
                 <button type="button" data-abrir-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Abrir e corrigir</button>
                 <button type="button" data-tentar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Tentar de novo</button>
                 ${typeof d._versao !== 'number' ? `<button type="button" data-descartar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (nunca foi aceita)</button>` : ''}
               </div>`}
             </div>`).join('');
+          // M4 (revisão de segurança): pendências do formato anterior à 2.14.1 cujo autor no aparelho não pôde ser identificado — só a
+          // chefia/administração do município delas vê e decide (nunca vão sozinhas, nem com a autoria do fiscal designado)
+          const htmlSemDono = semDono.map((d) => `
+            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 bg-violet-50 border-violet-300" data-sem-dono="${escapeHtml(d.id)}">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900 break-words">Pendência antiga sem dono identificado — ${escapeHtml(d.razaoSocial || 'sem razão social')}</div>
+                <div class="text-[11px] text-violet-900 font-bold">Guardada neste aparelho por uma versão anterior, sem registro de quem a fez. Fiscal designado: ${escapeHtml(d.fiscalId ? getUserById(d.fiscalId).nome : 'nenhum')}.${typeof d._versao === 'number' ? ' Há uma versão dela no servidor.' : ' Nunca foi aceita pelo servidor.'}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${d.fiscalId ? `<button type="button" data-sem-dono-acao="entregar" data-sem-dono-id="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Entregar ao fiscal designado</button>` : ''}
+                <button type="button" data-sem-dono-acao="assumir" data-sem-dono-id="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Assumir e enviar como minha</button>
+                <button type="button" data-sem-dono-acao="descartar" data-sem-dono-id="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (registrar na auditoria)</button>
+              </div>
+            </div>`).join('');
           // v2.14.1: a fila é atualizada várias vezes seguidas (sincronização, reconexão, envio); se nada mudou, a lista NÃO é redesenhada —
           // redesenhar trocava os botões debaixo do dedo e o toque em "Descartar"/"Manter a minha" se perdia
-          const htmlLista = htmlFichas + htmlDocs + htmlAguardando;
+          const htmlLista = htmlFichas + htmlSemDono + htmlDocs + htmlAguardando;
           if (htmlLista === ultimaListaFila && list.childElementCount) return;
           ultimaListaFila = htmlLista;
           list.innerHTML = htmlLista;
@@ -16159,9 +16850,32 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             try { if (it.kind === 'documento') { const pl = await decryptObj(it.encrypted); await DocsLocais.remover(pl.pDoc && pl.pDoc.id); } } catch (e) {}
             await removeItem(id);
           }));
+          const coordEscolhida = (id) => { const sel = [...list.querySelectorAll('[data-coord-ficha]')].find((x) => x.getAttribute('data-coord-ficha') === id); return sel ? sel.value : ''; };
+          list.querySelectorAll('[data-gravar-coord]').forEach((bt) => bt.addEventListener('click', async () => {
+            const d = state.demandas.find((x) => x.id === bt.getAttribute('data-gravar-coord'));
+            const c = d && coordEscolhida(d.id);
+            if (!d || !c) return;
+            d.coord = c; delete d._erroSync; saveState();
+            const r = await SharePointAdapter.upsertDemanda(d);
+            showToast(r.status === 'ok' ? `Ficha gravada com a coordenação “${c}”.` : 'Ainda não foi possível enviar: veja o motivo na fila.', r.status === 'ok' ? 'success' : 'warning');
+            refreshStatusUI();
+          }));
+          list.querySelectorAll('[data-sem-dono-acao]').forEach((bt) => bt.addEventListener('click', () => {
+            const id = bt.getAttribute('data-sem-dono-id'), acao = bt.getAttribute('data-sem-dono-acao');
+            if (acao === 'descartar' && !window.confirm('Descartar esta pendência antiga? Ela sai deste aparelho (o que já estiver no servidor continua lá). A decisão fica registrada na auditoria.')) return;
+            if (!MigracaoLocal.decidirSemDono(id, acao)) return;
+            showToast(acao === 'entregar' ? 'Pendência guardada para o fiscal designado: ela sobe quando ele entrar neste aparelho.'
+              : acao === 'assumir' ? 'Pendência assumida: ela vai com a sua sessão (registrado na auditoria).' : 'Pendência descartada (registrado na auditoria).', 'info');
+            if (acao === 'assumir') { flushOfflineQueue().catch(() => {}); try { switchTab(state.currentTab); } catch (e) {} }
+            refreshStatusUI();
+          }));
           list.querySelectorAll('[data-keep-local]').forEach((b) => b.addEventListener('click', async () => {
             const d = state.demandas.find((x) => x.id === b.getAttribute('data-keep-local'));
             if (!d || !d._conflito) return;
+            // B8: a coordenação da ficha mudou no servidor (renomeada): a sua versão vai com a coordenação escolhida (a atual, por padrão)
+            const c = coordEscolhida(d.id);
+            if (c && normCoordenacao(c) !== normCoordenacao(d.coord)) d.coord = c;
+            delete d._erroSync;
             const r = await SharePointAdapter.upsertDemanda(d, { force: true, serverVersion: d._conflito.versaoServidor });
             showToast(r.status === 'ok' ? 'Sua versão foi gravada (a anterior fica na trilha de auditoria).' : 'Não foi possível gravar agora.', r.status === 'ok' ? 'success' : 'warning');
             refreshStatusUI();
@@ -16340,11 +17054,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         async function flushPending() {
           if (!cloudReady()) return;
           const me = getCurrentUser();
+          const dono = Particao.rotulo();
           let pend = [];
           try { pend = JSON.parse(localStorage.getItem(AUDIT_PEND_KEY) || '[]'); } catch (e) {}
           const resto = [];
           for (const p of pend) {
-            if (p.owner_id !== me.id) { resto.push(p); continue; }
+            // revisão de segurança (B6): o evento de um usuário só vai com a sessão DELE, conferida a cada envio
+            if (p.owner_id !== me.id || !sessaoDoDonoOk(dono)) { resto.push(p); continue; }
             const { owner_id, ...args } = p;
             args.p_detalhes = { ...args.p_detalhes, registrado_offline: true };
             const { error } = await sbClient.rpc('dfp_registrar_auditoria', args);
@@ -17823,6 +18539,58 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }).catch((e) => console.warn('Service Worker:', e));
       }
 
+      // =====================================================================
+      // Revisão de segurança da 2.14.1 (B6) — TROCA DE SESSÃO VINDA DE OUTRA ABA. O armazenamento do navegador é o mesmo para todas
+      // as abas: quando outra aba entra com OUTRO usuário (ou encerra a sessão), esta aba não pode continuar enviando a fila do
+      // usuário anterior com o token novo. Esta aba: para todos os envios na hora, guarda no aparelho (só na partição do dono) o
+      // que estava aberto, sai da partição e é reaberta com a sessão que está no aparelho — cada usuário volta a ver só o que é dele.
+      // =====================================================================
+      const TrocaDeSessao = (() => {
+        const AVISO = 'dfp_aviso_troca_sessao_v1';
+        let encerrando = false;
+        function encerrar(motivo) {
+          if (encerrando || !Particao.atual()) return;
+          encerrando = true;
+          SessaoDono.limpar();   // nada mais sai desta aba
+          cloudSessionOk = false;
+          try { if (currentEditingId && state.currentTab === 'ficha') { clearTimeout(autoSaveTimer); collectFichaIntoDemanda(false); } } catch (e) {}
+          try { saveState(); } catch (e) {}
+          try { Telemetria.registrar('SESSAO_TROCADA_OUTRA_ABA', motivo === 'saiu' ? 'sessao encerrada em outra aba' : 'outra aba entrou com outro usuario'); } catch (e) {}
+          desativarParticao();
+          try { sessionStorage.setItem(AVISO, motivo === 'saiu' ? 'saiu' : 'outro'); } catch (e) {}
+          // nunca em laço: se esta aba acabou de ser reaberta por isso, fica na tela de entrada (sem dados de ninguém na memória)
+          let recente = 0;
+          try { recente = Number(sessionStorage.getItem(AVISO + '_em') || 0); sessionStorage.setItem(AVISO + '_em', String(Date.now())); } catch (e) {}
+          if (Date.now() - recente < 15000) {
+            currentProfile = null; currentEditingId = null;
+            try { renderMinhasDemandas(); } catch (e) {}
+            try { updateOfflineBanner(); OfflineCryptoSyncEngine.refreshStatusUI(); } catch (e) {}
+            showLoginScreen('');
+            encerrando = false;
+            return;
+          }
+          setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 50);
+        }
+        // a sessão guardada mudou (outra aba): é de outro usuário, ou a do dono foi apagada?
+        function conferir(ev) {
+          if (ev && ev.key !== null && ev.key !== AUTH_STORAGE_KEY) return;
+          const v = SessaoDono.atual();
+          if (!v || !Particao.atual()) return;
+          const s = SessaoDono.sessaoGuardada();
+          if (s && !SessaoDono.ehDoDono(s)) encerrar('outro');
+          else if (!s && v.uid) encerrar('saiu');
+        }
+        window.addEventListener('storage', conferir);
+        function avisarDepoisDeRecarregar() {
+          let m = null;
+          try { m = sessionStorage.getItem(AVISO); sessionStorage.removeItem(AVISO); } catch (e) {}
+          if (m) showToast(m === 'saiu'
+            ? 'A sessão foi encerrada em outra aba deste aparelho. Os seus registros não enviados continuam guardados só para você.'
+            : 'Outra aba deste aparelho entrou com outro usuário: esta tela foi reaberta com a sessão atual. Os registros não enviados de quem estava aqui continuam guardados só para ele.', 'warning');
+        }
+        return { encerrar, conferir, avisarDepoisDeRecarregar };
+      })();
+
       async function bootstrap() {
         initSupabaseClient();
         registerServiceWorker();
@@ -17851,6 +18619,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (!sbClient) { showLoginScreen(); return; }
 
         sbClient.auth.onAuthStateChange((event, session) => {
+          // revisão de segurança (B6): sessão de OUTRO usuário (outra aba entrou com outra conta) ou sessão encerrada por outra aba
+          // enquanto esta partição está aberta → esta aba para tudo e é reaberta com a sessão atual do aparelho (nada é enviado)
+          if (event !== 'INITIAL_SESSION' && SessaoDono.atual()
+              && ((event === 'SIGNED_OUT' && SessaoDono.atual().uid) || (session && session.user && !SessaoDono.ehDoDono(session)))) {
+            TrocaDeSessao.encerrar(event === 'SIGNED_OUT' ? 'saiu' : 'outro');
+            return;
+          }
           if (event === 'TOKEN_REFRESHED' || (event === 'SIGNED_IN' && currentProfile)) {
             cloudSessionOk = !!session;
             if (session) {
@@ -17882,6 +18657,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         handleUrlHashRouting();
         OfflineCryptoSyncEngine.refreshStatusUI();
+        TrocaDeSessao.avisarDepoisDeRecarregar();
       }
 
       bootstrap();
