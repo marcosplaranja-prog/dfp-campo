@@ -287,6 +287,24 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.14.1 — Correções urgentes (Fase 0.5)
+
+Versão de correção, sem funcionalidade nova (`docs/fases/FASE_0_5.md`). **Banco e app vão juntos:** aplique a migração antes de publicar o app.
+
+1. **Banco:** aplique `supabase/migrations/20261215000100_correcoes_urgentes.sql`. Ela é idempotente e traz no fim o bloco de reversão, comentado. As recusas novas são:
+   - ficha com fiscal, autor ou coordenação de outro município, também por gravação direta na API;
+   - identificador de ficha ou de documento fora do formato `^[A-Za-z0-9_.:-]{1,120}$`, só em gravação nova;
+   - número da ficha e referência com caracteres de controle ou de direção de texto;
+   - fiscal mudando a coordenação de uma ficha existente (só a chefia muda).
+
+   Antes de aplicar, confira se há dados antigos fora do formato. A migração avisa a contagem; a consulta está na seção 1a da própria migração. Registros antigos continuam editáveis.
+2. **Agendamento básico (toda instalação):** o expurgo diário da telemetria de erros do app (`dfp-erros-cliente-expurgo`, 03:17, retenção de 90 dias) é agendado:
+   - **Nuvem com `pg_cron`:** pela própria migração. Também está em `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`, `supabase/sql/agendar_webhooks.sql` e `agendar_integracao.sql`. Rodar qualquer um de novo não duplica o job.
+   - **Servidor próprio:** pelo `deploy/instalar.sh` e pelo `deploy/atualizar.sh`, via `bash deploy/agendar-webhooks.sh basico` (ver `docs/INSTALACAO-SERVIDOR-PROPRIO.md`, §9).
+   - **Conferência:** `select jobname, schedule, active from cron.job where jobname = 'dfp-erros-cliente-expurgo';` na nuvem, ou `crontab -l | grep expurgo-erros` no servidor próprio.
+3. **App:** publique o pacote 2.14.1. Na primeira entrada de cada servidor, o aparelho migra sozinho os dados locais do formato antigo para a partição dele. Nada não enviado é apagado.
+4. **Edge Functions:** sem mudança.
+
 ## v2.14.0 — Integração com o e-Cidade (cobrança do auto) e com o SEI LESTE
 
 Guias completos: `docs/INTEGRACAO-ECIDADE.md` (TI e DBA) e `docs/INTEGRACAO-SEI.md`. Roteiros de homologação em `docs/integracao/`. Decisões jurídicas pendentes: `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.

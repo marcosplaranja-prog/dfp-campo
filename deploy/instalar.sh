@@ -147,6 +147,13 @@ psql_db -c "update public.dfp_tenants set validation_base_url = '${DFP_URL_APP%/
 psql_db -c "notify pgrst, 'reload schema';"
 docker compose restart app >/dev/null
 
+# ---------------------------------------------------------------- 5b. agendamento BÁSICO (toda instalação)
+# 2.14.1: o expurgo diário da telemetria de erros do app (retenção LGPD de 90 dias) vai para o crontab de quem roda este
+# script (o mesmo usuário que roda o Docker). Idempotente: troca qualquer linha "expurgo-erros" anterior pela atual; não
+# instala se o banco já tem o job no pg_cron. Os demais agendamentos (webhooks, leis, integração) continuam opcionais (§9).
+msg "Agendamento básico (expurgo diário da telemetria de erros)"
+bash "$AQUI/agendar-webhooks.sh" basico || echo "  AVISO: agende à mão — bash deploy/agendar-webhooks.sh (mostra a linha \"expurgo-erros\" para o crontab -e)"
+
 # ---------------------------------------------------------------- 6. resumo
 admins=$(docker compose exec -T db psql -U postgres -d postgres -tAc "select count(*) from public.dfp_servidores where tenant_id = '$DFP_MUNICIPIO' and role = 'admin' and ativo")
 msg "Instalação concluída"

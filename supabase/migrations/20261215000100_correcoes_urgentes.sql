@@ -10,6 +10,9 @@
 --     REST): recusa, com mensagem para o usuário (22023), fiscal, coordenação e autor ("criadoPor") que não sejam do município
 --     da ficha. O que NÃO muda numa ficha existente não é reconferido (dados antigos). Sem sessão de usuário (rotinas internas,
 --     agendador, migração v1) não confere. dfp_salvar_demanda volta a ser a da base (a regra mora no gatilho).
+--     Coordenação (B8 novo): o FISCAL não muda a coordenação de ficha existente (42501, com mensagem); a ficha nova dele recebe
+--     a coordenação dele. Coordenador, direção e administração continuam mudando (redistribuição).
+--  1a. Formato do id (N1): gatilhos dfp_demandas_formato e dfp_documentos_formato (22023, com mensagem).
 --     Apreensão e lacre: id de ficha/documento que não é do município (de outro município OU inexistente — mesma resposta,
 --     sem oráculo) é aceito SEM vínculo e guardado como "vínculo pendente de conferência"; quando a ficha/documento chega ao
 --     MESMO município (sincronização), o vínculo é feito sozinho.
@@ -29,13 +32,25 @@
 --     transações simultâneas; um ALTER TABLE em dfp_auditoria não pode rodar na MESMA transação depois de gravar auditoria
 --     ("pending trigger events") — migrações futuras devem alterar a tabela antes de auditar algo.
 --  4. Telemetria de erros do cliente (LGPD): tabela dfp_erros_cliente (RLS ligada, sem acesso direto), registro saneado no
---     servidor (dfp_registrar_erro_cliente), painel do admin (dfp_admin_erros_cliente) e expurgo de 90 dias (agendado:
---     supabase/sql/agendar_integracao.sql na nuvem, deploy/agendar-integracao.sh no servidor próprio).
+--     servidor (dfp_registrar_erro_cliente), painel do admin (dfp_admin_erros_cliente) e expurgo de 90 dias AGENDADO EM TODA
+--     INSTALAÇÃO (job dfp-erros-cliente-expurgo, ver 4b): esta migração agenda sozinha onde há pg_cron; na nuvem também
+--     supabase/nuvem/agendar-eletronico-sem-confirmacao.sql (obrigatório desde a v2.11), supabase/sql/agendar_webhooks.sql e
+--     supabase/sql/agendar_integracao.sql (o mesmo nome: reagendar substitui, nunca duplica); no servidor próprio o
+--     deploy/instalar.sh instala a linha no crontab (bash deploy/agendar-webhooks.sh basico).
 -- SRV-12 (rotina mensal da 2.15 numa transação só) NÃO entra aqui: o tempo está nas chamadas por linha de app.prod_cfg dentro
 -- de app.prod_apurar (não falta índice) e a correção exige transações por servidor chamadas pelo agendador (SRV-4).
 -- Revisão de segurança independente da Fase 0.5 (corrigido aqui): M1 (janela do deploy na cadeia), M3 (REST direto em
 -- dfp_demandas), B2 (elo forjável com variável de sessão), B3 (oráculo de ficha de outro município em lacre/apreensão),
 -- B4 (saneamento da telemetria e expurgo agendado).
+-- Reconferência de segurança (corrigido aqui, parte de banco):
+--   N1 (XSS armazenado pelo id da ficha): o id de dfp_demandas e de dfp_documentos tem formato ^[A-Za-z0-9_.:-]{1,120}$ em
+--      qualquer gravação nova (RPC, REST direto, rotina interna) — gatilho dfp_*_formato (1a); número da ficha e referência
+--      (que vão para listas, PDF e a mensagem do despacho) sem caracteres de controle e com tamanho limitado; apreensão e lacre
+--      não guardam referência pendente fora do formato. Fichas e documentos ANTIGOS fora do padrão continuam como estão
+--      (consulta de conferência em 1a). O escape no app é da equipe do app (esta é a segunda barreira).
+--   B8 novo (N3: o fiscal tirava a ficha da visão do próprio coordenador trocando a coordenação): só a chefia muda a
+--      coordenação de uma ficha existente; a ficha nova do fiscal recebe a coordenação dele (1, gatilho dfp_demandas_municipio_ref).
+--   N8 (expurgo só agendado com os arquivos da integração): ver 4 e 4b.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------------------------------- 1. APP-CONF-1 (servidor)
@@ -43,10 +58,18 @@
 -- que é o município de quem grava). Fiscal inexistente e fiscal de outro município recebem a MESMA resposta (sem oráculo).
 -- Confere a coluna e o payload (o app lê fiscalId/coord do payload). Valor "novo" = que a ficha ainda não tinha (na coluna
 -- ou no payload); o que já estava (dado antigo, ficha da v1) não é reconferido.
+-- COORDENAÇÃO (reconferência de segurança, B8 novo / N3): a coordenação decide qual coordenador vê e supervisiona a ficha
+-- (RLS pela coluna coordenacao). Só a CHEFIA (coordenador, diretor, admin) muda a coordenação de uma ficha existente — como o
+-- fiscal_id ("redistribuição é atribuição da chefia", app.demandas_antes_gravar). Para o FISCAL:
+--   * ficha NOVA: recebe a coordenação dele (a que vier no pedido é trocada pela dele, antes da conferência do município);
+--   * ficha EXISTENTE: coordenação diferente da que a ficha tem → recusa (42501, mensagem para o usuário); a mesma de antes, vazia
+--     ou completada pela RPC numa ficha antiga sem "coord" no payload (o fiscal não escolheu nada) → a ficha fica com a coordenação
+--     que tinha (coluna), e o payload acompanha; ficha SEM coordenação → só a dele.
+--   A recusa do nome antigo de coordenação renomeada (conferência do município, acima) vem antes: o app já trata essa mensagem.
 create or replace function app.demandas_referencias_municipio() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
-declare v text;
+declare v text; v_papel text; v_minha text; v_atual text;
 begin
   -- sem sessão de usuário (rotinas internas, agendador, migração v1, papel de serviço): como app.demandas_antes_gravar
   if auth.uid() is null then return new; end if;
@@ -64,6 +87,13 @@ begin
       raise exception 'DFP: o autor indicado na ficha não pertence ao seu município — a ficha não foi gravada.' using errcode = '22023';
     end if;
   end loop;
+  select s.role, nullif(btrim(s.coord), '') into v_papel, v_minha
+    from public.dfp_servidores s where s.auth_user_id = auth.uid() and s.ativo limit 1;
+  -- [B8] ficha nova do fiscal: a coordenação dele
+  if tg_op = 'INSERT' and v_papel = 'fiscal' and v_minha is not null then
+    new.coordenacao := v_minha;
+    new.payload := coalesce(new.payload, '{}'::jsonb) || jsonb_build_object('coord', v_minha);
+  end if;
   -- coordenação cadastrada no município ou usada por algum servidor dele (ativo ou não)
   for v in select distinct x from unnest(array[new.coordenacao, new.payload->>'coord']) x where coalesce(btrim(x), '') <> '' loop
     if (tg_op = 'INSERT' or v is distinct from old.coordenacao and v is distinct from (old.payload->>'coord'))
@@ -73,6 +103,31 @@ begin
         left(v, 80) using errcode = '22023';
     end if;
   end loop;
+  -- [B8] ficha existente: o fiscal não muda a coordenação (vale para a RPC e para o PATCH direto)
+  if tg_op = 'UPDATE' and v_papel = 'fiscal' then
+    v_atual := coalesce(nullif(btrim(old.coordenacao), ''), nullif(btrim(old.payload->>'coord'), ''));
+    for v in select distinct x from unnest(array[new.coordenacao, new.payload->>'coord']) x where coalesce(btrim(x), '') <> '' loop
+      if lower(btrim(v)) in (lower(btrim(coalesce(old.coordenacao, ''))), lower(btrim(coalesce(old.payload->>'coord', '')))) then
+        null;                                                   -- a mesma que a ficha já tinha (o app devolve o que leu)
+      elsif v_atual is not null and coalesce(btrim(old.payload->>'coord'), '') = '' then
+        null;                                                   -- ficha antiga sem "coord" no payload: a RPC completou com a do fiscal
+      elsif v_atual is null and lower(btrim(v)) = lower(v_minha) then
+        null;                                                   -- ficha sem coordenação: recebe a do fiscal, como a ficha nova
+      else
+        raise exception 'DFP: só a chefia (coordenação, direção ou administração) muda a coordenação de uma ficha — a ficha não foi gravada. Mantenha a coordenação "%" ou peça a mudança à sua chefia.',
+          left(coalesce(v_atual, v_minha, 'sem coordenação'), 80) using errcode = '42501';
+      end if;
+    end loop;
+    if v_atual is not null then
+      -- a ficha continua com a coordenação que tinha (a coluna decide a supervisão); o payload acompanha
+      new.coordenacao := case when coalesce(btrim(old.coordenacao), '') <> '' then old.coordenacao else v_atual end;
+    elsif coalesce(btrim(new.coordenacao), '') <> '' or coalesce(btrim(new.payload->>'coord'), '') <> '' then
+      new.coordenacao := v_minha;
+    end if;
+    if coalesce(btrim(new.coordenacao), '') <> '' and new.payload->>'coord' is distinct from new.coordenacao then
+      new.payload := coalesce(new.payload, '{}'::jsonb) || jsonb_build_object('coord', new.coordenacao);
+    end if;
+  end if;
   return new;
 end $$;
 do $$ begin
@@ -109,6 +164,9 @@ begin
     end if;
   end loop;
 end $$;
+-- Reconferência (N1): a referência pendente vai aparecer no painel de custódia do app; id fora do formato dos ids de ficha e
+-- de documento (1a) nunca vai corresponder a uma ficha/documento novo — é recusado (a mesma resposta exista ou não em outro
+-- município: o formato é público, não há oráculo). Ficha/documento ANTIGO do próprio município fora do padrão continua vinculando.
 create or replace function app.referencias_do_municipio() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -116,6 +174,9 @@ begin
   if coalesce(new.demanda_id, '') <> '' and (tg_op = 'INSERT' or new.demanda_id is distinct from old.demanda_id) then
     if exists (select 1 from public.dfp_demandas d where d.id = new.demanda_id and d.tenant_id = new.tenant_id) then
       if new.demanda_ref_pendente = new.demanda_id then new.demanda_ref_pendente := null; end if;
+    elsif new.demanda_id !~ '^[A-Za-z0-9_.:-]{1,120}$' then
+      raise exception 'DFP: identificador da ficha inválido — use só letras sem acento, números e os sinais _ . : - (até 120 caracteres). Nada foi gravado.'
+        using errcode = '22023';
     else
       new.demanda_ref_pendente := left(new.demanda_id, 120);
       new.demanda_id := null;
@@ -124,6 +185,9 @@ begin
   if coalesce(new.documento_id, '') <> '' and (tg_op = 'INSERT' or new.documento_id is distinct from old.documento_id) then
     if exists (select 1 from public.dfp_documentos d where d.id = new.documento_id and d.tenant_id = new.tenant_id) then
       if new.documento_ref_pendente = new.documento_id then new.documento_ref_pendente := null; end if;
+    elsif new.documento_id !~ '^[A-Za-z0-9_.:-]{1,120}$' then
+      raise exception 'DFP: identificador do documento inválido — use só letras sem acento, números e os sinais _ . : - (até 120 caracteres). Nada foi gravado.'
+        using errcode = '22023';
     else
       new.documento_ref_pendente := left(new.documento_id, 120);
       new.documento_id := null;
@@ -169,6 +233,84 @@ begin
                      t || '_vincular_pendentes', t);
     end if;
   end loop;
+end $$;
+
+-- ---------------------------------------------------------------------------------------------- 1a. [N1] formato dos identificadores
+-- O app põe o id da ficha e do documento em atributos HTML (data-open-ficha="…", data-repo-view="…"), em seletores e em
+-- caminhos do armazenamento. A RPC já conferia o formato (dfp_salvar_demanda: ^[A-Za-z0-9_.:-]+$, até 80; dfp_emitir_documento:
+-- ^[A-Za-z0-9_-]{8,80}$), mas a gravação DIRETA pela API (o fiscal pode inserir a ficha dele em dfp_demandas — política
+-- dfp_demandas_insert) aceitava qualquer texto: um id com aspas virava script na Distribuição do administrador (XSS armazenado).
+-- Regra, em TODA gravação nova (RPC, REST direto e rotina interna sem sessão), também no id de documento (segunda barreira):
+--   id: ^[A-Za-z0-9_.:-]{1,120}$. Formatos legítimos conferidos: app d_<ms>, d_test_<ms>_<n>, d_xlsx_<ms>_<n>, d_ret_<ms>,
+--       doc_<hex32>; campanha (2.5) camp_<uuid>_<n>; demonstração demo_dNN, nit_demo_NN, sp_demo_NN; v1 d_leg1/doc_leg1;
+--       testes t21_*, rev05_*, camp_*… — todos cabem (o "." e o ":" ficam para ids de integração; nenhum id legítimo usa outro sinal).
+--   número da ficha (coluna numero_ficha e payload.numeroFicha) e referência (referencia_sei e payload.referencia): vão para
+--       listas, PDF, nome de arquivo e para a MENSAGEM do despacho (WhatsApp, "Ficha Nº: *…*") — uma quebra de linha ou um
+--       caractere de controle/direção (U+202A…U+202E, U+2066…U+2069, U+200E/F) forjaria linhas ou inverteria o texto. Sem
+--       caracteres de controle; até 60 (número; os reais têm até ~20: <matrícula>-NNN, PROV-…, TESTE-NNN, números importados
+--       da planilha) e 200 (referência; a coluna já é cortada em 120 pela RPC). O texto livre continua sendo escapado pelo app.
+-- Só valor NOVO é conferido: ficha/documento antigo fora do padrão continua editável (o id não muda: app.demandas_antes_gravar).
+-- Por que gatilho e não CHECK ... NOT VALID: o CHECK, mesmo NOT VALID, é conferido em TODO UPDATE da linha — uma ficha antiga
+-- fora do padrão ficaria impossível de editar, e a recusa viria com a mensagem técnica da restrição (o gatilho dá a do DFP).
+-- CONFERÊNCIA (dados antigos fora do padrão; a migração avisa quantos há):
+--   select 'ficha' as tipo, tenant_id, id from public.dfp_demandas where id !~ '^[A-Za-z0-9_.:-]{1,120}$'
+--   union all select 'documento', tenant_id, id from public.dfp_documentos where id !~ '^[A-Za-z0-9_.:-]{1,120}$';
+--   select tenant_id, id, numero_ficha, referencia_sei from public.dfp_demandas
+--    where numero_ficha ~ '[\x01-\x1F\x7F]' or referencia_sei ~ '[\x01-\x1F\x7F]' or length(numero_ficha) > 60;
+create or replace function app.registros_formato() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare v text;
+  c_id constant text := '^[A-Za-z0-9_.:-]{1,120}$';
+  c_ctrl constant text := '[\x01-\x1F\x7F\u200E\u200F\u202A-\u202E\u2066-\u2069]';
+begin
+  if (tg_op = 'INSERT' or new.id is distinct from old.id) and (new.id is null or new.id !~ c_id) then
+    if tg_table_name = 'dfp_documentos' then
+      raise exception 'DFP: identificador do documento inválido — use só letras sem acento, números e os sinais _ . : - (até 120 caracteres). O documento não foi gravado.'
+        using errcode = '22023';
+    end if;
+    raise exception 'DFP: identificador da ficha inválido — use só letras sem acento, números e os sinais _ . : - (até 120 caracteres). A ficha não foi gravada.'
+      using errcode = '22023';
+  end if;
+  if tg_table_name = 'dfp_demandas' then
+    for v in select x from unnest(array[new.numero_ficha, new.payload->>'numeroFicha']) x where coalesce(x, '') <> '' loop
+      if (tg_op = 'INSERT' or v is distinct from old.numero_ficha and v is distinct from (old.payload->>'numeroFicha'))
+         and (length(v) > 60 or v ~ c_ctrl) then
+        raise exception 'DFP: número da ficha inválido (até 60 caracteres, sem quebra de linha nem caracteres de controle) — a ficha não foi gravada.'
+          using errcode = '22023';
+      end if;
+    end loop;
+    for v in select x from unnest(array[new.referencia_sei, new.payload->>'referencia']) x where coalesce(x, '') <> '' loop
+      if (tg_op = 'INSERT' or v is distinct from old.referencia_sei and v is distinct from (old.payload->>'referencia'))
+         and (length(v) > 200 or v ~ c_ctrl) then
+        raise exception 'DFP: referência (processo ou chamado) inválida (até 200 caracteres, sem quebra de linha nem caracteres de controle) — a ficha não foi gravada.'
+          using errcode = '22023';
+      end if;
+    end loop;
+  end if;
+  return new;
+end $$;
+do $$ begin
+  -- (só quando falta: reaplicar não trava as tabelas). A ordem entre os gatilhos BEFORE não importa: este só recusa, não muda nada
+  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_formato') then
+    create trigger dfp_demandas_formato before insert or update of id, numero_ficha, referencia_sei, payload on public.dfp_demandas
+      for each row execute function app.registros_formato();
+  end if;
+  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_documentos'::regclass and t.tgname = 'dfp_documentos_formato') then
+    create trigger dfp_documentos_formato before insert or update of id on public.dfp_documentos
+      for each row execute function app.registros_formato();
+  end if;
+end $$;
+-- aviso (não bloqueia): quantos ids antigos estão fora do padrão — corrija-os ou confira se o app os mostra (consulta acima)
+do $$
+declare n_d integer; n_doc integer;
+begin
+  select count(*) into n_d from public.dfp_demandas d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$';
+  select count(*) into n_doc from public.dfp_documentos d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$';
+  if n_d + n_doc > 0 then
+    raise warning 'DFP: % ficha(s) e % documento(s) ANTIGOS com identificador fora do padrão (continuam como estão; o formato vale para gravações novas). Confira com a consulta da seção 1a de 20261215000100_correcoes_urgentes.sql.',
+      n_d, n_doc;
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------------------------------------- 2. SRV-1 (índice)
@@ -535,8 +677,7 @@ begin
              limit 200) g), '[]'::jsonb));
 end $$;
 
--- Expurgo completo (> 90 dias), AGENDADO uma vez por dia: pg_cron na nuvem (supabase/sql/agendar_integracao.sql, job
--- dfp-erros-cliente-expurgo) e cron do servidor próprio (bash deploy/agendar-integracao.sh expurgo-erros):
+-- Expurgo completo (> 90 dias), AGENDADO uma vez por dia (03:17 UTC) em TODA instalação — ver 4b:
 --   select public.dfp_srv_erros_cliente_expurgar();
 create or replace function public.dfp_srv_erros_cliente_expurgar() returns jsonb
 language plpgsql security definer set search_path = ''
@@ -548,13 +689,44 @@ begin
   return jsonb_build_object('removidos', n);
 end $$;
 
+-- ---------------------------------------------------------------------------------------------- 4b. [N8] expurgo agendado em toda instalação
+-- Antes o job só existia onde alguém rodava os arquivos da INTEGRAÇÃO (que pedem o segredo do Vault e o PROJECT_REF): um
+-- município sem e-Cidade/SEI ficava só com o expurgo em lote feito a cada erro novo. Agora o MESMO job (nome
+-- dfp-erros-cliente-expurgo, '17 3 * * *', select public.dfp_srv_erros_cliente_expurgar()) é agendado por:
+--   * esta migração, quando o banco tem pg_cron (nuvem — toda instalação a partir da v2.11 o tem — ou servidor próprio que o
+--     ativou): reagenda só se faltar ou estiver diferente; sem pg_cron, avisa (NOTICE) e segue;
+--   * nuvem: supabase/nuvem/agendar-eletronico-sem-confirmacao.sql (agendamento obrigatório desde a v2.11, SQL puro),
+--     supabase/sql/agendar_webhooks.sql e supabase/sql/agendar_integracao.sql — todos removem o job de mesmo nome antes de
+--     agendar: rodar mais de um, ou de novo, deixa UM job;
+--   * servidor próprio (sem pg_cron): deploy/instalar.sh chama "bash deploy/agendar-webhooks.sh basico", que instala a linha no
+--     crontab de quem roda o Docker (troca qualquer linha "expurgo-erros" anterior; não instala se o pg_cron já tem o job).
+--     Instalação já existente que só roda o deploy/atualizar.sh: rode uma vez  bash deploy/agendar-webhooks.sh basico.
+-- Conferência: nuvem  select jobname, schedule, command from cron.job where jobname = 'dfp-erros-cliente-expurgo';
+--              servidor próprio  crontab -l | grep expurgo-erros
+do $$
+declare v_cmd constant text := 'select public.dfp_srv_erros_cliente_expurgar()';
+begin
+  if to_regclass('cron.job') is null or to_regprocedure('cron.schedule(text, text, text)') is null then
+    raise notice 'DFP: pg_cron ausente — o expurgo diário da telemetria (dfp-erros-cliente-expurgo) fica com o agendamento básico: nuvem supabase/nuvem/agendar-eletronico-sem-confirmacao.sql; servidor próprio bash deploy/agendar-webhooks.sh basico (o deploy/instalar.sh já chama).';
+    return;
+  end if;
+  if exists (select 1 from cron.job j where j.jobname = 'dfp-erros-cliente-expurgo' and j.schedule = '17 3 * * *' and j.command = v_cmd)
+     and (select count(*) from cron.job j where j.jobname = 'dfp-erros-cliente-expurgo') = 1 then
+    return;
+  end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'dfp-erros-cliente-expurgo';
+  perform cron.schedule('dfp-erros-cliente-expurgo', '17 3 * * *', v_cmd);
+exception when insufficient_privilege then
+  raise warning 'DFP: sem permissão para agendar no pg_cron — rode supabase/nuvem/agendar-eletronico-sem-confirmacao.sql (SQL Editor, papel postgres) para agendar o expurgo diário da telemetria.';
+end $$;
+
 -- ---------------------------------------------------------------------------------------------- 5. Privilégios
 do $$
 declare f text;
 begin
   -- funções de gatilho: ninguém além do dono executa (EXECUTE é exigido para montar gatilho com elas)
   foreach f in array array['app.auditoria_encadear_commit()', 'app.auditoria_imutavel()', 'app.referencias_do_municipio()',
-                           'app.demandas_referencias_municipio()', 'app.vincular_referencias_pendentes()'] loop
+                           'app.demandas_referencias_municipio()', 'app.vincular_referencias_pendentes()', 'app.registros_formato()'] loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
   -- internas (chamadas pela RPC, que é SECURITY DEFINER): só o dono
@@ -622,8 +794,14 @@ select app.instalar_trava_sandbox();
 --   end $f$;
 --   -- Os eventos gravados com a 2.14.1 continuam válidos na cadeia (mesma fórmula de hash, seq_cadeia crescente).
 --
---   -- 4. telemetria (apaga os registros de erro — não há outro dado nela). Desligue antes o agendamento do expurgo:
---   --    nuvem: select cron.unschedule('dfp-erros-cliente-expurgo');  servidor próprio: tire a linha "expurgo-erros" do crontab
+--   -- 4. telemetria (apaga os registros de erro — não há outro dado nela). Primeiro o agendamento do expurgo (4b): no pg_cron
+--   --    (nuvem) sai aqui; no servidor próprio tire a linha "expurgo-erros" do crontab (crontab -e). Não rode mais os arquivos
+--   --    de agendamento da 2.14.1 depois de reverter (eles agendariam de novo uma função que não existe).
+--   do $f$ begin
+--     if to_regclass('cron.job') is not null then
+--       perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'dfp-erros-cliente-expurgo';
+--     end if;
+--   end $f$;
 --   drop function if exists public.dfp_registrar_erro_cliente(jsonb);
 --   drop function if exists public.dfp_admin_erros_cliente(integer);
 --   drop function if exists public.dfp_srv_erros_cliente_expurgar();
@@ -634,9 +812,15 @@ select app.instalar_trava_sandbox();
 --   -- 2. índice
 --   drop index if exists public.dfp_documentos_demanda_idx;
 --
---   -- 1. APP-CONF-1: gatilho de dfp_demandas e vínculo de apreensão/lacre (as referências pendentes de conferência se perdem:
---   --    consulte antes  select tenant_id, numero, demanda_ref_pendente, documento_ref_pendente from public.dfp_apreensoes
---   --    where demanda_ref_pendente is not null or documento_ref_pendente is not null;  e o mesmo em public.dfp_lacres)
+--   -- 1a. formato do id, do número da ficha e da referência (N1)
+--   drop trigger if exists dfp_demandas_formato on public.dfp_demandas;
+--   drop trigger if exists dfp_documentos_formato on public.dfp_documentos;
+--   drop function if exists app.registros_formato();
+--
+--   -- 1. APP-CONF-1: gatilho de dfp_demandas (com a regra da coordenação do B8) e vínculo de apreensão/lacre (as referências
+--   --    pendentes de conferência se perdem: consulte antes  select tenant_id, numero, demanda_ref_pendente,
+--   --    documento_ref_pendente from public.dfp_apreensoes where demanda_ref_pendente is not null or documento_ref_pendente
+--   --    is not null;  e o mesmo em public.dfp_lacres)
 --   drop trigger if exists dfp_demandas_municipio_ref on public.dfp_demandas;
 --   drop function if exists app.demandas_referencias_municipio();
 --   drop trigger if exists dfp_demandas_vincular_pendentes on public.dfp_demandas;

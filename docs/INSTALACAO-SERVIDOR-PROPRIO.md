@@ -154,7 +154,11 @@ As Edge Functions baixam dependências (`npm:`/`jsr:`) na 1ª execução. Libere
 
 ## 9. Integrações e agendamentos
 
-O servidor próprio não tem `pg_cron`: as tarefas periódicas rodam pelo **cron do sistema**, no usuário que roda o Docker. Os scripts só **imprimem** as linhas; cole-as com `crontab -e`.
+O servidor próprio não tem `pg_cron`: as tarefas periódicas rodam pelo **cron do sistema**, no usuário que roda o Docker.
+
+**Agendamento básico (toda instalação, desde a 2.14.1).** O `deploy/instalar.sh` e o `deploy/atualizar.sh` instalam sozinhos, no crontab de quem os roda, o **expurgo diário da telemetria de erros do app** (todo dia às 03:17; apaga o que passou de 90 dias, por LGPD). É o mesmo que `bash deploy/agendar-webhooks.sh basico`, que pode ser rodado de novo sem duplicar a linha. Se o comando `crontab` não existir no servidor, o script avisa e mostra a linha para agendar à mão. Conferência: `crontab -l | grep expurgo-erros` (uma linha).
+
+Os demais agendamentos são **opcionais**: os scripts só **imprimem** as linhas; cole-as com `crontab -e` (a linha `expurgo-erros` impressa já está instalada: não repita).
 
 ```bash
 bash deploy/agendar-webhooks.sh        # webhooks (despachar, a cada minuto) e monitor de leis (1x por dia)

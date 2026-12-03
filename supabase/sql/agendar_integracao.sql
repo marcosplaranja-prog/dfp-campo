@@ -16,7 +16,9 @@
 -- 2) dfp-sei-direto, a cada 5 min — só se algum município usar o SEI no modo DIRETO: chama a Edge Function sei-direto com o
 --    segredo do agendador guardado no Vault (o mesmo do despachar-webhooks: supabase/sql/agendar_webhooks.sql).
 -- 3) dfp-erros-cliente-expurgo, uma vez por dia (03:17 UTC) — SQL puro, public.dfp_srv_erros_cliente_expurgar() (2.14.1):
---    apaga a telemetria de erros do app com mais de 90 dias (retenção LGPD), mesmo que nenhum erro novo chegue.
+--    apaga a telemetria de erros do app com mais de 90 dias (retenção LGPD), mesmo que nenhum erro novo chegue. É do
+--    agendamento BÁSICO de toda instalação (supabase/nuvem/agendar-eletronico-sem-confirmacao.sql, supabase/sql/agendar_webhooks.sql
+--    e a própria migração 20261215000100 quando há pg_cron); fica aqui também — o mesmo nome: reagendar substitui, nunca duplica.
 --
 -- Antes (uma vez): o segredo do agendador no Vault — select vault.create_secret('<mesmo valor de DFP_CRON_SECRET>', 'dfp_cron_secret');
 -- Depois troque <PROJECT_REF> e execute este arquivo inteiro. Pode ser executado de novo: reagendar substitui o job.

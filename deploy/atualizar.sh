@@ -22,5 +22,8 @@ done
 echo "  ✓ funções copiadas: $(cd "$RAIZ/supabase/functions" && ls -d */ | tr -d / | tr '\n' ' ')"
 docker compose build app && docker compose up -d && docker compose restart functions >/dev/null
 psql_db -c "notify pgrst, 'reload schema';"
+# 2.14.1: agendamento BÁSICO que toda instalação precisa (expurgo diário da telemetria de erros do app, retenção LGPD de 90 dias).
+# Idempotente: troca qualquer linha "expurgo-erros" anterior pela atual e não instala se o banco já tem o job no pg_cron.
+bash "$AQUI/agendar-webhooks.sh" basico || echo "  AVISO: agende à mão — bash deploy/agendar-webhooks.sh (mostra a linha \"expurgo-erros\" para o crontab -e)"
 echo "ok: atualizado. Os aparelhos recebem a nova versão do app na próxima abertura com internet."
 echo "   Integração e-Cidade/SEI (2.14): agende a rotina — bash deploy/agendar-integracao.sh (mostra as linhas do crontab)."
