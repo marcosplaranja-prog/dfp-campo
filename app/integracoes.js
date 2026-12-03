@@ -16,6 +16,8 @@
   const VERSAO = '2.14.1';
   let C = null;
   const esc = (s) => (C ? C.escapeHtml(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  // revisão de segurança 2 (N1): link que vem do servidor (SEI) vai para href só se for http(s) — nunca javascript:/data:
+  const urlSegura = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? esc(String(u).trim()) : '#');
   const chefia = () => ['admin', 'diretor', 'coordenador'].includes(C.papel());
   const admin = () => C.papel() === 'admin';
   const B = 'min-h-[44px] px-3 rounded-xl text-xs font-extrabold';
@@ -1080,7 +1082,7 @@
       ${cob.situacao && cob.situacao !== 'AGUARDANDO' ? `<p class="text-violet-900 font-semibold">Cobrança: ${esc(COBRANCA[cob.situacao] || cob.situacao)}${cob.numpre ? ` · numpre ${esc(cob.numpre)}` : ''}${cob.simulacao ? ` · simulação: ${esc(cob.simulacao)}` : ''}</p>` : ''}
       ${bloq.length && pr.situacao === 'DEFINITIVO' ? `<p class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-950">Não pode ser lançado ainda: ${esc(bloq.join('; '))}.</p>` : ''}
       ${procs.map((p) => `<div class="rounded-lg border border-slate-200 p-2 space-y-1" data-proc="${esc(p.id)}">
-        <p class="font-bold">${p.instancia}ª instância · ${esc(p.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} ${esc(p.protocolo)} de ${esc(dataBR(p.protocolado_em))} · ${esc(RESULTADO[p.status] || p.status)}</p>
+        <p class="font-bold">${Number(p.instancia) || 1}ª instância · ${esc(p.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} ${esc(p.protocolo)} de ${esc(dataBR(p.protocolado_em))} · ${esc(RESULTADO[p.status] || p.status)}</p>
         <p class="text-[11px] text-slate-600">${p.tempestiva === false ? '<strong class="text-amber-900">fora do prazo</strong> · ' : ''}${p.suspende ? 'suspende a cobrança · ' : ''}${p.valor_resultante != null ? `valor resultante ${esc(brl(p.valor_resultante))} · ` : ''}${p.ciencia_decisao_em ? `ciência da decisão em ${esc(dataBR(p.ciencia_decisao_em))} · ` : ''}${p.prazo_recurso_vencimento ? `recurso até ${esc(dataBR(p.prazo_recurso_vencimento))} · ` : ''}${p.reexame_pendente ? '<strong>reexame pendente</strong> · ' : ''}${p.prescricao ? `<strong class="${p.prescricao === 'PRESCRITO' ? 'text-rose-700' : 'text-amber-800'}">${p.prescricao === 'PRESCRITO' ? 'prescrição intercorrente' : 'processo parado'} (${Number(p.parado_dias)} dias)</strong>` : ''}</p></div>`).join('')}
       <div data-cont-msg aria-live="polite"></div>
       ${emAnalise && emAnalise.conhecimento_pendente ? `<form data-int-form="conhecimento" data-proc="${esc(emAnalise.id)}" class="grid grid-cols-2 gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2" novalidate>
@@ -1096,7 +1098,7 @@
           <button type="button" data-int="decidir" data-decidir-proc class="col-span-2 ${BP}">Registrar decisão</button>
           <button type="button" data-int="agravamento" class="col-span-2 ${BS}">Vai agravar a multa? Registre antes a intimação para alegações</button></div>` : ''}
       ${semCiencia.map((p) => `<form data-int-form="ciencia" data-proc="${esc(p.id)}" class="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-200 p-2" novalidate>
-          <p class="col-span-2 font-extrabold">Ciência da decisão (${p.instancia}ª instância) — abre o prazo de recurso</p>
+          <p class="col-span-2 font-extrabold">Ciência da decisão (${Number(p.instancia) || 1}ª instância) — abre o prazo de recurso</p>
           <input name="data" type="date" max="${esc(C.hoje())}" aria-label="Data da ciência" class="${INP} mt-0" />
           <select name="meio" aria-label="Meio da ciência" class="${INP} mt-0">${Object.entries(MEIO_DECISAO).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select>
           <button class="col-span-2 ${BP}">Registrar a ciência da decisão</button></form>`).join('')}
@@ -1374,10 +1376,10 @@
     const naoAssinado = !doc.assinatura_meio && !doc.cancelado;
     el.innerHTML = `${h4((s.instancia_nome || 'SEI') + (s.modo ? ' · ' + (MODO[s.modo] || s.modo) : ''))}
       <div class="rounded-xl border border-slate-200 p-3 space-y-2" data-sei-box>
-        ${proc ? `<p>Processo: <strong class="font-mono">${esc(proc.protocolo)}</strong>${proc.link_acesso ? ` · <a href="${esc(proc.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-[#3d4146]">abrir no SEI</a>` : ''}${proc.verificado_em ? ` ${chip('conferido no SEI', 'bg-emerald-100 text-emerald-900')}` : ''}${proc.existe === false ? ` ${chip('não encontrado no SEI', 'bg-rose-100 text-rose-900')}` : ''}</p>`
+        ${proc ? `<p>Processo: <strong class="font-mono">${esc(proc.protocolo)}</strong>${proc.link_acesso ? ` · <a href="${urlSegura(proc.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-[#3d4146]">abrir no SEI</a>` : ''}${proc.verificado_em ? ` ${chip('conferido no SEI', 'bg-emerald-100 text-emerald-900')}` : ''}${proc.existe === false ? ` ${chip('não encontrado no SEI', 'bg-rose-100 text-rose-900')}` : ''}</p>`
           : res ? `<p>Processo: ${esc(SEI_RESOL[res.estado] || res.estado)}${res.protocolo ? ` — <span class="font-mono">${esc(res.protocolo)}</span>` : ''}${res.motivo ? `<br><span class="text-slate-600">${esc(res.motivo)}</span>` : ''}</p>` : '<p class="text-slate-600">Ainda sem processo no SEI.</p>'}
         ${docs.map((x) => `<div class="rounded-lg border ${x.duplicados && x.duplicados.length ? 'border-rose-300' : 'border-slate-200'} p-2 space-y-1">
-          <p class="font-bold">${esc(SEI_PAPEL[x.papel] || x.papel)} · ${esc(SEI_SIT[x.situacao] || x.situacao)}${x.documento_formatado ? ` · nº SEI <span class="font-mono">${esc(x.documento_formatado)}</span>` : ''}${x.link_acesso ? ` · <a href="${esc(x.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline">abrir</a>` : ''}</p>
+          <p class="font-bold">${esc(SEI_PAPEL[x.papel] || x.papel)} · ${esc(SEI_SIT[x.situacao] || x.situacao)}${x.documento_formatado ? ` · nº SEI <span class="font-mono">${esc(x.documento_formatado)}</span>` : ''}${x.link_acesso ? ` · <a href="${urlSegura(x.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline">abrir</a>` : ''}</p>
           ${x.reconciliado ? `<p class="text-[11px] text-sky-900">Confirmado depois por conferência no SEI${typeof x.reconciliado === 'string' ? ` (${esc(x.reconciliado)})` : ''}.</p>` : ''}
           ${x.duplicados && x.duplicados.length ? `<p class="text-[11px] text-rose-900 font-bold">Há cópia(s) deste documento no processo: ${x.duplicados.map((d) => esc(typeof d === 'object' ? (d.documento_formatado || d.id_documento || JSON.stringify(d)) : d)).join(', ')}. O DFP ficou com a primeira; a chefia cancela as cópias no SEI.</p>` : ''}
           ${x.aviso_bloco ? `<p class="text-[11px] text-amber-900 font-bold">${esc(typeof x.aviso_bloco === 'string' ? x.aviso_bloco : 'Documento aguardando assinatura no bloco do SEI.')}</p>` : ''}

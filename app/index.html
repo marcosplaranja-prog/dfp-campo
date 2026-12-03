@@ -327,6 +327,8 @@
                 <button id="btnMenuNovidades" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="sparkles" class="w-4 h-4"></i> Novidades da versão</button>
                 <button id="btnMenuTrocarSenha" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="key-round" class="w-4 h-4"></i> Alterar senha</button>
                 <button id="btnAbrirLogin" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100 text-rose-700 hover:bg-rose-50" title="Sair da conta neste aparelho"><i data-lucide="log-out" class="w-4 h-4"></i> Encerrar sessão</button>
+                <!-- reconferência (aval 3.1): sair só deste aparelho é o padrão; aparelho perdido → sair de TODOS (precisa de internet) -->
+                <button id="btnSairTodosAparelhos" type="button" class="w-full min-h-[44px] px-3 py-1.5 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-rose-50 text-rose-800" title="Encerra a sua sessão em todos os aparelhos (precisa de internet)"><i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i><span>Sair de todos os aparelhos<span class="block text-[10px] font-semibold text-slate-500">Celular perdido? Encerra a sessão em todos (precisa de internet)</span></span></button>
               </div>
             </div>
           </div>
@@ -2557,6 +2559,7 @@
       <button type="button" id="btnVerPdfMais" class="min-h-[44px] min-w-[44px] rounded-lg bg-white/10 font-extrabold text-base" aria-label="Ampliar">+</button>
       <button type="button" id="btnVerPdfFechar" class="min-h-[44px] min-w-[44px] rounded-lg bg-white text-slate-900 font-extrabold text-base" aria-label="Fechar">✕</button>
     </div>
+    <div id="verPdfPendente" role="alert" class="hidden px-3 py-2 bg-rose-700 text-white text-[11px] font-bold leading-snug shrink-0">AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — não entregue este documento antes da confirmação. A cópia que você salvar, compartilhar ou abrir no navegador sai marcada "NÃO ENTREGAR".</div>
     <div id="verPdfPaginas" class="flex-1 overflow-auto p-2 space-y-2 bg-slate-700" tabindex="0" aria-label="Páginas do documento"></div>
     <div class="grid grid-cols-2 gap-1.5 p-2 bg-[#3d4146] shrink-0">
       <button type="button" id="btnVerPdfSalvar" class="min-h-[44px] rounded-lg bg-emerald-600 text-white text-xs font-extrabold">Salvar no aparelho</button>
@@ -2845,6 +2848,11 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-amber-300">1. Emitir · 2. Assinar · 3. Entregar</span>
             <span id="edStatusBadge" class="px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200 text-[10px] font-bold">Aguardando emissão</span>
+          </div>
+          <!-- reconferência (aval 3.2): ato emitido sem a confirmação do servidor (sem sinal ou sem resposta) — não entregar ainda -->
+          <div id="edAvisoPendente" role="status" class="hidden rounded-xl border-2 border-rose-400 bg-rose-50 p-2.5 text-[11px] text-rose-950 space-y-1">
+            <div class="font-extrabold">AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — não entregue este documento ainda.</div>
+            <div>Ele está na fila segura com este número e sobe sozinho quando houver conexão. Até a confirmação, o PDF que você salvar ou compartilhar sai com a faixa "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR"; assinatura e entrega ficam liberadas depois da confirmação.</div>
           </div>
           <button id="btnEdGerarPdf" type="button" class="w-full min-h-[52px] bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition">
             <i data-lucide="file-check-2" class="w-5 h-5"></i>
@@ -3212,17 +3220,23 @@
         // município e o servidor de outra pessoa). Depois de um logout, o erro é de quem acabou de sair NESTA página (inclui as
         // operações dele que terminam depois da saída) e só vai com a sessão dele; sem dono identificável (tela de entrada de um app
         // recém-aberto), o erro é descartado.
+        // Reconferência (N5): o dono do erro é FIXADO NA CAPTURA — quem chama passa o dono da operação (capturado quando ela começou:
+        // a resposta de erro de um envio do fiscal A que chega depois que B entrou é de A, não de B); sem isso, quem está conectado (ou
+        // quem acabou de sair nesta página). Erro de outro dono que não o da sessão atual é descartado, na captura e no envio.
         function donoAtual() {
           try { return Particao.rotulo() || Particao.anterior(); } catch (e) { return ''; }   // Particao ainda não existe no início da página
         }
-        function registrar(codigo, mensagem, pilha) {
+        function sessaoAtual() { try { return Particao.rotulo() || ''; } catch (e) { return ''; } }
+        function registrar(codigo, mensagem, pilha, donoDaOperacao) {
           try {
             const item = {
               versao_app: VERSAO_APP, tela: tela(), codigo: mascarar(codigo || 'erro', 40), mensagem: mascarar(mensagem, 300),
               pilha: pilhaSegura(pilha), user_agent: navegador(), ocorrido_em: new Date().toISOString()
             };
-            const dono = donoAtual();
+            const dono = donoDaOperacao || donoAtual();
             if (!dono) return item;   // B5: sem dono, não fica guardado (nunca vai com a sessão de outra pessoa)
+            const agora = sessaoAtual();
+            if (agora && agora !== dono) return item;   // N5: erro de quem saiu, chegado com outro usuário na sessão: descartado
             const assinatura = `${item.codigo}|${item.mensagem}|${item.tela}|${dono}`;
             if (Date.now() - (recentes.get(assinatura) || 0) < JANELA_REPETIDO) return item;
             recentes.set(assinatura, Date.now());
@@ -3247,6 +3261,9 @@
             for (;;) {
               // B5/B6: só o erro DESTE usuário, e só enquanto a sessão do aparelho for a dele (conferido a cada envio)
               if (!sessaoDoDonoOk(eu)) break;
+              // N5: o de outro dono (o usuário anterior deste aparelho) não sai com esta sessão — é descartado
+              const fila = ler(CHAVE);
+              if (fila.some((x) => !x || !x._dono || x._dono !== eu)) gravar(CHAVE, fila.filter((x) => x && x._dono && x._dono === eu));
               const item = ler(CHAVE).find((x) => x && x._dono && x._dono === eu);
               if (!item) break;
               const hora = Date.now() - 3600000;
@@ -3415,27 +3432,40 @@
       // gravado continua na fila do aparelho e é reenviado depois (nada se perde; o servidor é idempotente pelo id).
       // perfil: a 1ª chamada ao abrir o app (sem resposta em 8 s → modo campo, APP-CONF-7); externo: serviços de terceiros
       // (geocodificação, consulta de CNPJ) — o app segue sem eles. Chamadas fora do cliente do Supabase usam este mesmo fetch.
-      const TEMPO_LIMITE = Object.freeze(Object.assign({ padrao: 15000, arquivo: 60000, funcao: 45000, emissao: 8000, perfil: 8000, externo: 8000 }, DFP_CONFIG.tempoLimite || {}));
+      const TEMPO_LIMITE = Object.freeze(Object.assign({ padrao: 15000, arquivo: 60000, funcao: 45000, emissao: 8000, perfil: 8000, externo: 8000, inatividade: 30000 }, DFP_CONFIG.tempoLimite || {}));
+      // download de ARQUIVO (PDF, foto, base jurídica, brasão): GET do armazenamento (/storage/v1/object|render/…), o download do cliente
+      // simulado dos testes (/storage/download) ou quem pede { download: true }
+      function ehDownloadDeArquivo(input, opcoes, url) {
+        if (opcoes.download === true) return true;
+        const metodo = String(opcoes.method || (input && input.method) || 'GET').toUpperCase();
+        return (/\/storage\/v1\/(object|render)\//.test(url) && metodo === 'GET') || /\/storage\/download(\?|$)/.test(url);
+      }
       function fetchComTempoLimite(input, init) {
-        const { tempoLimite, ...opcoes } = init || {};
+        const { tempoLimite, download, ...opcoes } = init || {};
         if (typeof AbortController === 'undefined') return fetch(input, opcoes);
         const url = String((input && input.url) || input || '');
-        const limite = tempoLimite > 0 ? tempoLimite : /\/storage\/v1\/|\/storage\/(upload|download)/.test(url) ? TEMPO_LIMITE.arquivo
+        // reconferência (N7): no download de arquivo o limite é de INATIVIDADE — falha só se ficar N s sem chegar nenhum byte novo
+        // (o PDF grande no 2G/3G que leva minutos, mas continua chegando, não falha mais aos 60 s). Chamadas de API (JSON) continuam com
+        // o limite até o FIM da resposta (B7).
+        const porInatividade = !(tempoLimite > 0) && ehDownloadDeArquivo(input, { ...opcoes, download }, url);
+        const limite = porInatividade ? TEMPO_LIMITE.inatividade : tempoLimite > 0 ? tempoLimite
+          : /\/storage\/v1\/|\/storage\/(upload|download)/.test(url) ? TEMPO_LIMITE.arquivo
           : /\/functions\/v1\//.test(url) ? TEMPO_LIMITE.funcao : TEMPO_LIMITE.padrao;
         const ctl = new AbortController();
-        let timer = null;
+        let timer = null, falhar = null;
         // revisão de segurança 2.14.1 (B7): o limite vale até o FIM da resposta, não só até os cabeçalhos — uma resposta que chega pela
-        // metade e trava (sinal fraco) também esgota o tempo. O corpo é lido aqui dentro (respostas do app são pequenas; os arquivos
-        // têm limite próprio) e entregue inteiro a quem chamou; esgotado o tempo, a chamada falha como falha de rede.
-        const esgotado = new Promise((_, falhar) => {
-          timer = setTimeout(() => {
-            let erro;
-            try { erro = new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError'); } catch (e) { erro = Object.assign(new Error('Tempo esgotado: o servidor não respondeu'), { name: 'TimeoutError' }); }
-            try { ctl.abort(erro); } catch (e) { ctl.abort(); }
-            falhar(erro);
-          }, limite);
-        });
+        // metade e trava (sinal fraco) também esgota o tempo. O corpo é lido aqui dentro e entregue inteiro a quem chamou; esgotado o
+        // tempo, a chamada falha como falha de rede.
+        const esgotado = new Promise((_, f) => { falhar = f; });
         esgotado.catch(() => {});
+        const esgotar = () => {
+          let erro;
+          try { erro = new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError'); } catch (e) { erro = Object.assign(new Error('Tempo esgotado: o servidor não respondeu'), { name: 'TimeoutError' }); }
+          try { ctl.abort(erro); } catch (e) { ctl.abort(); }
+          falhar(erro);
+        };
+        const armar = () => { clearTimeout(timer); timer = setTimeout(esgotar, limite); };   // download: rearmado a cada pedaço que chega
+        armar();
         if (opcoes.signal) {
           if (opcoes.signal.aborted) ctl.abort(opcoes.signal.reason);
           else opcoes.signal.addEventListener('abort', () => ctl.abort(opcoes.signal.reason), { once: true });
@@ -3443,7 +3473,18 @@
         const pedido = (async () => {
           const res = await fetch(input, { ...opcoes, signal: ctl.signal });
           if (!res.body || res.type === 'opaque' || res.type === 'opaqueredirect' || !(res.status >= 200 && res.status <= 599) || [204, 205, 304].includes(res.status)) return res;
-          const corpo = await res.arrayBuffer();
+          let corpo;
+          if (porInatividade && typeof res.body.getReader === 'function') {
+            armar();
+            const leitor = res.body.getReader();
+            const partes = [];
+            for (;;) {
+              const { done, value } = await leitor.read();
+              if (done) break;
+              if (value && value.byteLength) { partes.push(value); armar(); }
+            }
+            corpo = await new Blob(partes).arrayBuffer();
+          } else corpo = await res.arrayBuffer();
           return new Response(corpo, { status: res.status, statusText: res.statusText, headers: res.headers });
         })();
         return Promise.race([pedido, esgotado]).finally(() => clearTimeout(timer));
@@ -3693,8 +3734,8 @@
           box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold text-[#3d4146]">Pontuação automática do mês (${escapeHtml(d.mes)})</h3>
               <span class="text-[11px] text-slate-500">Calculada só dos atos válidos; pesos em Administração → Município.</span></div>
             <div class="overflow-x-auto"><table class="w-full text-[11px]"><thead><tr class="text-left text-slate-500"><th class="py-1">Fiscal</th><th>Pontos</th><th>Fichas validadas</th>${Object.values(ROT).map((r) => `<th>${r}</th>`).join('')}<th>Revistorias</th><th>Ativ. externas</th></tr></thead>
-            <tbody>${(d.servidores || []).map((x) => `<tr class="border-t border-slate-100"><td class="py-1 font-bold">${escapeHtml(x.nome)}</td><td class="font-extrabold">${Number(x.pontos)}</td><td>${x.fichas_validadas}</td>
-              ${Object.keys(ROT).map((k) => `<td>${(x.atos || {})[k] || 0}</td>`).join('')}<td>${x.revistorias}</td><td>${x.atividades_externas}</td></tr>`).join('') || '<tr><td colspan="9" class="py-2 text-slate-500">Sem atos no mês.</td></tr>'}</tbody></table></div>
+            <tbody>${(d.servidores || []).map((x) => `<tr class="border-t border-slate-100"><td class="py-1 font-bold">${escapeHtml(x.nome)}</td><td class="font-extrabold">${Number(x.pontos)}</td><td>${Number(x.fichas_validadas) || 0}</td>
+              ${Object.keys(ROT).map((k) => `<td>${Number((x.atos || {})[k]) || 0}</td>`).join('')}<td>${Number(x.revistorias) || 0}</td><td>${Number(x.atividades_externas) || 0}</td></tr>`).join('') || '<tr><td colspan="9" class="py-2 text-slate-500">Sem atos no mês.</td></tr>'}</tbody></table></div>
             ${(pend || []).length ? `<div class="pt-1"><div class="font-bold text-amber-900">Atividades externas a validar</div>${pend.map((a) => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-1">
               <span>${escapeHtml((getUserById(a.servidor_id) || {}).nome || a.servidor_id)} · ${formatDateBR(a.data)} · ${escapeHtml(a.descricao)}</span>
               <span class="flex gap-1"><button type="button" data-ae-ok="${escapeHtml(a.id)}" class="min-h-[36px] px-2 rounded-lg bg-emerald-600 text-white font-bold">Validar</button>
@@ -3925,7 +3966,7 @@
           return `<div class="bg-white rounded-2xl p-3 border ${cor || 'border-slate-200'}"><p class="text-[11px] font-bold uppercase text-slate-500">${titulo}</p>
             <p class="text-2xl sm:text-3xl font-extrabold text-[#3d4146] leading-tight mt-1">${valor}</p><p class="text-[11px] text-slate-600 mt-0.5">${sub}</p></div>`;
         }
-        const dias = (x) => (x === null || x === undefined) ? '—' : `${String(x).replace('.', ',')} d`;
+        const dias = (x) => (x === null || x === undefined) ? '—' : `${escapeHtml(String(x).replace('.', ','))} d`;
         function desenharIndicadores(ind) {
           const box = el('pgIndicadores');
           if (!ind) { box.innerHTML = ''; return; }
@@ -3936,11 +3977,11 @@
           const rd = ind.radar || [];
           box.innerHTML = bloco('Lead time', lt.amostra ? dias(Math.round(total * 10) / 10) : '—',
               `Triagem ${dias(lt.triagem_dias)} → Campo ${dias(lt.campo_dias)} → Validação ${dias(lt.validacao_dias)}`)
-            + bloco('Retrabalho', rt.pct === null || rt.pct === undefined ? '—' : `${String(rt.pct).replace('.', ',')}%`,
+            + bloco('Retrabalho', rt.pct === null || rt.pct === undefined ? '—' : `${escapeHtml(String(rt.pct).replace('.', ','))}%`,
               `${Number(rt.devolvidas || 0)} devolvida(s) de ${Number(rt.avaliadas || 0)} avaliada(s)`, Number(rt.pct) > 20 ? 'border-amber-300' : '')
-            + bloco('Desfechos', ds.length ? ds.reduce((s, [, v]) => s + v, 0) : '0',
-              ds.length ? ds.map(([k, v]) => `${k} ${v}`).join(' · ') : 'Nenhuma ficha concluída no período')
-            + bloco('Endereços crônicos', rd.length, rd.length ? `${escapeHtml(rd[0].razao || '')} (${escapeHtml(rd[0].bairro || '')}): ${rd[0].ocorrencias} ocorrências em 12 meses` : 'Nenhum endereço com 3+ ocorrências em 12 meses', rd.length ? 'border-rose-300' : '');
+            + bloco('Desfechos', ds.length ? ds.reduce((s, [, v]) => s + (Number(v) || 0), 0) : '0',
+              ds.length ? ds.map(([k, v]) => `${escapeHtml(k)} ${Number(v) || 0}`).join(' · ') : 'Nenhuma ficha concluída no período')
+            + bloco('Endereços crônicos', rd.length, rd.length ? `${escapeHtml(rd[0].razao || '')} (${escapeHtml(rd[0].bairro || '')}): ${Number(rd[0].ocorrencias) || 0} ocorrências em 12 meses` : 'Nenhum endereço com 3+ ocorrências em 12 meses', rd.length ? 'border-rose-300' : '');
         }
         function itemDemanda(d) {
           const badges = [
@@ -3948,14 +3989,14 @@
             d.revistoria_vencida ? '<span class="px-1.5 rounded bg-rose-600 text-white font-bold">Revistoria vencida</span>' : '',
             d.origem_critica ? `<span class="px-1.5 rounded bg-rose-100 text-rose-900 font-bold">${escapeHtml(d.origem_critica)}</span>` : '',
             d.complexidade !== 'Baixa' ? `<span class="px-1.5 rounded bg-slate-200 text-slate-800 font-bold">${escapeHtml(d.complexidade)}</span>` : '',
-            d.radar ? `<span class="px-1.5 rounded bg-amber-100 text-amber-950 font-bold" title="Mesmo ${escapeHtml(d.radar.motivo)} nos últimos 12 meses">⚠ ${d.radar.cronico ? 'Endereço crônico' : 'Reincidência'}: +${d.radar.ocorrencias} (${escapeHtml(d.radar.motivo)})</span>` : '',
+            d.radar ? `<span class="px-1.5 rounded bg-amber-100 text-amber-950 font-bold" title="Mesmo ${escapeHtml(d.radar.motivo)} nos últimos 12 meses">⚠ ${d.radar.cronico ? 'Endereço crônico' : 'Reincidência'}: +${Number(d.radar.ocorrencias) || 0} (${escapeHtml(d.radar.motivo)})</span>` : '',
           ].join(' ');
           const pode = ['Cadastrada', 'Em atendimento'].includes(d.status);
           return `<div class="flex items-start gap-2 min-h-[44px] p-2 rounded-xl border border-slate-200 bg-white" data-demanda="${escapeHtml(d.id)}">
             ${pode ? `<input type="checkbox" data-sel="${escapeHtml(d.id)}" aria-label="Selecionar ${escapeHtml(d.razao || d.id)}" class="mt-0.5 w-5 h-5 accent-[#3d4146]" ${sel.has(d.id) ? 'checked' : ''} />` : '<span class="w-5"></span>'}
-            <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${COR[d.semaforo] || 'bg-slate-300'}" title="${d.idade_dias} dia(s)"></span>
+            <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${COR[d.semaforo] || 'bg-slate-300'}" title="${Number(d.idade_dias) || 0} dia(s)"></span>
             <span class="flex-1 min-w-0 text-xs"><span class="font-bold text-slate-900 break-words">${escapeHtml(d.razao || 'Sem nome')}</span>
-              <span class="block text-[11px] text-slate-500">${escapeHtml(d.bairro || '')} · ${d.idade_dias} d · ${escapeHtml(d.referencia || '')}</span>
+              <span class="block text-[11px] text-slate-500">${escapeHtml(d.bairro || '')} · ${Number(d.idade_dias) || 0} d · ${escapeHtml(d.referencia || '')}</span>
               <span class="flex flex-wrap gap-1 mt-0.5 text-[10px]">${badges}</span></span>
             <button type="button" data-abrir="${escapeHtml(d.id)}" class="shrink-0 min-h-[44px] min-w-[44px] px-2 rounded-lg border border-slate-300 text-[11px] font-bold">Abrir</button></div>`;
         }
@@ -3983,7 +4024,7 @@
               <span><span class="inline-block w-2 h-2 rounded-full ${COR.verde}"></span> 0–5 d: <strong>${Number(f.verde || 0)}</strong></span>
               <span><span class="inline-block w-2 h-2 rounded-full ${COR.ambar}"></span> 6–15 d: <strong>${Number(f.ambar || 0)}</strong></span>
               <span><span class="inline-block w-2 h-2 rounded-full ${COR.vermelho}"></span> &gt;15 d/crítico: <strong data-vermelho>${Number(f.vermelho || 0)}</strong></span>
-              ${Number(f.revistorias_vencidas) ? `<span class="px-1.5 rounded bg-rose-600 text-white font-bold">${f.revistorias_vencidas} revistoria(s) vencida(s)</span>` : ''}
+              ${Number(f.revistorias_vencidas) ? `<span class="px-1.5 rounded bg-rose-600 text-white font-bold">${Number(f.revistorias_vencidas)} revistoria(s) vencida(s)</span>` : ''}
             </div>
             ${lista.length ? `<button type="button" data-expandir="${escapeHtml(f.servidor_id)}" aria-expanded="${aberto}" class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">${aberto ? 'Ocultar' : 'Ver'} demandas (${lista.length})</button>
               <div class="${aberto ? '' : 'hidden'} space-y-1.5" data-lista="${escapeHtml(f.servidor_id)}">
@@ -4265,7 +4306,7 @@
           const ab = (d, rot) => `<button type="button" data-ent-abrir="${escapeHtml(d.id)}" class="${B} bg-[#3d4146] text-white">${rot}</button>`;
           box.innerHTML = pendentes.map((d) => {
             const via = d.pendencia === 'VIA_ARQUIVO';
-            const [rot, cor] = via ? ['Ciente — via física a arquivar', 'bg-emerald-100 text-emerald-900'] : (SIT_ENT[d.situacao] || [d.situacao, 'bg-slate-100']);
+            const [rot, cor] = via ? ['Ciente — via física a arquivar', 'bg-emerald-100 text-emerald-900'] : (SIT_ENT[d.situacao] || [escapeHtml(d.situacao), 'bg-slate-100']);
             const ch = chefia();
             let acoes = '';
             if (via) acoes = bt('VIA_ARQUIVADA', d, 'Informar lote e caixa') + (ch ? bt('RENOVAR', d, 'Renovar ciência') : '');
@@ -4492,15 +4533,42 @@
           if (error) { showToast(erroDfp(error), 'error'); return; }
           ev.target.reset(); showToast(`Lacre ${data.numero} registrado.`, 'success'); custodia();
         });
+        // reconferência (decisão do B3): apreensão/lacre registrado com o número de uma ficha ou documento que NÃO é deste município
+        // (ainda não sincronizado, digitado errado, ou de outro município) fica SEM vínculo, com a referência em
+        // demanda_ref_pendente/documento_ref_pendente (migração 20261215000100). A chefia vê "vínculo pendente" e a orientação.
+        // Banco ainda sem as colunas (ou sem permissão): nada muda na tela.
+        async function referenciasPendentes() {
+          const mapa = new Map();
+          if (!chefia()) return mapa;
+          await Promise.all(['dfp_apreensoes', 'dfp_lacres'].map(async (tabela) => {
+            try {
+              const { data, error } = await sbClient.from(tabela).select('id,demanda_ref_pendente,documento_ref_pendente').limit(5000);
+              if (error || !Array.isArray(data)) return;
+              data.forEach((r) => { if (r && (r.demanda_ref_pendente || r.documento_ref_pendente)) mapa.set(`${tabela}:${r.id}`, r); });
+            } catch (e) {}
+          }));
+          return mapa;
+        }
+        function vinculoPendente(r) {
+          if (!r) return '';
+          const partes = [r.demanda_ref_pendente ? `ficha “${escapeHtml(String(r.demanda_ref_pendente).slice(0, 120))}”` : '',
+            r.documento_ref_pendente ? `documento “${escapeHtml(String(r.documento_ref_pendente).slice(0, 120))}”` : ''].filter(Boolean).join(' e ');
+          return `<p class="rounded-lg bg-amber-100 border border-amber-300 px-2 py-1 text-[11px] text-amber-950" data-vinculo-pendente><strong>Vínculo pendente:</strong> ${partes} ainda não existe neste município.</p>`;
+        }
         async function custodia() {
-          const { data, error } = await sbClient.rpc('dfp_custodia_painel');
+          const [{ data, error }, pendentes] = await Promise.all([sbClient.rpc('dfp_custodia_painel'), referenciasPendentes()]);
           const box = $id('pcCustodia');
           if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
-          box.innerHTML = `<p class="text-[11px] font-bold ${data.cadeia_integra ? 'text-emerald-800' : 'text-rose-800'}">${data.cadeia_integra ? '✓ Cadeia de custódia íntegra (hashes encadeados)' : '✗ Cadeia de custódia com divergência — avise a administração'}</p>`
+          const nPend = pendentes.size;
+          const orientacao = nPend ? `<div class="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs text-amber-950 space-y-1" data-vinculos-pendentes>
+              <p class="font-extrabold">${nPend} registro(s) de custódia com vínculo pendente</p>
+              <p>O número da ficha ou do documento informado no registro ainda não existe neste município. Se a ficha/o documento só não sincronizou, o vínculo é feito sozinho quando ele chegar ao servidor. Se continuar pendente, confira com o fiscal o número certo (pode ter sido digitado errado) e registre a correção pela via administrativa. O app nunca liga o registro a uma ficha de outro município.</p></div>` : '';
+          box.innerHTML = orientacao + `<p class="text-[11px] font-bold ${data.cadeia_integra ? 'text-emerald-800' : 'text-rose-800'}">${data.cadeia_integra ? '✓ Cadeia de custódia íntegra (hashes encadeados)' : '✗ Cadeia de custódia com divergência — avise a administração'}</p>`
             + (data.apreensoes || []).map((a) => `<div class="rounded-xl border ${a.alerta_prazo ? 'border-amber-400' : 'border-slate-200'} p-3 text-xs space-y-1" data-apreensao="${escapeHtml(a.id)}">
                 <p><strong>${escapeHtml(a.numero)}</strong> · ${escapeHtml(a.deposito)} · <span class="font-bold">${escapeHtml(a.status.replace('_', ' '))}</span>${a.alerta_prazo ? ` · <span class="text-amber-900 font-bold">guarda vence ${dataBR(a.prazo_guarda)}</span>` : ` · guarda até ${dataBR(a.prazo_guarda)}`}</p>
                 <p class="text-slate-600">${(a.itens || []).map((i) => `${Number(i.quantidade)} ${escapeHtml(i.unidade || '')} ${escapeHtml(i.descricao)}${i.lacre ? ` (lacre ${escapeHtml(i.lacre)})` : ''}`).join(' · ')}</p>
-                <p class="text-[10px] text-slate-500 font-mono">${(a.eventos || []).map((e) => `${escapeHtml(e.tipo)} ${String(e.hash).slice(0, 12)}…`).join(' → ')}</p>
+                <p class="text-[10px] text-slate-500 font-mono">${(a.eventos || []).map((e) => `${escapeHtml(e.tipo)} ${escapeHtml(String(e.hash).slice(0, 12))}…`).join(' → ')}</p>
+                ${vinculoPendente(pendentes.get(`dfp_apreensoes:${a.id}`))}
                 ${a.status === 'EM_DEPOSITO' && chefia() ? `<div class="grid grid-cols-2 gap-1.5">
                   <select data-dest class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="DEVOLUCAO">Devolução</option><option value="DOACAO">Doação</option><option value="DESCARTE">Descarte</option></select>
                   <input data-receb placeholder="Quem recebeu" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
@@ -4508,6 +4576,7 @@
                   <button type="button" data-destinar class="col-span-2 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar destinação</button></div>` : ''}</div>`).join('')
             + (data.lacres || []).map((l) => `<div class="rounded-xl border border-slate-200 p-2 text-xs flex flex-wrap items-center justify-between gap-2" data-lacre="${escapeHtml(l.id)}">
                 <span><strong>Lacre ${escapeHtml(l.numero)}</strong> · ${escapeHtml(l.tipo)} · ${escapeHtml(l.status)}${l.endereco ? ` · ${escapeHtml(l.endereco)}` : ''}</span>
+                ${pendentes.has(`dfp_lacres:${l.id}`) ? `<div class="w-full">${vinculoPendente(pendentes.get(`dfp_lacres:${l.id}`))}</div>` : ''}
                 ${l.status === 'ATIVO' ? `<span class="flex gap-1"><input data-motivo placeholder="Motivo" class="min-h-[40px] rounded-lg border border-slate-300 px-2" />
                   <button type="button" data-remover class="min-h-[40px] px-2 rounded-lg border border-slate-300 font-bold">Remover</button></span>` : ''}</div>`).join('');
         }
@@ -4635,8 +4704,8 @@
           const box = $id('rotaPainel');
           box.innerHTML = `<p class="font-extrabold text-[#3d4146]">Rota do dia otimizada (${seq.length} parada${seq.length > 1 ? 's' : ''})</p>
             <ol class="list-decimal pl-5 space-y-0.5" id="rotaOrdem">${seq.map((d) => `<li>${escapeHtml(d.razaoSocial || d.referencia || '')} — ${escapeHtml(d.bairro || '')}${pos && coords(d) ? ` (${km(pos, coords(d)).toFixed(1).replace('.', ',')} km)` : ''}</li>`).join('')}</ol>
-            <div class="grid grid-cols-2 gap-2"><a id="rotaMaps" href="${maps}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold flex items-center justify-center">Abrir no Google Maps</a>
-            <a id="rotaWaze" href="${waze}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl border border-slate-300 font-extrabold flex items-center justify-center">Waze (1ª parada)</a></div>`;
+            <div class="grid grid-cols-2 gap-2"><a id="rotaMaps" href="${escapeHtml(maps)}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold flex items-center justify-center">Abrir no Google Maps</a>
+            <a id="rotaWaze" href="${escapeHtml(waze)}" target="_blank" rel="noopener" class="min-h-[44px] rounded-xl border border-slate-300 font-extrabold flex items-center justify-center">Waze (1ª parada)</a></div>`;
           box.classList.remove('hidden');
         }, true);
         return { ordenar, badge };
@@ -4775,7 +4844,7 @@
             const cls = naSel ? 'dfp-navy text-white font-extrabold' : meu === 'APROVADA' ? 'bg-violet-300 text-violet-950 font-bold' : meu ? 'bg-violet-100 ring-1 ring-violet-400'
               : i.bloqueio ? 'bg-slate-300 text-slate-600 line-through' : cheio ? 'bg-rose-200 text-rose-900' : Number(i.ocupacao) > 0 ? 'bg-amber-100' : 'bg-white';
             html += `<button type="button" role="gridcell" data-dia="${dia}" ${passado ? 'disabled' : ''} title="${escapeHtml(i.bloqueio ? 'Bloqueado: ' + i.bloqueio : `${Number(i.ocupacao || 0)} de férias${lim ? ` (limite ${lim})` : ''}`)}"
-              class="min-h-[44px] rounded-lg border border-slate-200 ${cls} ${passado ? 'opacity-40' : ''}">${d}${Number(i.ocupacao) > 0 && !naSel ? `<span class="block text-[9px] leading-none">${i.ocupacao}${lim ? '/' + lim : ''}</span>` : ''}</button>`;
+              class="min-h-[44px] rounded-lg border border-slate-200 ${cls} ${passado ? 'opacity-40' : ''}">${d}${Number(i.ocupacao) > 0 && !naSel ? `<span class="block text-[9px] leading-none">${Number(i.ocupacao)}${lim ? '/' + Number(lim) : ''}</span>` : ''}</button>`;
           }
           $id('fdCalendario').innerHTML = html;
         }
@@ -4790,7 +4859,7 @@
         }
         function desenharMeus() {
           $id('fdMeus').innerHTML = (cal.meus || []).map((m) => {
-            const [rot, cor] = ST[m.status] || [m.status, ''];
+            const [rot, cor] = ST[m.status] || [escapeHtml(m.status), ''];
             return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1" data-pedido="${escapeHtml(m.id)}">
               <p class="flex flex-wrap items-center gap-1.5"><strong>${escapeHtml(m.ci_numero || 'Registro da chefia')}</strong> · ${formatDateBR(m.inicio)} a ${formatDateBR(m.fim)} · <span class="px-1.5 rounded-full font-bold ${cor}" data-status>${rot}</span></p>
               ${m.status === 'PENDENTE_CONFIRMACAO' ? `<p class="text-slate-600">Aguardando ${m.aprovador_papel === 'diretor' ? 'a direção' : m.aprovador_papel === 'admin' ? 'a administração' : 'a chefia imediata'}.</p>` : ''}
@@ -4965,26 +5034,55 @@
         delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync; delete c._dono; delete c._envioIncerto;   // marcas só do aparelho
         return c;
       }
-      // Revisão de segurança 2.14.1 (B7): assinatura do CONTEÚDO de uma ficha como o servidor a guarda — sem as marcas do aparelho e
-      // sem os campos que o próprio servidor decide (número, fiscal, situação, validação, coordenação). Serve para reconhecer, numa
-      // resposta de "conflito", que a versão do servidor é a MESMA que este aparelho enviou numa gravação abortada (tempo esgotado
-      // depois de o servidor gravar) — aí não é conflito com outro aparelho.
-      function assinaturaFicha(p) {
-        const fora = new Set(['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto', 'numeroFicha', 'fiscalId', 'status',
-          'validacaoStatus', 'coord', 'validacaoParecer', 'validacaoData', 'validacaoAutor', 'fiscalizacao']);
+      // Revisão de segurança 2.14.1 (B7), refeita na reconferência (N2): reconhecer, numa resposta de "conflito", que a versão do servidor
+      // é EXATAMENTE a que este aparelho enviou numa gravação abortada (tempo esgotado depois de o servidor gravar). A assinatura cobre a
+      // ficha INTEIRA como o servidor a guarda — inclusive coordenação, fiscal designado, situação e validação (decisões da chefia):
+      // qualquer diferença vira conflito visível, nunca regravação em silêncio. Fora dela só ficam as marcas do aparelho e o que o próprio
+      // servidor carimba ao gravar ESTE envio (conferidos à parte em envioReconhecido): o número definitivo da ficha (que a chefia não
+      // muda), a autoria/data da validação feita por este usuário e o departamento que o servidor completa quando o envio não o trazia
+      // (ele segue o fiscal designado, que está na assinatura).
+      const MARCAS_DO_APARELHO = ['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto'];
+      function fichaComoGravada(p, papel) {
+        const c = {};
+        Object.keys(p || {}).forEach((k) => { if (!MARCAS_DO_APARELHO.includes(k) && p[k] !== undefined) c[k] = p[k]; });
+        // o servidor sempre guarda listas (sem a imagem em si) e, para o fiscal, a ficha devolvida para ajuste e concluída de novo volta a
+        // "Pendente" (dfp_salvar_demanda) — o resto ele guarda como recebeu
+        c.fotos = Array.isArray(c.fotos) ? c.fotos : [];
+        c.docsFiscais = Array.isArray(c.docsFiscais) ? c.docsFiscais : [];
+        if (papel === 'fiscal' && c.validacaoStatus === 'Não Validada' && c.status === 'Concluída') c.validacaoStatus = 'Pendente';
+        delete c.numeroFicha; delete c.validacaoAutor; delete c.validacaoData; delete c.fiscalizacao;
+        return c;
+      }
+      function assinaturaFicha(p, papel) {
         const estavel = (v) => {
           if (Array.isArray(v)) return '[' + v.map(estavel).join(',') + ']';
           if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined && k !== 'dataUrl').sort().map((k) => JSON.stringify(k) + ':' + estavel(v[k])).join(',') + '}';
           return JSON.stringify(v === undefined ? null : v);
         };
-        const base = {};
-        Object.keys(p || {}).forEach((k) => { if (!fora.has(k)) base[k] = p[k]; });
-        const s = estavel(base);
+        const s = estavel(fichaComoGravada(p, papel));
         let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53: só para comparar (não é segurança)
         for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
         h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
         h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
         return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + s.length;
+      }
+      // o envio sem resposta, como o aparelho o anota (até 5 por ficha): a assinatura da ficha inteira + o que é conferido à parte
+      function registroDoEnvio(payload, eu) {
+        return { h: assinaturaFicha(payload, eu.role), ficha: String(payload.numeroFicha || ''), vAutor: String(payload.validacaoAutor || ''),
+          vData: String(payload.validacaoData || ''), vStatus: String(payload.validacaoStatus || ''), fisc: String(payload.fiscalizacao || ''),
+          papel: eu.role || '', nome: eu.nome || '' };
+      }
+      // a versão do servidor (s) é a que ESTE envio (e) gravou? Tudo igual; o número da ficha só pode ter sido atribuído pelo servidor
+      // (o enviado era vazio ou provisório); a autoria/data da validação só podem diferir se a validação foi mudada por este usuário
+      // neste envio (o servidor carimba nome e hora dele) — de outra pessoa, é conflito
+      function envioReconhecido(s, e) {
+        if (!s || !e || assinaturaFicha(s, e.papel) !== e.h) return false;
+        const fichaS = String(s.numeroFicha || '');
+        if (fichaS !== e.ficha && !((!e.ficha || /^PROV-/.test(e.ficha)) && fichaS)) return false;
+        if (e.fisc && String(s.fiscalizacao || '') !== e.fisc) return false;
+        const autorS = String(s.validacaoAutor || ''), dataS = String(s.validacaoData || '');
+        if (autorS === e.vAutor && dataS === e.vData) return true;
+        return e.papel !== 'fiscal' && !!e.nome && autorS === e.nome && String(s.validacaoStatus || '') === e.vStatus;
       }
       // B6: grava o resultado de um envio que terminou DEPOIS de o dono sair (outra partição ativa) direto na partição do dono —
       // nunca na de quem está conectado agora
@@ -5085,15 +5183,17 @@
             let { data, error } = await sbClient.rpc('dfp_salvar_demanda', { p_demanda: payload, p_versao_esperada: expected });
             if (error) throw error;
             // revisão de segurança (B7): uma gravação abortada pelo tempo-limite pode ter sido GRAVADA no servidor. Antes de acusar
-            // "alterada em outro aparelho", relê a versão do servidor (vem na resposta de conflito): se é a que ESTE aparelho enviou,
-            // não é conflito — adota a versão (ou reenvia o que mudou depois, sobre ela)
+            // "alterada em outro aparelho", relê a versão do servidor (vem na resposta de conflito): só se ela é EXATAMENTE a que ESTE
+            // aparelho enviou (a ficha inteira, inclusive coordenação, fiscal, situação e validação — N2) não é conflito: adota a versão
+            // (ou reenvia o que mudou depois, sobre ela). Qualquer mudança de outra pessoa (a chefia) vira conflito visível.
             const inc = d._envioIncerto;
+            const srv = (data && data.servidor) || {};
             if (data && data.status === 'conflito' && inc && !opts._releitura
                 && (inc.esperada == null || Number(data.versao_servidor) > Number(inc.esperada))
-                && (inc.assinaturas || []).includes(assinaturaFicha(data.servidor || {}))) {
+                && (inc.envios || []).some((e) => envioReconhecido(srv, e))) {
               delete d._envioIncerto;
-              if (assinaturaFicha(payload) === assinaturaFicha(data.servidor || {})) {   // nada mudou aqui desde então: já está gravada
-                data = { status: 'ok', versao: data.versao_servidor, demanda: data.servidor };
+              if (envioReconhecido(srv, registroDoEnvio(payload, getCurrentUser()))) {   // nada mudou aqui desde então: já está gravada
+                data = { status: 'ok', versao: data.versao_servidor, numero_ficha: srv.numeroFicha, validacao_status: srv.validacaoStatus, demanda: srv };
               } else {
                 return SharePointAdapter._upsertDemanda(d, { ...opts, force: true, serverVersion: data.versao_servidor, _releitura: true });
               }
@@ -5133,10 +5233,10 @@
               // a próxima resposta de "conflito" ser conferida antes de virar alerta
               const ant = d._envioIncerto;
               d._envioIncerto = { esperada: ant && ant.esperada != null ? Math.min(ant.esperada, expected == null ? ant.esperada : expected) : expected,
-                assinaturas: [...((ant && ant.assinaturas) || []), assinaturaFicha(payload)].slice(-5), em: new Date().toISOString() };
+                envios: [...((ant && ant.envios) || []), registroDoEnvio(payload, getCurrentUser())].slice(-5), em: new Date().toISOString() };
               guardar(false);
             }
-            if (!rede) { try { Telemetria.registrar('SALVAR_FICHA_' + String((e && e.code) || 'ERRO'), String((e && e.message) || e)); } catch (x) {} }
+            if (!rede) { try { Telemetria.registrar('SALVAR_FICHA_' + String((e && e.code) || 'ERRO'), String((e && e.message) || e), null, dono); } catch (x) {} }
             if (!daParticaoAtiva()) return { status: 'erro', erro: msg };   // B6: a ficha já está na fila do dono (registro prévio)
             addOfflineQueueId(d.id);
             return { status: 'erro', erro: msg };
@@ -5436,7 +5536,16 @@
           const pacote = lerIsolados()[SEM_DONO];
           if (!pacote) return [];
           const doMunicipio = new Set((state.users || []).filter((u) => u && u.id).map((u) => u.id));
-          return (pacote.demandas || []).filter((d) => d && (d.fiscalId ? doMunicipio.has(d.fiscalId) : !!(d._semDono && d._semDono.municipio && d._semDono.municipio === p.t)));
+          // reconferência (N6): o trabalho não enviado de um fiscal é decidido pela chefia DELE — o coordenador da coordenação do fiscal
+          // designado (ficha sem fiscal: a coordenação da ficha) — ou pela direção/administração do município; nunca pelo coordenador de
+          // outra coordenação
+          const todaChefia = me.role === 'admin' || me.role === 'diretor';
+          const daMinhaCoordenacao = (d) => {
+            const coord = d.fiscalId ? getUserById(d.fiscalId).coord : d.coord;
+            return !!coord && !!me.coord && normCoordenacao(coord) === normCoordenacao(me.coord);
+          };
+          return (pacote.demandas || []).filter((d) => d && (d.fiscalId ? doMunicipio.has(d.fiscalId) : !!(d._semDono && d._semDono.municipio && d._semDono.municipio === p.t))
+            && (todaChefia || daMinhaCoordenacao(d)));
         }
         // decisão da chefia sobre uma pendência sem dono: 'entregar' (ao fiscal designado, quando ele entrar), 'assumir' (passa a
         // ser desta pessoa e é enviada com a sessão dela) ou 'descartar'. Sempre registrada na auditoria (sem dado pessoal).
@@ -5717,6 +5826,12 @@
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
       }
+      // Revisão de segurança 2 (N1): endereço que vem do servidor/armazenamento e vai para href — só http(s) (nunca javascript:, data:…),
+      // já escapado para o atributo. Inválido vira "#".
+      function urlSegura(u) {
+        const s = String(u || '').trim();
+        return /^https?:\/\//i.test(s) ? escapeHtml(s) : '#';
+      }
 
       function getCurrentUser() {
         return state.users.find(u => u.id === state.currentUserId) || GUEST_USER;
@@ -5771,10 +5886,12 @@
 
       function nowDateTimeBR() { const a = agoraMunicipio(); return `${a.dataBR} ${a.hora}`; }
 
+      // Revisão de segurança 2 (N1): a data vem da ficha/servidor e vai direto para innerHTML em várias telas — a saída nunca leva
+      // caracteres de marcação (data válida só tem dígitos e barras; texto estranho perde < > " ' & `).
       function formatDateBR(iso) {
         if (!iso) return '—';
-        const parts = iso.split('-');
-        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+        const parts = String(iso).split('-');
+        return (parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(iso)).replace(/[<>"'&`]/g, '');
       }
 
       function statusBadge(status) {
@@ -5841,7 +5958,7 @@
         const allFiscais = getFiscaisList();
         preencherNdFiscal();
 
-        const fiscaisOpts = allFiscais.map(f => `<option value="${f.id}">${escapeHtml(f.nome)} (${escapeHtml(f.coord)})</option>`).join('');
+        const fiscaisOpts = allFiscais.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.nome)} (${escapeHtml(f.coord)})</option>`).join('');
         ['distFilterFiscal', 'repoFilterFiscal'].forEach(id => {
           const el = document.getElementById(id);
           if (el) {
@@ -6199,8 +6316,8 @@
                   <div class="text-[11px] text-slate-500 mt-0.5 break-words">${escapeHtml(fiscal.coord)} • Mat. ${escapeHtml(fiscal.matricula)}${d.numeroFicha ? ` • <span class="font-mono font-bold text-[#3d4146]">${escapeHtml(d.numeroFicha)}</span>` : ''}</div>
                 </div>
                 <div class="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
-                  ${(d.notificado || d.intimado) ? `<button type="button" data-criar-retorno="${d.id}" class="flex-1 sm:flex-none min-h-[44px] px-2.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold text-center">Criar Retorno</button>` : ''}
-                  <button type="button" data-open-ficha="${d.id}" class="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] text-center">Abrir Ficha</button>
+                  ${(d.notificado || d.intimado) ? `<button type="button" data-criar-retorno="${escapeHtml(d.id)}" class="flex-1 sm:flex-none min-h-[44px] px-2.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold text-center">Criar Retorno</button>` : ''}
+                  <button type="button" data-open-ficha="${escapeHtml(d.id)}" class="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] text-center">Abrir Ficha</button>
                 </div>
               </div>
             </div>
@@ -6327,7 +6444,7 @@
             </div>
             <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
               <span class="text-[11px] text-slate-400">${escapeHtml(d.canal)} • ${escapeHtml(d.tipoAcao)}</span>
-              <button type="button" data-start-ficha="${d.id}" class="shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 rounded-xl dfp-navy hover:bg-[#2d3034] text-white text-xs font-bold flex items-center gap-1.5">
+              <button type="button" data-start-ficha="${escapeHtml(d.id)}" class="shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 rounded-xl dfp-navy hover:bg-[#2d3034] text-white text-xs font-bold flex items-center gap-1.5">
                 <i data-lucide="file-edit" class="w-3.5 h-3.5"></i>
                 ${d.status === 'Cadastrada' ? 'Iniciar Vistoria' : d.status === 'Em atendimento' ? 'Continuar Ficha' : 'Ver / Editar Ficha'}
               </button>
@@ -6338,10 +6455,13 @@
         listEl.querySelectorAll('[data-start-ficha]').forEach(btn => {
           btn.addEventListener('click', () => iniciarFichaDaLista(btn.getAttribute('data-start-ficha')));
         });
-        cartaoAbreFicha(listEl, iniciarFichaDaLista);   // v2.14.1: o cartão inteiro faz o mesmo que o botão principal dele
+        // v2.14.1: o cartão inteiro abre a ficha. Reconferência (N4): o toque no cartão só ABRE — um toque acidental ao rolar a lista não
+        // muda a situação nem grava nada; a demanda cadastrada passa a "Em atendimento" no botão "Iniciar Vistoria" ou na primeira ação
+        // de trabalho na ficha (digitar, salvar, anexar, emitir — collectFichaIntoDemanda)
+        cartaoAbreFicha(listEl, (id) => openFichaForDemanda(id));
         lucide.createIcons();
       }
-      // botão "Iniciar Vistoria / Continuar Ficha / Ver / Editar Ficha" (e o toque no cartão): a demanda cadastrada passa a "Em atendimento"
+      // botão "Iniciar Vistoria / Continuar Ficha / Ver / Editar Ficha": a demanda cadastrada passa a "Em atendimento"
       function iniciarFichaDaLista(id) {
         const dem = state.demandas.find(x => x.id === id);
         if (dem && dem.status === 'Cadastrada') {
@@ -6420,10 +6540,13 @@
         openFichaForDemanda(newId);
       }
 
+      // N4: houve trabalho de verdade na ficha aberta (digitou, salvou, anexou, emitiu)? Só então a demanda cadastrada vira "Em atendimento"
+      let trabalhoNaFicha = false;
       function openFichaForDemanda(id) {
         const d = state.demandas.find(x => x.id === id);
         if (!d) return;
         currentEditingId = id;
+        trabalhoNaFicha = false;
         setTimeout(() => { try { Dossie.agendar(); } catch (e) {} }, 0);   // Fase 5: alerta de reincidência / intimação vencida
         const me = getCurrentUser();
         const fiscal = getUserById(d.fiscalId);
@@ -6758,7 +6881,7 @@
           fotosEl.innerHTML = tempFotos.map((foto, idx) => `
             <div class="bg-white border border-slate-200 rounded-xl p-2 space-y-1.5">
               <div class="relative">
-                <img src="${foto.dataUrl || ''}" alt="Foto ${idx + 1}" class="w-full h-24 object-cover rounded-lg border border-slate-100" />
+                <img src="${escapeHtml(foto.dataUrl || '')}" alt="Foto ${idx + 1}" class="w-full h-24 object-cover rounded-lg border border-slate-100" />
                 <button type="button" data-rm-foto="${idx}" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-lg shadow" title="Remover">
                   <i data-lucide="x" class="w-3 h-3"></i>
                 </button>
@@ -6871,6 +6994,11 @@
           document.getElementById('fichaNumeroBadge').textContent = `Ficha Nº ${d.numeroFicha}`;
         } else {
           d.status = document.getElementById('fvStatus').value;
+          // N4: abrir a ficha não muda a situação; a primeira ação de trabalho do fiscal designado, sim
+          if (d.status === 'Cadastrada' && trabalhoNaFicha && getCurrentUser().id && getCurrentUser().id === d.fiscalId) {
+            d.status = 'Em atendimento';
+            document.getElementById('fvStatus').value = 'Em atendimento';
+          }
         }
         updateFichaStatusBadge(d.status);
         const gravou = saveState();
@@ -6883,6 +7011,7 @@
       function persistirFichaAgora() {
         clearTimeout(autoSaveTimer);
         if (!currentEditingId) return null;
+        trabalhoNaFicha = true;   // N4: chamado por anexar/remover foto ou documento e pelo autossalvamento (ações de trabalho)
         const d = collectFichaIntoDemanda(false);
         if (!d) return { ok: false, motivo: 'nao_encontrada' };
         return { ok: ultimaGravacaoFicha.id !== d.id || ultimaGravacaoFicha.ok, d };
@@ -7500,9 +7629,11 @@
         function abrir(blob, nome, opcoes = {}) {
           if (!blob) return;
           fechar(false);
-          atual = { blob, nome: nome || 'documento.pdf', pdf: null, tarefa: null, renders: [], zoom: 1, voltarFoco: opcoes.voltarFoco || document.activeElement };
+          atual = { blob, nome: nome || 'documento.pdf', pdf: null, tarefa: null, renders: [], zoom: 1, voltarFoco: opcoes.voltarFoco || document.activeElement,
+            pendente: opcoes.pendente && typeof opcoes.pendente.gerarMarcado === 'function' ? opcoes.pendente : null, marcado: null };
           $v('verPdfTitulo').textContent = opcoes.titulo || atual.nome;
           $v('verPdfSub').textContent = opcoes.sub || '';
+          $v('verPdfPendente')?.classList.toggle('hidden', !atual.pendente);
           rotularBotoes();
           $v('modalVerPdf').classList.remove('hidden');
           document.documentElement.classList.add('overflow-hidden');
@@ -7530,23 +7661,37 @@
           atual.zoom = ZOOMS[i];
           desenhar();
         }
+        // reconferência (aval 3.2): ato ainda NÃO confirmado pelo servidor (opcoes.pendente) — o que sai do visualizador (salvar,
+        // compartilhar, abrir no navegador) é a cópia marcada "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR", gerada na hora (no
+        // mesmo toque); sem cópia marcada, nada sai. O PDF oficial (fila segura) continua sem a marca.
+        function saida() {
+          if (!atual.pendente) return { blob: atual.blob, nome: atual.nome };
+          if (!atual.marcado) { try { atual.marcado = atual.pendente.gerarMarcado(); } catch (e) { atual.marcado = null; } }
+          if (!atual.marcado) {
+            showToast('Este documento ainda não foi confirmado pelo servidor: a cópia não pode sair agora. Não entregue antes da confirmação.', 'warning');
+            return null;
+          }
+          return { blob: atual.marcado, nome: atual.pendente.nome || atual.nome.replace(/\.pdf$/i, '') + '-AGUARDANDO-CONFIRMACAO.pdf' };
+        }
         function abrirNoNavegador() {
-          const url = URL.createObjectURL(atual.blob);   // no toque (gesto do usuário): o navegador não bloqueia a nova aba
+          const sai = saida(); if (!sai) return;
+          const url = URL.createObjectURL(sai.blob);   // no toque (gesto do usuário): o navegador não bloqueia a nova aba
           const w = window.open(url, '_blank');
-          if (w) { try { w.opener = null; } catch (e) {} } else downloadBlob(atual.blob, atual.nome);
+          if (w) { try { w.opener = null; } catch (e) {} } else downloadBlob(sai.blob, sai.nome);
           setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
         async function executar(acao) {
           if (!atual) return;
           if (acao === 'navegador') { abrirNoNavegador(); return; }
+          const sai = saida(); if (!sai) return;
           if (acao === 'compartilhar') {
-            const f = arquivo();
-            if (!podeCompartilhar(f)) { downloadBlob(atual.blob, atual.nome); return; }
-            try { await navigator.share({ files: [f], title: atual.nome }); }
-            catch (e) { if (!e || e.name !== 'AbortError') downloadBlob(atual.blob, atual.nome); }
+            const f = new File([sai.blob], sai.nome, { type: 'application/pdf' });
+            if (!podeCompartilhar(f)) { downloadBlob(sai.blob, sai.nome); return; }
+            try { await navigator.share({ files: [f], title: sai.nome }); }
+            catch (e) { if (!e || e.name !== 'AbortError') downloadBlob(sai.blob, sai.nome); }
             return;
           }
-          downloadBlob(atual.blob, atual.nome);
+          downloadBlob(sai.blob, sai.nome);
         }
         $v('btnVerPdfFechar')?.addEventListener('click', () => fechar());
         $v('btnVerPdfMais')?.addEventListener('click', () => zoom(1));
@@ -7700,8 +7845,8 @@
               <td class="py-3 px-3">${statusBadge(d.status)}</td>
               <td class="py-3 px-3">${validacaoBadge(d.validacaoStatus)}</td>
               <td class="py-3 px-3 text-right whitespace-nowrap">
-                <button type="button" data-repo-view="${d.id}" class="px-2.5 py-1.5 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] mr-1">Validar / Ver</button>
-                <button type="button" data-repo-pdf="${d.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100">PDF</button>
+                <button type="button" data-repo-view="${escapeHtml(d.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#3d4146] text-white text-xs font-semibold hover:bg-[#2d3034] mr-1">Validar / Ver</button>
+                <button type="button" data-repo-pdf="${escapeHtml(d.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100">PDF</button>
               </td>
             </tr>
           `;
@@ -8312,7 +8457,7 @@
         document.getElementById('modalSubtitulo').textContent = `${g.endereco} — ${g.bairro} • CNPJ: ${g.cnpj || '—'} • IM: ${g.inscricaoMunicipal || '—'}`;
 
         const geoBtn = (g.lat != null && g.lng != null)
-          ? `<a href="https://maps.google.com/?q=${g.lat},${g.lng}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-semibold">${g.lat}, ${g.lng} (Abrir Mapa)</a>`
+          ? `<a href="https://maps.google.com/?q=${encodeURIComponent(`${g.lat},${g.lng}`)}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-semibold">${escapeHtml(String(g.lat))}, ${escapeHtml(String(g.lng))} (Abrir Mapa)</a>`
           : 'Não capturado';
 
         const histHtml = g.vistorias.map(v => {
@@ -8327,7 +8472,7 @@
               ${v.irregularidades ? `<div class="bg-white border border-slate-200 rounded-lg p-2 text-slate-700"><strong>Irregularidades:</strong> ${escapeHtml(v.irregularidades)}</div>` : ''}
               ${v.relatorio ? `<div class="bg-white border border-slate-200 rounded-lg p-2 text-slate-700 whitespace-pre-line"><strong>Relatório:</strong> ${escapeHtml(v.relatorio)}</div>` : ''}
               <div class="flex justify-end gap-2 pt-1">
-                <button type="button" data-open-hist-ficha="${v.id}" class="px-2.5 py-1 rounded-lg bg-[#3d4146] text-white text-[11px] font-bold">Abrir Ficha</button>
+                <button type="button" data-open-hist-ficha="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded-lg bg-[#3d4146] text-white text-[11px] font-bold">Abrir Ficha</button>
               </div>
             </div>
           `;
@@ -8894,6 +9039,7 @@
           showToast('Senha provisória: defina uma senha nova para continuar.', 'warning');
         }
         AuditTrailEngine.log('LOGIN', 'sessao', perfil.servidor.id, { metodo: senhaDigitada ? 'senha' : 'sessao_salva' });
+        const donoDaSincronizacao = Particao.rotulo();   // N5: o erro da sincronização inicial é de quem entrou agora
         (async () => {
           await EvidenceStore.migrateLegacy();
           await syncDemandasFromCloud();
@@ -8903,7 +9049,7 @@
           AuditTrailEngine.flushPending();
           Telemetria.enviar().catch(() => {});
           switchTab(state.currentTab);
-        })().catch((e) => { console.warn('sincronização inicial:', e); try { Telemetria.registrar('SYNC_INICIAL', String((e && e.message) || e), e && e.stack); } catch (x) {} });
+        })().catch((e) => { console.warn('sincronização inicial:', e); try { Telemetria.registrar('SYNC_INICIAL', String((e && e.message) || e), e && e.stack, donoDaSincronizacao); } catch (x) {} });
         return true;
       }
 
@@ -9097,7 +9243,26 @@
         return n;
       }
 
-      async function logout() {
+      // reconferência (aval 3.1): "Sair de todos os aparelhos" — encerra no SERVIDOR todas as sessões deste usuário (signOut de escopo
+      // global: celular perdido, computador da sala). Exige rede: sem a confirmação do servidor nada muda (a pessoa continua conectada
+      // e é avisada). O modo campo offline (perfil de 12 h) de um aparelho perdido não depende do servidor — ver o manual.
+      const MSG_SAIR_TODOS_SEM_REDE = 'Sem internet não é possível sair de todos os aparelhos agora: o servidor precisa confirmar. Conecte-se e tente de novo. Nada mudou (você continua conectado). Para sair só deste aparelho, use "Encerrar sessão".';
+      async function encerrarTodasAsSessoes() {
+        const s = SessaoDono.sessaoGuardada();
+        if (!sbClient || !s || !navigator.onLine) return false;
+        const saida = (async () => { try { return await sbClient.auth.signOut({ scope: 'global' }); } catch (e) { return { error: e }; } })();
+        const r = await Promise.race([saida, new Promise((ok) => setTimeout(() => ok({ pendente: true }), 10000))]);
+        return !!r && !r.pendente && !r.error;
+      }
+      async function sairDeTodosOsAparelhos() {
+        if (!navigator.onLine || !sbClient) { window.alert(MSG_SAIR_TODOS_SEM_REDE); return; }
+        if (!cloudReady()) await refreshCloudSession();
+        if (!cloudReady()) { window.alert(MSG_SAIR_TODOS_SEM_REDE); return; }
+        if (!window.confirm('Sair de todos os aparelhos?\n\nA sua sessão será encerrada em TODOS os aparelhos em que você entrou (inclusive este). Use se perdeu o celular ou esqueceu a sessão aberta em outro computador. Depois, entre de novo com a sua senha.')) return;
+        await logout({ global: true });
+      }
+
+      async function logout(opcoes = {}) {
         const pend = await contarPendenciasDoUsuario();
         if (pend > 0) {
           const escolha = await perguntarSaidaComPendencias(pend);
@@ -9118,6 +9283,19 @@
               return;
             }
           }
+        }
+        if (opcoes.global) {
+          try { await AuditTrailEngine.log('SAIR_TODOS_APARELHOS', 'sessao', state.currentUserId || '', {}); } catch (e) {}
+          // a saída global avisa "sessão encerrada" a esta aba também: o vínculo sai antes (não é troca de sessão por outra aba) e
+          // volta se o servidor não confirmar
+          const vinculo = SessaoDono.atual();
+          SessaoDono.limpar();
+          if (!(await encerrarTodasAsSessoes())) {
+            if (vinculo) SessaoDono.vincular(vinculo.rotulo, vinculo.uid, vinculo.email);
+            window.alert('Não foi possível sair de todos os aparelhos agora: o servidor não confirmou (sem internet ou sem resposta). Nada mudou — você continua conectado. Tente de novo com internet; para sair só deste aparelho, use "Encerrar sessão".');
+            return;
+          }
+          showToast('Sessão encerrada em todos os aparelhos. Neste aparelho também.', 'success');
         }
         try { await AuditTrailEngine.log('LOGOUT', 'sessao', state.currentUserId || '', {}); } catch (e) {}
         // revisão de segurança (B6): a partir daqui nada deste usuário é enviado — envios ainda no ar param no próximo passo
@@ -9223,6 +9401,7 @@
 
       // EVENT LISTENERS (Sair)
       document.getElementById('btnAbrirLogin').addEventListener('click', () => { try { MenuUsuario.fechar(false); } catch (e) {} logout(); });
+      document.getElementById('btnSairTodosAparelhos')?.addEventListener('click', () => { try { MenuUsuario.fechar(false); } catch (e) {} sairDeTodosOsAparelhos(); });
 
       function normalizeEmail(e) {
         return String(e || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -9292,6 +9471,7 @@
           if (motivo !== 'forcado' && Date.now() - ultima < 45000) return;
           if (!cloudReady() && !(await refreshCloudSession())) return;
           rodando = true;
+          const donoDoCiclo = Particao.rotulo();   // N5: o erro deste ciclo é de quem estava conectado quando ele começou
           try {
             await syncUsersFromCloud();
             const n = await syncDemandasFromCloud();
@@ -9302,7 +9482,7 @@
             const digitando = ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName);
             const modalAberto = !!document.querySelector('.fixed.inset-0:not(.hidden)');
             if (n !== null && !digitando && !modalAberto) { populateSelects(); switchTab(state.currentTab); }
-          } catch (e) { try { Telemetria.registrar('SYNC_AUTOMATICO', String((e && e.message) || e), e && e.stack); } catch (x) {} /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
+          } catch (e) { try { Telemetria.registrar('SYNC_AUTOMATICO', String((e && e.message) || e), e && e.stack, donoDoCiclo); } catch (x) {} /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
         }
         setInterval(() => executar('intervalo'), 120000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) executar('retorno'); });
@@ -10002,8 +10182,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         e.target.value = '';
         if (!files.length) return Promise.resolve();
         const fichaOrigem = currentEditingId;
+        const donoDoAnexo = Particao.rotulo();   // N5: dono fixado quando o anexo começou
         const lote = filaAnexosFotos.then(() => anexarFotos(files, fichaOrigem)).catch((err) => {
-          try { Telemetria.registrar('FOTO_ANEXO_FALHOU', String((err && err.message) || err)); } catch (x) {}
+          try { Telemetria.registrar('FOTO_ANEXO_FALHOU', String((err && err.message) || err), null, donoDoAnexo); } catch (x) {}
           showToast('Não foi possível anexar a(s) foto(s). Tente de novo.', 'error');
         });
         filaAnexosFotos = lote;
@@ -10049,6 +10230,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       document.getElementById('btnSalvarRascunho').addEventListener('click', () => {
         clearTimeout(autoSaveTimer);
+        trabalhoNaFicha = true;
         const atual = state.demandas.find((x) => x.id === currentEditingId);
         if (atual && fichaSomenteLeitura(atual)) { showToast('Ficha validada pela chefia: só leitura. Peça a reabertura para alterar.', 'info'); return; }
         const d = collectFichaIntoDemanda(false);
@@ -11130,6 +11312,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       let autoSaveTimer = null;
       function scheduleAutoSave() {
         if (!currentEditingId || state.currentTab !== 'ficha') return;
+        trabalhoNaFicha = true;   // N4: o autossalvamento só é agendado por ação de quem trabalha na ficha (digitar, anexar, ditar, emitir)
         clearTimeout(autoSaveTimer);
         autoSaveTimer = setTimeout(() => {
           const r = persistirFichaAgora();
@@ -11696,7 +11879,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           return;
         }
         try {
-          const res = await fetchComTempoLimite(url, { cache: 'no-cache' });   // v2.14.1 (APP-CONF-8)
+          const res = await fetchComTempoLimite(url, { cache: 'no-cache', download: true });   // arquivo grande: limite por inatividade (N7)
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const b = await res.json();
           baseJuridicaCarregada = url;
@@ -11894,7 +12077,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const checked = selectedLawIds.has(d.id);
           const tag = d.builtin ? '' : ' <span class="text-[9px] px-1 rounded bg-emerald-100 text-emerald-800 font-bold">PDF</span>';
           return `
-            <button type="button" data-law-id="${d.id}" class="legis-law-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center gap-1.5 ${checked ? 'bg-amber-50 border-amber-400 text-amber-950 shadow-2xs' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}">
+            <button type="button" data-law-id="${escapeHtml(d.id)}" class="legis-law-pill px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center gap-1.5 ${checked ? 'bg-amber-50 border-amber-400 text-amber-950 shadow-2xs' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'}">
               <span class="w-2 h-2 rounded-full ${checked ? 'bg-amber-500' : 'bg-slate-300'}"></span>
               <span>${escapeHtml(d.short || d.title)}${tag}</span>
             </button>
@@ -12376,7 +12559,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               </div>
               <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(d.short || d.categoria || '')} · ${escapeHtml(d.year || '')} · ${(d.articles || []).length} dispositivos</div>
             </div>
-            ${d.builtin || d.central ? '' : `<button type="button" data-del-law="${d.id}" class="btn-del-law px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Excluir</button>`}
+            ${d.builtin || d.central ? '' : `<button type="button" data-del-law="${escapeHtml(d.id)}" class="btn-del-law px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Excluir</button>`}
           </div>
         `).join('');
 
@@ -13499,11 +13682,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         pdf.setTextColor(30, 41, 59);
       }
 
-      function buildTalaoPdfBlob(docData) {
+      // opcoes.marcaPendente (reconferência, aval 3.2): CÓPIA do mesmo ato, com faixa e marca d'água "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR —
+      // NÃO ENTREGAR" em todas as folhas — é a que o fiscal baixa/compartilha enquanto o servidor não confirmou o ato (sem sinal ou sem
+      // resposta). O PDF oficial (o da fila segura, cujo SHA-256 é registrado) não leva a marca. opcoes.agora: a mesma hora de lavratura
+      // impressa no oficial.
+      function buildTalaoPdfBlob(docData, opcoes = {}) {
         const { jsPDF } = window.jspdf;
         const pdf = pdfSemCaracteresInvalidos(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true }));
         const me = getCurrentUser();
-        const agora = agoraMunicipio();   // lavratura no fuso do município (o mesmo da data do fato)
+        const agora = opcoes.agora || agoraMunicipio();   // lavratura no fuso do município (o mesmo da data do fato)
+        if (!opcoes.marcaPendente) docData._agoraPdf = agora;   // a cópia marcada repete a hora do oficial (fica só na memória)
         const dtStr = agora.dataBR;
         const hrStr = agora.hora;
         const isAuto = docData.tipo === 'AUTO DE INFRAÇÃO';
@@ -13717,7 +13905,31 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         // v2.11: RECIBO DE ENTREGA E CIÊNCIA (última folha) — preenchido à mão pelo recebedor na entrega pessoal (nível M2)
         desenharReciboCiencia(pdf, docData, regraCi);
+        if (opcoes.marcaPendente) marcarAguardandoConfirmacao(pdf);
         return pdf.output('blob');
+      }
+      const MARCA_PENDENTE = 'AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR';
+      // opção "pendente" do visualizador para um ato emitido neste aparelho e ainda não confirmado pelo servidor
+      function copiaAguardandoConfirmacao(doc) {
+        if (!doc || doc.simulacao) return null;
+        return { nome: `${doc.numero || 'documento'}-AGUARDANDO-CONFIRMACAO.pdf`,
+          gerarMarcado: () => buildTalaoPdfBlob({ ...doc }, { marcaPendente: true, agora: doc._agoraPdf }) };
+      }
+      function marcarAguardandoConfirmacao(pdf) {
+        const paginas = (typeof pdf.getNumberOfPages === 'function' && pdf.getNumberOfPages()) || 1;
+        for (let i = 1; i <= paginas; i++) {
+          try { if (typeof pdf.setPage === 'function') pdf.setPage(i); } catch (e) {}
+          pdf.setFillColor(190, 18, 60);
+          pdf.rect(0, 0, 210, 9, 'F');
+          pdf.rect(0, 288, 210, 9, 'F');
+          pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(255, 255, 255);
+          pdf.text(MARCA_PENDENTE, 105, 6.2, { align: 'center' });
+          pdf.text('Cópia sem confirmação do servidor: não entregue nem dê ciência com esta folha.', 105, 294.2, { align: 'center' });
+          pdf.setTextColor(225, 29, 72); pdf.setFontSize(26);
+          pdf.text('AGUARDANDO CONFIRMAÇÃO', 105, 140, { align: 'center', angle: 32 });
+          pdf.text('DO SERVIDOR — NÃO ENTREGAR', 112, 160, { align: 'center', angle: 32 });
+        }
+        pdf.setTextColor(0, 0, 0);
       }
 
       // =====================================================================
@@ -13921,7 +14133,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function limpar() {
           sit = null; qsaProva = null; geoRec = null; geoAus = null;
           $e('btnEdGerarPdf')?.classList.remove('hidden');
-          ['edPassoAssinar', 'edPassoEntregar', 'edEntregaQr', 'edSendFeedback', 'edCienciaAcoes', 'edReguaCiencia'].forEach((id) => $e(id)?.classList.add('hidden'));
+          ['edPassoAssinar', 'edPassoEntregar', 'edEntregaQr', 'edSendFeedback', 'edCienciaAcoes', 'edReguaCiencia', 'edAvisoPendente'].forEach((id) => $e(id)?.classList.add('hidden'));
           document.querySelectorAll('[data-form-entrega]').forEach((f) => { f.classList.add('hidden'); f.reset?.(); });
           document.querySelectorAll('[data-entrega]').forEach((b) => b.classList.remove('bg-[#3d4146]', 'text-white'));
           const r = $e('edAssinaturaResultado'); if (r) { r.classList.add('hidden'); r.innerHTML = ''; }
@@ -13950,11 +14162,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function montarOpcoesRecebedor(d) {
           const regra = d.regra || {}; const disp = d.disponibilidade || {};
           const quals = regra.qualidades_presencial || [];
-          $e('edRecQualidades').innerHTML = quals.map((q) => `<label class="${LIB}"><input type="radio" name="edRecQualidade" value="${q}" class="w-5 h-5 mt-0.5 shrink-0" /> ${escapeHtml(CienciaRegra.QUAL[q] || q)}</label>`).join('');
+          $e('edRecQualidades').innerHTML = quals.map((q) => `<label class="${LIB}"><input type="radio" name="edRecQualidade" value="${escapeHtml(q)}" class="w-5 h-5 mt-0.5 shrink-0" /> ${escapeHtml(CienciaRegra.QUAL[q] || q)}</label>`).join('');
           const formas = disp.formas_presenciais || [];
           $e('edRecFormas').innerHTML = formas.map((f) => {
             const rot = f === 'GOVBR_ICP' && disp.govbr_somente_icp ? 'Assina o Termo de Ciência com certificado ICP-Brasil — somente ICP-Brasil (pelo QR Code)' : FORMA_ROT[f] || f;
-            return `<label class="${LIB}"><input type="radio" name="edRecForma" value="${f}" class="w-5 h-5 mt-0.5 shrink-0" /> ${escapeHtml(rot)}</label>`;
+            return `<label class="${LIB}"><input type="radio" name="edRecForma" value="${escapeHtml(f)}" class="w-5 h-5 mt-0.5 shrink-0" /> ${escapeHtml(rot)}</label>`;
           }).join('');
           $e('edRecNatureza').textContent = d.natureza === 'PJ'
             ? `Pessoa jurídica (CNPJ) — ${d.razao || ''}. Recebe quem a representa ou responde pelo estabelecimento.`
@@ -14267,7 +14479,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             if (!(resp.ok && resp.data && (resp.data.sent || resp.data.sandbox))) throw new Error(resp.error || 'serviço de e-mail indisponível');
             const comp = resp.data.comunicacao && resp.data.comunicacao.hash_comprovante_sha256;
             const nivel = resp.data.nivel_exigido ? ` (nível exigido: ${escapeHtml(resp.data.nivel_exigido)})` : '';
-            feedback(`<strong>✓ E-mail ${resp.data.sandbox ? 'simulado (fora de produção)' : 'enviado'} para ${escapeHtml(para)}</strong> com o PDF oficial e o link de confirmação. O envio não é ciência: ela só é registrada quando o contribuinte confirmar, identificado${nivel}. Sem confirmação ${prazoConfirmacaoTexto(resp.data.confirmar_ate)}, entregue pessoalmente ou por AR.${comp ? `<div class="font-mono text-[10px] break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div>Teste: <a class="underline" target="_blank" rel="noopener" href="${escapeHtml(resp.data.link_confirmacao_teste)}">abrir o link que o contribuinte receberia</a></div>` : ''}`, 'emerald');
+            feedback(`<strong>✓ E-mail ${resp.data.sandbox ? 'simulado (fora de produção)' : 'enviado'} para ${escapeHtml(para)}</strong> com o PDF oficial e o link de confirmação. O envio não é ciência: ela só é registrada quando o contribuinte confirmar, identificado${nivel}. Sem confirmação ${prazoConfirmacaoTexto(resp.data.confirmar_ate)}, entregue pessoalmente ou por AR.${comp ? `<div class="font-mono text-[10px] break-all">Comprovante SHA-256: ${escapeHtml(comp)}</div>` : ''}${resp.data.link_confirmacao_teste ? `<div>Teste: <a class="underline" target="_blank" rel="noopener" href="${urlSegura(resp.data.link_confirmacao_teste)}">abrir o link que o contribuinte receberia</a></div>` : ''}`, 'emerald');
             atualizar();
           } catch (e) { showToast('E-mail não enviado: ' + (e.message || e), 'error'); }
           finally { btn.disabled = false; }
@@ -14325,7 +14537,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         // Pós-Campo vem do servidor (a versão assinada registrada, se houver; senão o original emitido)
         $e('btnEdVerPdf')?.addEventListener('click', async (ev) => {
           const d = doc(); if (!d) return;
-          if (d.pdfBlob) { PdfViewer.abrir(d.pdfBlob, d.pdfFileName || `${d.numero}.pdf`, { titulo: `${d.tipo || 'Documento'} ${d.numero || ''}`.trim(), voltarFoco: ev.currentTarget }); return; }
+          if (d.pdfBlob) {
+            const pend = !d.sincronizado && !d.simulacao;   // reconferência (aval 3.2): ainda sem a confirmação do servidor — não entregar
+            PdfViewer.abrir(d.pdfBlob, d.pdfFileName || `${d.numero}.pdf`, { titulo: `${d.tipo || 'Documento'} ${d.numero || ''}`.trim(),
+              sub: pend ? 'Aguardando a confirmação do servidor — não entregue ainda.' : '', pendente: pend ? copiaAguardandoConfirmacao(d) : null, voltarFoco: ev.currentTarget });
+            $e('edAvisoPendente')?.classList.toggle('hidden', !pend);
+            return;
+          }
           if (!cloudReady()) { showToast('O PDF deste documento está no servidor: conecte-se à internet para abri-lo.', 'warning'); return; }
           const b = ev.currentTarget; b.disabled = true;
           try {
@@ -15183,11 +15401,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!atual) sel.innerHTML = '<option value="">Todos</option>' + lista.map((f) => `<option value="${escapeHtml(f.fiscal_id)}">${escapeHtml(f.nome || f.fiscal_id)}</option>`).join('');
           $d('docEstFiscais').innerHTML = lista.map((f) => { const pt = f.por_tipo || {};
             return `<tr class="hover:bg-slate-50 cursor-pointer" data-est-fiscal="${escapeHtml(f.fiscal_id)}"><td class="py-2 px-2 font-bold">${escapeHtml(f.nome || f.fiscal_id)}<span class="block text-[10px] font-normal text-slate-500">${escapeHtml(f.coord || '')}</span></td>
-              <td class="py-2 px-2 text-right font-extrabold">${f.total}</td><td class="py-2 px-2 text-right">${pt['AUTO DE INFRAÇÃO'] || 0}</td><td class="py-2 px-2 text-right">${pt['INTIMAÇÃO'] || 0}</td>
-              <td class="py-2 px-2 text-right">${pt['NOTIFICAÇÃO'] || 0}</td><td class="py-2 px-2 text-right">${pt['TERMO DE ORIENTAÇÃO'] || 0}</td>
-              <td class="py-2 px-2 text-right ${f.falta_assinar ? 'text-amber-800 font-bold' : ''}">${f.falta_assinar}</td><td class="py-2 px-2 text-right">${f.sem_ciencia}</td><td class="py-2 px-2 text-right">${f.cientes}</td>
-              <td class="py-2 px-2 text-right">${f.dias_ate_ciencia != null ? f.dias_ate_ciencia : '—'}</td><td class="py-2 px-2 text-right ${f.prazo_vencido ? 'text-rose-800 font-bold' : ''}">${f.prazo_vencido}</td>
-              <td class="py-2 px-2 text-right">${f.cancelados}</td><td class="py-2 px-2 text-right">${f.autos_anulados}</td><td class="py-2 px-2 text-right">${escapeHtml(fmtBRL(Number(f.multas_valor || 0)))}</td><td class="py-2 px-2">${escapeHtml(dataBR(f.ultimo))}</td></tr>`; }).join('')
+              <td class="py-2 px-2 text-right font-extrabold">${Number(f.total) || 0}</td><td class="py-2 px-2 text-right">${Number(pt['AUTO DE INFRAÇÃO']) || 0}</td><td class="py-2 px-2 text-right">${Number(pt['INTIMAÇÃO']) || 0}</td>
+              <td class="py-2 px-2 text-right">${Number(pt['NOTIFICAÇÃO']) || 0}</td><td class="py-2 px-2 text-right">${Number(pt['TERMO DE ORIENTAÇÃO']) || 0}</td>
+              <td class="py-2 px-2 text-right ${f.falta_assinar ? 'text-amber-800 font-bold' : ''}">${Number(f.falta_assinar) || 0}</td><td class="py-2 px-2 text-right">${Number(f.sem_ciencia) || 0}</td><td class="py-2 px-2 text-right">${Number(f.cientes) || 0}</td>
+              <td class="py-2 px-2 text-right">${f.dias_ate_ciencia != null ? escapeHtml(String(f.dias_ate_ciencia)) : '—'}</td><td class="py-2 px-2 text-right ${f.prazo_vencido ? 'text-rose-800 font-bold' : ''}">${Number(f.prazo_vencido) || 0}</td>
+              <td class="py-2 px-2 text-right">${Number(f.cancelados) || 0}</td><td class="py-2 px-2 text-right">${Number(f.autos_anulados) || 0}</td><td class="py-2 px-2 text-right">${escapeHtml(fmtBRL(Number(f.multas_valor || 0)))}</td><td class="py-2 px-2">${escapeHtml(dataBR(f.ultimo))}</td></tr>`; }).join('')
             || '<tr><td colspan="15" class="py-3 px-2 text-slate-500">Sem documentos no período.</td></tr>';
           desenharGrafico(e);
           desenharMapa(e);
@@ -15815,7 +16033,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             const telaDoAto = !esperouServidor || naTela();
             // v2.14.1 (APP-ERR-1): o ato RECUSADO pelo servidor não existe oficialmente — nunca abre na tela como se valesse
             if (recusado) {
-              try { Telemetria.registrar('EMISSAO_RECUSADA', 'ato recusado pelo servidor na emissão online'); } catch (e) {}
+              try { Telemetria.registrar('EMISSAO_RECUSADA', 'ato recusado pelo servidor na emissão online', null, donoEmissao); } catch (e) {}
               if (!telaDoAto) return;   // o aviso ficou no toast e na fila do aparelho ("Precisa de você")
               const box = document.getElementById('edValidationAlert');
               const motivo = (await OfflineCryptoSyncEngine.listAll().catch(() => [])).find((i) => i.temp_uuid === tmpId);
@@ -15855,9 +16073,15 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             try { SugestaoIntimacao.aplicar(); } catch (e) {}   // emitido: sugestões param e somem
             try { AvisoMesmoAlvo.limpar(); } catch (e) {}
             // o documento ABRE NA TELA; salvar/compartilhar/baixar ficam no visualizador (e em "Ver PDF", no passo 2)
+            // reconferência (aval 3.2): sem a confirmação do servidor (sem sinal ou sem resposta), a tela avisa para não entregar e a
+            // cópia que sai do visualizador leva a faixa "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR"
+            const pendenteServidor = !sincronizado && !docData.simulacao;
             PdfViewer.abrir(blob, fileName, { titulo: `${tipo} ${numero}`,
-              sub: docData.simulacao ? 'Simulação — sem valor legal' : `Confira. Para assinar no gov.br, toque em "${PdfViewer.rotuloSalvar()}".`,
+              sub: docData.simulacao ? 'Simulação — sem valor legal' : pendenteServidor ? 'Aguardando a confirmação do servidor — não entregue ainda.'
+                : `Confira. Para assinar no gov.br, toque em "${PdfViewer.rotuloSalvar()}".`,
+              pendente: pendenteServidor ? copiaAguardandoConfirmacao(currentEmittedDoc) : null,
               voltarFoco: document.getElementById('btnEdVerPdf') });
+            document.getElementById('edAvisoPendente')?.classList.toggle('hidden', !pendenteServidor);
 
             // Reflete a medida na ficha aberta (evita redigitar o número) — não o documento RECUSADO pelo servidor (não existe oficialmente)
             if (!recusado && (!esperouServidor || mesmaFichaAberta()) && !emissaoSemFicha && currentEditingId && (tipo === 'AUTO DE INFRAÇÃO' || tipo === 'INTIMAÇÃO')) {
@@ -16253,7 +16477,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             ${r.email_entregue_em || r.link_acessado_em ? `<div id="valComunicacaoEletronica" class="sm:col-span-2"><strong>Comunicação eletrônica:</strong> ${r.email_entregue_em ? 'e-mail entregue em ' + escapeHtml(new Date(r.email_entregue_em).toLocaleString('pt-BR')) : ''}${r.email_entregue_em && r.link_acessado_em ? ' · ' : ''}${r.link_acessado_em ? 'link acessado em ' + escapeHtml(new Date(r.link_acessado_em).toLocaleString('pt-BR')) + ' — <span class="font-bold">link acessado — não é ciência</span>' : ''}<span class="block text-[10px] text-slate-500">O envio e o acesso ao link não são ciência; a ciência é só a registrada no quadro acima.</span></div>` : ''}
           </div>
           ${r.hash_pdf_sha256 ? `<div class="text-[10px] font-mono text-slate-500 break-all">SHA-256 do PDF oficial: ${escapeHtml(r.hash_pdf_sha256)}</div>` : ''}
-          ${r.pdf_url_temporaria ? `<a href="${escapeHtml(r.pdf_url_temporaria)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"><i data-lucide="download" class="w-4 h-4"></i> Baixar PDF oficial (link válido por 10 min)</a>` : ''}
+          ${r.pdf_url_temporaria ? `<a href="${urlSegura(r.pdf_url_temporaria)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold"><i data-lucide="download" class="w-4 h-4"></i> Baixar PDF oficial (link válido por 10 min)</a>` : ''}
           <p class="text-[10px] text-slate-500">Para conferir se o PDF que você recebeu é idêntico ao oficial (ou ao comprovante de ciência), use a verificação de integridade abaixo.</p>
         `);
         document.getElementById('btnValComprovante')?.addEventListener('click', async () => {
@@ -16336,7 +16560,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const url = identidade('brasao_url', '');
           if (!url || url === brasaoCarregado) return;
           try {
-            const res = await fetchComTempoLimite(url, { cache: 'force-cache' });   // v2.14.1 (APP-CONF-8)
+            const res = await fetchComTempoLimite(url, { cache: 'force-cache', download: true });   // arquivo: limite por inatividade (N7)
             if (!res.ok) return;
             const blob = await res.blob();
             const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(blob); });
@@ -16387,7 +16611,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const dom = current.dominio_email || '';
           document.querySelectorAll('[data-placeholder-email]').forEach((el) => { el.placeholder = `nome.sobrenome@${dom || 'prefeitura.gov.br'}`; });
           const fonte = document.getElementById('linkFonteValores');
-          if (fonte) { fonte.href = can.url_tabela_valores || '#'; fonte.classList.toggle('hidden', !can.url_tabela_valores); }
+          const urlFonte = /^https?:\/\//i.test(String(can.url_tabela_valores || '').trim()) ? String(can.url_tabela_valores).trim() : '';   // nunca javascript:
+          if (fonte) { fonte.href = urlFonte || '#'; fonte.classList.toggle('hidden', !urlFonte); }
           const ter = current.territorio || {};
           if (Array.isArray(ter.bairros) && ter.bairros.length) BAIRROS_MUNICIPIO = ter.bairros.map(String);
           if (Array.isArray(ter.centro) && ter.centro.length === 2) DEFAULT_CENTER = ter.centro.map(Number);
@@ -16693,7 +16918,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                   const res = await DocumentoEmissor.sincronizar({ ...plain.pDoc, offline: item.offline !== false }, blob, dono);
                   await removeItem(item.temp_uuid);
                   try { DocsLocais.sincronizado(plain.pDoc.id).catch(() => {}); } catch (e) {}   // índice do aparelho: já não está "na fila"
-                  if (currentEmittedDoc && currentEmittedDoc.id === plain.pDoc.id) currentEmittedDoc.sincronizado = true;
+                  if (currentEmittedDoc && currentEmittedDoc.id === plain.pDoc.id) {
+                    currentEmittedDoc.sincronizado = true;
+                    document.getElementById('edAvisoPendente')?.classList.add('hidden');   // confirmado: o aviso "não entregar" sai
+                  }
                   showToast(`Documento ${res.numero} registrado oficialmente.`, 'success');
                 } else {
                   await removeItem(item.temp_uuid); // tipos antigos da v1 não são mais usados
@@ -16722,10 +16950,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         // B8 (revisão de segurança): coordenações que o servidor aceita agora, para manter a edição de campo quando a coordenação da
         // ficha foi renomeada (ou trocada) no servidor — a primeira é a sugerida
         const ERRO_COORDENACAO = /coordena[çc][ãa]o .{0,90}n[ãa]o est[áa] cadastrada/i;
+        // Reconferência (N3): o FISCAL não muda a coordenação da ficha (quem decide qual coordenador a supervisiona é a chefia; o banco
+        // recusa): para ele, só a coordenação atual do servidor (ou, sem ela, a dele). A escolha livre fica para a chefia.
         function coordenacoesParaEscolha(sugerida, local) {
           const lista = [];
           const add = (c) => { const v = String(c || '').trim(); if (v && !lista.some((x) => normCoordenacao(x) === normCoordenacao(v))) lista.push(v); };
           add(sugerida);
+          if (!isChefia(getCurrentUser())) {
+            if (!lista.length) add(getCurrentUser().coord);
+            return lista.slice(0, 1);
+          }
           if (local && coordenacaoDoMunicipio(local)) add(coordenacaoDoMunicipio(local));
           (currentProfile && Array.isArray(currentProfile.coordenacoes) ? currentProfile.coordenacoes : []).forEach(add);
           (state.users || []).forEach((u) => add(u && u.coord));
@@ -16734,7 +16968,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function seletorCoordenacao(d, sugerida) {
           const opcoes = coordenacoesParaEscolha(sugerida, d.coord);
           if (!opcoes.length) return '';
-          return `<label class="block mt-1.5 text-[11px] font-bold text-slate-700">Coordenação para gravar a sua versão
+          const chefe = isChefia(getCurrentUser());
+          return `<label class="block mt-1.5 text-[11px] font-bold text-slate-700">${chefe ? 'Coordenação para gravar a sua versão' : 'Coordenação (definida pela chefia — a sua versão é gravada com ela)'}
               <select data-coord-ficha="${escapeHtml(d.id)}" class="mt-0.5 block w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2 text-[12px] font-semibold">
                 ${opcoes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}${normCoordenacao(c) === normCoordenacao(sugerida) ? ' (atual no servidor)' : ''}</option>`).join('')}
               </select></label>`;
@@ -16761,7 +16996,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${it.status === 'conflict' ? 'bg-rose-50 border-rose-300' : 'bg-amber-50/70 border-amber-200'}" data-fila-doc="${escapeHtml(it.temp_uuid)}">
               <div class="min-w-0">
                 <div class="font-extrabold text-slate-900 break-words">${escapeHtml(it.label)}</div>
-                <div class="text-[11px] text-slate-600">Criado em ${new Date(it.created_at).toLocaleString('pt-BR')}${it.tentativas ? ` · ${it.tentativas} tentativa(s)` : ''}${it.status === 'conflict' ? ' · recusado pelo servidor' : ' · aguardando envio'}</div>
+                <div class="text-[11px] text-slate-600">Criado em ${new Date(it.created_at).toLocaleString('pt-BR')}${it.tentativas ? ` · ${Number(it.tentativas) || 0} tentativa(s)` : ''}${it.status === 'conflict' ? ' · recusado pelo servidor' : ' · aguardando envio'}</div>
                 ${it.conflict_info || it.last_error ? `<div class="text-[11px] font-bold ${it.status === 'conflict' ? 'text-rose-700' : 'text-amber-800'} mt-0.5">${escapeHtml((it.conflict_info && it.conflict_info.error) || it.last_error)}</div>` : ''}
               </div>
               ${it.status === 'conflict' ? `<button type="button" data-drop-id="${escapeHtml(it.temp_uuid)}" class="btn-sync-drop min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (registrar na auditoria)</button>` : ''}
@@ -16850,10 +17085,17 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             try { if (it.kind === 'documento') { const pl = await decryptObj(it.encrypted); await DocsLocais.remover(pl.pDoc && pl.pDoc.id); } } catch (e) {}
             await removeItem(id);
           }));
-          const coordEscolhida = (id) => { const sel = [...list.querySelectorAll('[data-coord-ficha]')].find((x) => x.getAttribute('data-coord-ficha') === id); return sel ? sel.value : ''; };
+          // N3: a escolha só vale se está entre as oferecidas a quem está conectado (fiscal: só a atual do servidor / a dele)
+          const coordEscolhida = (id, sugerida, local) => {
+            const sel = [...list.querySelectorAll('[data-coord-ficha]')].find((x) => x.getAttribute('data-coord-ficha') === id);
+            const permitidas = coordenacoesParaEscolha(sugerida, local);
+            const v = sel ? sel.value : '';
+            if (v && permitidas.some((x) => normCoordenacao(x) === normCoordenacao(v))) return v;
+            return isChefia(getCurrentUser()) ? '' : (permitidas[0] || '');
+          };
           list.querySelectorAll('[data-gravar-coord]').forEach((bt) => bt.addEventListener('click', async () => {
             const d = state.demandas.find((x) => x.id === bt.getAttribute('data-gravar-coord'));
-            const c = d && coordEscolhida(d.id);
+            const c = d && coordEscolhida(d.id, getUserById(d.fiscalId).coord || '', d.coord);
             if (!d || !c) return;
             d.coord = c; delete d._erroSync; saveState();
             const r = await SharePointAdapter.upsertDemanda(d);
@@ -16872,8 +17114,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           list.querySelectorAll('[data-keep-local]').forEach((b) => b.addEventListener('click', async () => {
             const d = state.demandas.find((x) => x.id === b.getAttribute('data-keep-local'));
             if (!d || !d._conflito) return;
-            // B8: a coordenação da ficha mudou no servidor (renomeada): a sua versão vai com a coordenação escolhida (a atual, por padrão)
-            const c = coordEscolhida(d.id);
+            // B8: a coordenação da ficha mudou no servidor (renomeada): a sua versão vai com a coordenação escolhida (a atual, por padrão).
+            // N3: o fiscal grava sempre com a coordenação atual do servidor (a decisão da chefia não se perde com "Manter a minha")
+            const srvCoord = String((d._conflito.servidor || {}).coord || '').trim();
+            const c = coordEscolhida(d.id, srvCoord, d.coord) || (!isChefia(getCurrentUser()) ? srvCoord : '');
             if (c && normCoordenacao(c) !== normCoordenacao(d.coord)) d.coord = c;
             delete d._erroSync;
             const r = await SharePointAdapter.upsertDemanda(d, { force: true, serverVersion: d._conflito.versaoServidor });
@@ -17297,12 +17541,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           lista.innerHTML = (data || []).map((x) => `
             <div class="border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="font-bold text-slate-800">${escapeHtml(x.titulo)} <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${COR[x.status] || ''}">${ROT[x.status] || x.status}</span></div>
+                <div class="font-bold text-slate-800">${escapeHtml(x.titulo)} <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${COR[x.status] || ''}">${escapeHtml(ROT[x.status] || x.status)}</span></div>
                 <div class="text-[11px] text-slate-500 truncate">${escapeHtml(x.url_fonte)}</div>
                 <div class="text-[11px] text-slate-500">${x.verificado_em ? 'Conferida em ' + new Date(x.verificado_em).toLocaleString('pt-BR') : 'Ainda não conferida'}${x.detalhe ? ' — ' + escapeHtml(x.detalhe) : ''}</div>
               </div>
               <div class="flex gap-1.5 shrink-0">
-                <a href="${escapeHtml(x.url_fonte)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-bold">Abrir fonte</a>
+                <a href="${urlSegura(x.url_fonte)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 font-bold">Abrir fonte</a>
                 ${x.status === 'ALTERADA' ? `<button type="button" data-mon-revisar="${escapeHtml(x.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Já revisei</button>` : ''}
                 <button type="button" data-mon-remover="${escapeHtml(x.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 font-bold" title="Parar de monitorar">Remover</button>
               </div>
@@ -17374,7 +17618,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 ${x.is_billable ? '' : '<span class="px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-extrabold">SEM COBRANÇA</span>'}
                 ${x.ativo ? '' : '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">BLOQUEADO</span>'}
               </div>
-              <div class="text-[11px] ${lotado ? 'text-rose-700 font-bold' : 'text-slate-500'}">${Number(x.usuarios_ativos)} usuário(s)${x.max_active_users ? ' de ' + x.max_active_users : ''} • ${Number(x.fiscalizacoes_ativas)} fiscalização(ões)${Number(x.leis_pendentes) ? ` • <span class="text-amber-800 font-bold">${Number(x.leis_pendentes)} a aprovar</span>` : ''}</div>
+              <div class="text-[11px] ${lotado ? 'text-rose-700 font-bold' : 'text-slate-500'}">${Number(x.usuarios_ativos)} usuário(s)${x.max_active_users ? ' de ' + Number(x.max_active_users) : ''} • ${Number(x.fiscalizacoes_ativas)} fiscalização(ões)${Number(x.leis_pendentes) ? ` • <span class="text-amber-800 font-bold">${Number(x.leis_pendentes)} a aprovar</span>` : ''}</div>
             </button>`;
           }).join('') || '<p class="text-slate-500">Nenhum município cadastrado.</p>';
           box.querySelectorAll('[data-plat-mun]').forEach((b) => b.addEventListener('click', () => selecionar(b.dataset.platMun)));
@@ -17419,7 +17663,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             return `<div class="py-2.5" data-plat-mod="${escapeHtml(m.key)}">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="font-bold text-slate-900">${escapeHtml(m.nome)} <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-slate-100 text-slate-600">${CAT[m.categoria] || m.categoria}</span></div>
+                  <div class="font-bold text-slate-900">${escapeHtml(m.nome)} <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-slate-100 text-slate-600">${escapeHtml(CAT[m.categoria] || m.categoria)}</span></div>
                   <div class="flex flex-wrap items-center gap-1 mt-0.5">
                     <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${o[1]}">${escapeHtml(o[0])}${escapeHtml(val)}</span>
                     ${m.no_plano ? '<span class="text-[10px] text-slate-500">incluído no plano</span>' : '<span class="text-[10px] text-slate-400">não incluído no plano</span>'}
@@ -17629,11 +17873,11 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         const CHIP = { ativa: ['Em vigor', 'bg-emerald-100 text-emerald-800'], pendente_revisao: ['Pendente', 'bg-amber-200 text-amber-950'], revogada: ['Revogada', 'bg-slate-200 text-slate-600'] };
         function itemLei(l) {
-          const c = CHIP[l.status_validacao] || [l.status_validacao, ''];
+          const c = CHIP[l.status_validacao] || [escapeHtml(l.status_validacao), ''];
           return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5">
             <div class="min-w-0"><span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${c[1]}">${c[0]}</span>
               <span class="font-bold text-slate-800">${escapeHtml(l.titulo)}</span>
-              <span class="text-[10px] text-slate-500">${escapeHtml(ORIG[l.origem] || l.origem)}${l.ano ? ' • ' + l.ano : ''}</span></div>
+              <span class="text-[10px] text-slate-500">${escapeHtml(ORIG[l.origem] || l.origem)}${l.ano ? ' • ' + escapeHtml(String(l.ano)) : ''}</span></div>
             <div class="flex gap-1">
               ${/^https:\/\//.test(l.arquivo_url || '') ? `<a href="${escapeHtml(l.arquivo_url)}" target="_blank" rel="noopener noreferrer" class="min-h-[36px] px-2 flex items-center rounded-lg bg-slate-100 font-bold">Fonte</a>` : ''}
               ${l.status_validacao === 'ativa' ? `<button type="button" data-lei-revogar="${escapeHtml(l.id)}" class="min-h-[36px] px-2 rounded-lg bg-white border border-slate-300 font-bold">Revogar</button>` : ''}
@@ -17682,7 +17926,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                   <div class="min-w-0"><strong>${escapeHtml(x.rotulo)}</strong> <span class="text-slate-600">${escapeHtml(String(x.texto).slice(0, 160))}${String(x.texto).length > 160 ? '…' : ''}</span>
                     <div class="flex flex-wrap gap-1 mt-0.5">${(x.fiscalizacoes_relacionadas || []).map((k) => `<span class="px-1.5 rounded bg-indigo-50 text-indigo-900 text-[10px] font-bold">${escapeHtml(FISC_ROT[k] || k)}</span>`).join('')}
                     ${x.admite_intimacao_previa === true ? '<span class="px-1.5 rounded bg-emerald-50 text-emerald-800 text-[10px] font-bold">intimação prévia</span>' : x.admite_intimacao_previa === false ? '<span class="px-1.5 rounded bg-rose-50 text-rose-800 text-[10px] font-bold">autuação imediata</span>' : ''}
-                    ${x.prazo_padrao_dias ? `<span class="px-1.5 rounded bg-slate-100 text-[10px] font-bold">${x.prazo_padrao_dias} dias</span>` : ''}
+                    ${x.prazo_padrao_dias ? `<span class="px-1.5 rounded bg-slate-100 text-[10px] font-bold">${Number(x.prazo_padrao_dias) || 0} dias</span>` : ''}
                     ${x.penalidade_base ? `<span class="px-1.5 rounded bg-amber-50 text-amber-900 text-[10px] font-bold">${escapeHtml(x.penalidade_base)}</span>` : ''}
                     <span class="px-1.5 rounded bg-slate-50 text-slate-500 text-[10px]">${x.classificado_por === 'ia' ? 'IA' : x.classificado_por === 'heuristica' ? 'automática' : 'sem classificação'}</span></div></div>
                   <button type="button" data-disp-rejeitar="${escapeHtml(x.id)}" class="shrink-0 min-h-[36px] px-2 rounded-lg bg-white border border-slate-300 text-[10px] font-bold" title="Não usar este artigo">Excluir</button></div>`).join('')}

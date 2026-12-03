@@ -882,6 +882,7 @@ def cartao_abre_ficha(b, s):
     semear_demanda('d_cartao_1', 'u_fiscal', 'Sorveteria Fictícia do Cartão Ltda')
     semear_demanda('d_cartao_2', 'u_fiscal', 'Oficina Fictícia do Teclado Ltda', status='Em atendimento')
     semear_demanda('d_cartao_ret', 'u_fiscal', 'Ferragem Fictícia do Retorno Ltda', status='Concluída', intimado=True, intimadoNum='INT-777/2026')
+    semear_demanda('d_cartao_3', 'u_fiscal', 'Banca Fictícia do Botão Ltda')
     ctx = C.contexto(b, 360, 740)
     icones(ctx)
     page = C.pagina(ctx, s.erros)
@@ -904,12 +905,24 @@ def cartao_abre_ficha(b, s):
     page.mouse.up()
     page.wait_for_timeout(600)
     assert page.is_visible('#view-minhas-demandas') and not page.is_visible('#view-ficha'), 'arrasto sobre o cartão não pode abrir a ficha'
-    # toque no corpo do cartão (no endereço, longe do botão): abre a ficha, como o botão principal (Cadastrada → Em atendimento)
+    # toque no corpo do cartão (no endereço, longe do botão): abre a ficha. Reconferência N4: o toque SÓ ABRE — a situação continua
+    # "Cadastrada" e nada é gravado (um toque acidental ao rolar a lista não inicia a vistoria)
+    salvar0 = len([c for c in C.chamadas() if c.get('rpc') == 'dfp_salvar_demanda'])
     page.click(f'{cartao} p')
     page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
     assert page.input_value('#fvRazaoSocial') == 'Sorveteria Fictícia do Cartão Ltda'
+    page.wait_for_timeout(2500)
+    st = (C.ficha_local(page, 'Sorveteria Fictícia do Cartão Ltda') or {}).get('status')
+    assert st == 'Cadastrada', ('N4: tocar no cartão mudou a situação (sem nenhuma ação de trabalho)', st)
+    assert sql("select status from dfp_demandas where id = 'd_cartao_1'") == 'Cadastrada'
+    assert len([c for c in C.chamadas() if c.get('rpc') == 'dfp_salvar_demanda']) == salvar0, 'N4: abrir a ficha gravou no servidor'
+    ok('Minhas Demandas: toque em qualquer parte do cartão abre a ficha; a situação continua "Cadastrada" e nada é gravado (N4); '
+       'arrasto sobre o cartão não abre')
+    # a primeira ação de trabalho (digitar) passa a "Em atendimento" e grava
+    page.fill('#fvIrregularidades', 'Primeira anotação da vistoria')
+    assert C.esperar(lambda: sql("select status from dfp_demandas where id = 'd_cartao_1'") == 'Em atendimento', 15)
     assert (C.ficha_local(page, 'Sorveteria Fictícia do Cartão Ltda') or {}).get('status') == 'Em atendimento'
-    ok('Minhas Demandas: toque em qualquer parte do cartão abre a ficha (como "Iniciar Vistoria"); arrasto sobre o cartão não abre')
+    ok('N4: a primeira ação de trabalho na ficha (digitar) a passa para "Em atendimento" e grava')
     # teclado: o cartão é focável e abre com Enter e com Espaço
     for tecla, (id_, razao) in (('Enter', ('d_cartao_2', 'Oficina Fictícia do Teclado Ltda')), ('Space', ('d_cartao_1', 'Sorveteria Fictícia do Cartão Ltda'))):
         C.ir_aba(page, 'minhas-demandas')
@@ -921,6 +934,14 @@ def cartao_abre_ficha(b, s):
         page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
         assert page.input_value('#fvRazaoSocial') == razao, (tecla, page.input_value('#fvRazaoSocial'))
     ok('teclado: o cartão focado abre a ficha com Enter e com Espaço (aria-label "Abrir ficha: …", cursor de clique)')
+    # o botão explícito "Iniciar Vistoria" continua iniciando (Cadastrada → Em atendimento)
+    C.ir_aba(page, 'minhas-demandas')
+    page.wait_for_selector('#minhasDemandasLista [data-start-ficha="d_cartao_3"]', timeout=20000)
+    page.click('#minhasDemandasLista [data-start-ficha="d_cartao_3"]')
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert (C.ficha_local(page, 'Banca Fictícia do Botão Ltda') or {}).get('status') == 'Em atendimento'
+    assert C.esperar(lambda: sql("select status from dfp_demandas where id = 'd_cartao_3'") == 'Em atendimento', 15)
+    ok('N4: o botão "Iniciar Vistoria" continua passando a demanda para "Em atendimento"')
     C.sair(page)
     # chefia (Distribuição): "Criar Retorno" faz só o dele; o corpo do cartão abre a ficha
     C.entrar(page, 'u_coord', goto=False)
@@ -1037,6 +1058,204 @@ def layout_celular(b, s):
        'todo botão/link com alvo ≥ 44 px e nenhum coberto pela barra de baixo, pelo cabeçalho ou por avisos')
 
 
+# ------------------------------------------------------------------------------------------------------------------- reconferência (2ª revisão)
+def _perder_resposta_da_gravacao(page):
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; window.fetch = async (u, o) => {
+        if (!String(u && u.url ? u.url : u).includes('/rpc/dfp_salvar_demanda')) return f0(u, o);
+        await f0(u, o);   // o servidor GRAVOU…
+        throw new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError'); }; }""")   # …e a resposta se perdeu
+
+
+def _chefia_troca_coordenacao(did, nova='Publicidade'):
+    row = json.loads(sql(f"select json_build_object('p', payload, 'v', versao) from dfp_demandas where id = '{did}'"))
+    pl = dict(row['p']); pl['coord'] = nova
+    r = C.rpc_como('u_admin', 'dfp_salvar_demanda', {'p_demanda': pl, 'p_versao_esperada': row['v']})
+    assert (r.get('data') or {}).get('status') == 'ok', r
+    return int(sql(f"select versao from dfp_demandas where id = '{did}'"))
+
+
+def chefia_muda_coordenacao(b, s):
+    """reconferência N2 (MÉDIO): a correção do B7 tratava como "gravação minha" a versão do servidor que só diferia em campos da CHEFIA
+    (coordenação, fiscal, situação, validação) e regravava por cima, em silêncio (exp2/e13_assinatura.py). Agora só é "minha" a versão
+    EXATAMENTE igual à enviada (a ficha inteira): a gravação do fiscal abortada + a chefia muda a coordenação + nova edição do fiscal =
+    conflito visível, e a coordenação da chefia não se perde"""
+    ctx = C.contexto(b, 412, 915)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Chefia Muda Coordenacao Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Chefia Muda Coordenacao Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    v1 = int(sql(f"select versao from dfp_demandas where id = '{did}'"))
+    _perder_resposta_da_gravacao(page)
+    page.fill('#fvIrregularidades', 'Primeira edição: gravada no servidor, resposta perdida')
+    page.click('#btnSalvarRascunho')
+    assert C.esperar(lambda: sql(f"select versao from dfp_demandas where id = '{did}'") == str(v1 + 1), 10)
+    assert C.esperar(lambda: (C.ficha_local(page, 'Chefia Muda Coordenacao Ltda') or {}).get('_envioIncerto'), 10)
+    page.evaluate("() => { window.fetch = window.__f0; document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove()); }")
+    v3 = _chefia_troca_coordenacao(did)   # a chefia (outro aparelho) muda SÓ a coordenação, sobre a versão gravada pelo fiscal
+    page.fill('#fvIrregularidades', 'Segunda edição do fiscal, depois da troca feita pela chefia')
+    page.click('#btnSalvarRascunho')
+    assert C.esperar(lambda: (C.ficha_local(page, 'Chefia Muda Coordenacao Ltda') or {}).get('_conflito'), 15), \
+        ('N2: a nova edição do fiscal não virou conflito (versão da chefia tratada como gravação do aparelho)',
+         sql(f"select versao || '|' || coordenacao || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = '{did}'"))
+    r = sql(f"select versao || '|' || coordenacao || '|' || (payload->>'coord') || '|' || coalesce(atualizado_por, '') || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{did}'")
+    assert r == f'{v3}|Publicidade|Publicidade|u_admin|Primeira edição: gravada no servidor, resposta perdida', ('N2: a decisão da chefia foi sobrescrita', r)
+    assert C.esperar(lambda: any('outro aparelho' in t for t in C.toasts(page)), 5), C.toasts(page)
+    ok('N2: gravação abortada do fiscal + a chefia muda a coordenação + nova edição do fiscal → CONFLITO visível ("alterada em outro '
+       'aparelho"); a coordenação da chefia continua no servidor (nada regravado em silêncio)')
+    # e o reconhecimento da própria gravação continua valendo quando NADA de outra pessoa mudou (B7): ver gravado_mas_abortado
+    txt = _fila_campo(page)
+    opcoes = page.eval_on_selector_all('#syncQueueList [data-coord-ficha] option', 'els => els.map((e) => e.value)')
+    assert opcoes == ['Publicidade'], ('N3: o seletor do fiscal tem de oferecer só a coordenação atual do servidor', opcoes)
+    assert 'definida pela chefia' in txt, txt[:600]
+    page.click(f'[data-keep-local="{did}"]')
+    r = C.esperar(lambda: sql(f"select versao || '|' || coordenacao || '|' || coalesce(atualizado_por, '') || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{did}' and atualizado_por = 'u_fiscal2' and versao > {v3}"), 15)
+    assert r == f'{v3 + 1}|Publicidade|u_fiscal2|Segunda edição do fiscal, depois da troca feita pela chefia', r
+    ok('N2/N3: "Manter a minha" grava a edição do fiscal COM a coordenação definida pela chefia (o fiscal não escolhe outra)')
+    ctx.close()
+
+
+def _fila_campo(page):
+    page.click('#syncStatusPill')
+    page.wait_for_selector('#modalSyncQueue:not(.hidden)')
+    page.wait_for_timeout(500)
+    return page.inner_text('#modalSyncQueue')
+
+
+def seletor_coordenacao_fiscal(b, s):
+    """reconferência N3: no conflito (ou na recusa de coordenação), o seletor oferecia TODAS as coordenações ao fiscal — ele tirava a
+    ficha da visão do próprio coordenador. Agora o fiscal só vê a coordenação atual do servidor; a escolha livre é da chefia"""
+    ctx = C.contexto(b, 412, 915)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Seletor Coordenacao Fiscal Ltda', C.CNPJ_OK)
+    did = C.esperar(lambda: sql("select id from dfp_demandas where razao_social = 'Seletor Coordenacao Fiscal Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    ctx.set_offline(True)
+    page.fill('#fvIrregularidades', 'Edição sem sinal enquanto a chefia muda a coordenação')
+    page.click('#btnSalvarRascunho')
+    page.wait_for_timeout(600)
+    _chefia_troca_coordenacao(did)
+    ctx.set_offline(False)
+    C.disparar_sync(page)
+    assert C.esperar(lambda: (C.ficha_local(page, 'Seletor Coordenacao Fiscal Ltda') or {}).get('_conflito'), 20)
+    _fila_campo(page)
+    opcoes = page.eval_on_selector_all('#syncQueueList [data-coord-ficha] option', 'els => els.map((e) => e.value)')
+    assert opcoes == ['Publicidade'], ('N3: o seletor de coordenação do conflito oferece outras coordenações ao FISCAL', opcoes)
+    # mesmo que a tela seja manipulada para outra coordenação, o app grava com a do servidor
+    page.evaluate("""(id) => { const s = [...document.querySelectorAll('[data-coord-ficha]')].find((x) => x.getAttribute('data-coord-ficha') === id);
+        const o = document.createElement('option'); o.value = 'Licenciamento'; o.textContent = 'Licenciamento'; s.appendChild(o); s.value = 'Licenciamento'; }""", did)
+    page.click(f'[data-keep-local="{did}"]')
+    r = C.esperar(lambda: sql(f"select coordenacao || '|' || coalesce(atualizado_por, '') from dfp_demandas where id = '{did}' and atualizado_por = 'u_fiscal2'"), 15)
+    assert r == 'Publicidade|u_fiscal2', ('N3: o fiscal mudou a coordenação da ficha pelo conflito', r)
+    ok('N3: no conflito, o FISCAL só vê a coordenação atual do servidor e "Manter a minha" grava com ela (nem manipulando a tela)')
+    ctx.close()
+
+
+def emissao_sem_resposta_marcada(b, s):
+    """aval 3.2: emissão com o servidor SEM RESPOSTA nenhuma — o PDF abre como "Emitido (fila)" depois do tempo-limite da chamada (em
+    produção ~15 s se só o registro não responde, ~60 s se o envio do PDF trava, pior caso > 90 s). Enquanto o servidor não confirmar,
+    a tela avisa para não entregar e o PDF que sai do visualizador leva a faixa "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR";
+    o PDF oficial (o da fila segura, registrado depois) não tem a marca"""
+    liberar_talao('u_fiscal2')
+    ctx = C.contexto(b, 412, 915, jspdf_real=True, tempo_limite={'padrao': 4000})   # produção: 15 s
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Sem Resposta Marcada Ltda', C.CNPJ_OK)
+    page.wait_for_timeout(1000)
+    C.abrir_termo(page, C.CNPJ_OK)
+    presos = []
+    preso = lambda r: presos.append(r)   # noqa: E731 — o registro do ato nunca responde
+    ctx.route('**/rpc/dfp_emitir_documento', preso)
+    page.click('#btnEdGerarPdf')
+    page.wait_for_selector('#modalVerPdf:not(.hidden)', timeout=25000)
+    page.wait_for_function("() => /Emitido \\(fila\\)/.test(document.getElementById('edStatusBadge').textContent)", timeout=5000)
+    numero = page.input_value('#edNumero')
+    assert page.is_visible('#verPdfPendente') and 'AGUARDANDO CONFIRMAÇÃO DO SERVIDOR' in page.inner_text('#verPdfPendente'), \
+        'aval 3.2: o visualizador tem de avisar que o ato aguarda a confirmação do servidor (não entregar)'
+    with page.expect_download() as dl:
+        page.click('#btnVerPdfSalvar')
+    nome = dl.value.suggested_filename
+    with open(dl.value.path(), 'rb') as f:
+        txt = texto_do_pdf(f.read())
+    assert 'AGUARDANDO-CONFIRMACAO' in nome and 'AGUARDANDO CONFIRMAÇÃO DO SERVIDOR' in txt and 'NÃO ENTREGAR' in txt and numero in txt, (nome, txt[:300])
+    page.click('#btnVerPdfFechar')
+    assert page.is_visible('#edAvisoPendente') and 'não entregue' in page.inner_text('#edAvisoPendente')
+    ok(f'aval 3.2: sem resposta do servidor, {numero} abre como "Emitido (fila)" com o aviso "não entregar" na tela e no visualizador; '
+       f'o PDF baixado sai marcado "AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR" ({nome})')
+    ctx.unroute('**/rpc/dfp_emitir_documento', preso)
+    C.disparar_sync(page)
+    assert C.esperar(lambda: sql(f"select count(*) from dfp_documentos where numero_doc = '{numero}'") == '1', 30)
+    assert C.esperar(lambda: not page.is_visible('#edAvisoPendente'), 15), 'confirmado pelo servidor: o aviso sai'
+    caminho = sql(f"select pdf_path from dfp_documentos where numero_doc = '{numero}'")
+    import base64
+    import urllib.request
+    r = json.loads(urllib.request.urlopen(urllib.request.Request(C.R.PONTE_URL + '/storage/download', method='POST',
+                   data=json.dumps({'bucket': 'dfp-documentos', 'path': caminho, 'sub': C.auth_uid('u_fiscal2')}).encode())).read())
+    oficial = texto_do_pdf(base64.b64decode(r['conteudo']))
+    assert numero in oficial and 'AGUARDANDO CONFIRMA' not in oficial and 'NÃO ENTREGAR' not in oficial, oficial[:300]
+    ok('aval 3.2: confirmado pelo servidor, o aviso some; o PDF OFICIAL registrado (o da fila segura) não tem a marca')
+    page.click('#btnFecharEmitirDoc')
+    ctx.close()
+
+
+def download_por_inatividade(b, s):
+    """reconferência N7: o tempo-limite ia até o fim do corpo também nos DOWNLOADS — PDF/foto grande em rede lenta falhava aos 60 s mesmo
+    chegando. Agora o download de arquivo tem limite por INATIVIDADE (sem bytes novos por N s); a API (JSON) continua com o limite
+    do corpo inteiro (B7: resposta_pela_metade)"""
+    caminho = 'niteroi-rj/2026/NOT-2026-0981_d_download_lento.pdf'
+    sql("""set session_replication_role = replica;
+      insert into dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome,
+                                  razao_social, cnpj, endereco, data_fato, emitido_em, prazo_dias, payload, assinatura_meio, entrega_situacao,
+                                  ciencia_em, prazo_inicio, prazo_vencimento, demanda_id, pdf_path, hash_pdf_sha256, hash_conteudo_sha256) values
+        ('d_download_lento', 'niteroi-rj', 'NOTIFICAÇÃO', 2026, 981, 'NOT-2026-0981', 'DOCS00981', 'EMITIDO', 'u_fiscal2', 'FISCAL DOIS E2E',
+         'Download Lento Ficticio Ltda', '', 'Rua do Sinal Fraco, 81', current_date - 1, now() - interval '1 day', null,
+         '{}', null, 'AGUARDANDO_ASSINATURA', null, null, null, null, '%s', repeat('a', 64), repeat('b', 64));
+      set session_replication_role = origin;""" % caminho)
+    import base64
+    import urllib.request
+    pdf = C.R.pdf_real('NOTIFICACAO NOT-2026-0981', *['PAGINA %d' % i for i in range(2, 30)])
+    urllib.request.urlopen(urllib.request.Request(C.R.PONTE_URL + '/__storage_semear', method='POST', data=json.dumps({
+        'bucket': 'dfp-documentos', 'path': caminho, 'conteudo': base64.b64encode(pdf).decode()}).encode()))
+    # limites curtos só neste contexto: arquivo (corpo inteiro) 2,5 s; inatividade 2 s
+    ctx = C.contexto(b, 412, 915, tempo_limite={'arquivo': 2500, 'inatividade': 2000})
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_coord')
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; window.__modoDownload = 'lento'; window.fetch = async (u, o) => {
+        if (!String(u && u.url ? u.url : u).includes('/storage/download')) return f0(u, o);
+        const txt = await (await f0(u, o)).text(); const modo = window.__modoDownload;
+        const corpo = new ReadableStream({ async start(c) {   // rede lenta: o arquivo chega aos pedaços, 0,7 s entre um e outro
+          const enc = new TextEncoder(); const passo = Math.ceil(txt.length / 8);
+          for (let i = 0; i < txt.length; i += passo) {
+            c.enqueue(enc.encode(txt.slice(i, i + passo)));
+            if (modo === 'parado') return;   // o resto nunca chega
+            await new Promise((ok) => setTimeout(ok, 700));
+          }
+          c.close(); } });
+        return new Response(corpo, { status: 200, headers: { 'Content-Type': 'application/json' } }); }; }""")
+    page.locator('[data-tab="documentos"]:visible').first.click()
+    page.wait_for_selector('#view-documentos:not(.hidden)', timeout=10000)
+    page.click('#docAbas [data-doc-aba="consultar"]')
+    page.wait_for_selector('[data-cons-pdf="d_download_lento"]', timeout=15000)
+    t0 = time.time()
+    page.click('[data-cons-pdf="d_download_lento"]')
+    aberto = C.esperar(lambda: page.is_visible('#modalVerPdf'), 15)
+    dt = time.time() - t0
+    assert aberto, ('N7: o download que continuava chegando (pedaços a cada 0,7 s, total ~5,6 s) falhou pelo tempo TOTAL', C.toasts(page))
+    assert dt > 4, dt
+    ok(f'N7: PDF que chega devagar mas sem parar ({dt:.1f} s, acima do limite de corpo de 2,5 s) abre: o download tem limite por inatividade')
+    page.click('#btnVerPdfFechar')
+    page.evaluate("() => { window.__modoDownload = 'parado'; document.querySelectorAll('#toastContainer > div').forEach((t) => t.remove()); }")
+    t0 = time.time()
+    page.click('[data-cons-pdf="d_download_lento"]')
+    falhou = C.esperar(lambda: any('Não foi possível abrir o PDF' in t for t in C.toasts(page)), 12)
+    dt = time.time() - t0
+    assert falhou and not page.is_visible('#modalVerPdf') and dt < 8, (dt, C.toasts(page))
+    ok(f'N7: download parado (nenhum byte novo por 2 s) falha em {dt:.1f} s com aviso — nada fica preso')
+    page.evaluate("() => { window.fetch = window.__f0; }")
+    ctx.close()
+
+
 def main():
     C.preparar_banco()
     procs = C.subir()
@@ -1045,7 +1264,8 @@ def main():
     cenarios = [regras_antes_de_numerar, emoji_no_pdf, despacho_duplo_e_secao, emissao_pendurada, emissao_lenta_um_envio,
                 numero_ja_utilizado_mesmo_ato, recusa_lenta_nao_abre, resposta_pela_metade, gravado_mas_abortado, sinal_sem_internet,
                 sinal_pendurado, tempo_limite_servicos, fotos, sw_503, recusado_nao_abre, emissao_na_secao6, pergunta_no_despacho,
-                cartao_abre_ficha, layout_celular]
+                cartao_abre_ficha, chefia_muda_coordenacao, seletor_coordenacao_fiscal, emissao_sem_resposta_marcada, download_por_inatividade,
+                layout_celular]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)
