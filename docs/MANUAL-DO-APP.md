@@ -143,7 +143,7 @@ Sim. Toque no **menu do usuário** (círculo com as suas iniciais, no topo) → 
 Menu do usuário (círculo com as suas iniciais) → **Alterar senha**. Escolha como confirmar que é você: **Com a senha atual** ou **Com código por e-mail** — neste caso toque em **Enviar código por e-mail**, abra o e-mail institucional (confira o spam) e digite o código; a senha só muda depois do código certo. A nova senha precisa ter pelo menos 10 caracteres, com letras e números. Por segurança, deixe marcado **Encerrar a sessão nos outros aparelhos**. É preciso estar online. Sem acesso ao app? Use **Primeiro acesso ou esqueci minha senha** na tela de login.
 
 **Como saio do app?** _(para: todos)_  
-Menu do usuário (círculo com as suas iniciais) → **Encerrar sessão**. Se ainda houver registros não sincronizados, o app avisa antes: eles continuam guardados e sobem no próximo acesso. Em aparelho compartilhado, sempre encerre a sessão (LGPD).
+Menu do usuário (círculo com as suas iniciais) → **Encerrar sessão**. Se ainda houver registros seus não enviados, o app pergunta: **Enviar agora** ou **Sair e manter para quando EU voltar**. O que fica guardado é só seu: quem entrar depois no aparelho não vê nem envia. Em aparelho compartilhado, sempre encerre a sessão (LGPD).
 
 **Quais são as abas e para que servem?** _(para: todos)_  
 **Fiscal:** Demandas (o que a coordenação mandou para você) e Vistoria (a ficha). **Chefia:** Distribuição, Validar, Dados (estatísticas), Empresas e Leis. **Admin:** as mesmas, mais **Administração** (engrenagem).
@@ -310,16 +310,16 @@ Em **Administração → Leis**, o aviso **Atualizações a revisar** mostra nor
 ### Sem internet e sincronização
 
 **Funciona sem internet?** _(para: todos)_  
-Sim. A ficha, o talão digital, a emissão e o PDF funcionam offline. O que você faz fica guardado com criptografia no aparelho e sobe sozinho quando a internet voltar.
+Sim. A ficha, o talão digital, a emissão e o PDF funcionam offline. O que você faz fica guardado com criptografia no aparelho e sobe sozinho quando a internet voltar. Com sinal fraco ou Wi-Fi sem internet, o app entra sozinho no **modo campo** (sem pedir a senha de novo) e nenhuma tela fica presa esperando o servidor: depois de alguns segundos ele avisa e segue.
 
 **Preciso apertar algum botão para sincronizar?** _(para: todos)_  
-Não. O app sincroniza em segundo plano: ao abrir, ao voltar para ele, quando a internet retorna e a cada dois minutos. O selo no topo mostra **Online** ou **Pendente (n)**; tocar nele mostra o que falta subir.
+Não. O app sincroniza em segundo plano: ao abrir, ao voltar para ele, quando a internet retorna e a cada dois minutos. O selo no topo (em qualquer celular) mostra **Online**, **Pendente (n)** ou **Atenção (n)**; tocar nele mostra o que falta subir, o motivo de cada item e o que fazer. Quando algo não foi aceito pelo servidor, uma faixa fixa avisa “Precisa de você”.
 
 **Apareceu “Entre online p/ sincronizar”. O que significa?** _(para: todos)_  
 Sua sessão expirou enquanto estava sem internet. Conecte-se e entre de novo com o código do e-mail; as pendências sobem logo em seguida. Nada se perde.
 
 **Posso usar o app num aparelho compartilhado?** _(para: todos)_  
-Pode, mas sempre toque em **Sair** ao terminar: o app apaga o que estiver guardado no aparelho (menos o que ainda não subiu, que fica criptografado até você entrar de novo).
+Pode. Cada servidor tem o seu espaço separado no aparelho: o que é seu não aparece para quem entrar depois, nem de outro município. Sempre toque em **Sair** ao terminar: o app apaga o que já subiu; o que ainda não subiu fica guardado só para você até você entrar de novo (ou envie antes de sair).
 
 ### Coordenação e direção
 
@@ -387,4 +387,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.14.0 — gerada de app/data/faq.json._
+_FAQ versão 2.14.1 — gerada de app/data/faq.json._

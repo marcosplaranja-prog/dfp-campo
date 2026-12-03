@@ -13,7 +13,7 @@
  */
 (function () {
   'use strict';
-  const VERSAO = '2.14.0';
+  const VERSAO = '2.14.1';
   let C = null;
   const esc = (s) => (C ? C.escapeHtml(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   const chefia = () => ['admin', 'diretor', 'coordenador'].includes(C.papel());

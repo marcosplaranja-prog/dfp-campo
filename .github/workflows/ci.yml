@@ -166,7 +166,7 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: Ponta a ponta (13 suítes no Chrome sem interface, incluindo o PWA offline)
+    name: Ponta a ponta (15 suítes no Chrome sem interface, incluindo o PWA offline e as correções urgentes da 2.14.1)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:

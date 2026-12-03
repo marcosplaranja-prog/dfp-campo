@@ -1,5 +1,5 @@
 {
- "versao": "2.14.0",
+ "versao": "2.14.1",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -90,7 +90,7 @@
     "todos"
    ],
    "p": "Como saio do app?",
-   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Encerrar sessão</strong>. Se ainda houver registros não sincronizados, o app avisa antes: eles continuam guardados e sobem no próximo acesso. Em aparelho compartilhado, sempre encerre a sessão (LGPD)."
+   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Encerrar sessão</strong>. Se ainda houver registros seus não enviados, o app pergunta: <strong>Enviar agora</strong> ou <strong>Sair e manter para quando EU voltar</strong>. O que fica guardado é só seu: quem entrar depois no aparelho não vê nem envia. Em aparelho compartilhado, sempre encerre a sessão (LGPD)."
   },
   {
    "cat": "inicio",
@@ -381,7 +381,7 @@
     "todos"
    ],
    "p": "Funciona sem internet?",
-   "r": "Sim. A ficha, o talão digital, a emissão e o PDF funcionam offline. O que você faz fica guardado com criptografia no aparelho e sobe sozinho quando a internet voltar."
+   "r": "Sim. A ficha, o talão digital, a emissão e o PDF funcionam offline. O que você faz fica guardado com criptografia no aparelho e sobe sozinho quando a internet voltar. Com sinal fraco ou Wi-Fi sem internet, o app entra sozinho no <strong>modo campo</strong> (sem pedir a senha de novo) e nenhuma tela fica presa esperando o servidor: depois de alguns segundos ele avisa e segue."
   },
   {
    "cat": "offline",
@@ -389,7 +389,7 @@
     "todos"
    ],
    "p": "Preciso apertar algum botão para sincronizar?",
-   "r": "Não. O app sincroniza em segundo plano: ao abrir, ao voltar para ele, quando a internet retorna e a cada dois minutos. O selo no topo mostra <strong>Online</strong> ou <strong>Pendente (n)</strong>; tocar nele mostra o que falta subir."
+   "r": "Não. O app sincroniza em segundo plano: ao abrir, ao voltar para ele, quando a internet retorna e a cada dois minutos. O selo no topo (em qualquer celular) mostra <strong>Online</strong>, <strong>Pendente (n)</strong> ou <strong>Atenção (n)</strong>; tocar nele mostra o que falta subir, o motivo de cada item e o que fazer. Quando algo não foi aceito pelo servidor, uma faixa fixa avisa “Precisa de você”."
   },
   {
    "cat": "offline",
@@ -405,7 +405,7 @@
     "todos"
    ],
    "p": "Posso usar o app num aparelho compartilhado?",
-   "r": "Pode, mas sempre toque em <strong>Sair</strong> ao terminar: o app apaga o que estiver guardado no aparelho (menos o que ainda não subiu, que fica criptografado até você entrar de novo)."
+   "r": "Pode. Cada servidor tem o seu espaço separado no aparelho: o que é seu não aparece para quem entrar depois, nem de outro município. Sempre toque em <strong>Sair</strong> ao terminar: o app apaga o que já subiu; o que ainda não subiu fica guardado só para você até você entrar de novo (ou envie antes de sair)."
   },
   {
    "cat": "chefia",

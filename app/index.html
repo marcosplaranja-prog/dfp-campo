@@ -218,10 +218,6 @@
               <h1 id="tenantAppTitle" class="text-base font-extrabold tracking-tight leading-none truncate">DFP Campo</h1>
               <span id="spStatusPill" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30 whitespace-nowrap">Modo Local</span>
               <span id="envStatusPill" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200 border border-slate-500 whitespace-nowrap" title="Ambiente ativo">PROD</span>
-              <button id="syncStatusPill" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 whitespace-nowrap hover:bg-emerald-500/30 transition" title="Status de conectividade e fila offline criptografada">
-                <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span id="syncStatusText">Online</span>
-              </button>
             </div>
             <p id="tenantSubtitle" class="text-[11px] text-slate-300 leading-tight truncate mt-0.5"></p>
           </div>
@@ -229,6 +225,11 @@
 
         <!-- Ações do Menu Superior (usuário, ajuda e sair) -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- v2.14.1 (APP-CONF-3): situação da fila do aparelho visível e tocável em QUALQUER largura (antes sumia abaixo de 640 px) -->
+          <button id="syncStatusPill" type="button" aria-label="Fila do aparelho: ver o que falta enviar" class="inline-flex items-center gap-1 min-h-[36px] px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 whitespace-nowrap hover:bg-emerald-500/30 transition" title="Status de conectividade e fila offline criptografada">
+            <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span id="syncStatusText">Online</span>
+          </button>
           <div class="relative">
             <button id="btnNotificacoes" type="button" aria-label="Notificações" aria-expanded="false" class="hidden relative min-h-[40px] min-w-[40px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
               <span aria-hidden="true">🔔</span>
@@ -310,7 +311,7 @@
   </header>
 
   <!-- Faixa de Modo Offline / Fila de Sincronização -->
-  <div id="offlineBanner" class="hidden bg-amber-500 text-slate-950 text-xs font-bold px-4 py-1.5 text-center flex items-center justify-center gap-2">
+  <div id="offlineBanner" role="button" tabindex="0" aria-live="polite" class="hidden bg-amber-500 text-slate-950 text-xs font-bold px-4 py-1.5 min-h-[36px] text-center flex items-center justify-center gap-2 cursor-pointer">
     <i data-lucide="wifi-off" class="w-3.5 h-3.5 shrink-0"></i>
     <span id="offlineBannerText">Sem sinal de internet — alterações salvas no celular serão enviadas automaticamente ao Supabase quando o sinal voltar.</span>
   </div>
@@ -1029,7 +1030,7 @@
         </div>
       </div>
 
-      <form id="formFichaVistoria" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-6">
+      <form id="formFichaVistoria" novalidate class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-6">
         <input type="hidden" id="fichaDemandaId" />
 
         <!-- Preenchimento Inteligente da Ficha por Áudio (IA; só quando a prefeitura habilita o ditado por IA) -->
@@ -2026,6 +2027,25 @@
         <div id="adminConectoresList" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs"></div>
       </div>
 
+      <!-- v2.14.1: Saúde do app — erros registrados pelos aparelhos (sem dado pessoal), agrupados -->
+      <div data-admin-grupo="seguranca" id="adminSaudeApp" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-bold text-[#3d4146] flex items-center gap-2"><i data-lucide="shield-alert" class="w-5 h-5 text-rose-600"></i>Saúde do app: erros nos aparelhos</h3>
+            <p class="text-xs text-slate-500">Erros que os aparelhos registraram, agrupados (sem CPF, CNPJ, e-mail, telefone nem conteúdo de ficha). Use depois de publicar uma versão.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Período
+              <select id="saudeAppDias" class="ml-1 min-h-[40px] rounded-lg border border-slate-300 px-2 text-xs bg-white">
+                <option value="1">último dia</option><option value="7" selected>7 dias</option><option value="30">30 dias</option>
+              </select>
+            </label>
+            <button id="btnSaudeAppAtualizar" type="button" class="min-h-[40px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Atualizar</button>
+          </div>
+        </div>
+        <div id="saudeAppLista" class="text-xs text-slate-600">Abra para carregar.</div>
+      </div>
+
       <!-- Painel de Segurança Jurídica: Trilha de Auditoria Imutável, Comunicações Oficiais & LGPD -->
       <div data-admin-grupo="seguranca" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -2985,7 +3005,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.0' };
+      const VERSAO_PADRAO = { versao: '2.14.1' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -2995,7 +3015,8 @@
           const vista = localStorage.getItem(NOVIDADES_KEY);
           if (vista) return { vista, nova: false };
           const usado = [STORAGE_KEY, 'dfp_campo_auth_v2', 'dfp_direitos_v1', 'dfp_campo_perfil_offline_v2', 'dfp_campo_tenant_v2',
-            'dfp_campo_layout_v1', 'dfp_campo_remember_email_v1', 'dfp_campo_offline_queue_v1'].some((k) => localStorage.getItem(k) !== null);
+            'dfp_campo_layout_v1', 'dfp_campo_remember_email_v1', 'dfp_campo_offline_queue_v1'].some((k) => localStorage.getItem(k) !== null)
+            || Object.keys(localStorage).some((k) => k.startsWith('dfp_campo_estado_v3__'));   // v2.14.1: estado separado por servidor
           if (usado) return { vista: '2.13.0', nova: false, herdada: true };
           localStorage.setItem(NOVIDADES_KEY, VERSAO_APP);
           return { vista: VERSAO_APP, nova: true };
@@ -3042,6 +3063,120 @@
 
       // Captura, antes do SDK limpar a URL, se a página foi aberta por link de e-mail (1º acesso / recuperação)
       const CAME_FROM_EMAIL_LINK = /type=(magiclink|recovery|signup|invite)/.test(window.location.hash || '') || /[?&]code=/.test(window.location.search || '');
+
+      // =====================================================================
+      // v2.14.1 — TELEMETRIA DE ERROS DO CLIENTE (LGPD: sem dado pessoal e nunca conteúdo de ficha/documento)
+      // Erro não tratado (window.onerror, promessa rejeitada) e pontos críticos (fila, sincronização, gravação local) vão para a
+      // RPC dfp_registrar_erro_cliente(p jsonb) {versao_app, tela, codigo, mensagem, pilha, user_agent, ocorrido_em} → {ok}.
+      // Mensagem e pilha saem MASCARADAS (CPF/CNPJ, e-mail, telefone, números longos, tokens e parâmetros de URL); a pilha leva só
+      // arquivo:linha:coluna. Fila local pequena (30 itens) — sem rede, sem sessão ou com o banco ainda sem a RPC, espera e envia depois.
+      // Limite: no máximo 20 envios por hora neste aparelho; o mesmo erro (código + mensagem + tela) repetido em 10 min conta uma vez.
+      // =====================================================================
+      const Telemetria = (() => {
+        const CHAVE = 'dfp_telemetria_fila_v1', CHAVE_ENVIOS = 'dfp_telemetria_envios_v1';
+        const MAX_FILA = 30, MAX_HORA = 20, JANELA_REPETIDO = 10 * 60000;
+        let enviando = false, rpcAusenteAte = 0, timer = null;
+        const recentes = new Map();
+        const MASCARAS = [
+          // trecho de dado entre aspas duplas (ex.: JSON.parse mostra o começo do texto) e valores de chave do Postgres ("=(…)"):
+          // podem trazer nome de pessoa, que nenhuma máscara reconhece — saem inteiros
+          [/"[^"\n]{1,300}"/g, '"[texto]"'],
+          [/=\([^)\n]{0,300}\)/g, '=([texto])'],
+          [/(https?:\/\/[^\s?#'"]+)[?#][^\s'"]*/gi, '$1'],
+          [/\b(token|cod|codigo|portal|confirmar|validar|importar|senha|password|apikey|key|access_token|refresh_token)=[^&\s#'"]+/gi, '$1=[x]'],
+          [/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [x]'],
+          [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]'],
+          [/\b[0-9A-Za-z]{2}\.?[0-9A-Za-z]{3}\.?[0-9A-Za-z]{3}\/[0-9A-Za-z]{4}-?\d{2}\b/g, '[cnpj]'],
+          [/\b\d{2}\.\d{3}\.\d{3}\/?\d{4}-?\d{2}\b|\b\d{14}\b/g, '[cnpj]'],
+          [/\b\d{3}\.\d{3}\.\d{3}-?\d{2}\b|\b\d{11}\b/g, '[cpf]'],
+          [/(\+?55\s*)?\(?\b\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/g, '[telefone]'],
+          [/\d{6,}/g, '[n]']
+        ];
+        function mascarar(t, max) {
+          let s = String(t == null ? '' : t);
+          for (const [re, por] of MASCARAS) s = s.replace(re, por);
+          return s.replace(/\s+/g, ' ').trim().slice(0, max);
+        }
+        // pilha: só "função@arquivo:linha:coluna" (sem argumentos, sem URL com parâmetros), no máximo 12 quadros
+        function pilhaSegura(p) {
+          return String(p || '').split('\n').slice(0, 12).map((l) => mascarar(l, 220)).filter(Boolean).join('\n').slice(0, 1500);
+        }
+        function navegador() {
+          const ua = String(navigator.userAgent || '');
+          const m = /(Edg|SamsungBrowser|Firefox|CriOS|Chrome|Version)\/(\d+)/.exec(ua);
+          const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'outro';
+          return `${m ? (m[1] === 'Version' ? 'Safari' : m[1]) + '/' + m[2] : 'navegador'} ${so}`.slice(0, 60);
+        }
+        function tela() {
+          try {
+            if (!document.getElementById('loginScreen') || !document.getElementById('loginScreen').classList.contains('hidden')) return 'login';
+            return String((typeof state !== 'undefined' && state && state.currentTab) || 'app').slice(0, 60);
+          } catch (e) { return 'app'; }
+        }
+        function ler(k) { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+        function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+        // dono do erro (APP-CONF-1): o erro de um usuário só é enviado com a sessão DELE (o servidor carimba município e servidor pela
+        // sessão); o de outro usuário do aparelho espera ele voltar. Erro sem ninguém conectado (tela de entrada) vai com o próximo login.
+        function donoAtual() { try { return Particao.rotulo(); } catch (e) { return ''; } }   // Particao ainda não existe no início da página
+        function registrar(codigo, mensagem, pilha) {
+          try {
+            const item = {
+              versao_app: VERSAO_APP, tela: tela(), codigo: mascarar(codigo || 'erro', 40), mensagem: mascarar(mensagem, 300),
+              pilha: pilhaSegura(pilha), user_agent: navegador(), ocorrido_em: new Date().toISOString()
+            };
+            const assinatura = `${item.codigo}|${item.mensagem}|${item.tela}`;
+            if (Date.now() - (recentes.get(assinatura) || 0) < JANELA_REPETIDO) return item;
+            recentes.set(assinatura, Date.now());
+            const fila = ler(CHAVE);
+            fila.push({ ...item, _id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, _dono: donoAtual() });
+            gravar(CHAVE, fila.slice(-MAX_FILA));
+            agendar(1500);
+            return item;
+          } catch (e) { return null; }
+        }
+        function tirar(id) { gravar(CHAVE, ler(CHAVE).filter((x) => !x || x._id !== id)); }
+        function agendar(ms) { clearTimeout(timer); timer = setTimeout(() => { enviar().catch(() => {}); }, ms); }
+        async function enviar() {
+          if (enviando || Date.now() < rpcAusenteAte) return;
+          let pronto = false;
+          try { pronto = typeof cloudReady === 'function' && cloudReady() && !!sbClient; } catch (e) { pronto = false; }
+          const eu = donoAtual();
+          if (!pronto || !eu) return;
+          enviando = true;
+          try {
+            for (;;) {
+              const item = ler(CHAVE).find((x) => x && (!x._dono || x._dono === eu));
+              if (!item) break;
+              const hora = Date.now() - 3600000;
+              const envios = ler(CHAVE_ENVIOS).filter((t) => t > hora);
+              if (envios.length >= MAX_HORA) { gravar(CHAVE_ENVIOS, envios); agendar(15 * 60000); break; }
+              const { _id, _dono, ...p } = item;   // marcas só do aparelho: não vão ao servidor
+              const { error } = await sbClient.rpc('dfp_registrar_erro_cliente', { p });
+              if (error) {
+                // banco ainda sem a RPC (outra versão) ou sem rede: a fila espera (não perde nada, não insiste)
+                if (/PGRST202|42883|Could not find|does not exist|não existe/i.test(`${error.code || ''} ${error.message || ''}`)) rpcAusenteAte = Date.now() + 30 * 60000;
+                else if (!/^(22023|42501|54000)$/.test(String(error.code || ''))) break;   // rede/tempo: tenta depois
+                else { tirar(_id); continue; }   // recusado pelo servidor (dado inválido): descarta este item
+                break;
+              }
+              tirar(_id);
+              envios.push(Date.now()); gravar(CHAVE_ENVIOS, envios);
+            }
+          } finally { enviando = false; }
+        }
+        window.addEventListener('error', (ev) => {
+          if (!ev || (!ev.error && !ev.message)) return;   // falha de carga de recurso (imagem/ícone) não é erro do app
+          registrar('js', (ev.error && ev.error.message) || ev.message, (ev.error && ev.error.stack) || `${ev.filename || ''}:${ev.lineno || ''}:${ev.colno || ''}`);
+        });
+        window.addEventListener('unhandledrejection', (ev) => {
+          const r = ev && ev.reason;
+          registrar('promessa', (r && (r.message || r.error_description)) || String(r || 'promessa rejeitada'), r && r.stack);
+        });
+        window.addEventListener('online', () => agendar(4000));
+        const api = { registrar, enviar, mascarar, fila: () => ler(CHAVE) };
+        if (DFP_CONFIG.debug === true) window.__DFP_TELEMETRIA__ = api;
+        return api;
+      })();
 
       // --- BIBLIOTECAS PESADAS SOB DEMANDA (abrem mais rápido no 4G e ficam em cache pelo Service Worker) ---
       const LIBS = {
@@ -3173,12 +3308,36 @@
         return { url: DFP_CONFIG.supabaseUrl, key: DFP_CONFIG.supabaseAnonKey };
       }
 
+      // v2.14.1 (APP-CONF-8): TODA chamada ao servidor tem tempo-limite. Sinal fraco que "aceita e não responde" deixava a tela
+      // presa ("Aguardando emissão" eterno, login parado). Esgotado o tempo, a chamada falha como falha de REDE: o que estava sendo
+      // gravado continua na fila do aparelho e é reenviado depois (nada se perde; o servidor é idempotente pelo id).
+      // perfil: a 1ª chamada ao abrir o app (sem resposta em 8 s → modo campo, APP-CONF-7); externo: serviços de terceiros
+      // (geocodificação, consulta de CNPJ) — o app segue sem eles. Chamadas fora do cliente do Supabase usam este mesmo fetch.
+      const TEMPO_LIMITE = Object.freeze(Object.assign({ padrao: 15000, arquivo: 60000, funcao: 45000, emissao: 8000, perfil: 8000, externo: 8000 }, DFP_CONFIG.tempoLimite || {}));
+      function fetchComTempoLimite(input, init) {
+        const { tempoLimite, ...opcoes } = init || {};
+        if (typeof AbortController === 'undefined') return fetch(input, opcoes);
+        const url = String((input && input.url) || input || '');
+        const limite = tempoLimite > 0 ? tempoLimite : /\/storage\/v1\/|\/storage\/(upload|download)/.test(url) ? TEMPO_LIMITE.arquivo
+          : /\/functions\/v1\//.test(url) ? TEMPO_LIMITE.funcao : TEMPO_LIMITE.padrao;
+        const ctl = new AbortController();
+        const timer = setTimeout(() => {
+          try { ctl.abort(new DOMException('Tempo esgotado: o servidor não respondeu', 'TimeoutError')); } catch (e) { ctl.abort(); }
+        }, limite);
+        if (opcoes.signal) {
+          if (opcoes.signal.aborted) ctl.abort(opcoes.signal.reason);
+          else opcoes.signal.addEventListener('abort', () => ctl.abort(opcoes.signal.reason), { once: true });
+        }
+        return fetch(input, { ...opcoes, signal: ctl.signal }).finally(() => clearTimeout(timer));
+      }
+
       function initSupabaseClient() {
         const cfg = getSupabaseConfig();
         if (cfg.url && cfg.key && window.supabase && typeof window.supabase.createClient === 'function') {
           try {
             sbClient = window.supabase.createClient(cfg.url, cfg.key, {
-              auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'dfp_campo_auth_v2' }
+              auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'dfp_campo_auth_v2' },
+              global: { fetch: fetchComTempoLimite }
             });
             IS_SHAREPOINT = true;
             return true;
@@ -3840,7 +3999,8 @@
       // FASE 5 — módulos estratégicos. Cada bloco só aparece com o módulo do município (o servidor confere de novo).
       // =====================================================================
       // revisão 2.14: o cliente do Supabase DEVOLVE (não lança) a falha de rede como erro "TypeError: Failed to fetch" — vira linguagem do usuário
-      const ERRO_REDE = /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed|ERR_(?:INTERNET|NETWORK|CONNECTION)/i;
+      // v2.14.1: tempo esgotado (APP-CONF-8) também é falha de rede — nunca "sessão inválida" nem recusa definitiva
+      const ERRO_REDE = /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed|ERR_(?:INTERNET|NETWORK|CONNECTION|TIMED_OUT)|AbortError|TimeoutError|Tempo esgotado|timed? ?out|aborted/i;
       const MSG_SEM_REDE = 'Sem conexão com o servidor. Confira a internet e tente de novo.';
       const erroDfp = (e) => { const m = String((e && e.message) || e || ''); return !/^DFP:/.test(m) && ERRO_REDE.test(m) ? MSG_SEM_REDE : m.replace(/^DFP:\s*/, ''); };
       const $id = (id) => document.getElementById(id);
@@ -4680,11 +4840,15 @@
       function lightDemandaPayload(d) {
         const strip = (arr) => (arr || []).map((x) => { const c = { ...x }; delete c.dataUrl; return c; });
         const c = { ...d, docsFiscais: strip(d.docsFiscais), fotos: strip(d.fotos) };
-        delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync;
+        delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync; delete c._dono;   // marcas só do aparelho
         return c;
       }
 
       const upsertChains = new Map(); // serializa gravações da mesma ficha (evita conflito consigo mesmo)
+      // v2.14.1 (QA-1): quantos envios da ficha estão em andamento ou na espera — a mesclagem com o servidor nunca troca nem
+      // descarta a cópia local enquanto houver envio, e a ficha só sai da fila quando o ÚLTIMO envio foi confirmado
+      const enviosEmAndamento = new Map();
+      const envioEmAndamento = (id) => (enviosEmAndamento.get(id) || 0) > 0;
 
       const SharePointAdapter = {   // nome mantido por compatibilidade com o restante do app
         async loadDemandas() {
@@ -4716,14 +4880,25 @@
 
         upsertDemanda(d, opts = {}) {
           if (!d || d.isTest) return Promise.resolve({ status: 'ignorado' });
+          // APP-CONF-1: ficha com outro dono carimbado nunca entra na fila nem é enviada por quem está conectado
+          if (d._dono && Particao.atual() && d._dono !== Particao.rotulo()) return Promise.resolve({ status: 'ignorado' });
+          // QA-1 — REGISTRO PRÉVIO: a ficha entra na fila do aparelho ANTES de qualquer envio (sem rede, tempo esgotado, app fechado
+          // ou a sincronização automática cruzando a gravação: ela continua guardada e é reenviada). Só sai com resposta confirmada.
+          if (!d._dono && Particao.atual()) d._dono = Particao.rotulo();
+          addOfflineQueueId(d.id);
+          enviosEmAndamento.set(d.id, (enviosEmAndamento.get(d.id) || 0) + 1);
           const prev = upsertChains.get(d.id) || Promise.resolve();
-          const next = prev.then(() => this._upsertDemanda(d, opts));
+          const next = prev.then(() => this._upsertDemanda(d, opts)).finally(() => {
+            const n = (enviosEmAndamento.get(d.id) || 1) - 1;
+            if (n > 0) enviosEmAndamento.set(d.id, n); else enviosEmAndamento.delete(d.id);
+          });
           upsertChains.set(d.id, next.catch(() => {}));
           return next;
         },
 
         async _upsertDemanda(d, opts) {
           if (!cloudReady()) { addOfflineQueueId(d.id); return { status: 'pendente' }; }
+          if (d._dono && Particao.atual() && d._dono !== Particao.rotulo()) return { status: 'ignorado' };   // APP-CONF-1
           try {
             await EvidenceStore.uploadPending(d);
             const expected = opts.force ? (opts.serverVersion != null ? opts.serverVersion : null)
@@ -4746,7 +4921,8 @@
             if (data.demanda) {
               ['validacaoAutor', 'validacaoData', 'validacaoParecer', 'coord'].forEach((k) => { if (k in data.demanda) d[k] = data.demanda[k]; });
             }
-            removeOfflineQueueId(d.id);
+            // sai da fila só se nenhum envio mais novo desta ficha estiver esperando (o mais novo é que confirma)
+            if ((enviosEmAndamento.get(d.id) || 0) <= 1) removeOfflineQueueId(d.id);
             saveState();
             return { status: 'ok' };
           } catch (e) {
@@ -4754,7 +4930,9 @@
             if (e && ['42501', '22023', '54000', '23505'].includes(e.code)) {
               d._erroSync = msg;
               showToast('Não sincronizado: ' + msg, 'error');
+              saveState();
             }
+            if (!ERRO_REDE.test(String((e && e.message) || e || ''))) { try { Telemetria.registrar('SALVAR_FICHA_' + String((e && e.code) || 'ERRO'), String((e && e.message) || e)); } catch (x) {} }
             addOfflineQueueId(d.id);
             return { status: 'erro', erro: msg };
           }
@@ -4804,6 +4982,180 @@
         }
       };
 
+      // =====================================================================
+      // v2.14.1 (APP-CONF-1) — ARMAZENAMENTO LOCAL SEPARADO POR MUNICÍPIO + SERVIDOR
+      // Antes: um único estado e uma única fila para o APARELHO. A ficha pendente de um usuário aparecia para o próximo e era
+      // gravada no município dele. Agora cada servidor (município + servidor) tem a própria partição: estado (fichas), fila de
+      // envio, talão digital e evidências (fotos). A fila de documentos (IndexedDB cifrado) e o índice de documentos já levam o dono;
+      // a sincronização, o reenvio e a tela da fila ignoram o que não é do usuário atual.
+      // Cada ficha guardada leva o dono carimbado (_dono = "município:servidor"); ficha de outro dono nunca é enviada nem mostrada.
+      // MIGRAÇÃO (formato antigo, até a 2.14.0): na primeira entrada de cada servidor, o conteúdo antigo é repartido —
+      // as fichas dele (pendentes e, se a sessão anterior era dele, as que estavam na tela) vão para a partição dele; as PENDENTES
+      // de outro servidor ficam ISOLADAS (dfp_campo_isolados_v1, por servidor) até ele entrar — nunca aparecem a terceiros;
+      // as cópias já sincronizadas de outra sessão (que estão no servidor) não são passadas a ninguém. Nada não enviado é apagado.
+      // =====================================================================
+      const ESTADO_V3 = 'dfp_campo_estado_v3';
+      const FILA_V3 = 'dfp_campo_fila_v3';
+      const TALAO_V3 = 'dfp_talao_v3';
+      const ISOLADOS_KEY = 'dfp_campo_isolados_v1';
+      const LEGADO_ESTADO_KEY = STORAGE_KEY;                    // dfp_campo_estado_v2 (até a 2.14.0)
+      const LEGADO_FILA_KEY = 'dfp_campo_offline_queue_v1';     // até a 2.14.0
+      const Particao = (() => {
+        let dono = null;   // { t: município, s: servidor }
+        const limpo = (v) => String(v || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64);
+        return {
+          definir(t, s) { dono = { t: String(t), s: String(s) }; },
+          limpar() { dono = null; },
+          atual() { return dono ? { ...dono } : null; },
+          eh(t, s) { return !!dono && dono.t === String(t) && dono.s === String(s); },
+          rotulo() { return dono ? `${dono.t}:${dono.s}` : ''; },
+          chave(base) { return dono ? `${base}__${limpo(dono.t)}__${limpo(dono.s)}` : ''; }
+        };
+      })();
+
+      // Migração do formato antigo e entrega das fichas isoladas ao dono (roda em ativarParticao, antes de qualquer tela)
+      const MigracaoLocal = (() => {
+        const lerJson = (k, padrao) => { try { const r = localStorage.getItem(k); return r == null ? padrao : JSON.parse(r); } catch (e) { return padrao; } };
+        function lerIsolados() { const o = lerJson(ISOLADOS_KEY, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+        function gravarIsolados(o) {
+          const k = Object.keys(o).filter((s) => o[s] && ((o[s].demandas || []).length || (o[s].fila || []).length));
+          if (!k.length) { localStorage.removeItem(ISOLADOS_KEY); return; }
+          const limpo = {}; k.forEach((s) => { limpo[s] = o[s]; });
+          localStorage.setItem(ISOLADOS_KEY, JSON.stringify(limpo));
+        }
+        // junta fichas na partição ATIVA: a pendente que chega prevalece sobre a cópia que não está pendente aqui
+        function absorver(lista, filaIds) {
+          const filaAtual = new Set(getOfflineQueue());
+          let n = 0;
+          for (const d of (lista || [])) {
+            if (!d || !d.id) continue;
+            const i = state.demandas.findIndex((x) => x.id === d.id);
+            const pendente = (filaIds || []).includes(d.id) || !!d._conflito || !!d._erroSync || !!d.isTest;
+            if (i < 0) { state.demandas.unshift(d); n++; } else if (pendente && !filaAtual.has(d.id)) { state.demandas[i] = d; n++; }
+          }
+          const q = getOfflineQueue();
+          for (const id of (filaIds || [])) if (!q.includes(id) && state.demandas.some((x) => x.id === id)) q.push(id);
+          gravarFila(q);
+          return n;
+        }
+        function executar(t, s) {
+          const rel = { movidas: 0, isoladas: 0, entregues: 0, cache_descartado: 0, talao: 0 };
+          const rawEst = localStorage.getItem(LEGADO_ESTADO_KEY);
+          const rawFila = localStorage.getItem(LEGADO_FILA_KEY);
+          if (rawEst !== null || rawFila !== null) {
+            const leg = lerJson(LEGADO_ESTADO_KEY, null) || {};
+            let filaLeg = lerJson(LEGADO_FILA_KEY, []);
+            if (!Array.isArray(filaLeg)) filaLeg = [];
+            const pend = new Set(filaLeg);
+            const ultimo = leg.currentUserId || '';
+            const iso = lerIsolados();
+            const minhas = [], minhaFila = [];
+            for (const d of (Array.isArray(leg.demandas) ? leg.demandas : [])) {
+              if (!d || !d.id) continue;
+              const pendente = pend.has(d.id) || !!d._conflito || !!d._erroSync || !!d.isTest;
+              // dono da ficha antiga: o fiscal responsável (o id do servidor é único no sistema todo)
+              const donoLeg = String(d.fiscalId || (pendente ? ultimo : '') || '');
+              if (donoLeg === s || (!pendente && ultimo === s)) {
+                minhas.push({ ...d, _dono: `${t}:${s}` });
+                if (pend.has(d.id)) minhaFila.push(d.id);
+              } else if (pendente) {
+                const chave = donoLeg || '_sem_dono';
+                iso[chave] = iso[chave] || { demandas: [], fila: [], origem: 'formato anterior à 2.14.1', em: new Date().toISOString() };
+                if (!iso[chave].demandas.some((x) => x.id === d.id)) iso[chave].demandas.push(d);
+                if (pend.has(d.id) && !iso[chave].fila.includes(d.id)) iso[chave].fila.push(d.id);
+                rel.isoladas++;
+              } else {
+                rel.cache_descartado++;   // cópia de ficha já sincronizada, de outra sessão: está no servidor; não vai para ninguém
+              }
+            }
+            // ids na fila antiga sem ficha guardada: registrados (sem conteúdo), não somem em silêncio
+            const semFicha = filaLeg.filter((id) => !(leg.demandas || []).some((d) => d && d.id === id));
+            if (semFicha.length) { try { Telemetria.registrar('MIGRACAO_FILA_ORFA', `${semFicha.length} id(s) da fila antiga sem ficha guardada`); } catch (e) {} }
+            // grava PRIMEIRO o destino (isolados e partição); só então apaga o formato antigo — se faltar espaço, tenta de novo na próxima entrada
+            gravarIsolados(iso);
+            rel.movidas = absorver(minhas, minhaFila);
+            if (!saveState()) throw new Error('armazenamento cheio durante a migração');
+            localStorage.removeItem(LEGADO_ESTADO_KEY);
+            localStorage.removeItem(LEGADO_FILA_KEY);
+          }
+          // fichas isoladas à espera DESTE servidor (vieram do formato antigo): só agora, com ele, voltam a aparecer
+          const iso = lerIsolados();
+          if (iso[s]) {
+            const pacote = iso[s];
+            rel.entregues = absorver((pacote.demandas || []).map((d) => ({ ...d, _dono: `${t}:${s}` })), pacote.fila || []);
+            if (!saveState()) throw new Error('armazenamento cheio ao receber fichas isoladas');
+            delete iso[s];
+            gravarIsolados(iso);
+          }
+          // talão digital antigo deste servidor (chave só com o servidor) → chave do município + servidor
+          const kTalaoLeg = `dfp_talao_v2_${s}`;
+          const talaoLeg = lerJson(kTalaoLeg, null);
+          if (talaoLeg && typeof talaoLeg === 'object') {
+            const kNovo = Particao.chave(TALAO_V3);
+            const atual = lerJson(kNovo, {}) || {};
+            for (const tipo of Object.keys(talaoLeg)) {
+              const lista = Array.isArray(atual[tipo]) ? atual[tipo] : [];
+              for (const n of (Array.isArray(talaoLeg[tipo]) ? talaoLeg[tipo] : [])) {
+                if (n && n.numero && !lista.some((x) => x.numero === n.numero)) { lista.push(n); rel.talao++; }
+              }
+              atual[tipo] = lista;
+            }
+            localStorage.setItem(kNovo, JSON.stringify(atual));
+            localStorage.removeItem(kTalaoLeg);
+          }
+          if (rel.movidas || rel.isoladas || rel.entregues || rel.talao) {
+            try { AuditTrailEngine.log('MIGRACAO_ARMAZENAMENTO_LOCAL', 'aparelho', 'v2.14.1', rel); } catch (e) {}
+          }
+          return rel;
+        }
+        // sem dado pessoal: só contagens (para o aviso do logout e para os testes)
+        function isoladosResumo() { const o = lerIsolados(); return Object.keys(o).map((s) => ({ servidor: s, fichas: (o[s].demandas || []).length })); }
+        return { executar, isoladosResumo };
+      })();
+
+      // ativa a partição do servidor que entrou (online ou modo campo). Chamada ANTES de qualquer uso de state.demandas.
+      function ativarParticao(tenantId, servidorId) {
+        if (!tenantId || !servidorId) return;
+        if (Particao.eh(tenantId, servidorId)) return;
+        if (Particao.atual()) saveState();
+        Particao.definir(tenantId, servidorId);
+        let novo = null;
+        try { const raw = localStorage.getItem(Particao.chave(ESTADO_V3)); if (raw) novo = JSON.parse(raw); } catch (e) { novo = null; }
+        if (!novo || typeof novo !== 'object' || !Array.isArray(novo.demandas)) novo = getDefaultState();
+        if (!Array.isArray(novo.users)) novo.users = [];
+        if (!Array.isArray(novo.coordenacoes) || !novo.coordenacoes.length) novo.coordenacoes = [...DEFAULT_COORDENACOES];
+        if (typeof novo.testSeq !== 'number') novo.testSeq = 0;
+        // defesa em profundidade: o que estiver na partição com outro dono carimbado não é deste usuário
+        const eu = Particao.rotulo();
+        novo.demandas = novo.demandas.filter((d) => d && (!d._dono || d._dono === eu));
+        state = novo;
+        try { MigracaoLocal.executar(String(tenantId), String(servidorId)); } catch (e) {
+          try { Telemetria.registrar('MIGRACAO_FALHOU', String(e && e.message)); } catch (x) {}
+          showToast('Não foi possível reorganizar os dados antigos deste aparelho agora (armazenamento cheio?). Eles continuam guardados.', 'warning');
+        }
+        state.demandas.forEach((d) => { if (d && !d._dono) d._dono = eu; });
+        saveState();
+      }
+      if (DFP_CONFIG.debug === true) {
+        window.__DFP_ARMAZ__ = {
+          dono: () => Particao.rotulo(),
+          chave: (base) => Particao.chave(base || ESTADO_V3),
+          estado: () => { try { return JSON.parse(localStorage.getItem(Particao.chave(ESTADO_V3)) || 'null'); } catch (e) { return null; } },
+          fila: () => getOfflineQueue(),
+          talao: () => { try { return JSON.parse(localStorage.getItem(Particao.chave(TALAO_V3)) || '{}'); } catch (e) { return {}; } },
+          isolados: () => MigracaoLocal.isoladosResumo(),
+          // só para os testes (QA-1): simula a ficha aberta que sumiu da memória — a gravação tem de virar erro visível
+          esquecerNaMemoria: (id) => { state.demandas = state.demandas.filter((d) => d.id !== id); return true; }
+        };
+      }
+      // sai da partição (logout): grava e volta ao estado vazio de "ninguém entrou"
+      function desativarParticao() {
+        if (Particao.atual()) saveState();
+        Particao.limpar();
+        state = getDefaultState();
+        state.testSeq = 0;
+      }
+
       // --- EVIDÊNCIAS (FOTOS/DOCUMENTOS) NO INDEXEDDB + UPLOAD PARA BUCKET PRIVADO COM SHA-256 ---
       // O localStorage (~5 MB) não guarda mais imagens: ele estourava e fichas se perdiam em campo.
       const EvidenceStore = (() => {
@@ -4847,23 +5199,34 @@
           const dig = await crypto.subtle.digest('SHA-256', bytes);
           return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
         }
+        // v2.14.1 (APP-CONF-1): a imagem fica na chave do dono (município:servidor:sha256). A chave antiga (só o sha256, até a
+        // 2.14.0) é lida uma vez e copiada para a do dono que tem a ficha com aquela foto (quem tem o sha256 já tem a ficha).
+        const chaveDono = (sha) => (Particao.atual() ? `${Particao.rotulo()}:${sha}` : sha);
+        async function getDono(sha) {
+          let v = await get(chaveDono(sha));
+          if (!v && Particao.atual()) {
+            v = await get(sha);
+            if (v) { try { await put(chaveDono(sha), v); } catch (e) {} }
+          }
+          return v;
+        }
         async function store(item) {
           if (!item || !item.dataUrl) return item;
           if (!item.sha256) item.sha256 = await sha256OfDataUrl(item.dataUrl);
-          await put(item.sha256, item.dataUrl);
+          await put(chaveDono(item.sha256), item.dataUrl);
           item.stored = true;
           return item;
         }
         async function hydrate(list) {
           for (const it of (list || [])) {
             if (!it || it.dataUrl || !it.sha256) continue;
-            let v = await get(it.sha256);
+            let v = await getDono(it.sha256);
             if (!v && it.path && cloudReady()) {
               try {
                 const { data } = await sbClient.storage.from('dfp-evidencias').download(it.path);
                 if (data) {
                   v = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(data); });
-                  await put(it.sha256, v);
+                  await put(chaveDono(it.sha256), v);
                 }
               } catch (e) {}
             }
@@ -4882,7 +5245,7 @@
             try {
               if (!it.sha256 && it.dataUrl) await store(it);
               if (!it.sha256) continue;
-              const dataUrl = it.dataUrl || await get(it.sha256);
+              const dataUrl = it.dataUrl || await getDono(it.sha256);
               if (!dataUrl) continue;
               const blob = await (await fetch(dataUrl)).blob();
               const mime = it.type || blob.type || 'image/jpeg';
@@ -4930,42 +5293,43 @@
         // Declarada aqui dentro: loadState() é chamada antes das constantes do módulo serem inicializadas.
         const LEGACY_KEYS = ['dfp_campo_sp_v3', 'dfp_campo_session_v1', 'dfp_campo_sb_cfg_v1', 'dfp_campo_tenants_v1',
           'dfp_campo_active_tenant_v1', 'dfp_campo_env_v1', 'dfp_campo_connectors_v1'];
+        // v2.14.1: antes de alguém entrar NÃO há estado de usuário na memória — cada servidor tem a sua partição, ativada no login
+        // (ativarParticao). O formato antigo (dfp_campo_estado_v2) fica onde está até a migração da primeira entrada.
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.demandas) && Array.isArray(parsed.users)) {
-              if (!Array.isArray(parsed.coordenacoes) || !parsed.coordenacoes.length) parsed.coordenacoes = [...DEFAULT_COORDENACOES];
-              return parsed;
-            }
-          }
-          // Migração da v1: só fichas ainda não sincronizadas seguem; o resto vem do servidor.
+          // Migração da v1: só fichas ainda não sincronizadas seguem — vão para o formato antigo da v2, que a migração da 2.14.1
+          // reparte por servidor na primeira entrada (o resto vem do servidor).
           const legacyRaw = localStorage.getItem('dfp_campo_sp_v3');
-          if (legacyRaw) {
+          if (legacyRaw && localStorage.getItem('dfp_campo_estado_v2') === null) {
             const legacy = JSON.parse(legacyRaw);
             let pend = [];
             try { pend = JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]'); } catch (e) {}
             const base = getDefaultState();
             base.demandas = (legacy.demandas || []).filter((d) => pend.includes(d.id) && !d.isTest).map((d) => ({ ...d, _migradaV1: true }));
             if (Array.isArray(legacy.coordenacoes) && legacy.coordenacoes.length) base.coordenacoes = legacy.coordenacoes;
-            LEGACY_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
-            return base;
+            localStorage.setItem('dfp_campo_estado_v2', JSON.stringify(base));
           }
         } catch (e) {}
         LEGACY_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
         return getDefaultState();
       }
 
+      // grava o estado na partição do usuário que entrou. Devolve false se NÃO gravou (armazenamento cheio) — quem mostra
+      // "salvo" confere o retorno (APP-CONF-5, QA-1). Antes de alguém entrar não há nada do usuário a gravar.
       function saveState() {
+        const k = Particao.chave(ESTADO_V3);
+        if (!k) return true;
         try {
-          const json = JSON.stringify(state, function (k, v) {
+          const json = JSON.stringify(state, function (chave, v) {
             // imagens já guardadas no IndexedDB não são duplicadas no localStorage
-            if (k === 'dataUrl' && this && this.stored && this.sha256) return undefined;
+            if (chave === 'dataUrl' && this && this.stored && this.sha256) return undefined;
             return v;
           });
-          localStorage.setItem(STORAGE_KEY, json);
+          localStorage.setItem(k, json);
+          return true;
         } catch (e) {
-          showToast('Aviso: armazenamento local cheio. Sincronize com a internet para liberar espaço.', 'warning');
+          showToast('Aviso: o armazenamento deste aparelho está cheio — o que está na tela NÃO foi guardado. Não feche o app; conecte-se para enviar.', 'error');
+          try { Telemetria.registrar('ARMAZENAMENTO_CHEIO', String((e && e.name) || 'QuotaExceededError')); } catch (x) {}
+          return false;
         }
       }
 
@@ -5269,17 +5633,19 @@
         }).join('');
 
         // Mobile bottom tabs: 3 equal tabs in Campo; weighted primary vs compact secondary in Gerencial
+        // (min-w-0: com fonte mais larga — a do celular, não a do computador — ou texto maior, as abas encolhem e o rótulo é cortado;
+        // antes as últimas abas ficavam FORA da tela, sem como tocar)
         mobileNav.innerHTML = tabs.map(t => {
           const active = state.currentTab === t.id;
           const badgeHtml = t.badge > 0 ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow">${t.badge}</span>` : '';
           if (isCampoMode || t.tier === 'equal') {
             return `
-              <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-95 ${active ? 'dfp-navy text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
+              <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-95 ${active ? 'dfp-navy text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
                 <div class="relative">
                   <i data-lucide="${t.icon}" class="w-5 h-5"></i>
                   ${badgeHtml}
                 </div>
-                <span class="text-[10px] mt-1 leading-none font-bold">${t.short}</span>
+                <span class="text-[10px] mt-1 leading-none font-bold truncate max-w-full">${t.short}</span>
               </button>
             `;
           }
@@ -5288,7 +5654,7 @@
             ? (active ? 'flex-[1.25] py-2 px-1 dfp-navy text-white shadow-sm' : 'flex-[1.25] py-2 px-1 bg-slate-50/90 border border-slate-200/80 text-slate-900 hover:bg-slate-100')
             : (active ? 'flex-[0.82] py-1.5 px-0.5 bg-slate-700 text-white shadow-xs' : 'flex-[0.82] py-1.5 px-0.5 text-slate-500 hover:bg-slate-100');
           return `
-            <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${cls}">
+            <button type="button" data-tab="${t.id}" class="nav-tab-btn relative min-w-0 flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${cls}">
               <div class="relative">
                 <i data-lucide="${t.icon}" class="${isPrimary ? 'w-5 h-5' : 'w-4 h-4'}"></i>
                 ${badgeHtml}
@@ -5639,7 +6005,8 @@
           validacaoStatus: 'Pendente',
           validacaoParecer: '',
           validacaoData: '',
-          validacaoAutor: ''
+          validacaoAutor: '',
+          _dono: Particao.rotulo()   // v2.14.1: dono carimbado (município:servidor) — só ele vê e envia esta ficha neste aparelho
         };
         state.demandas.unshift(nova);
         saveState();
@@ -5767,10 +6134,38 @@
         renderAttachmentsUI();
         Promise.all([EvidenceStore.hydrate(tempDocsFiscais), EvidenceStore.hydrate(tempFotos)]).then(() => renderAttachmentsUI()).catch(() => {});
 
+        aplicarSomenteLeituraFicha(fichaSomenteLeitura(d), d);
         checkReincidenciaFicha();
         checkReincidenciaRemota();
         updateFichaProgressPills();
         switchTab('ficha');
+      }
+
+      // v2.14.1 (APP-ERR-2): ficha validada abre SÓ PARA LEITURA, com o motivo; o despacho continua podendo ser baixado
+      function aplicarSomenteLeituraFicha(ro, d) {
+        const form = document.getElementById('formFichaVistoria');
+        if (!form) return;
+        form.classList.toggle('ficha-somente-leitura', !!ro);
+        form.querySelectorAll('input, textarea, select, button').forEach((el) => {
+          if (el.type === 'submit' || el.type === 'hidden') return;
+          if (ro) { if (el.dataset.roAntes === undefined) el.dataset.roAntes = el.disabled ? '1' : '0'; el.disabled = true; }
+          else if (el.dataset.roAntes !== undefined) { el.disabled = el.dataset.roAntes === '1'; delete el.dataset.roAntes; }
+        });
+        ['btnAtalhoEmitir', 'fvEmitirBox'].forEach((id) => { const el = document.getElementById(id); if (el && ro) el.classList.add('hidden'); });
+        let aviso = document.getElementById('fichaSomenteLeituraBanner');
+        if (!aviso) {
+          aviso = document.createElement('div');
+          aviso.id = 'fichaSomenteLeituraBanner';
+          aviso.setAttribute('role', 'status');
+          aviso.className = 'hidden rounded-xl p-3 text-xs border-2 border-emerald-300 bg-emerald-50 text-emerald-950 font-bold';
+          const ref = document.getElementById('fichaValidacaoBanner');
+          if (ref && ref.parentNode) ref.parentNode.insertBefore(aviso, ref.nextSibling);
+        }
+        aviso.classList.toggle('hidden', !ro);
+        aviso.textContent = ro
+          ? `Somente leitura: esta ficha já foi validada pela chefia${d && d.validacaoAutor ? ` (${d.validacaoAutor}${d.validacaoData ? ', ' + d.validacaoData : ''})` : ''}. Para corrigir algo, peça à chefia que reabra a ficha. O despacho pode ser baixado em "Finalizar".`
+          : '';
+        if (!ro) { try { atualizarDocsPapel(); } catch (e) {} }
       }
 
       function updateFichaStatusBadge(status) {
@@ -5810,7 +6205,7 @@
           geoDebounceTimer = setTimeout(async () => {
             try {
               const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(query)}&maxLocations=1`;
-              const res = await fetch(url);
+              const res = await fetchComTempoLimite(url, { tempoLimite: TEMPO_LIMITE.externo });   // v2.14.1 (APP-CONF-8)
               const data = await res.json();
               const cand = data?.candidates?.[0];
               if (cand && cand.location) {
@@ -5890,8 +6285,9 @@
           .map(([, n, r]) => { const v = ((document.getElementById(n) || {}).value || '').trim(); return v ? `${r} nº ${v}` : r; });
         const resumo = [fotos ? `${fotos} foto(s)/PDF de papel` : '', ...(fotos ? marc : [])].filter(Boolean).join(' · ');
         const el = document.getElementById('fvDocsPapelResumo'); if (el) el.textContent = resumo ? `(${resumo})` : '(nenhum)';
-        document.getElementById('fvEmitirBox')?.classList.toggle('hidden', fotos > 0);
-        document.getElementById('btnAtalhoEmitir')?.classList.toggle('hidden', fotos > 0);
+        const somenteLeitura = !!document.getElementById('formFichaVistoria')?.classList.contains('ficha-somente-leitura');   // APP-ERR-2
+        document.getElementById('fvEmitirBox')?.classList.toggle('hidden', fotos > 0 || somenteLeitura);
+        document.getElementById('btnAtalhoEmitir')?.classList.toggle('hidden', fotos > 0 || somenteLeitura);
         document.getElementById('fvEmitirBloqueado')?.classList.toggle('hidden', fotos === 0);
         document.querySelectorAll('[data-hip-a]').forEach((b) => b.classList.toggle('hidden', fotos > 0));
         const det = document.getElementById('fvDocsPapel');
@@ -5929,9 +6325,11 @@
           `).join('');
           docsEl.querySelectorAll('[data-rm-doc]').forEach(btn => {
             btn.addEventListener('click', () => {
+              if (document.getElementById('formFichaVistoria')?.classList.contains('ficha-somente-leitura')) return;
               tempDocsFiscais.splice(Number(btn.getAttribute('data-rm-doc')), 1);
               renderAttachmentsUI();
-              scheduleAutoSave();
+              const r = persistirFichaAgora();   // remoção gravada na hora
+              if (r && !r.ok) avisoFichaNaoGuardada(r.motivo);
             });
           });
           docsEl.querySelectorAll('[data-cap-doc]').forEach(inp => {
@@ -5958,8 +6356,12 @@
           `).join('');
           fotosEl.querySelectorAll('[data-rm-foto]').forEach(btn => {
             btn.addEventListener('click', () => {
+              if (document.getElementById('formFichaVistoria')?.classList.contains('ficha-somente-leitura')) return;
               tempFotos.splice(Number(btn.getAttribute('data-rm-foto')), 1);
               renderAttachmentsUI();
+              // v2.14.1 (APP-CONF-5): a remoção é gravada na hora (antes a foto removida voltava e ia ao servidor)
+              const r = persistirFichaAgora();
+              if (r && !r.ok) avisoFichaNaoGuardada(r.motivo);
             });
           });
           fotosEl.querySelectorAll('[data-cap-foto]').forEach(inp => {
@@ -5971,9 +6373,23 @@
         lucide.createIcons();
       }
 
+      // v2.14.1 (APP-ERR-2): ficha já VALIDADA pela chefia é só leitura para o fiscal (o servidor recusa a alteração — antes a tela
+      // deixava editar e a ficha ficava em recusa eterna na fila). Para mudar, a chefia reabre.
+      function fichaSomenteLeitura(d) {
+        const me = getCurrentUser();
+        return !!d && !d.isTest && me.role === 'fiscal' && d.validacaoStatus === 'Validada';
+      }
+
       function collectFichaIntoDemanda(markConcluida = false) {
         const d = state.demandas.find(x => x.id === currentEditingId);
-        if (!d) return null;
+        if (!d) {
+          // QA-1: nunca "salvo" sem ficha — quem chama mostra o erro; fica registrado (sem conteúdo) para o suporte
+          if (currentEditingId) { try { Telemetria.registrar('FICHA_NAO_ENCONTRADA', 'gravação da ficha aberta sem a ficha no aparelho'); } catch (e) {} }
+          return null;
+        }
+        if (fichaSomenteLeitura(d)) return d;   // nada muda nem é reenviado
+        if (!d._dono && Particao.atual()) d._dono = Particao.rotulo();
+        delete d._erroSync;   // o fiscal alterou a ficha recusada: ela volta a ser enviada (e a recusa, se continuar, reaparece)
 
         d.data = document.getElementById('fvData').value || todayISO();
         d.horario = document.getElementById('fvHorario').value || nowTimeHM();
@@ -6045,9 +6461,26 @@
           d.status = document.getElementById('fvStatus').value;
         }
         updateFichaStatusBadge(d.status);
-        saveState();
+        const gravou = saveState();
         if (!d.isTest) SharePointAdapter.upsertDemanda(d);
+        ultimaGravacaoFicha = { id: d.id, ok: gravou };
         return d;
+      }
+      let ultimaGravacaoFicha = { id: null, ok: true };
+      // grava AGORA a ficha aberta (sem esperar o autossalvamento) e diz se ficou guardada no aparelho
+      function persistirFichaAgora() {
+        clearTimeout(autoSaveTimer);
+        if (!currentEditingId) return null;
+        const d = collectFichaIntoDemanda(false);
+        if (!d) return { ok: false, motivo: 'nao_encontrada' };
+        return { ok: ultimaGravacaoFicha.id !== d.id || ultimaGravacaoFicha.ok, d };
+      }
+      function avisoFichaNaoGuardada(motivo) {
+        showToast(motivo === 'nao_encontrada'
+          ? 'ATENÇÃO: não foi possível guardar — esta ficha não está mais no aparelho. Copie o que digitou antes de sair desta tela e procure o suporte.'
+          : 'ATENÇÃO: não foi possível guardar a ficha neste aparelho (armazenamento cheio). Não feche o app; conecte-se à internet para enviar.', 'error');
+        const badge = document.getElementById('fichaAutosaveBadge');
+        if (badge) { badge.textContent = 'NÃO GUARDADO'; badge.classList.remove('hidden'); badge.classList.add('bg-rose-600', 'text-white'); }
       }
 
       // Renderiza um recorte real do mapa com pino vermelho em canvas (leve ~25KB) para incluir no PDF
@@ -6147,7 +6580,8 @@
         if ((d.lat == null || d.lng == null) && d.endereco) {
           try {
             const q = `${d.endereco}, ${d.bairro ? d.bairro + ', ' : ''}${cidadeUf()}, Brasil`;
-            const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&maxLocations=1`);
+            // v2.14.1 (APP-CONF-8): sem resposta em 8 s o despacho sai sem o mapa (antes ficava preso esperando o serviço de mapas)
+            const res = await fetchComTempoLimite(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&maxLocations=1`, { tempoLimite: TEMPO_LIMITE.externo });
             const data = await res.json();
             const cand = data?.candidates?.[0];
             if (cand && cand.location) {
@@ -6157,7 +6591,7 @@
           } catch (err) {}
         }
         const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        const doc = pdfSemCaracteresInvalidos(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true }));
         const pageW = 210;
         const margin = 12;
         const contentW = pageW - margin * 2;
@@ -6721,7 +7155,21 @@
         return { abrir, fechar, aquecer, aberto: () => !!atual, rotuloSalvar };
       })();
 
+      // v2.14.1 (APP-ERR-5): "Gerar despacho" trava durante a geração (toque duplo não gera dois) e é idempotente: a mesma ficha com
+      // o mesmo conteúdo, gerada de novo em seguida, reaproveita o PDF já guardado (não grava um segundo despacho no servidor)
+      let despachoEmAndamento = false;
+      const despachosRecentes = new Map();   // id da ficha → { chave, blob, filename, em }
       async function handleGerarDespacho(sendWppAfter = false) {
+        if (despachoEmAndamento) return;
+        despachoEmAndamento = true;
+        const botoes = [...document.querySelectorAll('#formFichaVistoria button[type=submit]')];
+        botoes.forEach((b) => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+        try { await gerarDespachoTravado(sendWppAfter); } finally {
+          despachoEmAndamento = false;
+          botoes.forEach((b) => { b.disabled = false; b.removeAttribute('aria-busy'); });
+        }
+      }
+      async function gerarDespachoTravado(sendWppAfter) {
         const razao = document.getElementById('fvRazaoSocial').value.trim();
         const end = document.getElementById('fvEndereco').value.trim();
         if (!razao || !end) {
@@ -6729,20 +7177,27 @@
           return;
         }
         const d = collectFichaIntoDemanda(true);
-        if (!d) return;
+        if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }
+        const somenteLeitura = fichaSomenteLeitura(d);   // APP-ERR-2: validada — só baixa o despacho, nada é regravado
         const docFiscal = validarDocumentoFiscal(d.cnpj);
         if (!docFiscal.ok) showToast(`Atenção: ${docFiscal.msg} Confira antes de juntar ao processo.`, 'warning');
-        if (String(d.numeroFicha || '').startsWith('PROV-') && cloudReady()) await SharePointAdapter.upsertDemanda(d);
+        if (!somenteLeitura && String(d.numeroFicha || '').startsWith('PROV-') && cloudReady()) await SharePointAdapter.upsertDemanda(d);
 
         showToast('Gerando PDF completo do Despacho...', 'info');
         try {
-          const pdfBlob = await buildUnifiedDispatchPdf(d);
+          const chave = await DocumentIntegrityEngine.sha256String(JSON.stringify(lightDemandaPayload({ ...d, pdfPath: '' })));
+          const anterior = despachosRecentes.get(d.id);
+          const repetido = !!(anterior && anterior.chave === chave && Date.now() - anterior.em < 10 * 60000);
+          const pdfBlob = repetido ? anterior.blob : await buildUnifiedDispatchPdf(d);
           const safeRef = (d.referencia || d.razaoSocial || 'Vistoria').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32);
-          const filename = `Despacho_${d.numeroFicha}_${safeRef}.pdf`;
+          const filename = repetido ? anterior.filename : `Despacho_${d.numeroFicha}_${safeRef}.pdf`;
 
-          if (IS_SHAREPOINT && !d.isTest) {
+          if (IS_SHAREPOINT && !d.isTest && !repetido && !somenteLeitura) {
             const uploaded = await SharePointAdapter.uploadPdf(pdfBlob, filename, d);
             if (uploaded) showToast('PDF salvo na nuvem (armazenamento privado).', 'success');
+            if (uploaded) despachosRecentes.set(d.id, { chave, blob: pdfBlob, filename, em: Date.now() });
+          } else if (repetido) {
+            showToast('Despacho desta ficha já gerado e guardado (sem alterações): o mesmo PDF foi reaproveitado.', 'info');
           }
 
           if (sendWppAfter) {
@@ -6759,6 +7214,7 @@
             }
           }
         } catch (err) {
+          try { Telemetria.registrar('DESPACHO_PDF', String((err && err.message) || err), err && err.stack); } catch (x) {}
           showToast('Erro ao montar o PDF. Verifique os arquivos anexados.', 'error');
         }
       }
@@ -7545,6 +8001,50 @@
         return '';
       }
 
+      // coordenação do município com o mesmo nome (sem diferença de maiúsculas, acentos e espaços): devolve o nome CADASTRADO, ou ''
+      function normCoordenacao(v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+      function coordenacaoDoMunicipio(v) {
+        const alvo = normCoordenacao(v);
+        if (!alvo) return '';
+        // a lista que o SERVIDOR confere: as coordenações cadastradas no município (perfil) e as dos servidores dele — não a lista
+        // padrão que o app mostra quando o município ainda não cadastrou nenhuma (essa seria recusada)
+        const cadastradas = currentProfile && Array.isArray(currentProfile.coordenacoes) ? currentProfile.coordenacoes : (state.coordenacoes || []);
+        const lista = [...cadastradas, ...(state.users || []).map((u) => u.coord).filter(Boolean)];
+        return lista.find((c) => normCoordenacao(c) === alvo) || '';
+      }
+      // prévia: linhas com coordenação/setor não cadastrado no município (não entram); devolve true para importar as válidas
+      function previaPlanilhaSetores(nValidas, invalidas) {
+        return new Promise((resolver) => {
+          let m = document.getElementById('modalPreviaPlanilha');
+          if (!m) {
+            m = document.createElement('div');
+            m.id = 'modalPreviaPlanilha';
+            m.className = 'hidden fixed inset-0 z-[90] bg-slate-900/75 flex items-center justify-center p-3';
+            m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'previaPlanilhaTitulo');
+            m.innerHTML = `<div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-3 text-sm max-h-[90vh] overflow-y-auto">
+                <h3 id="previaPlanilhaTitulo" class="text-base font-extrabold text-slate-900">Prévia da planilha: setor não cadastrado</h3>
+                <p id="previaPlanilhaResumo" class="text-slate-700"></p>
+                <ul id="previaPlanilhaInvalidas" class="list-disc pl-5 text-xs text-rose-800 space-y-0.5"></ul>
+                <p class="text-xs text-slate-600">Para importar essas linhas: cadastre a coordenação em <strong>Equipe › Coordenações</strong> ou troque, na planilha, pelo nome de uma coordenação existente — e importe de novo só essas linhas.</p>
+                <button type="button" id="btnPreviaImportarValidas" class="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold"></button>
+                <button type="button" id="btnPreviaCancelar" class="w-full min-h-[44px] rounded-xl border border-slate-300 text-slate-700 font-bold">Cancelar (não importar nada)</button>
+              </div>`;
+            document.body.appendChild(m);
+          }
+          m.querySelector('#previaPlanilhaResumo').textContent = `${invalidas.length} linha(s) com coordenação/setor que não está cadastrado no seu município — elas NÃO serão importadas. ${nValidas} linha(s) estão prontas.`;
+          m.querySelector('#previaPlanilhaInvalidas').innerHTML = invalidas.slice(0, 50).map((x) => `<li>Linha ${x.linha}: setor “${escapeHtml(x.setor)}”${x.razao ? ` — ${escapeHtml(x.razao)}` : ''}</li>`).join('')
+            + (invalidas.length > 50 ? `<li>… e mais ${invalidas.length - 50}</li>` : '');
+          const bt = m.querySelector('#btnPreviaImportarValidas');
+          bt.textContent = `Importar as ${nValidas} linha(s) válidas`;
+          bt.disabled = nValidas === 0;
+          bt.classList.toggle('opacity-50', nValidas === 0);
+          const fim = (r) => { m.classList.add('hidden'); resolver(r); };
+          bt.onclick = () => fim(true);
+          m.querySelector('#btnPreviaCancelar').onclick = () => fim(false);
+          m.classList.remove('hidden');
+        });
+      }
+
       async function handleImportXlsxFile(e) {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -7561,8 +8061,14 @@
           }
           const fiscais = getFiscaisList();
           let imported = 0;
+          // v2.14.1: o servidor recusa coordenação que não é do município. A coordenação/setor da planilha é conferida ANTES de enviar
+          // (sem diferença de maiúsculas, acentos ou espaços) e vai com o nome cadastrado; a linha com setor não cadastrado NÃO entra
+          // (aparece na prévia, com o que fazer) — nunca fica presa na fila com recusa
+          const novasPlanilha = [], setorInvalido = [];
+          let linhaPlanilha = 1;
 
           for (const row of rows) {
+            linhaPlanilha++;
             const razao = pickCol(row, ['razaosocial', 'empresa', 'estabelecimento', 'contribuinte', 'nomefantasia', 'nome']);
             const end = pickCol(row, ['endereco', 'logradouro', 'local']);
             const ref = pickCol(row, ['processo', 'referencia', 'referenciasei', 'sei', 'colab', 'chamado']);
@@ -7581,14 +8087,17 @@
             const status = /conclu/i.test(statusRaw) ? 'Concluída' : /atend/i.test(statusRaw) ? 'Em atendimento' : (notNum || intNum || aiNum ? 'Concluída' : 'Cadastrada');
             const dataIso = parseExcelDateToISO(pickCol(row, ['data', 'datavistoria', 'datamedida', 'datanotificacao', 'dataintimacao', 'dataauto'])) || todayISO();
 
+            const setorRaw = pickCol(row, ['coordenacao', 'setor']);
+            const setor = setorRaw ? coordenacaoDoMunicipio(setorRaw) : (fiscalObj.coord || '');
+            if (setorRaw && !setor) { setorInvalido.push({ linha: linhaPlanilha, setor: String(setorRaw).slice(0, 80), razao: String(razao || ref || end || '').slice(0, 80) }); continue; }
             const nova = {
-              id: 'd_xlsx_' + Date.now() + '_' + imported,
+              id: 'd_xlsx_' + Date.now() + '_' + (imported + novasPlanilha.length),
               spItemId: null,
               numeroFicha: pickCol(row, ['numeroficha', 'ficha']),
               status,
               prioridade: pickCol(row, ['prioridade']) || 'Normal',
               fiscalId: fiscalObj.id,
-              coord: pickCol(row, ['coordenacao', 'setor']) || fiscalObj.coord,
+              coord: setor,
               obsCoord: pickCol(row, ['orientacao', 'obscoord', 'observacao']),
               dataCriacao: dataIso,
               data: dataIso,
@@ -7626,8 +8135,16 @@
               validacaoStatus: 'Pendente',
               validacaoParecer: '',
               validacaoData: '',
-              validacaoAutor: ''
+              validacaoAutor: '',
+              _dono: Particao.rotulo()
             };
+            novasPlanilha.push(nova);
+          }
+          if (setorInvalido.length && !(await previaPlanilhaSetores(novasPlanilha.length, setorInvalido))) {
+            showToast('Importação cancelada: nada foi gravado.', 'info');
+            return;
+          }
+          for (const nova of novasPlanilha) {
             state.demandas.unshift(nova);
             SharePointAdapter.upsertDemanda(nova);
             imported++;
@@ -7835,7 +8352,17 @@
         } catch (e) {}
       }
 
+      // v2.14.1 (APP-CONF-7): recusa de verdade do servidor ao abrir a sessão — mensagem do DFP (acesso negado, sem servidor, sem
+      // contrato), SQLSTATE de autorização/autenticação ou token inválido/expirado. Todo o resto (rede, tempo, 5xx) é falha de comunicação.
+      function recusaDoServidor(err) {
+        const m = String((err && (err.message || err.error_description || err.msg)) || err || '');
+        const c = String((err && err.code) || '');
+        return /^DFP:/.test(m) || /^(42501|28000|28P01|PGRST30\d)$/.test(c) || /\bJWT\b|jwt expired|invalid claim|token (is )?expired/i.test(m);
+      }
+
       function applyPerfil(perfil) {
+        // v2.14.1 (APP-CONF-1): primeiro a partição DESTE servidor (e a migração do formato antigo); só depois qualquer dado
+        ativarParticao((perfil && perfil.tenant && perfil.tenant.id) || (perfil && perfil.servidor && perfil.servidor.tenant_id), perfil && perfil.servidor && perfil.servidor.id);
         currentProfile = perfil;
         if (Array.isArray(perfil.coordenacoes) && perfil.coordenacoes.length) state.coordenacoes = perfil.coordenacoes;
         TenantCore.setFromPerfil(perfil.tenant);
@@ -7850,11 +8377,25 @@
         cloudSessionOk = true;
         let perfil;
         try {
-          const { data, error } = await sbClient.rpc('dfp_meu_perfil');
+          // v2.14.1 (APP-CONF-7/8): o perfil tem no máximo 8 s para chegar — sinal que "aceita e não responde" leva ao modo campo
+          const { data, error } = await Promise.race([sbClient.rpc('dfp_meu_perfil'), new Promise((ok) => setTimeout(() => ok({
+            data: null, error: { message: 'TimeoutError: Tempo esgotado: o servidor não respondeu', code: '' } }), TEMPO_LIMITE.perfil))]);
           if (error) throw error;
           perfil = data;
         } catch (err) {
           cloudSessionOk = false;
+          // v2.14.1 (APP-CONF-7): só a RECUSA do servidor encerra a sessão (acesso negado, contrato, token inválido). Falha de rede,
+          // tempo esgotado ou servidor fora do ar (5xx, página de erro de proxy/CDN) NÃO é sessão inválida — a sessão fica e o app entra
+          // no modo campo com o último acesso válido deste aparelho; a sincronização tenta de novo sozinha quando o servidor responder.
+          // (O cliente real do Supabase devolve o tempo esgotado com code "23" — o código do DOMException —, não com code vazio.)
+          if (!recusaDoServidor(err)) {
+            const o = readOfflineProfile();
+            const emailSessao = normalizeEmail(session.user && session.user.email);
+            if (o && (!emailSessao || o.email === emailSessao) && await tryStartOfflineSession(null, null)) return true;
+            showLoginScreen(session.user && session.user.email);
+            showLoginError('loginErrorMsg', 'Sem resposta do servidor agora (sinal fraco ou sem internet). Sua sessão continua neste aparelho: tente de novo em instantes.');
+            return false;
+          }
           try { await sbClient.auth.signOut(); } catch (e) {}
           showLoginScreen(session.user && session.user.email);
           const em = String(err && err.message);
@@ -7886,8 +8427,9 @@
           await TalaoDigital.garantirEstoque();
           await OfflineCryptoSyncEngine.processQueue();
           AuditTrailEngine.flushPending();
+          Telemetria.enviar().catch(() => {});
           switchTab(state.currentTab);
-        })().catch((e) => console.warn('sincronização inicial:', e));
+        })().catch((e) => { console.warn('sincronização inicial:', e); try { Telemetria.registrar('SYNC_INICIAL', String((e && e.message) || e), e && e.stack); } catch (x) {} });
         return true;
       }
 
@@ -7958,7 +8500,16 @@
         if (btn) btn.disabled = true;
         try {
           const { data, error } = await sbClient.auth.signInWithPassword({ email, password: senha });
-          if (error) { showLoginError('loginErrorMsg', traduzErroAuth(error)); return; }
+          if (error) {
+            // v2.14.1 (APP-CONF-7): sem resposta do servidor (sinal fraco, Wi-Fi sem internet, tempo esgotado) → modo campo com a
+            // senha conferida no aparelho, como no modo avião; recusa do servidor (senha errada etc.) continua sendo recusa
+            if (ERRO_REDE.test(`${error.message || ''} ${error.name || ''}`) || /^(0|5\d\d)$/.test(String(error.status || ''))) {
+              if (await tryStartOfflineSession(email, senha)) return;
+              showLoginError('loginErrorMsg', 'Sem resposta do servidor. O acesso sem internet só funciona neste aparelho, com a mesma senha, até 12 h após o último acesso online.');
+              return;
+            }
+            showLoginError('loginErrorMsg', traduzErroAuth(error)); return;
+          }
           await startAuthenticatedSession(data.session, senha);
         } finally {
           if (btn) btn.disabled = false;
@@ -8034,14 +8585,68 @@
         showLoginScreen();
       });
 
+      // v2.14.1 (APP-CONF-1): sair com pendências oferece só "Enviar agora" ou "Sair e manter para quando EU voltar" — o que fica é
+      // guardado na partição deste servidor e NUNCA aparece nem é enviado por quem entrar depois neste aparelho.
+      function perguntarSaidaComPendencias(n) {
+        return new Promise((resolver) => {
+          let m = document.getElementById('modalSairPendencias');
+          if (!m) {
+            m = document.createElement('div');
+            m.id = 'modalSairPendencias';
+            m.className = 'hidden fixed inset-0 z-[90] bg-slate-900/75 flex items-center justify-center p-3';
+            m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'sairPendTitulo');
+            m.innerHTML = `<div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-3 text-sm">
+                <h3 id="sairPendTitulo" class="text-base font-extrabold text-slate-900">Há registros ainda não enviados</h3>
+                <p id="sairPendTexto" class="text-slate-700"></p>
+                <button type="button" id="btnSairEnviarAgora" class="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Enviar agora</button>
+                <button type="button" id="btnSairManter" class="w-full min-h-[48px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">Sair e manter para quando EU voltar</button>
+                <button type="button" id="btnSairCancelar" class="w-full min-h-[44px] rounded-xl border border-slate-300 text-slate-700 font-bold">Continuar no app</button>
+                <p class="text-[11px] text-slate-500">Quem entrar depois neste aparelho não vê nem envia os seus registros. Eles voltam quando você entrar de novo.</p>
+              </div>`;
+            document.body.appendChild(m);
+          }
+          m.querySelector('#sairPendTexto').textContent = `${n} registro(s) seu(s) ainda não foram enviados ao servidor. Envie agora (com internet) ou saia mantendo-os guardados neste aparelho só para você.`;
+          const fim = (r) => { m.classList.add('hidden'); resolver(r); };
+          m.querySelector('#btnSairEnviarAgora').onclick = () => fim('enviar');
+          m.querySelector('#btnSairManter').onclick = () => fim('manter');
+          m.querySelector('#btnSairCancelar').onclick = () => fim('cancelar');
+          m.classList.remove('hidden');
+          setTimeout(() => { try { m.querySelector('#btnSairEnviarAgora').focus(); } catch (e) {} }, 0);
+        });
+      }
+      async function contarPendenciasDoUsuario() {
+        let n = getOfflineQueue().length;
+        try { n += (await OfflineCryptoSyncEngine.listarDoUsuario()).length; } catch (e) {}
+        return n;
+      }
+
       async function logout() {
-        let pend = getOfflineQueue().length;
-        try { pend += (await OfflineCryptoSyncEngine.listAll()).length; } catch (e) {}
-        if (pend > 0 && !window.confirm(`Há ${pend} registro(s) ainda não sincronizado(s) neste aparelho. Eles continuam guardados e serão enviados no próximo acesso. Sair mesmo assim?`)) return;
+        const pend = await contarPendenciasDoUsuario();
+        if (pend > 0) {
+          const escolha = await perguntarSaidaComPendencias(pend);
+          if (escolha === 'cancelar') return;
+          if (escolha === 'enviar') {
+            if (!cloudReady()) await refreshCloudSession();
+            if (!cloudReady()) {
+              showToast('Sem conexão com o servidor agora: nada foi enviado nem apagado. Tente com internet ou saia mantendo os registros.', 'warning');
+              return;
+            }
+            showToast('Enviando os registros pendentes…', 'info');
+            await flushOfflineQueue();
+            await OfflineCryptoSyncEngine.processQueue();
+            const resta = await contarPendenciasDoUsuario();
+            if (resta > 0) {
+              showToast(`${resta} registro(s) não puderam ser enviados agora — veja o motivo na fila. Nada foi apagado; você continua conectado.`, 'warning');
+              abrirFilaSincronizacao();
+              return;
+            }
+          }
+        }
         try { await AuditTrailEngine.log('LOGOUT', 'sessao', state.currentUserId || '', {}); } catch (e) {}
         try { if (sbClient) await sbClient.auth.signOut(); } catch (e) {}
         cloudSessionOk = false;
         currentProfile = null;
+        currentEditingId = null;
         try { await DocsLocais.esquecer(); } catch (e) {}   // v2.13.1: índice de documentos e simulações deste usuário saem do aparelho
         Direitos.limpar();
         Sandbox.encerrar();
@@ -8050,12 +8655,16 @@
         try { caches.delete('dfp-compartilhado'); } catch (e) {}   // revisão 2.14: o compartilhado não lido sai com o usuário
         try { AdminGrupos.limpar(); ['pcIntegracoes', 'pcContencioso'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; }); } catch (e) {}   // v2.14: telas da integração saem com o usuário
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
-        // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu)
+        // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu, que fica na partição DESTE servidor)
         const pendIds = new Set(getOfflineQueue());
         state.demandas = state.demandas.filter((d) => pendIds.has(d.id));
         state.users = [];
         state.currentUserId = null;
         saveState();
+        desativarParticao();   // a memória volta ao "ninguém entrou": nada deste servidor fica à vista de quem entrar depois
+        try { renderMinhasDemandas(); } catch (e) {}
+        updateOfflineBanner();
+        try { OfflineCryptoSyncEngine.refreshStatusUI(); } catch (e) {}
         showLoginScreen('');
       }
 
@@ -8064,7 +8673,7 @@
       let FAQ_CACHE = null;
       async function carregarFaq() {
         if (FAQ_CACHE) return FAQ_CACHE;
-        try { const r = await fetch('data/faq.json', { cache: 'no-cache' }); if (r.ok) FAQ_CACHE = await r.json(); } catch (e) {}
+        try { const r = await fetchComTempoLimite('data/faq.json', { cache: 'no-cache' }); if (r.ok) FAQ_CACHE = await r.json(); } catch (e) {}
         return FAQ_CACHE || { categorias: [], perguntas: [] };
       }
       function perfilFaq(me) {
@@ -8147,9 +8756,14 @@
         const pend = new Set(getOfflineQueue());
         const localById = new Map(state.demandas.map((d) => [d.id, d]));
         const marcarGuardado = (arr) => (arr || []).map((x) => ({ ...x, stored: !!x.sha256 }));
+        const eu = Particao.rotulo();
+        // QA-1: a cópia local prevalece se estiver na fila, em conflito ou com envio em andamento (a lista do servidor pode ter
+        // sido lida ANTES da gravação que está no ar)
+        const protegida = (l) => pend.has(l.id) || !!l._conflito || envioEmAndamento(l.id);
         const merged = remote.map((r) => {
           const l = localById.get(r.id);
-          if (l && (pend.has(l.id) || l._conflito)) return l; // alteração local ainda não enviada prevalece
+          if (l && protegida(l)) return l; // alteração local ainda não enviada prevalece
+          r._dono = eu;
           if (l) {
             const keep = (arrR, arrL) => (arrR || []).map((x) => {
               const m = (arrL || []).find((y) => y.sha256 && y.sha256 === x.sha256 && y.dataUrl);
@@ -8164,7 +8778,17 @@
           return r;
         });
         const remoteIds = new Set(remote.map((r) => r.id));
-        state.demandas.forEach((l) => { if (!remoteIds.has(l.id) && (pend.has(l.id) || l.isTest)) merged.push(l); });
+        // QA-1: ficha local que o servidor ainda não tem (sem _versao do servidor) NUNCA é descartada — se não estiver na fila
+        // (caso que não deveria existir), volta para ela e é registrada; a de outro dono não entra (APP-CONF-1)
+        state.demandas.forEach((l) => {
+          if (remoteIds.has(l.id) || (l._dono && l._dono !== eu)) return;
+          if (protegida(l) || l.isTest) { merged.push(l); return; }
+          if (typeof l._versao !== 'number') {
+            merged.push(l);
+            addOfflineQueueId(l.id);
+            try { Telemetria.registrar('FICHA_LOCAL_FORA_DA_FILA', 'ficha nunca confirmada pelo servidor estava fora da fila; reposta na fila'); } catch (e) {}
+          }
+        });
         state.demandas = merged;
         saveState();
         return remote.length;
@@ -8183,12 +8807,13 @@
             await syncUsersFromCloud();
             const n = await syncDemandasFromCloud();
             await OfflineCryptoSyncEngine.processQueue();
+            Telemetria.enviar().catch(() => {});
             ultima = Date.now();
             const ativo = document.activeElement;
             const digitando = ativo && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName);
             const modalAberto = !!document.querySelector('.fixed.inset-0:not(.hidden)');
             if (n !== null && !digitando && !modalAberto) { populateSelects(); switchTab(state.currentTab); }
-          } catch (e) { /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
+          } catch (e) { try { Telemetria.registrar('SYNC_AUTOMATICO', String((e && e.message) || e), e && e.stack); } catch (x) {} /* tenta de novo no próximo ciclo */ } finally { rodando = false; }
         }
         setInterval(() => executar('intervalo'), 120000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) executar('retorno'); });
@@ -8708,7 +9333,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         let token = '';
         try { const { data } = await sbClient.auth.getSession(); token = data && data.session ? data.session.access_token : ''; } catch (e) {}
         if (!token) return { res: null, erro: 'Sessão expirada: saia e entre novamente.' };
-        const res = await fetch(`${cfg.url}/functions/v1/${nome}`, {
+        const res = await fetchComTempoLimite(`${cfg.url}/functions/v1/${nome}`, {   // v2.14.1 (APP-CONF-8): com tempo-limite
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'apikey': cfg.key, 'Authorization': `Bearer ${token}` },
           body: JSON.stringify(payload)
@@ -8835,7 +9460,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           // o próprio anexo (não a posição): o fiscal pode remover outro anexo enquanto este ainda está sendo lido
           const item = tempDocsFiscais[tempDocsFiscais.length - 1];
           const posicao = () => Math.max(0, tempDocsFiscais.indexOf(item));
-          try { await EvidenceStore.store(item); } catch (err) {}
+          try { await EvidenceStore.store(item); } catch (err) {
+            try { Telemetria.registrar('DOC_PAPEL_NAO_GUARDADO', String((err && err.name) || 'erro')); } catch (x) {}
+            showToast('A imagem do documento não coube no armazenamento de imagens do aparelho; ficou na ficha. Envie com internet assim que puder.', 'warning');
+          }
           renderAttachmentsUI();
 
           // 1º: Tenta leitura via IA (Supabase Edge Function / Gemini 2.5 Flash — lê até letra manuscrita!)
@@ -8876,37 +9504,102 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('inputDocIntimacao').addEventListener('change', (e) => handleFiscalDocFiles(e, 'intimacao'));
       document.getElementById('inputDocAuto').addEventListener('change', (e) => handleFiscalDocFiles(e, 'auto'));
 
-      async function handleFotosInput(e) {
+      // v2.14.1 (APP-CONF-5): cada foto é guardada no aparelho (IndexedDB) e a ficha é GRAVADA logo depois — o aviso de sucesso só
+      // aparece com a gravação confirmada. Anexos escolhidos em seguida entram em fila (um lote por vez): nenhum sobrescreve o outro.
+      // Se o fiscal trocar de ficha durante a compressão, a foto vai para a ficha de ORIGEM (nunca para a que está aberta agora).
+      let filaAnexosFotos = Promise.resolve();
+      function handleFotosInput(e) {
         const files = Array.from(e.target.files || []);
-        if (!files.length) return;
+        e.target.value = '';
+        if (!files.length) return Promise.resolve();
+        const fichaOrigem = currentEditingId;
+        const lote = filaAnexosFotos.then(() => anexarFotos(files, fichaOrigem)).catch((err) => {
+          try { Telemetria.registrar('FOTO_ANEXO_FALHOU', String((err && err.message) || err)); } catch (x) {}
+          showToast('Não foi possível anexar a(s) foto(s). Tente de novo.', 'error');
+        });
+        filaAnexosFotos = lote;
+        return lote;
+      }
+      async function anexarFotos(files, fichaOrigem) {
+        if (!fichaOrigem) return;
+        const dOrigem = state.demandas.find((x) => x.id === fichaOrigem);
+        if (dOrigem && fichaSomenteLeitura(dOrigem)) { showToast('Ficha validada pela chefia: só leitura.', 'info'); return; }
         showToast('Otimizando foto(s) para o PDF...', 'info');
+        const novas = [];
+        let falhaLocal = 0;
         for (const f of files) {
           const comp = await compressImageFile(f, 1280, 0.72);
-          const idx = tempFotos.length;
-          tempFotos.push({ name: f.name, type: comp.type, size: comp.size, width: comp.width, height: comp.height, caption: buildAutoFotoCaption(idx), dataUrl: comp.dataUrl });
-          try { await EvidenceStore.store(tempFotos[tempFotos.length - 1]); } catch (err) {}
+          const item = { name: f.name, type: comp.type, size: comp.size, width: comp.width, height: comp.height, caption: '', dataUrl: comp.dataUrl };
+          try { await EvidenceStore.store(item); } catch (err) {
+            falhaLocal++;   // fica com a imagem no próprio registro (dataUrl): não se perde, mas ocupa o armazenamento da ficha
+            try { Telemetria.registrar('FOTO_NAO_GUARDADA', String((err && err.name) || 'erro')); } catch (x) {}
+          }
+          novas.push(item);
         }
-        e.target.value = '';
-        renderAttachmentsUI();
-        showToast(`${files.length} foto(s) comprimida(s) e adicionada(s)!`, 'success');
+        let gravou = false;
+        if (currentEditingId === fichaOrigem) {
+          novas.forEach((it) => { it.caption = buildAutoFotoCaption(tempFotos.length); tempFotos.push(it); });
+          renderAttachmentsUI();
+          try { updateFichaProgressPills(); } catch (x) {}
+          const r = persistirFichaAgora();
+          gravou = !!(r && r.ok && r.d && novas.every((it) => (r.d.fotos || []).some((x) => x.sha256 ? x.sha256 === it.sha256 : x.dataUrl === it.dataUrl)));
+        } else {
+          const d = state.demandas.find((x) => x.id === fichaOrigem);
+          if (d) {
+            d.fotos = [...(d.fotos || []), ...novas.map((it, i) => ({ ...it, caption: buildAutoFotoCaption((d.fotos || []).length + i) }))];
+            gravou = saveState();
+            if (!d.isTest) SharePointAdapter.upsertDemanda(d);
+          }
+        }
+        if (!gravou) { avisoFichaNaoGuardada('cheio'); return; }
+        if (falhaLocal) showToast(`${falhaLocal} foto(s) não couberam no armazenamento de imagens do aparelho; ficaram na ficha. Envie com internet assim que puder.`, 'warning');
+        showToast(`${files.length} foto(s) comprimida(s) e guardada(s) na ficha!`, 'success');
       }
       document.getElementById('inputFotosDiligencia').addEventListener('change', handleFotosInput);
       document.getElementById('inputFotosCamera').addEventListener('change', handleFotosInput);
 
       document.getElementById('btnSalvarRascunho').addEventListener('click', () => {
-        collectFichaIntoDemanda(false);
+        clearTimeout(autoSaveTimer);
+        const atual = state.demandas.find((x) => x.id === currentEditingId);
+        if (atual && fichaSomenteLeitura(atual)) { showToast('Ficha validada pela chefia: só leitura. Peça a reabertura para alterar.', 'info'); return; }
+        const d = collectFichaIntoDemanda(false);
+        // QA-1: "Rascunho salvo!" só com a ficha realmente guardada no aparelho (a fila de envio já a tem: registro prévio)
+        if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }
+        if (ultimaGravacaoFicha.id === d.id && !ultimaGravacaoFicha.ok) { avisoFichaNaoGuardada('cheio'); return; }
         showToast('Rascunho salvo!', 'success');
       });
 
+      // v2.14.1 (APP-ERR-6): a validação é do app (form "novalidate"): o campo inválido numa seção RECOLHIDA fazia o botão não fazer
+      // nada (o navegador não consegue mostrar o aviso num campo escondido). Agora a seção abre, a tela rola até o campo e diz o que corrigir.
+      function mostrarCampoInvalido(el) {
+        let no = el;
+        while (no && no.id !== 'formFichaVistoria') {
+          if (no.tagName === 'DETAILS' && !no.open) no.open = true;
+          if (no.classList && no.classList.contains('hidden') && no.parentElement && no.parentElement.querySelector(':scope > .section-bar')) {
+            Array.from(no.parentElement.children).forEach((c) => { if (!c.classList.contains('section-bar')) c.classList.remove('hidden'); });
+          }
+          no = no.parentElement;
+        }
+        const rotulo = (el.labels && el.labels[0] && el.labels[0].textContent.trim()) || (el.closest('div') && (el.closest('div').querySelector('label, span') || {}).textContent) || el.name || el.id;
+        const msg = `${String(rotulo || 'Campo').replace(/\s*\*\s*$/, '').trim()}: ${el.validationMessage || 'valor inválido'}`;
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+        try { el.focus({ preventScroll: true }); } catch (e) {}
+        setTimeout(() => { try { el.reportValidity(); } catch (e) {} }, 350);
+        showToast(`Corrija antes de concluir — ${msg}`, 'warning');
+      }
       document.getElementById('formFichaVistoria').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (despachoEmAndamento) return;
+        const form = e.currentTarget;
+        const invalido = [...form.elements].find((el) => el.willValidate && !el.disabled && !el.checkValidity());
+        if (invalido) { mostrarCampoInvalido(invalido); return; }
         await handleGerarDespacho(false);
       });
 
 
       document.getElementById('btnChefiaValidar').addEventListener('click', () => {
         const d = collectFichaIntoDemanda(false);
-        if (!d) return;
+        if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }   // QA-1: nunca em silêncio
         const me = getCurrentUser();
         d.validacaoStatus = 'Validada';
         d.validacaoParecer = document.getElementById('chefiaParecer').value.trim();
@@ -8920,7 +9613,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       document.getElementById('btnChefiaNaoValidar').addEventListener('click', () => {
         const d = collectFichaIntoDemanda(false);
-        if (!d) return;
+        if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }   // QA-1: nunca em silêncio
         const me = getCurrentUser();
         d.validacaoStatus = 'Não Validada';
         d.validacaoParecer = document.getElementById('chefiaParecer').value.trim();
@@ -9580,7 +10273,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function carregar() {
           if (Array.isArray(dados) && dados.length) return Promise.resolve(dados);
           if (!carregando) {
-            carregando = fetch('novidades.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+            carregando = fetchComTempoLimite('novidades.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => [])
               .then((j) => { carregando = null; if (Array.isArray(j) && j.length) dados = j; return Array.isArray(j) ? j : []; });
           }
           return carregando;
@@ -9722,45 +10415,89 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       })();
 
       // --- 2. MODO OFFLINE + FILA DE SINCRONIZAÇÃO AUTOMÁTICA ---
-      const OFFLINE_Q_KEY = 'dfp_campo_offline_queue_v1';
+      // v2.14.1: a fila de envio das fichas é da partição do usuário (município + servidor) — a de outro usuário nunca é lida aqui
       function getOfflineQueue() {
-        try { return JSON.parse(localStorage.getItem(OFFLINE_Q_KEY) || '[]'); } catch (e) { return []; }
+        const k = Particao.chave(FILA_V3);
+        if (!k) return [];
+        try { const q = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
+      }
+      function gravarFila(q) {
+        const k = Particao.chave(FILA_V3);
+        if (!k) return false;
+        try { localStorage.setItem(k, JSON.stringify(q)); return true; } catch (e) {
+          try { Telemetria.registrar('FILA_NAO_GRAVADA', String((e && e.name) || 'erro')); } catch (x) {}
+          return false;
+        }
       }
       function addOfflineQueueId(id) {
         const q = getOfflineQueue();
+        let ok = true;
         if (!q.includes(id)) {
           q.push(id);
-          try { localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(q)); } catch (e) {}
+          ok = gravarFila(q);
         }
         updateOfflineBanner();
+        return ok;
       }
       function removeOfflineQueueId(id) {
-        const q = getOfflineQueue().filter(x => x !== id);
-        try { localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(q)); } catch (e) {}
+        gravarFila(getOfflineQueue().filter(x => x !== id));
         updateOfflineBanner();
+      }
+      // v2.14.1 (APP-CONF-3): aviso PERSISTENTE (não some como um toast) e tocável em qualquer largura — abre a fila do aparelho.
+      // Estados honestos: "Precisa de você" (conflito/recusa), "Sem sinal", "Enviando" (com sessão) ou "aguardando envio".
+      let filaDocsAtencao = 0;   // documentos recusados/em conflito na fila segura (atualizado pela fila cifrada)
+      function abrirFilaSincronizacao() {
+        document.getElementById('modalSyncQueue').classList.remove('hidden');
+        try { OfflineCryptoSyncEngine.refreshStatusUI(); } catch (e) {}
+        try { lucide.createIcons(); } catch (e) {}
       }
       function updateOfflineBanner() {
         const banner = document.getElementById('offlineBanner');
         const txt = document.getElementById('offlineBannerText');
+        if (!banner || !txt) return;
         const q = getOfflineQueue();
-        if (!navigator.onLine) {
+        const atencao = (Particao.atual() ? state.demandas.filter((d) => d._conflito || d._erroSync).length : 0) + filaDocsAtencao;
+        banner.classList.toggle('bg-amber-500', atencao === 0);
+        banner.classList.toggle('bg-rose-600', atencao > 0);
+        banner.classList.toggle('text-white', atencao > 0);
+        banner.classList.toggle('text-slate-950', atencao === 0);
+        if (atencao > 0) {
           banner.classList.remove('hidden');
-          txt.textContent = `Modo Offline — ${q.length ? q.length + ' ficha(s) aguardando sinal' : 'suas alterações ficam salvas no aparelho e sobem assim que a internet voltar'}.`;
+          txt.textContent = `Precisa de você: ${atencao} registro(s) não foram aceitos ou estão em conflito — toque para ver e resolver.`;
+        } else if (!navigator.onLine) {
+          banner.classList.remove('hidden');
+          txt.textContent = `Sem sinal — ${q.length ? q.length + ' ficha(s) guardada(s) neste aparelho aguardando envio (toque para ver)' : 'suas alterações ficam salvas no aparelho e sobem assim que a internet voltar'}.`;
         } else if (q.length > 0 && IS_SHAREPOINT) {
           banner.classList.remove('hidden');
-          txt.textContent = `Sincronizando ${q.length} registro(s) salvo(s) offline com o Supabase...`;
+          txt.textContent = cloudSessionOk
+            ? `Enviando ${q.length} ficha(s) guardada(s) neste aparelho… (toque para ver)`
+            : `${q.length} ficha(s) guardada(s) neste aparelho aguardando envio — entre com internet para enviar (toque para ver).`;
         } else {
           banner.classList.add('hidden');
         }
       }
+      document.getElementById('offlineBanner')?.addEventListener('click', abrirFilaSincronizacao);
+      document.getElementById('offlineBanner')?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirFilaSincronizacao(); } });
       async function flushOfflineQueue() {
         if (!cloudReady()) { updateOfflineBanner(); return; }
         const me = getCurrentUser();
+        const eu = Particao.rotulo();
         let synced = 0;
         for (const id of [...getOfflineQueue()]) {
           const d = state.demandas.find(x => x.id === id);
-          if (!d || d.isTest) { removeOfflineQueueId(id); continue; }
+          if (!d) {
+            // QA-1: id sem ficha guardada não some em silêncio — fica registrado (sem conteúdo) e o usuário é avisado
+            removeOfflineQueueId(id);
+            try { Telemetria.registrar('FILA_ORFA', 'id na fila de envio sem ficha guardada neste aparelho'); } catch (e) {}
+            showToast('Um registro da fila de envio não foi encontrado neste aparelho e saiu da fila (o caso foi registrado para o suporte).', 'warning');
+            continue;
+          }
+          if (d.isTest) { removeOfflineQueueId(id); continue; }
           if (d._conflito) continue;
+          // recusada pelo servidor (dado que ele não aceita): não é reenviada a cada ciclo (recusa eterna) — espera o fiscal corrigir
+          // a ficha ou tocar em "Tentar de novo" na fila; continua guardada e visível em "Precisa de você"
+          if (d._erroSync) continue;
+          if (d._dono && d._dono !== eu) continue;   // APP-CONF-1: ficha de outro dono nunca é enviada por este usuário
           if (!(d.fiscalId === me.id || isChefia(me))) continue; // ficha de outro servidor aguarda o login dele
           const r = await SharePointAdapter.upsertDemanda(d);
           if (r.status === 'ok') synced++;
@@ -9855,7 +10592,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
         showToast('Consultando CNPJ na Receita Federal (BrasilAPI)...', 'info');
         try {
-          const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
+          const res = await fetchComTempoLimite(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, { tempoLimite: TEMPO_LIMITE.externo });   // v2.14.1 (APP-CONF-8)
           if (!res.ok) throw new Error('CNPJ não encontrado');
           const data = await res.json();
           const razao = data.razao_social || data.nome_fantasia || '';
@@ -9871,7 +10608,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           scheduleAutoSave();
           showToast(`Dados preenchidos: ${razao || 'CNPJ localizado'}!`, 'success');
         } catch (err) {
-          showToast('CNPJ não encontrado ou sem conexão no momento.', 'warning');
+          showToast(/Timeout|Tempo esgotado|Abort/i.test(`${(err && err.name) || ''} ${(err && err.message) || ''}`)
+            ? 'A consulta do CNPJ não respondeu (sinal fraco ou serviço fora do ar). Preencha à mão ou tente de novo mais tarde.'
+            : 'CNPJ não encontrado ou sem conexão no momento.', 'warning');
         }
       });
 
@@ -9899,11 +10638,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         if (!currentEditingId || state.currentTab !== 'ficha') return;
         clearTimeout(autoSaveTimer);
         autoSaveTimer = setTimeout(() => {
-          collectFichaIntoDemanda(false);
+          const r = persistirFichaAgora();
+          if (r && !r.ok) { avisoFichaNaoGuardada(r.motivo); return; }
           const badge = document.getElementById('fichaAutosaveBadge');
-          if (badge) {
+          if (badge && r && !fichaSomenteLeitura(r.d)) {
             badge.textContent = `Salvo às ${nowTimeHM()}`;
-            badge.classList.remove('hidden');
+            badge.classList.remove('hidden', 'bg-rose-600', 'text-white');
           }
         }, 1200);
       }
@@ -10073,7 +10813,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       // --- 9. RELATÓRIO GERENCIAL MENSAL EM 1 CLIQUE (PDF) ---
       document.getElementById('btnRelatorioGerencialPdf').addEventListener('click', () => {
         const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        const doc = pdfSemCaracteresInvalidos(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true }));
         const coordFiltro = document.getElementById('statsFilterCoord').value;
         const canalFiltro = document.getElementById('statsFilterCanal').value;
         let list = getOfficialDemandas();
@@ -10338,7 +11078,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('btnChefiaRevisarIA').addEventListener('click', async () => {
         const box = document.getElementById('chefiaAiReviewBox');
         const dSnap = collectFichaIntoDemanda(false);
-        if (!dSnap) return;
+        if (!dSnap) { avisoFichaNaoGuardada('nao_encontrada'); return; }   // QA-1: nunca em silêncio
         box.classList.remove('hidden');
         box.innerHTML = '<div class="text-slate-500 animate-pulse font-semibold">Analisando coerência da ficha com IA Gemini...</div>';
         const resp = await callGeminiEdge({
@@ -10462,7 +11202,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           return;
         }
         try {
-          const res = await fetch(url, { cache: 'no-cache' });
+          const res = await fetchComTempoLimite(url, { cache: 'no-cache' });   // v2.14.1 (APP-CONF-8)
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const b = await res.json();
           baseJuridicaCarregada = url;
@@ -11795,9 +12535,64 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         return { verificar, agendar, limpar };
       })();
 
+      // =====================================================================
+      // v2.14.1 (APP-ERR-10): o PDF oficial usa a fonte padrão (Latin-1). Emoji e letras de fora do Latin-1 (colados do WhatsApp)
+      // saíam como lixo e espaçavam o nome do autuado. Agora: aspas/travessões tipográficos viram os simples, letras com acento
+      // de fora do Latin-1 viram a letra base (ŝ → s) e emoji/símbolos saem. O fiscal VÊ o resultado antes de emitir; o texto
+      // original fica guardado no registro do ato (textos_originais) — nada se perde.
+      // =====================================================================
+      let originaisDoAto = {};
+      const SUBST_PDF = { '\u2018': "'", '\u2019': "'", '\u201A': "'", '\u201B': "'", '\u2032': "'", '\u201C': '"', '\u201D': '"', '\u201E': '"', '\u201F': '"',
+        '\u2033': '"', '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2013': '-', '\u2014': '-', '\u2015': '-', '\u2212': '-', '\u2026': '...', '\u2022': '-',
+        '\u2023': '-', '\u2043': '-', '\u00A0': ' ', '\u2007': ' ', '\u2009': ' ', '\u200A': ' ', '\u202F': ' ', '\u2122': '(TM)', '\u20AC': 'EUR', '\u2116': 'Nº' };
+      function textoParaPdf(v) {
+        if (v == null) return v;
+        let t = String(v).normalize('NFC');
+        t = t.replace(/[^\u0000-\u00FF]/g, (c) => {
+          if (Object.prototype.hasOwnProperty.call(SUBST_PDF, c)) return SUBST_PDF[c];
+          const base = c.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+          return /^[\u0020-\u007E\u00A1-\u00FF]+$/.test(base) ? base : '\u0001';
+        });
+        // o que saiu (emoji, ideograma) não deixa espaço duplo nem espaço antes de pontuação; o resto do texto fica como foi digitado
+        t = t.replace(/([ \t]*)\u0001+([ \t]*)/g, (m, a, b) => (a && b ? ' ' : ''));
+        return t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+      }
+      window.DFP_VALIDADORES = Object.assign(window.DFP_VALIDADORES || {}, { textoParaPdf });
+      // qualquer jsPDF do app passa o texto pela normalização (despacho, ato, relatórios); o original fica no registro
+      function pdfSemCaracteresInvalidos(doc) {
+        try {
+          const n = (t) => (Array.isArray(t) ? t.map(n) : (typeof t === 'string' ? textoParaPdf(t) : t));
+          ['text', 'splitTextToSize', 'getTextWidth', 'getStringUnitWidth'].forEach((m) => {
+            const orig = doc[m];
+            if (typeof orig !== 'function') return;
+            doc[m] = function (t, ...resto) { return orig.call(this, n(t), ...resto); };
+          });
+        } catch (e) {}
+        return doc;
+      }
+      // campos de texto do ato (modal de emissão): normaliza e devolve o que mudou (para mostrar ao fiscal antes de emitir)
+      function normalizarCamposDoAto() {
+        const ajustes = [];
+        document.querySelectorAll('#modalEmitirDoc input[type="text"][id^="ed"], #modalEmitirDoc textarea[id^="ed"]').forEach((el) => {
+          if (/^edRec/.test(el.id) || el.disabled || el.readOnly) return;
+          const antes = el.value; const depois = textoParaPdf(antes);
+          if (antes && depois !== antes) {
+            if (!(el.id in originaisDoAto)) originaisDoAto[el.id] = antes;
+            el.value = depois;
+            // só pontuação tipográfica (aspas, travessão, reticências, espaço especial) trocada pela simples: troca sem perguntar
+            const soPontuacao = antes.normalize('NFC').replace(/[^\u0000-\u00FF]/g, (c) => (Object.prototype.hasOwnProperty.call(SUBST_PDF, c) ? SUBST_PDF[c] : c)) === depois;
+            if (soPontuacao) return;
+            const rot = (el.closest('label') && el.closest('label').textContent.trim().split('\n')[0]) || el.getAttribute('placeholder') || el.id;
+            ajustes.push({ campo: rot.slice(0, 60), antes, depois });
+          }
+        });
+        return ajustes;
+      }
+
       function openEmitirDocModal(fromIa = false, opcoesAbertura = {}) {
         const modal = document.getElementById('modalEmitirDoc');
         if (!modal) return;
+        originaisDoAto = {};   // v2.14.1 (APP-ERR-10): textos originais (antes da normalização para o PDF) deste ato
         emissaoSemFicha = !!opcoesAbertura.semFicha;
         currentEmittedDoc = null;
         if (typeof DocumentIntegrityEngine !== 'undefined') DocumentIntegrityEngine.setModalLocked(false);
@@ -11912,15 +12707,19 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const TalaoDigital = (() => {
         const MIN = { 'TERMO DE ORIENTAÇÃO': 2, 'NOTIFICAÇÃO': 2, 'INTIMAÇÃO': 3, 'AUTO DE INFRAÇÃO': 3, 'FICHA': 5 };
         const LOTE = { 'TERMO DE ORIENTAÇÃO': 5, 'NOTIFICAÇÃO': 5, 'INTIMAÇÃO': 10, 'AUTO DE INFRAÇÃO': 10, 'FICHA': 15 };
-        const chave = (sid) => `dfp_talao_v2_${sid}`;
+        // v2.14.1 (APP-CONF-1): talão na partição do município + servidor (a chave antiga dfp_talao_v2_<servidor> é migrada no login)
         function load() {
           const me = getCurrentUser();
-          if (!me.id) return {};
-          try { return JSON.parse(localStorage.getItem(chave(me.id)) || '{}'); } catch (e) { return {}; }
+          const k = Particao.chave(TALAO_V3);
+          if (!me.id || !k) return {};
+          try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; }
         }
         function save(t) {
           const me = getCurrentUser();
-          if (me.id) { try { localStorage.setItem(chave(me.id), JSON.stringify(t)); } catch (e) {} }
+          const k = Particao.chave(TALAO_V3);
+          if (me.id && k) {
+            try { localStorage.setItem(k, JSON.stringify(t)); } catch (e) { try { Telemetria.registrar('TALAO_NAO_GRAVADO', String((e && e.name) || 'erro')); } catch (x) {} }
+          }
         }
         const anoAtual = () => new Date().getFullYear();
         function disponiveis(tipo) {
@@ -12168,7 +12967,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       function buildTalaoPdfBlob(docData) {
         const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        const pdf = pdfSemCaracteresInvalidos(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true }));
         const me = getCurrentUser();
         const agora = agoraMunicipio();   // lavratura no fuso do município (o mesmo da data do fato)
         const dtStr = agora.dataBR;
@@ -12959,7 +13758,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         });
         // comprovante de ciência: mesma ação pública do validador (nº + código); o PDF vem do servidor com o SHA-256
         async function baixarComprovante(numero, codigo, municipio, opcoes = {}) {
-          const res = await fetch(`${DFP_CONFIG.supabaseUrl}/functions/v1/validar-documento`, {
+          const res = await fetchComTempoLimite(`${DFP_CONFIG.supabaseUrl}/functions/v1/validar-documento`, {   // v2.14.1 (APP-CONF-8)
             method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DFP_CONFIG.supabaseAnonKey },
             body: JSON.stringify({ acao: 'comprovante', numero, codigo: String(codigo || '').replace(/[^A-Za-z0-9]/g, ''), municipio: municipio || '' })
           });
@@ -14140,7 +14939,22 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const btnEdGerar = document.getElementById('btnEdGerarPdf');
       if (btnEdGerar) {
         btnEdGerar.addEventListener('click', async () => {
+          if (btnEdGerar.disabled) return;
           try { SugestaoIntimacao.flush(); } catch (e) {}
+          // v2.14.1 (APP-ERR-10): o que não sai no PDF oficial é ajustado e MOSTRADO antes; um novo toque em Emitir confirma
+          const ajustesPdf = normalizarCamposDoAto();
+          if (ajustesPdf.length) {
+            const box = document.getElementById('edValidationAlert');
+            if (box) {
+              box.classList.remove('hidden');
+              box.innerHTML = '<div class="font-extrabold">Alguns caracteres não saem no PDF oficial (emoji, símbolos, letras de outros alfabetos) e foram ajustados. Confira e toque em Emitir de novo:</div><ul class="list-disc pl-4">'
+                + ajustesPdf.map((x) => `<li><strong>${escapeHtml(x.campo)}</strong>: “${escapeHtml(x.antes.slice(0, 120))}” → “${escapeHtml(x.depois.slice(0, 120))}”</li>`).join('')
+                + '</ul><div class="mt-1">O texto original fica guardado no registro do documento.</div>';
+              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            showToast('Texto ajustado para o PDF oficial: confira e toque em Emitir de novo.', 'warning');
+            return;
+          }
           const val = (id) => ((document.getElementById(id) || {}).value || '').trim();
           const tipo = document.getElementById('edTipo').value;
           const razao = val('edRazao');
@@ -14302,6 +15116,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               // cria cadastro) ou DECLARADO_AUTUADO (o que o autuado declarou ao fiscal); o resto é conferido pela chefia.
               if (tipo === 'AUTO DE INFRAÇÃO') pDoc.sujeito = sujeitoDoAuto({ razao, cnpj: docData.cnpj, inscricao: docData.inscricao, endereco });
               if (regraCiencia && regraCiencia.versao && !regraCiencia.offline) pDoc.ciencia_regra_versao = regraCiencia.versao;
+              // v2.14.1 (APP-ERR-10): o texto como foi digitado (antes da normalização para o PDF) fica no registro do ato
+              if (Object.keys(originaisDoAto).length) pDoc.textos_originais = { ...originaisDoAto };
               // F2: o PDF refeito (regra de ciência nova) vai para um caminho NOVO — o da 1ª tentativa já ficou no Storage
               // (gravação única) e o hash registrado tem de ser o do arquivo apontado por pdf_path
               if (tentativa > 0) pDoc.pdf_path = DocumentoEmissor.pdfPath(numero, docId, '_r' + tentativa);
@@ -14314,10 +15130,30 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 showToast(`Simulação: ${tipo} ${numero} gerado só neste aparelho (sem valor legal, nada gravado no banco oficial).`, 'info');
               } else if (online) {
                 try {
-                  const res = await DocumentoEmissor.sincronizar({ ...pDoc, offline: false }, blob);
-                  await OfflineCryptoSyncEngine.removeItem(tmpId);
-                  docData.pdfPath = res.pdf_path;
-                  sincronizado = true;
+                  // v2.14.1 (APP-CONF-8): a emissão online espera no máximo alguns segundos. Sem resposta, o ato (já na fila segura)
+                  // segue como "Emitido (fila)" e abre na tela; se a resposta chegar depois, ele sai da fila sozinho (o servidor é
+                  // idempotente pelo id: um reenvio devolve "já emitido" com o mesmo número)
+                  const envio = DocumentoEmissor.sincronizar({ ...pDoc, offline: false }, blob);
+                  const corrida = await Promise.race([
+                    envio.then((v) => ({ ok: v }), (e) => ({ erro: e })),
+                    new Promise((ok) => setTimeout(() => ok({ tempo: true }), TEMPO_LIMITE.emissao))
+                  ]);
+                  if (corrida.tempo) {
+                    const idTmp = tmpId, idDoc = docId;
+                    envio.then(async (res) => {
+                      try { await OfflineCryptoSyncEngine.removeItem(idTmp); } catch (e) {}
+                      try { await DocsLocais.sincronizado(idDoc); } catch (e) {}
+                      if (currentEmittedDoc && currentEmittedDoc.id === idDoc) { currentEmittedDoc.sincronizado = true; currentEmittedDoc.pdfPath = res.pdf_path; }
+                    }).catch(() => { /* fica na fila segura; a sincronização reenvia */ });
+                    showToast('O servidor demorou a responder: o documento ficou na fila segura e será registrado automaticamente (mesmo número).', 'warning');
+                  } else if (corrida.erro) {
+                    throw corrida.erro;
+                  } else {
+                    const res = corrida.ok;
+                    await OfflineCryptoSyncEngine.removeItem(tmpId);
+                    docData.pdfPath = res.pdf_path;
+                    sincronizado = true;
+                  }
                 } catch (err) {
                   if (tentativa === 0 && /regra de ciência do município mudou/i.test(String(err.message || ''))) {
                     await OfflineCryptoSyncEngine.removeItem(tmpId);
@@ -14349,6 +15185,24 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               break;
             }
 
+            // v2.14.1 (APP-ERR-1): o ato RECUSADO pelo servidor não existe oficialmente — nunca abre na tela como se valesse
+            if (recusado) {
+              const box = document.getElementById('edValidationAlert');
+              const motivo = (await OfflineCryptoSyncEngine.listAll().catch(() => [])).find((i) => i.temp_uuid === tmpId);
+              if (box) {
+                box.classList.remove('hidden');
+                box.innerHTML = `<div class="font-extrabold">Recusado pelo servidor — o documento ${escapeHtml(numero)} NÃO foi emitido e não pode ser entregue.</div>`
+                  + `<div>${escapeHtml((motivo && motivo.conflict_info && motivo.conflict_info.error) || 'Corrija os dados e emita de novo.')}</div>`
+                  + '<div class="mt-1">Corrija o campo indicado e toque em Emitir de novo. O número fica registrado na fila do aparelho para a chefia inutilizar.</div>';
+                box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+              document.getElementById('edNumero').value = 'Atribuído ao emitir';
+              document.getElementById('edStatusBadge').textContent = `Recusado pelo servidor: ${numero} (não emitido)`;
+              document.getElementById('edStatusBadge').className = 'px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold';
+              currentEmittedDoc = null;
+              try { Telemetria.registrar('EMISSAO_RECUSADA', 'ato recusado pelo servidor na emissão online'); } catch (e) {}
+              return;
+            }
             currentEmittedDoc = { ...docData, pdfBlob: blob, pdfFileName: fileName, assinadoGovbr: false, sincronizado };
             // v2.13.1: o documento entra na consulta do aparelho (sem sinal; no ambiente de testes, metadados + PDF só aqui) —
             // menos o RECUSADO pelo servidor: ele fica só na fila segura, marcado com o motivo, até ser descartado
@@ -14712,7 +15566,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         let r = null;
         try {
-          const res = await fetch(`${DFP_CONFIG.supabaseUrl}/functions/v1/validar-documento`, {
+          const res = await fetchComTempoLimite(`${DFP_CONFIG.supabaseUrl}/functions/v1/validar-documento`, {   // v2.14.1 (APP-CONF-8)
             method: 'POST',
             headers: { 'Content-Type': 'application/json', apikey: DFP_CONFIG.supabaseAnonKey },
             body: JSON.stringify({ numero: num, codigo: cod, municipio: String(municipioInput || validadorMunicipio || '') })
@@ -14841,7 +15695,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const url = identidade('brasao_url', '');
           if (!url || url === brasaoCarregado) return;
           try {
-            const res = await fetch(url, { cache: 'force-cache' });
+            const res = await fetchComTempoLimite(url, { cache: 'force-cache' });   // v2.14.1 (APP-CONF-8)
             if (!res.ok) return;
             const blob = await res.blob();
             const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(blob); });
@@ -15119,14 +15973,26 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           await refreshStatusUI();
         }
 
+        // v2.14.1 (APP-CONF-1): só os itens DO USUÁRIO ATUAL (mesmo servidor e mesmo município) são contados, mostrados ou enviados
+        function doUsuario(i) {
+          const me = getCurrentUser();
+          const t = (Particao.atual() || {}).t || TenantCore.getActiveTenantId();
+          return !!me.id && i.owner_id === me.id && (!i.tenant_id || i.tenant_id === t);
+        }
+        async function listarDoUsuario() { return (await listAll()).filter(doUsuario); }
+
         async function refreshStatusUI() {
-          const items = await listAll();
-          const demandasConflito = state.demandas.filter((d) => d._conflito || d._erroSync);
+          const todos = await listAll();
+          const items = todos.filter(doUsuario);
+          const deOutros = todos.length - items.length;
+          const demandasConflito = Particao.atual() ? state.demandas.filter((d) => d._conflito || d._erroSync) : [];
           const conflitos = items.filter((i) => i.status === 'conflict').length + demandasConflito.length;
           const pill = document.getElementById('syncStatusPill');
           const dot = document.getElementById('syncStatusDot');
           const txt = document.getElementById('syncStatusText');
           const pendentes = items.length + getOfflineQueue().length;
+          filaDocsAtencao = items.filter((i) => i.status === 'conflict').length;
+          try { updateOfflineBanner(); } catch (e) {}
           if (pill && dot && txt) {
             const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap ';
             if (conflitos > 0) {
@@ -15155,14 +16021,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               txt.textContent = 'Online';
             }
           }
-          renderSyncModalList(items, demandasConflito);
+          renderSyncModalList(items, demandasConflito, deOutros);
         }
 
         async function processQueue() {
           if (processando) return;
           if (!cloudReady()) { await refreshStatusUI(); return; }
           const me = getCurrentUser();
-          const items = (await listAll()).filter((i) => i.owner_id === me.id && i.status !== 'conflict');
+          const items = (await listAll()).filter((i) => i.owner_id === me.id && doUsuario(i) && i.status !== 'conflict');
           if (!items.length) { await refreshStatusUI(); return; }
           processando = true;
           syncState = 'syncing';
@@ -15200,47 +16066,97 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           }
         }
 
-        function renderSyncModalList(items, demandasConflito) {
+        let ultimaListaFila = '';
+        function renderSyncModalList(items, demandasConflito, deOutros = 0) {
           const sum = document.getElementById('syncModalSummary');
           const list = document.getElementById('syncQueueList');
           if (!sum || !list) return;
-          const pendFichas = getOfflineQueue().length;
+          // v2.14.1 (APP-CONF-3): fichas aguardando envio também aparecem, com o motivo e a ação; itens de outro usuário deste
+          // aparelho NUNCA são listados (APP-CONF-1) — só a contagem, para ninguém achar que sumiram
+          const idsFila = getOfflineQueue();
+          const comAtencao = new Set(demandasConflito.map((d) => d.id));
+          const aguardando = idsFila.map((id) => state.demandas.find((d) => d.id === id)).filter((d) => d && !comAtencao.has(d.id));
+          const pendFichas = idsFila.length;
+          const notaOutros = deOutros ? ` · ${deOutros} item(ns) de outro usuário guardado(s) neste aparelho (não aparecem aqui; voltam quando ele entrar)` : '';
           if (!items.length && !demandasConflito.length && !pendFichas) {
-            sum.textContent = navigator.onLine ? 'Tudo sincronizado. Nenhum item pendente neste aparelho.' : 'Offline — novos registros ficam criptografados no aparelho.';
+            sum.textContent = (navigator.onLine ? 'Tudo sincronizado. Nenhum item seu pendente neste aparelho.' : 'Sem sinal — novos registros ficam guardados no aparelho.') + notaOutros;
             list.innerHTML = '<div class="text-slate-400 text-center py-4">Fila vazia.</div>';
+            ultimaListaFila = '';
             return;
           }
-          sum.textContent = `${items.length} documento(s) na fila criptografada · ${pendFichas} ficha(s) aguardando envio · ${demandasConflito.length} ficha(s) com atenção.`;
+          sum.textContent = `${items.length} documento(s) na fila criptografada · ${pendFichas} ficha(s) aguardando envio · ${demandasConflito.length} ficha(s) com atenção.${notaOutros}`;
           const htmlDocs = items.map((it) => `
-            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${it.status === 'conflict' ? 'bg-rose-50 border-rose-300' : 'bg-amber-50/70 border-amber-200'}">
-              <div>
-                <div class="font-extrabold text-slate-900">${escapeHtml(it.label)}</div>
-                <div class="text-[11px] text-slate-600">Criado em ${new Date(it.created_at).toLocaleString('pt-BR')}${it.owner_id && it.owner_id !== getCurrentUser().id ? ' · de outro servidor (aguarda o login dele)' : ''}${it.tentativas ? ` · ${it.tentativas} tentativa(s)` : ''}</div>
-                ${!it.owner_id ? '<div class="text-[11px] font-bold text-rose-700 mt-0.5">Item da versão anterior do app (chave antiga): confira se já foi registrado e descarte.</div>' : ''}
+            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${it.status === 'conflict' ? 'bg-rose-50 border-rose-300' : 'bg-amber-50/70 border-amber-200'}" data-fila-doc="${escapeHtml(it.temp_uuid)}">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900 break-words">${escapeHtml(it.label)}</div>
+                <div class="text-[11px] text-slate-600">Criado em ${new Date(it.created_at).toLocaleString('pt-BR')}${it.tentativas ? ` · ${it.tentativas} tentativa(s)` : ''}${it.status === 'conflict' ? ' · recusado pelo servidor' : ' · aguardando envio'}</div>
                 ${it.conflict_info || it.last_error ? `<div class="text-[11px] font-bold ${it.status === 'conflict' ? 'text-rose-700' : 'text-amber-800'} mt-0.5">${escapeHtml((it.conflict_info && it.conflict_info.error) || it.last_error)}</div>` : ''}
               </div>
-              ${(it.status === 'conflict' || !it.owner_id) ? `<button type="button" data-drop-id="${escapeHtml(it.temp_uuid)}" class="btn-sync-drop px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (registrar na auditoria)</button>` : ''}
+              ${it.status === 'conflict' ? `<button type="button" data-drop-id="${escapeHtml(it.temp_uuid)}" class="btn-sync-drop min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (registrar na auditoria)</button>` : ''}
+            </div>`).join('');
+          const htmlAguardando = aguardando.map((d) => `
+            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 border-amber-200" data-fila-ficha="${escapeHtml(d.id)}">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900 break-words">Ficha ${escapeHtml(d.numeroFicha || '')} — ${escapeHtml(d.razaoSocial || 'sem razão social')}</div>
+                <div class="text-[11px] text-amber-800 font-bold">${navigator.onLine ? (cloudSessionOk ? 'Aguardando envio (é enviada automaticamente).' : 'Aguardando envio: entre com internet para enviar.') : 'Sem sinal: guardada no aparelho, sobe quando a internet voltar.'}</div>
+              </div>
             </div>`).join('');
           const htmlFichas = demandasConflito.map((d) => `
-            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-300">
-              <div>
-                <div class="font-extrabold text-slate-900">Ficha ${escapeHtml(d.numeroFicha || '')} — ${escapeHtml(d.razaoSocial || '')}</div>
+            <div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-300" data-fila-ficha="${escapeHtml(d.id)}">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900 break-words">Ficha ${escapeHtml(d.numeroFicha || '')} — ${escapeHtml(d.razaoSocial || '')}</div>
                 <div class="text-[11px] font-bold text-rose-700">${d._conflito
                   ? `Alterada em outro aparelho por ${escapeHtml(getUserById(d._conflito.atualizadoPor).nome)} em ${escapeHtml(new Date(d._conflito.em).toLocaleString('pt-BR'))}.`
                   : escapeHtml(d._erroSync || '')}</div>
               </div>
-              ${d._conflito ? `<div class="flex gap-1.5">
-                <button type="button" data-keep-local="${escapeHtml(d.id)}" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Manter a minha</button>
-                <button type="button" data-use-server="${escapeHtml(d.id)}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Usar a do servidor</button>
-              </div>` : ''}
+              ${d._conflito ? `<div class="flex flex-wrap gap-1.5">
+                <button type="button" data-keep-local="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Manter a minha</button>
+                <button type="button" data-use-server="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Usar a do servidor</button>
+              </div>` : `<div class="flex flex-wrap gap-1.5">
+                <button type="button" data-abrir-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Abrir e corrigir</button>
+                <button type="button" data-tentar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Tentar de novo</button>
+                ${typeof d._versao !== 'number' ? `<button type="button" data-descartar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (nunca foi aceita)</button>` : ''}
+              </div>`}
             </div>`).join('');
-          list.innerHTML = htmlFichas + htmlDocs;
+          // v2.14.1: a fila é atualizada várias vezes seguidas (sincronização, reconexão, envio); se nada mudou, a lista NÃO é redesenhada —
+          // redesenhar trocava os botões debaixo do dedo e o toque em "Descartar"/"Manter a minha" se perdia
+          const htmlLista = htmlFichas + htmlDocs + htmlAguardando;
+          if (htmlLista === ultimaListaFila && list.childElementCount) return;
+          ultimaListaFila = htmlLista;
+          list.innerHTML = htmlLista;
+          list.querySelectorAll('[data-tentar-ficha]').forEach((bt) => bt.addEventListener('click', async () => {
+            const d = state.demandas.find((x) => x.id === bt.getAttribute('data-tentar-ficha'));
+            if (!d) return;
+            delete d._erroSync; saveState();
+            const r = await SharePointAdapter.upsertDemanda(d);
+            showToast(r.status === 'ok' ? 'Ficha enviada.' : 'Ainda não foi possível enviar: veja o motivo na fila.', r.status === 'ok' ? 'success' : 'warning');
+            refreshStatusUI();
+          }));
+          list.querySelectorAll('[data-descartar-ficha]').forEach((bt) => bt.addEventListener('click', () => {
+            const id = bt.getAttribute('data-descartar-ficha');
+            const d = state.demandas.find((x) => x.id === id);
+            if (!d || typeof d._versao === 'number' || !d._erroSync) return;   // só a ficha que o servidor NUNCA aceitou
+            if (!window.confirm('Descartar esta ficha? Ela nunca foi aceita pelo servidor e sairá deste aparelho.')) return;
+            AuditTrailEngine.log('DESCARTAR_FILA', 'demanda', id, { motivo: 'recusada_pelo_servidor', erro: String(d._erroSync).slice(0, 200) });
+            state.demandas = state.demandas.filter((x) => x.id !== id);
+            removeOfflineQueueId(id);
+            saveState();
+            showToast('Ficha descartada (registrado na auditoria).', 'info');
+            refreshStatusUI();
+            try { switchTab(state.currentTab); } catch (e) {}
+          }));
+          list.querySelectorAll('[data-abrir-ficha]').forEach((bt) => bt.addEventListener('click', () => {
+            document.getElementById('modalSyncQueue').classList.add('hidden');
+            try { openFichaForDemanda(bt.getAttribute('data-abrir-ficha')); } catch (e) {}
+          }));
           list.querySelectorAll('.btn-sync-drop').forEach((b) => b.addEventListener('click', async () => {
             const id = b.getAttribute('data-drop-id');
             if (!window.confirm('Descartar este item? O número reservado ficará sem uso e deve ser inutilizado pela chefia.')) return;
             AuditTrailEngine.log('DESCARTAR_FILA', 'documento', id, { motivo: 'descartado_pelo_usuario' });
             // o documento descartado também sai da consulta do aparelho
-            try { const it = items.find((x) => x.temp_uuid === id); if (it && it.kind === 'documento') { const pl = await decryptObj(it.encrypted); await DocsLocais.remover(pl.pDoc && pl.pDoc.id); } } catch (e) {}
+            const it = items.find((x) => x.temp_uuid === id);
+            if (!it || !doUsuario(it)) return;   // nunca descarta item de outro usuário
+            try { if (it.kind === 'documento') { const pl = await decryptObj(it.encrypted); await DocsLocais.remover(pl.pDoc && pl.pDoc.id); } } catch (e) {}
             await removeItem(id);
           }));
           list.querySelectorAll('[data-keep-local]').forEach((b) => b.addEventListener('click', async () => {
@@ -15264,7 +16180,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
 
         // v2.13.1: a mesma criptografia (AES-GCM 256, chave não exportável deste aparelho) guarda o índice de documentos para a consulta offline
-        const api = { enqueue, listAll, removeItem, marcarConflito, processQueue, refreshStatusUI, cifrar: encryptObj, decifrar: decryptObj };
+        const api = { enqueue, listAll, listarDoUsuario, removeItem, marcarConflito, processQueue, refreshStatusUI, cifrar: encryptObj, decifrar: decryptObj };
         if (DFP_CONFIG.debug === true) window.__DFP_FILA__ = { ...api, estado: () => ({ processando, cloudReady: cloudReady(), online: navigator.onLine, sessao: cloudSessionOk, eu: getCurrentUser().id }) };
         return api;
       })();
@@ -15305,15 +16221,21 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       });
 
       const syncPill = document.getElementById('syncStatusPill');
-      if (syncPill) syncPill.addEventListener('click', () => {
-        document.getElementById('modalSyncQueue').classList.remove('hidden');
-        OfflineCryptoSyncEngine.refreshStatusUI();
-        lucide.createIcons();
-      });
+      if (syncPill) syncPill.addEventListener('click', abrirFilaSincronizacao);
       const btnCloseSync = document.getElementById('btnFecharSyncModal');
       if (btnCloseSync) btnCloseSync.addEventListener('click', () => document.getElementById('modalSyncQueue').classList.add('hidden'));
       const btnForceSync = document.getElementById('btnForcarSyncSeguro');
-      if (btnForceSync) btnForceSync.addEventListener('click', () => OfflineCryptoSyncEngine.processQueue());
+      if (btnForceSync) btnForceSync.addEventListener('click', async () => {
+        // v2.14.1: "Sincronizar agora" envia também as fichas guardadas (não só os documentos)
+        if (btnForceSync.disabled) return;
+        btnForceSync.disabled = true;
+        try {
+          if (!cloudReady()) await refreshCloudSession();
+          await flushOfflineQueue();
+          await OfflineCryptoSyncEngine.processQueue();
+          if (!cloudReady()) showToast('Sem conexão com o servidor agora: os registros continuam guardados no aparelho.', 'warning');
+        } finally { btnForceSync.disabled = false; OfflineCryptoSyncEngine.refreshStatusUI(); }
+      });
 
       window.addEventListener('online', async () => { await refreshCloudSession(); OfflineCryptoSyncEngine.refreshStatusUI(); OfflineCryptoSyncEngine.processQueue(); AuditTrailEngine.flushPending(); });
       window.addEventListener('offline', () => OfflineCryptoSyncEngine.refreshStatusUI());
@@ -15399,7 +16321,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           };
           try {
             const arr = JSON.parse(localStorage.getItem(LOCAL_AUDIT_KEY) || '[]');
-            arr.unshift({ acao: entry.p_acao, entidade_tipo: entry.p_entidade_tipo, entidade_id: entry.p_entidade_id, usuario_nome: me.nome, papel: me.role, ocorrido_em: entry.p_contexto.capturado_em });
+            arr.unshift({ acao: entry.p_acao, entidade_tipo: entry.p_entidade_tipo, entidade_id: entry.p_entidade_id, usuario_id: me.id || '', usuario_nome: me.nome, papel: me.role, ocorrido_em: entry.p_contexto.capturado_em });
             localStorage.setItem(LOCAL_AUDIT_KEY, JSON.stringify(arr.slice(0, 80)));
           } catch (e) {}
           if (!me.id || modoSandbox()) return entry;   // ambiente de testes: trilha só local
@@ -15448,7 +16370,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               if (!rE.error) (rE.data || []).forEach((e) => { const c = comuns.find((x) => x.id === e.comunicacao_id); if (c) c.ultimoEvento = e; });
             }
           } else {
-            try { audits = JSON.parse(localStorage.getItem(LOCAL_AUDIT_KEY) || '[]').slice(0, 15); } catch (e) {}
+            // v2.14.1 (APP-CONF-1): sem conexão, só a trilha local do próprio usuário (nunca a de quem usou o aparelho antes)
+            try { audits = JSON.parse(localStorage.getItem(LOCAL_AUDIT_KEY) || '[]').filter((x) => x && x.usuario_id && x.usuario_id === getCurrentUser().id).slice(0, 15); } catch (e) {}
           }
           aBox.innerHTML = audits.length ? audits.map((a) => `
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
@@ -15548,6 +16471,48 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       })();
 
       // Menu admin em grupos: mostra um assunto por vez e lembra o último aberto.
+      // v2.14.1: painel "Saúde do app" (administrador) — dfp_admin_erros_cliente(p_dias) → {itens:[{hash, codigo, tela, mensagem,
+      // versao_app, ocorrencias, servidores, primeiro_em, ultimo_em}]}. O banco decide quem pode ver.
+      const SaudeApp = (() => {
+        let carregando = false;
+        async function carregar() {
+          const box = document.getElementById('saudeAppLista');
+          if (!box || carregando) return;
+          const me = getCurrentUser();
+          if (!me || me.role !== 'admin') { box.textContent = 'Disponível para o administrador.'; return; }
+          if (!cloudReady()) { box.textContent = 'Sem conexão com o servidor agora.'; return; }
+          carregando = true;
+          box.textContent = 'Carregando…';
+          try {
+            const dias = parseInt((document.getElementById('saudeAppDias') || {}).value, 10) || 7;
+            const { data, error } = await sbClient.rpc('dfp_admin_erros_cliente', { p_dias: dias });
+            if (error) {
+              box.textContent = /PGRST202|42883|Could not find|does not exist/i.test(`${error.code || ''} ${error.message || ''}`)
+                ? 'O banco deste ambiente ainda não tem o registro de erros (atualização do banco pendente).'
+                : `Não foi possível carregar: ${friendlyDbError(error)}`;
+              return;
+            }
+            const itens = (data && Array.isArray(data.itens)) ? data.itens : [];
+            if (!itens.length) { box.innerHTML = '<p class="py-3 text-emerald-700 font-bold">Nenhum erro registrado no período.</p>'; return; }
+            const dt = (v) => { try { return new Date(v).toLocaleString('pt-BR'); } catch (e) { return String(v || ''); } };
+            box.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-left text-[11px]" id="saudeAppTabela">
+              <thead><tr class="text-slate-500 border-b"><th class="py-1 pr-2">Código</th><th class="pr-2">Tela</th><th class="pr-2">Mensagem</th><th class="pr-2">Versão</th>
+              <th class="pr-2 text-right">Ocorrências</th><th class="pr-2 text-right">Servidores</th><th class="pr-2">Primeiro</th><th>Último</th></tr></thead><tbody>`
+              + itens.map((x) => `<tr class="border-b border-slate-100 align-top" data-saude-hash="${escapeHtml(x.hash || '')}">
+                <td class="py-1 pr-2 font-bold">${escapeHtml(x.codigo || '')}</td><td class="pr-2">${escapeHtml(x.tela || '')}</td>
+                <td class="pr-2 break-words max-w-[22rem]">${escapeHtml(x.mensagem || '')}</td><td class="pr-2">${escapeHtml(x.versao_app || '')}</td>
+                <td class="pr-2 text-right font-extrabold">${Number(x.ocorrencias || 0)}</td><td class="pr-2 text-right">${Number(x.servidores || 0)}</td>
+                <td class="pr-2 whitespace-nowrap">${escapeHtml(dt(x.primeiro_em))}</td><td class="whitespace-nowrap">${escapeHtml(dt(x.ultimo_em))}</td></tr>`).join('')
+              + '</tbody></table></div>';
+          } catch (e) {
+            box.textContent = 'Não foi possível carregar agora.';
+          } finally { carregando = false; }
+        }
+        document.getElementById('btnSaudeAppAtualizar')?.addEventListener('click', carregar);
+        document.getElementById('saudeAppDias')?.addEventListener('change', carregar);
+        return { carregar };
+      })();
+
       const AdminGrupos = (() => {
         const CHAVE = 'dfp_admin_grupo';
         function ir(g) {
@@ -15561,6 +16526,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           });
           try { localStorage.setItem(CHAVE, g); } catch (e) {}
           if (g === 'plataforma') setTimeout(() => { try { Plataforma.carregar(); } catch (e) {} }, 0);
+          if (g === 'seguranca') setTimeout(() => { try { SaudeApp.carregar(); } catch (e) {} }, 0);
           if (g === 'municipio') setTimeout(() => { try { PreferenciasMunicipio.preencher(); } catch (e) {} }, 0);
           // v2.14: e-Cidade + SEI (só com um dos módulos contratados e com o administrador conectado)
           if (g === 'integracoes') setTimeout(() => {
@@ -16164,7 +17130,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         let st = null;
         async function chamar(corpo) {
           try {
-            const res = await fetch(`${DFP_CONFIG.supabaseUrl}/functions/v1/confirmar-recebimento`, {
+            const res = await fetchComTempoLimite(`${DFP_CONFIG.supabaseUrl}/functions/v1/confirmar-recebimento`, {   // v2.14.1 (APP-CONF-8)
               method: 'POST', headers: { 'Content-Type': 'application/json', apikey: DFP_CONFIG.supabaseAnonKey },
               body: JSON.stringify({ token: st.token, install_id: localStorage.getItem(DEVICE_ID_KEY) || '', sessao_servidor: !!st.sessaoServidor, ...corpo })
             });
@@ -16685,11 +17651,12 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         async function exportDossieRecursoPdf() {
           const { jsPDF } = window.jspdf;
-          const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+          const pdf = pdfSemCaracteresInvalidos(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true }));
           const cfg = TenantCore.getActiveConfig();
           const rows = getProdDemandas().slice(0, 15);
           let comuns = [];
-          try { comuns = JSON.parse(localStorage.getItem(LOCAL_COMUN_KEY) || '[]').slice(0, 10); } catch (e) {}
+          // v2.14.1 (APP-CONF-1): só os registros do próprio usuário (o aparelho pode ser compartilhado)
+          try { comuns = JSON.parse(localStorage.getItem(LOCAL_COMUN_KEY) || '[]').filter((x) => x && x.usuario_id === getCurrentUser().id).slice(0, 10); } catch (e) {}
 
           pdf.setFont('helvetica', 'bold');
           pdf.setFontSize(13);
@@ -16765,8 +17732,48 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (!doc.prazo) errs.push('Informe o Prazo em dias.');
           else if (!(parseInt(doc.prazo, 10) > 0)) errs.push('O Prazo deve ser um número de dias maior que zero.');
         }
+        return errs.concat(regrasDoServidorNaEmissao(doc));
+      }
+
+      // v2.14.1 (APP-ERR-1): as MESMAS regras que o servidor confere em dfp_emitir_documento (validação comum e por natureza do ato),
+      // conferidas no aparelho ANTES de reservar o número — sem sinal, o ato inválido saía com número oficial e era recusado depois.
+      // Fica só no servidor o que depende de dado que o aparelho não tem (ciência/prazo da intimação vinculada na hipótese A,
+      // dispositivo aprovado na hipótese B, regra de ciência vigente e talão reservado).
+      function regrasDoServidorNaEmissao(doc) {
+        const errs = [];
+        const hoje = todayISO();
+        const df = String(doc.dataFato || '').trim();
+        if (df) {
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(df);
+          const dt = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+          if (!m || !dt || dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) errs.push('Data do Fato inválida.');
+          else if (df > hoje) errs.push('A Data do Fato está no futuro: confira a data (o servidor não aceita ato com fato futuro).');
+          else {
+            // como o Postgres (data - interval '5 years'): 29/02 vira 28/02 num ano sem 29 (não 01/03)
+            const h = hoje.split('-').map(Number);
+            const ultimoDia = new Date(Date.UTC(h[0] - 5, h[1], 0)).getUTCDate();
+            const limite = `${h[0] - 5}-${String(h[1]).padStart(2, '0')}-${String(Math.min(h[2], ultimoDia)).padStart(2, '0')}`;
+            if (df < limite) errs.push('Data do Fato há mais de 5 anos (prazo quinquenal): confira a data.');
+          }
+        }
+        const docFiscal = String(doc.cnpj || '').trim();
+        if (docFiscal) {
+          const v = validarDocumentoFiscal(docFiscal);
+          if (!v.ok) errs.push(`CPF/CNPJ: ${v.msg} Corrija antes de emitir (o servidor recusa o ato com documento inválido).`);
+        }
+        if (doc.tipo === 'INTIMAÇÃO') {
+          let minimo = 1;
+          try { minimo = Math.max(1, parseInt((Direitos.config('prazos', {}) || {}).minimo_intimacao_dias, 10) || 1); } catch (e) {}
+          const p = String(doc.prazo || '').trim();
+          if (p && parseInt(p, 10) > 0 && (!/^\d{1,3}$/.test(p) || +p < minimo || +p > 365)) errs.push(`O prazo da intimação deve estar entre ${minimo} e 365 dias (número inteiro de dias).`);
+        }
+        if ((doc.tipo === 'NOTIFICAÇÃO' || doc.tipo === 'TERMO DE ORIENTAÇÃO') && String(doc.prazo || '').trim()) {
+          errs.push(doc.tipo === 'NOTIFICAÇÃO' ? 'Notificação é informativa: não fixa prazo nem obrigação (use Intimação).' : 'Termo de orientação não fixa prazo sancionatório.');
+        }
+        if (doc.tipo === 'NOTIFICAÇÃO' && String(doc.exigencia || '').trim()) errs.push('Notificação é informativa: não fixa prazo nem obrigação (use Intimação).');
         return errs;
       }
+      window.DFP_VALIDADORES = Object.assign(window.DFP_VALIDADORES || {}, { regrasDoServidorNaEmissao });
 
       // Wire Bloco C & D controls
       document.getElementById('btnExportCsvPadrao')?.addEventListener('click', () => StandardizedExportEngine.exportCsvBom());

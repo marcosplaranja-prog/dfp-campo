@@ -16,9 +16,10 @@
 #   importador  node --test tests/importador/
 #   agente      cd agente && deno task testar
 #   novidades   node scripts/conferir-novidades.mjs + node scripts/gerar-icones.mjs --conferir (conferências do preparar-publicacao.sh)
-#   e2e         as 13 suítes tests/e2e/run_*.py no Chrome sem interface, incluindo run_sw (PWA offline); a suíte que falhar é
-#               repetida UMA vez e a repetição fica registrada (plano da Fase 0, risco "suíte de tela intermitente"); antes de cada
-#               suíte, as portas que ela abre (8765-8768, 8862, 8863) são conferidas: ocupada por outro processo = suíte não roda
+#   e2e         as 15 suítes tests/e2e/run_*.py no Chrome sem interface, incluindo run_sw (PWA offline) e as 2 da Fase 0.5
+#               (run_correcoes_urgentes, run_correcoes_campo); a suíte que falhar é repetida UMA vez e a repetição fica registrada
+#               (plano da Fase 0, risco "suíte de tela intermitente"); antes de cada suíte, as portas que ela abre (tests/e2e/portas_e2e.py,
+#               com as variáveis DFP_E2E_PORTA_* aplicadas) são conferidas: ocupada por outro processo = suíte não roda
 #   integracao  só com --com-integracao: bash tests/integracao/rodar.sh (DFP + Edge Functions + agente + cópia real do e-Cidade +
 #               simulador do SEI). Fica FORA do CI: a cópia do e-Cidade (~1 GB) não vai para o repositório.
 #
@@ -29,7 +30,11 @@
 #   DFP_FIXTURES               pasta com as fixtures de assinatura já geradas (padrão: gera numa pasta temporária)
 #   DFP_TEST_DB                banco descartável da suíte SQL (padrão dfp_ci)
 #   DFP_CI_LOGS                pasta dos logs (padrão build/ci-logs)
-#   E2E_SUITES                 suítes de tela (padrão: as 13)
+#   E2E_SUITES                 suítes de tela (padrão: as 15)
+#   DFP_E2E_DB                 banco das suítes de tela (padrão dfp_e2e; é APAGADO e recriado a cada suíte)
+#   DFP_E2E_PORTA_APP/_PONTE   portas do app e da ponte (padrão 8765/8766); DFP_E2E_PORTA_SW (8767), _SW_NOVIDADES (8768),
+#                              _SW_IMPORTACAO (8862), _TERCEIRO (8863), _SW_FALHA (8864): duas rodadas na mesma máquina não colidem
+#   DFP_E2E_APP                pasta do app servida às suítes (padrão app/; ex.: uma cópia para provar que um teste falha)
 #   E2E_REPETIR                quantas vezes repetir uma suíte de tela que falhou (padrão 1; 0 = não repete)
 #   E2E_TIMEOUT                tempo máximo de cada suíte de tela, em segundos (padrão 900)
 # Saída: uma linha por etapa e um resumo no fim (também em $DFP_CI_LOGS/resumo.txt e, no GitHub, no resumo do job).
@@ -46,11 +51,11 @@ DENO="${DENO:-deno}"
 case "$DENO" in /*) ;; */*) DENO="$CHAMADO_DE/$DENO" ;; esac # caminho relativo (DENO=./deno) continua valendo dentro de agente/
 DB="${DFP_TEST_DB:-dfp_ci}"
 LOGS="${DFP_CI_LOGS:-$RAIZ/build/ci-logs}"
-E2E_TODAS="run_e2e run_entrega_ciencia run_documentos run_fase3 run_fase4 run_fase5 run_fase6 run_menu_usuario run_sw run_consulta_campo run_novidades run_integracoes run_importacao"
+E2E_TODAS="run_e2e run_entrega_ciencia run_documentos run_fase3 run_fase4 run_fase5 run_fase6 run_menu_usuario run_sw run_consulta_campo run_novidades run_integracoes run_importacao run_correcoes_urgentes run_correcoes_campo"
 E2E_SUITES="${E2E_SUITES:-$E2E_TODAS}"
 E2E_REPETIR="${E2E_REPETIR:-1}"
 E2E_TIMEOUT="${E2E_TIMEOUT:-900}"
-E2E_PORTAS_PADRAO="8765 8766" # app + ponte; as portas de cada suíte são lidas do próprio arquivo (8765-8768, 8862, 8863 hoje)
+E2E_PORTAS_PADRAO="${DFP_E2E_PORTA_APP:-8765} ${DFP_E2E_PORTA_PONTE:-8766}" # app + ponte; as de cada suíte: tests/e2e/portas_e2e.py
 ORDEM="lint sql deno importador agente novidades e2e integracao"
 
 uso() { sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -226,7 +231,9 @@ etapa_deno() {
     info "fixtures de assinatura: $fx"
   fi
   info "$("$DENO" --version | head -1)"
-  DFP_FIXTURES="$fx" "$DENO" test --allow-env --allow-read --allow-net --allow-run=pdftotext,openssl --allow-write tests/ >"$LOGS/deno.log" 2>&1
+  # o setup-python do GitHub exporta LD_LIBRARY_PATH; o Deno 2 recusa criar subprocesso (pdftotext, openssl) com essa variável
+  # sem --allow-run amplo ("NotCapable … LD_LIBRARY_PATH"). Os testes não precisam dela: roda sem (não amplia permissão nenhuma).
+  DFP_FIXTURES="$fx" env -u LD_LIBRARY_PATH "$DENO" test --allow-env --allow-read --allow-net --allow-run=pdftotext,openssl --allow-write tests/ >"$LOGS/deno.log" 2>&1
   rc=$?
   res=$(grep -E '^(ok|FAILED) \|' "$LOGS/deno.log" | tail -1)
   if [ "$rc" = 0 ]; then
@@ -301,12 +308,12 @@ etapa_e2e() {
   falta_pg e2e "$t0" && return
   python3 -c 'import playwright.sync_api' 2>/dev/null \
     || { registrar e2e FALHOU "Python sem Playwright (pip install playwright && python3 -m playwright install chromium)" "$t0"; return; }
-  info "Chrome: ${DFP_CHROME:-Chromium do Playwright} · banco dfp_e2e em $PGHOST:$PGPORT · PGTZ=$PGTZ"
+  info "Chrome: ${DFP_CHROME:-Chromium do Playwright} · banco ${DFP_E2E_DB:-dfp_e2e} em $PGHOST:$PGPORT · PGTZ=$PGTZ · app ${DFP_E2E_APP:-app/}"
   for s in $E2E_SUITES; do
     [ -f "tests/e2e/$s.py" ] || { info "$s: arquivo tests/e2e/$s.py não existe"; ruins="$ruins $s"; continue; }
     # portas que a suíte abre (lidas do arquivo dela), conferidas antes de CADA tentativa: outro processo da máquina numa
     # delas faria a suíte esperar a página até esgotar o tempo — aqui ela nem começa e o motivo fica claro
-    portas=$(grep -oE '\b8[78][0-9]{2}\b' "tests/e2e/$s.py" | sort -u | tr '\n' ' ')
+    portas=$(python3 tests/e2e/portas_e2e.py "$s" 2>/dev/null || grep -oE '\b8[78][0-9]{2}\b' "tests/e2e/$s.py" | sort -u | tr '\n' ' ')
     portas="${portas:-$E2E_PORTAS_PADRAO }"
     tentativa=0
     while :; do
@@ -325,6 +332,8 @@ etapa_e2e() {
       tentativa=$((tentativa + 1))
       cp "$LOGS/e2e_$s.log" "$LOGS/e2e_$s.falha$tentativa.log"
       info "$s: falhou (saída $rc, $n ok) — repetindo (repetição $tentativa de $E2E_REPETIR; log da falha: e2e_$s.falha$tentativa.log)"
+      # onde a tentativa parou fica no log do CI MESMO que a repetição passe (no GitHub o artefato só sobe quando o job falha)
+      grep -E '^  File ".*tests/e2e/|^[A-Za-z_.]*(Error|Exception)\b|AssertionError|Error: ' "$LOGS/e2e_$s.log" | tail -6 | sed 's/^/      /'
     done
     if [ "$rc" = 0 ]; then
       total=$((total + n))
@@ -334,7 +343,10 @@ etapa_e2e() {
       ruins="$ruins $s"
       if [ "$rc" != 98 ]; then # 98 = portas ocupadas, já explicado acima
         if [ "$rc" = 124 ]; then info "$s: FALHOU por tempo (${E2E_TIMEOUT}s)"; else info "$s: FALHOU (saída $rc, $n ok)"; fi
-        grep -vE '^\s+✓' "$LOGS/e2e_$s.log" | tail -8 | sed 's/^/      /'
+        # onde parou: o passo da suíte (arquivo:linha), o erro e o começo do "Call log" do Playwright (a cauda do log só repete as tentativas)
+        grep -E '^  File ".*tests/e2e/|^[A-Za-z_.]*(Error|Exception)\b|AssertionError|Error: ' "$LOGS/e2e_$s.log" | tail -8 | sed 's/^/      /'
+        grep -m1 -A8 -E '^Call log:' "$LOGS/e2e_$s.log" | sed 's/^/      /'
+        grep -vE '^\s+✓' "$LOGS/e2e_$s.log" | tail -4 | sed 's/^/      /'
       fi
     fi
   done

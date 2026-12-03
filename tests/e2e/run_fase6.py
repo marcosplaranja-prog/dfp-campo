@@ -33,24 +33,24 @@ def main():
       ('u_dir6', 'niteroi-rj', 'DIRETORA E2E', '1.666.666-6', 'Direção Geral', 'diretor', '{DIR}'),
       ('u_f6b', 'niteroi-rj', 'FISCAL B E2E', '1.666.666-7', 'Licenciamento', 'fiscal', '{FISCAL_B}');
       insert into auth.users (email) values ('{FISCAL}'), ('{DIR}'), ('{FISCAL_B}');""")
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(FISCAL, SF), (COORD, SC), (DIR, SD), (FISCAL_B, SFB)]:
-        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
+        urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
     erros = []
     m1 = mes_que_vem()
 
     def entrar(b, email, senha, celular=True):
         ctx = b.new_context(service_workers='block', **({'viewport': {'width': 390, 'height': 844}, 'has_touch': True, 'is_mobile': True} if celular
                                                         else {'viewport': {'width': 1366, 'height': 768}}))
-        R.rotas(ctx, 'http://127.0.0.1:8766')
+        R.rotas(ctx, R.PONTE_URL)
         page = ctx.new_page()
         page.on('pageerror', lambda e: erros.append(str(e)))
         page.on('dialog', lambda d: d.accept())
-        page.goto('http://127.0.0.1:8765/index.html')
+        page.goto(R.APP_URL + '/index.html')
         page.fill('#loginEmailInput', email)
         page.fill('#loginSenhaInput', senha)
         page.click('#formTelaLogin button[type=submit]')
@@ -166,6 +166,33 @@ def main():
             page.wait_for_timeout(800)
             assert R.sql("select count(*) from dfp_ferias where servidor_id = 'u_f6b'") == '0', 'lotação'
             R.ok('trava de lotação: com o limite de 1, o 2º fiscal da equipe não consegue pedir o mesmo período')
+            # v2.14.1 (QA-2, mutação M5): o mesmo fiscal pede outro período livre e a chefia INDEFERE — o pedido fica indeferido
+            # (antes nenhum teste tocava em "Indeferir": trocado por "aprovar", passava)
+            m2b = (m1 + timedelta(days=32)).replace(day=1)
+            page.click('#fdMesSeguinte')
+            page.wait_for_selector(f'#fdCalendario [data-dia="{m2b.isoformat()}"]', timeout=8000)
+            page.click(f'[data-dia="{m2b.replace(day=21).isoformat()}"]')
+            page.click(f'[data-dia="{m2b.replace(day=26).isoformat()}"]')
+            page.click('#fdSolicitar')
+            page.wait_for_function("() => /Aguardando confirmação/.test(document.getElementById('fdMeus').innerText)", timeout=8000)
+            assert R.sql("select status from dfp_ferias where servidor_id = 'u_f6b'") == 'PENDENTE_CONFIRMACAO'
+            ctx.close()
+            ctx, page = entrar(b, COORD, SC, celular=False)
+            abrir_ferias(page)
+            page.wait_for_selector('#fdParaAprovar [data-aprovar] [data-decidir="0"]', timeout=8000)
+            page.wait_for_load_state('networkidle')   # a lista é redesenhada quando as notificações chegam: toca na versão final
+            card = page.locator('#fdParaAprovar [data-aprovar]').first
+            card.locator('[data-justificativa]').fill('Período coincide com a operação de fiscalização do verão.')
+            card.locator('[data-decidir="0"]').click()
+            for _ in range(60):
+                if R.sql("select status from dfp_ferias where servidor_id = 'u_f6b'") != 'PENDENTE_CONFIRMACAO':
+                    break
+                page.wait_for_timeout(250)
+            page.wait_for_function("() => !document.querySelector('#fdParaAprovar [data-aprovar]')", timeout=15000)
+            r = R.sql("select status || '|' || coalesce(justificativa, '') from dfp_ferias where servidor_id = 'u_f6b'")
+            assert r == 'INDEFERIDA|Período coincide com a operação de fiscalização do verão.', r
+            assert R.sql("select count(*) from dfp_notificacoes where tipo = 'CI_INDEFERIDA' and servidor_id = 'u_f6b'") == '1'
+            R.ok('"Indeferir" indefere o pedido (status INDEFERIDA com a justificativa; o servidor é avisado) — nunca aprova')
             ctx.close()
 
             # 6. destaque D-1 no painel e simulação dos avisos

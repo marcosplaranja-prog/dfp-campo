@@ -32,8 +32,8 @@ ADMIN, SENHA_A = 'admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminInteg2026'
 COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordInteg2026'
 FISCAL, SENHA_F = 'fiscal.e2e@fazenda.niteroi.rj.gov.br', 'FiscalInteg2026'
 CAPT = os.environ.get('DFP_CAPTURAS') or os.path.join(R.RAIZ, 'build', 'capturas-integracoes')
-APP = 'http://127.0.0.1:8765/index.html'
-PONTE = 'http://127.0.0.1:8766'
+APP = R.APP_URL + '/index.html'
+PONTE = R.PONTE_URL
 CELULAR = {'width': 360, 'height': 740}
 CELULAR_G = {'width': 412, 'height': 915}
 
@@ -95,9 +95,9 @@ ALVOS = """(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetPa
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(ADMIN, SENHA_A), (COORD, SENHA_C), (FISCAL, SENHA_F)]:

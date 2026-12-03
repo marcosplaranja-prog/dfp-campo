@@ -21,7 +21,7 @@ NOVA2 = 'SenhaPorEmail2028'
 
 
 def entrar(page, senha):
-    page.goto('http://127.0.0.1:8765/index.html')
+    page.goto(R.APP_URL + '/index.html')
     page.fill('#loginEmailInput', EMAIL)
     page.fill('#loginSenhaInput', senha)
     page.click('#formTelaLogin button[type=submit]')
@@ -29,18 +29,18 @@ def entrar(page, senha):
 
 def main():
     R.preparar_banco()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
-    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
+    urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
     erros = []
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
             ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
             page.on('dialog', lambda d: d.accept())
@@ -69,6 +69,16 @@ def main():
             assert 'xlarge-text' in cls and 'alto-contraste' in cls and 'menos-animacao' in cls, cls
             page.mouse.click(5, 400)   # toque fora fecha
             assert not page.is_visible('#menuUsuario')
+            # toda aba da barra de baixo fica DENTRO da tela, também com a letra máxima (A++) e com a fonte do celular (que não é a
+            # Inter do computador de desenvolvimento): antes, com fonte mais larga, as últimas abas ficavam fora da tela, sem como tocar
+            fora = page.evaluate("""() => [...document.querySelectorAll('#mobileBottomNav [data-tab]')].filter((b) => { const r = b.getBoundingClientRect();
+              return r.left < -0.5 || r.right > innerWidth + 0.5; }).map((b) => b.dataset.tab)""")
+            assert not fora, ('abas fora da tela no celular', fora)
+            for fonte in ('DejaVu Sans', 'FreeSans'):
+                fora = page.evaluate("""(f) => { const s = document.createElement('style'); s.id = '__fonteTeste'; s.textContent = `html, body, #mobileBottomNav * { font-family: "${f}" !important; }`;
+                  document.head.appendChild(s); const r = [...document.querySelectorAll('#mobileBottomNav [data-tab]')].filter((b) => { const q = b.getBoundingClientRect();
+                  return q.left < -0.5 || q.right > innerWidth + 0.5; }).map((b) => b.dataset.tab); s.remove(); return r; }""", fonte)
+                assert not fora, (f'abas fora da tela com a fonte {fonte}', fora)
             for aba in page.eval_on_selector_all('[data-tab]', 'els => [...new Set(els.filter(e => e.offsetParent).map(e => e.dataset.tab))]'):
                 page.locator(f'[data-tab="{aba}"]:visible').first.click()
                 page.wait_for_timeout(300)
@@ -132,7 +142,7 @@ def main():
             ctx.close()
 
             ctx = b.new_context(service_workers='block', viewport={'width': 1440, 'height': 900})
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
             entrar(page, NOVA2)

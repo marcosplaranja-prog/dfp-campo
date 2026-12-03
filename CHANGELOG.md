@@ -1,5 +1,69 @@
 # Changelog
 
+## 2.14.1 — 2026-12-03 · Correções urgentes (Fase 0.5): nada se perde no aparelho, nada vaza para outro usuário, nenhum documento errado
+
+> Versão de correção do roteiro (`docs/fases/FASE_0_5.md`), sem funcionalidade nova. As reproduções das auditorias da Fase 0 viraram
+> suítes automáticas que **falham na 2.14.0 e passam agora**. **Banco e app vão juntos:** a migração `20261215000100_correcoes_urgentes.sql`
+> (recusas novas em `dfp_salvar_demanda`, telemetria, índice do painel do gestor, trava da auditoria no commit) é da equipe do banco.
+
+### Dados no aparelho (perda e vazamento)
+- **Armazenamento separado por município + servidor (APP-CONF-1):** estado das fichas, fila de envio, talão digital e fotos ficam na
+  partição de quem entrou; cada ficha leva o dono carimbado; sincronização, reenvio e a tela da fila ignoram o que não é do usuário. Sair
+  com pendências pergunta **"Enviar agora"** ou **"Sair e manter para quando EU voltar"**.
+- **Migração do formato antigo** na primeira entrada: as fichas de cada dono vão para a partição dele; as pendentes de **outro** servidor
+  ficam isoladas até ele entrar (nunca aparecem a terceiros); cópias já sincronizadas de outra sessão não passam a ninguém; o talão antigo
+  muda de chave. Nada não enviado é apagado.
+- **Ficha nova não some mais (QA-1):** registro prévio — a ficha entra na fila **antes** do envio e só sai com a resposta confirmada; a
+  mesclagem com o servidor nunca descarta ficha sem versão do servidor nem com envio em andamento; "Rascunho salvo!" só com a ficha
+  guardada (senão, erro visível); id órfão na fila gera aviso e registro.
+- **Fotos (APP-CONF-5):** aviso de sucesso só com a gravação confirmada; anexos seguidos em fila, sem corrida; foto removida gravada na hora.
+- **Ficha recusada pelo servidor** não é mais reenviada a cada ciclo: fica em "Precisa de você", com "Abrir e corrigir", "Tentar de novo" e
+  (se nunca foi aceita) "Descartar", registrado na auditoria.
+- **Importação por planilha:** coordenação/setor conferido antes de enviar (sem diferença de maiúsculas, acentos e espaços) contra o que o
+  servidor aceita (coordenações cadastradas no município e as dos servidores dele — nunca a lista padrão que o app mostra a município sem
+  coordenação cadastrada) e gravado com o nome cadastrado; linha com setor não cadastrado aparece na prévia, com o que fazer, e não entra (o
+  servidor agora recusa coordenação de fora do município).
+
+### App em campo
+- **Fila visível em qualquer largura (APP-CONF-3):** o selo da fila fica no topo também no celular; faixa fixa "Precisa de você" que abre a
+  fila; a tela lista também as fichas aguardando envio, com o motivo; "Sincronizar agora" envia fichas e documentos. A lista só é
+  redesenhada quando algo muda (antes, as atualizações seguidas da fila trocavam os botões debaixo do dedo e o toque se perdia).
+- **Service worker (APP-CONF-6):** resposta de erro (503, 404, página de proxy, redirecionamento) nunca é guardada como o app; com o servidor
+  em pane, abre o app guardado. Abrir o app com a rede "pendurada" espera no máximo 8 s e abre o app guardado (a resposta que chegar depois
+  ainda atualiza o guardado).
+- **Sinal sem internet (APP-CONF-7):** falha de rede, tempo esgotado ou servidor fora do ar não desloga — entra no modo campo com o último
+  acesso válido (também pelo formulário de entrada, com a senha conferida no aparelho); só a recusa do servidor (acesso negado, contrato,
+  token inválido) encerra a sessão. O perfil tem 8 s para chegar ao abrir o app. O tempo esgotado do cliente real do Supabase (que chega com
+  `code` "23") não é mais confundido com sessão inválida. O envio retoma sozinho quando o servidor volta.
+- **Tempo-limite (APP-CONF-8):** toda chamada ao servidor tem tempo-limite (15 s; arquivos 60 s; funções 45 s), inclusive as feitas fora do
+  cliente do Supabase (validador público, confirmação de recebimento, funções com a sessão, base jurídica, brasão, FAQ e novidades) e os
+  serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); a emissão online espera
+  até 8 s e segue como "Emitido (fila)", registrada depois com o mesmo número.
+- **Barra de abas do celular:** as abas encolhem com fonte mais larga ou texto maior (antes as últimas ficavam fora da tela, sem como tocar).
+
+### Documento certo
+- **Regras do servidor no aparelho (APP-ERR-1):** dígito de CPF/CNPJ, data do fato futura ou além de 5 anos, prazo da intimação (mínimo do
+  município a 365) e natureza do ato conferidos **antes** de numerar; o ato recusado pelo servidor nunca abre como PDF válido.
+- **Ficha validada só leitura (APP-ERR-2)**, com o motivo; o despacho pode ser baixado.
+- **"Gerar despacho" (APP-ERR-5):** trava durante a geração e reaproveita o PDF se nada mudou (toque duplo = um despacho).
+- **Campo inválido em seção recolhida (APP-ERR-6):** a seção abre, a tela rola até o campo e a mensagem aparece.
+- **Emoji e letras fora do Latin-1 (APP-ERR-10):** normalizados para o PDF (aspas e travessões simples, letra base, emoji fora); o fiscal vê o
+  ajuste antes de emitir e o texto original fica no registro (`textos_originais`).
+
+### Rede de proteção
+- **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
+  gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado
+  entre aspas mascarados, nunca conteúdo de ficha nem argumentos de chamada; fila local de 30 itens e no máximo 20 envios por hora. O erro
+  de um usuário só é enviado com a sessão dele (outro usuário do aparelho não o envia); o da tela de entrada vai com o próximo login.
+  Painel **Administração › Segurança › Saúde do app**.
+- **Suítes novas:** `tests/e2e/run_correcoes_urgentes.py` e `run_correcoes_campo.py` (QA-1, CONF-1 em 3 cenários + migração, CONF-3, -5, -6,
+  -7, -8, ERR-1, -2, -5, -6, -10, telemetria, planilha); `run_fase6` (Indeferir) e `run_entrega_ciencia` (data do AR) reforçadas;
+  `run_menu_usuario` confere as abas dentro da tela com outras fontes. **Mutações do QA-2:** `tests/e2e/mutacoes.py`, 8/8 mortas (com
+  controle: os mesmos cenários passam com o app sem mutação).
+- **Banco e portas das suítes de tela por variável** (`DFP_E2E_DB`, `DFP_E2E_PORTA_*`, `DFP_E2E_APP`; padrões de sempre);
+  `scripts/ci-local.sh` e o CI com as 15 suítes; etapa Deno sem `LD_LIBRARY_PATH` (o runner do GitHub exporta e o Deno recusava subprocesso);
+  suíte de tela que falha e passa na repetição deixa no log do CI onde a 1ª tentativa parou.
+
 ## Roteiro de evolução — Fase 0 (diagnóstico e base de segurança) · 2026-12-03
 
 > Primeira fase do roteiro `docs/ROTEIRO_EVOLUCAO.md` (plano: `docs/fases/FASE_0.md`). **Nenhum comportamento do sistema mudou**: não houve

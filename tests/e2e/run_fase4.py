@@ -42,7 +42,7 @@ def entrar(ctx, erros):
     page = ctx.new_page()
     page.on('pageerror', lambda e: erros.append(str(e)))
     page.on('dialog', lambda d: d.accept())
-    page.goto('http://127.0.0.1:8765/index.html')
+    page.goto(R.APP_URL + '/index.html')
     page.fill('#loginEmailInput', EMAIL)
     page.fill('#loginSenhaInput', SENHA)
     page.click('#formTelaLogin button[type=submit]')
@@ -53,12 +53,12 @@ def entrar(ctx, erros):
 def main():
     R.preparar_banco()
     demandas()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
-    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
+    urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
     erros = []
     try:
         with sync_playwright() as p:
@@ -66,7 +66,7 @@ def main():
 
             # ---------------------------------------------------------------- computador
             ctx = b.new_context(service_workers='block', viewport={'width': 1366, 'height': 768})
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = entrar(ctx, erros)
             assert page.is_hidden('#distClassico')
             chip = page.inner_text('[data-chip="pendentes"]')
@@ -142,7 +142,7 @@ def main():
 
             # ---------------------------------------------------------------- celular
             ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = entrar(ctx, erros)
             larg = page.evaluate('() => document.documentElement.scrollWidth')
             assert larg <= 392, larg

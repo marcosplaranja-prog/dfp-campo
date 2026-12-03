@@ -1,5 +1,79 @@
 [
   {
+    "versao": "2.14.1",
+    "data": "2026-12-03",
+    "titulo": "Mais segurança para o que você faz em campo: nada se perde, nada vaza para outro usuário",
+    "destaques": [
+      {
+        "icone": "shield-check",
+        "texto": "Aparelho compartilhado: cada servidor vê só o que é dele. Ao sair com algo pendente, escolha \"Enviar agora\" ou \"Manter para quando eu voltar\"."
+      },
+      {
+        "icone": "save",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "A ficha nova fica guardada no aparelho antes de ir ao servidor e só sai da fila quando o servidor confirma. \"Rascunho salvo!\" só aparece se salvou."
+      },
+      {
+        "icone": "camera",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Fotos: o aviso de sucesso só aparece com as fotos gravadas, mesmo em celular mais lento. Foto removida não volta mais."
+      },
+      {
+        "icone": "refresh-cw",
+        "texto": "A fila do aparelho fica no topo, em qualquer celular: veja o que falta enviar, o motivo de cada item e resolva com um toque."
+      },
+      {
+        "icone": "wifi-off",
+        "texto": "Sinal fraco ou Wi-Fi sem internet: o app entra no modo campo em vez de pedir a senha de novo, e nenhuma tela fica presa esperando o servidor."
+      },
+      {
+        "icone": "file-check",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Antes de numerar o documento, o app confere CPF/CNPJ, data do fato e prazo como o servidor. Documento recusado nunca abre como válido."
+      },
+      {
+        "icone": "file-text",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Emoji e letras de outros alfabetos não estragam mais o PDF: o app mostra o ajuste antes de emitir e guarda o texto original."
+      },
+      {
+        "icone": "check-circle-2",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Ficha já validada pela chefia abre só para leitura, com o motivo. Para corrigir, peça a reabertura."
+      },
+      {
+        "icone": "shield-alert",
+        "papeis": [
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "equipe",
+          "grupo": "seguranca"
+        },
+        "texto": "Administração › Segurança › Saúde do app: erros dos aparelhos agrupados, sem nenhum dado pessoal, para agir rápido após cada versão."
+      }
+    ]
+  },
+  {
     "versao": "2.14.0",
     "data": "2026-12-02",
     "titulo": "Integração com o e-Cidade e o SEI LESTE, nova demanda em 1 clique e contencioso completo",

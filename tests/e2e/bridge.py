@@ -445,7 +445,7 @@ def edge_email_doc(body, tok):
     if err:
         return 422, {'ok': False, 'error': re.sub(r'^DFP:\s*', '', err.get('message', ''))}
     return 200, {'ok': True, 'data': {'sandbox': True, 'sent': False, 'nivel_exigido': r.get('nivel_exigido'),
-                                      'link_confirmacao_teste': f'http://127.0.0.1:8765/index.html?confirmar={token}'}}
+                                      'link_confirmacao_teste': f"http://127.0.0.1:{os.environ.get('DFP_E2E_PORTA_APP', '8765')}/index.html?confirmar={token}"}}
 
 
 def auth_user_id(email):

@@ -5,6 +5,8 @@
     const storageKey = (opts && opts.auth && opts.auth.storageKey) || 'sb-auth';
     let session = null;
     try { session = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) {}
+    // como o supabase-js real: a opção global.fetch (o app passa o fetch com tempo-limite, v2.14.1) é usada em TODAS as chamadas
+    const f = (opts && opts.global && typeof opts.global.fetch === 'function') ? opts.global.fetch : ((u, o) => fetch(u, o));
     const listeners = [];
     const emit = (ev, s) => listeners.forEach((cb) => { try { cb(ev, s); } catch (e) {} });
     // revisão 2.14: como o cliente real (postgrest-js/storage-js/gotrue-js), falha de rede NÃO lança — volta como objeto de erro
@@ -12,12 +14,15 @@
     async function call(path, body) {
       let res;
       try {
-        res = await fetch(url + path, {
+        res = await f(url + path, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...body, sub: session && session.user ? session.user.id : null })
         });
       } catch (e) {
-        return { error: { message: 'TypeError: Failed to fetch', details: String(e && e.message || e), hint: '', code: '' } };
+        // o real (postgrest-js) devolve "<nome do erro>: <mensagem>" (ex.: "TypeError: Failed to fetch", "TimeoutError: …") e
+        // code = e.code do erro, se houver: o tempo esgotado (DOMException "TimeoutError") chega com code "23", não vazio
+        return { error: { message: `${(e && e.name) || 'TypeError'}: ${(e && e.message) || 'Failed to fetch'}`, details: String(e && e.message || e), hint: '',
+          code: `${e && e.code != null ? e.code : ''}` } };
       }
       try { return await res.json(); } catch (e) { return { error: { message: 'Erro de comunicação (resposta inválida)', code: String(res.status || '') } }; }
     }
@@ -99,7 +104,7 @@
     const functions = {
       async invoke(nome, opts) {
         try {
-          const res = await fetch(url + '/functions/v1/' + nome, {
+          const res = await f(url + '/functions/v1/' + nome, {
             method: 'POST', headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + (session ? session.access_token : '') },
             body: JSON.stringify({ ...((opts && opts.body) || {}), sub: session && session.user ? session.user.id : null })
           });

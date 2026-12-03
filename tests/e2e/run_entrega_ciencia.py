@@ -28,7 +28,7 @@ COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'
 ADMIN, SENHA_A = 'admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'
 CAPT = os.path.join(R.RAIZ, 'build', 'capturas-ciencia')
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
-APP = 'http://127.0.0.1:8765/index.html'
+APP = R.APP_URL + '/index.html'
 
 
 def preparar():
@@ -78,15 +78,15 @@ def preparar():
 
 def senhas():
     for e, s in [(FISCAL, SENHA_F), (COORD, SENHA_C), (ADMIN, SENHA_A)]:
-        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
+        urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
 
 
 def chamadas():
-    return json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())
+    return json.loads(urllib.request.urlopen(R.PONTE_URL + '/__chamadas').read())
 
 
 def post(caminho, corpo):
-    req = urllib.request.Request('http://127.0.0.1:8766' + caminho, data=json.dumps(corpo).encode(), method='POST',
+    req = urllib.request.Request(R.PONTE_URL + caminho, data=json.dumps(corpo).encode(), method='POST',
                                  headers={'Content-Type': 'application/json'})
     return json.loads(urllib.request.urlopen(req).read())
 
@@ -152,9 +152,9 @@ def fechar_modal(page):
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     senhas()
@@ -165,11 +165,11 @@ def main():
             celular = dict(service_workers='block', viewport={'width': 390, 'height': 844}, device_scale_factor=1, has_touch=True, is_mobile=True,
                            geolocation={'latitude': -22.8949, 'longitude': -43.1239}, permissions=['geolocation'])
             ctx = b.new_context(**celular)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = entrar(ctx, FISCAL, SENHA_F, erros, '#view-minhas-demandas:not(.hidden)')
 
             # ------------------------------------------------ 0. emissão sem CPF/CNPJ: PF/PJ obrigatório (r2), também na fila do talão
-            page.wait_for_function("() => (JSON.parse(localStorage.getItem('dfp_talao_v2_u_fc') || '{}')['NOTIFICAÇÃO'] || []).length >= 1", timeout=10000)
+            page.wait_for_function("() => (window.__DFP_ARMAZ__.talao()['NOTIFICAÇÃO'] || []).length >= 1", timeout=10000)
             page.click('#btnNovaOficio')
             page.wait_for_selector('#view-ficha:not(.hidden)')
             page.fill('#fvRazaoSocial', 'Sujeito Sem Documento Teste')
@@ -260,7 +260,7 @@ def main():
             abrir_entrega(page, 'c_int_pj')
             # "Ver PDF" de documento aberto pelo Pós-Campo: vem do servidor e é DESENHADO na tela (PDF.js), com zoom e Esc
             import base64 as _b64
-            urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__storage_semear', method='POST', data=json.dumps({
+            urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__storage_semear', method='POST', data=json.dumps({
                 'bucket': 'dfp-documentos', 'path': 'niteroi-rj/2026/INT-2026-0951_c_int_pj.pdf',
                 'conteudo': _b64.b64encode(R.pdf_real('INTIMACAO INT-2026-0951', 'PAGINA 2')).decode()}).encode()))
             avisos_console = []
@@ -513,7 +513,7 @@ def main():
             # 5b. no celular do recebedor (outro navegador, sem sessão): documento → identificação → declaração → confirmado
             # F16: o celular do recebedor está em outro fuso (Tóquio): a hora da ciência sai no fuso do MUNICÍPIO
             ctx2 = b.new_context(**{k: v for k, v in celular.items() if k not in ('geolocation', 'permissions')}, timezone_id='Asia/Tokyo')
-            R.rotas(ctx2, 'http://127.0.0.1:8766')
+            R.rotas(ctx2, R.PONTE_URL)
             rec = ctx2.new_page()
             rec.on('pageerror', lambda e: erros.append(f'pageerror(recebedor): {e}'))
             rec.goto(f'{APP}?confirmar={token}')
@@ -571,7 +571,7 @@ def main():
             assert 'gera o Termo de Ciência, assina no gov.br ou com ICP e envia' in page.inner_text('#edEntregaQrTexto')
             token_gov = page.get_attribute('#edEntregaQrImg', 'data-link').split('confirmar=')[1]
             ctx3 = b.new_context(**{k: v for k, v in celular.items() if k not in ('geolocation', 'permissions')})
-            R.rotas(ctx3, 'http://127.0.0.1:8766')
+            R.rotas(ctx3, R.PONTE_URL)
             gov = ctx3.new_page()
             gov.on('pageerror', lambda e: erros.append(f'pageerror(gov): {e}'))
             gov.goto(f'{APP}?confirmar={token_gov}')
@@ -678,13 +678,16 @@ def main():
             page.click('#pcEntregas [data-ent="AR_POSTADO"][data-doc="c_dil"]')
             page.wait_for_function("() => document.getElementById('pcEntEndereco').value.includes('Diligência')", timeout=8000)
             page.fill('#pcEntCodigo', 'AB987654321BR')
+            # v2.14.1 (QA-2, mutação M6): postagem e AR em datas DIFERENTES de hoje — a data gravada tem de ser a escrita no AR
+            page.fill('#pcEntData', R.sql("select (current_date - 3)::text"))
             page.select_option('#pcEntEnderecoOrigem', 'DILIGENCIA')
             page.set_input_files('#pcEntComprovantePostagem', files=[{'name': 'postagem.png', 'mimeType': 'image/png', 'buffer': PNG + b'postagem'}])
             page.click('#pcFormEntrega button[type=submit]')
             page.wait_for_selector('#pcEntregas [data-ent="AR_RECEBIDO"][data-doc="c_dil"]', timeout=8000)
             page.click('#pcEntregas [data-ent="AR_RECEBIDO"][data-doc="c_dil"]')
             assert 'só vale em ato de pessoa física e se o nome de quem assinou o AR for o do destinatário' in page.inner_text('#pcEntTitularAjuda')
-            page.fill('#pcEntDataAr', R.sql("select current_date::text"))
+            data_ar = R.sql("select (current_date - 1)::text")
+            page.fill('#pcEntDataAr', data_ar)
             page.fill('#pcEntRecebedor', 'Carlos Vizinho Teste')
             page.select_option('#pcEntEhTitular', 'true')
             page.set_input_files('#pcEntArquivo', files=[{'name': 'ar-frente.png', 'mimeType': 'image/png', 'buffer': PNG + b'ar-frente'}])
@@ -697,6 +700,8 @@ def main():
             page.wait_for_function("() => document.getElementById('pcFormEntrega').classList.contains('hidden')", timeout=8000)
             r = R.sql("select d.ciencia_meio || '|' || c.qualidade from dfp_documentos d join dfp_ciencias c on c.id = d.ciencia_registro_id where d.id = 'c_dil'")
             assert r == 'AR|TERCEIRO_NO_DOMICILIO', r
+            gravadas = R.sql("select string_agg(distinct detalhes->>'data_ar', ',') from dfp_entregas where documento_id = 'c_dil' and detalhes ? 'data_ar'")
+            assert gravadas == data_ar, ('a data do AR gravada tem de ser a escrita no AR (não a de hoje)', gravadas, data_ar)
             ar_ = [c for c in chamadas() if c.get('rpc') == 'dfp_entrega_ar' and (c.get('args') or {}).get('p_evento') in ('POSTADO', 'RECEBIDO')]
             assert ar_[-1]['args']['p']['comprovante_path'].startswith('niteroi-rj/ciencia/c_dil_ar_') \
                 and [x for x in ar_ if x['args']['p_evento'] == 'POSTADO'][-1]['args']['p']['comprovante_postagem_path'].startswith('niteroi-rj/ciencia/c_dil_postagem_'), ar_[-1]
@@ -704,7 +709,7 @@ def main():
             ctx.close()
 
             ctxc = b.new_context(**celular)
-            R.rotas(ctxc, 'http://127.0.0.1:8766')
+            R.rotas(ctxc, R.PONTE_URL)
             pc = entrar(ctxc, COORD, SENHA_C, erros, '#view-distribuicao:not(.hidden)')
             pos_campo(pc)
             assert pc.is_visible('#pcRenovarBox') and pc.is_visible('#pcEdital')
@@ -742,7 +747,7 @@ def main():
 
             # ------------------------------------------------ 7. validador público: nível × mínimo, iniciais, prazo, comprovante
             ctxp = b.new_context(**{k: v for k, v in celular.items() if k not in ('geolocation', 'permissions')})
-            R.rotas(ctxp, 'http://127.0.0.1:8766')
+            R.rotas(ctxp, R.PONTE_URL)
             pub = ctxp.new_page()
             pub.on('pageerror', lambda e: erros.append(f'pageerror(validador): {e}'))
             pub.goto(f'{APP}?validar=INT-2026-0951&cod=CIENCIA951&m=niteroi-rj')
@@ -794,7 +799,7 @@ def main():
             # ------------------------------------------------ 8. preferências do administrador (produção sem fundamento → faixa vermelha)
             R.sql("update dfp_tenants set demonstracao = false where id = 'niteroi-rj'")
             ctxa = b.new_context(**celular)
-            R.rotas(ctxa, 'http://127.0.0.1:8766')
+            R.rotas(ctxa, R.PONTE_URL)
             pa = entrar(ctxa, ADMIN, SENHA_A, erros, '#view-distribuicao:not(.hidden)')
             pa.wait_for_selector('[data-tab="equipe"]', state='attached', timeout=10000)
             pa.evaluate("document.querySelector('[data-tab=\"equipe\"]').click()")

@@ -25,8 +25,8 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 FISCAL, SENHA_F = 'fiscal.docs@fazenda.niteroi.rj.gov.br', 'FiscalDocs2026'
 COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'
 CAPT = os.path.join(R.RAIZ, 'build', 'capturas-documentos')
-APP = 'http://127.0.0.1:8765/index.html'
-PONTE = 'http://127.0.0.1:8766'
+APP = R.APP_URL + '/index.html'
+PONTE = R.PONTE_URL
 ORIG_ASS = R.pdf_real('INTIMACAO INT-2026-0971')
 ORIG_ASS2 = R.pdf_real('INTIMACAO INT-2026-0975', 'PAGINA 2')
 
@@ -100,9 +100,9 @@ ALVOS = """(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetPa
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(FISCAL, SENHA_F), (COORD, SENHA_C)]:
