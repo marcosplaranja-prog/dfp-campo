@@ -5269,17 +5269,19 @@
         }).join('');
 
         // Mobile bottom tabs: 3 equal tabs in Campo; weighted primary vs compact secondary in Gerencial
+        // (min-w-0: com fonte mais larga — a do celular, não a do computador — ou texto maior, as abas encolhem e o rótulo é cortado;
+        // antes as últimas abas ficavam FORA da tela, sem como tocar)
         mobileNav.innerHTML = tabs.map(t => {
           const active = state.currentTab === t.id;
           const badgeHtml = t.badge > 0 ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow">${t.badge}</span>` : '';
           if (isCampoMode || t.tier === 'equal') {
             return `
-              <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-95 ${active ? 'dfp-navy text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
+              <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-95 ${active ? 'dfp-navy text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
                 <div class="relative">
                   <i data-lucide="${t.icon}" class="w-5 h-5"></i>
                   ${badgeHtml}
                 </div>
-                <span class="text-[10px] mt-1 leading-none font-bold">${t.short}</span>
+                <span class="text-[10px] mt-1 leading-none font-bold truncate max-w-full">${t.short}</span>
               </button>
             `;
           }
@@ -5288,7 +5290,7 @@
             ? (active ? 'flex-[1.25] py-2 px-1 dfp-navy text-white shadow-sm' : 'flex-[1.25] py-2 px-1 bg-slate-50/90 border border-slate-200/80 text-slate-900 hover:bg-slate-100')
             : (active ? 'flex-[0.82] py-1.5 px-0.5 bg-slate-700 text-white shadow-xs' : 'flex-[0.82] py-1.5 px-0.5 text-slate-500 hover:bg-slate-100');
           return `
-            <button type="button" data-tab="${t.id}" class="nav-tab-btn relative flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${cls}">
+            <button type="button" data-tab="${t.id}" class="nav-tab-btn relative min-w-0 flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${cls}">
               <div class="relative">
                 <i data-lucide="${t.icon}" class="${isPrimary ? 'w-5 h-5' : 'w-4 h-4'}"></i>
                 ${badgeHtml}
