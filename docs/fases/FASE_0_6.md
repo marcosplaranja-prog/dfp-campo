@@ -6,7 +6,7 @@
 > validade pública, pois ainda vai para o SEI."
 > Versão resultante: **2.14.2**, logo depois da 2.14.1 e **antes da Fase 1**. A Fase 1 reorganiza o `index.html` inteiro, e um recurso
 > novo no meio dela geraria conflito. Branch: `fase-0-6-assinatura-relatorio`.
-> **Situação: aguardando aprovação.**
+> **Situação: APROVADO pelo cliente em 03/12/2026**, com as três recomendações (ver "Decisões"). Começa logo depois de a 2.14.1 ser fechada e aprovada (regra do roteiro: uma fase por vez).
 
 ## Modelo e esforço
 
@@ -67,13 +67,11 @@
   - sem sinal: "aguardando assinatura";
   - toque duplo em assinar não gera duas assinaturas.
 
-## Decisões que preciso de você
+## Decisões (aprovadas pelo cliente em 03/12/2026)
 
-1. **Como o fiscal confirma que é ele ao assinar:**
-   - **(A) Senha de assinatura de 6 dígitos (recomendado):** separada do login, rápida no campo e conferida pelo servidor.
-   - **(B) Digitar de novo a senha de login:** nada novo para lembrar, porém mais lenta no celular.
-2. **Quem autoriza alterar uma ficha assinada:** **chefia imediata (coordenador), com o Diretor como alternativa (recomendado)**, a mesma cadeia da produtividade. Ou qualquer chefia do departamento?
-3. **Sem sinal:** **assinar só quando a rede voltar (recomendado)**, com o relatório aguardando. Ou você precisa assinar sem sinal no campo? Nesse caso dá para fazer com uma chave guardada no aparelho do fiscal, mas fica mais complexo, e entro nos detalhes se for o caso.
+1. **Confirmação da identidade ao assinar: senha de assinatura de 6 dígitos**, separada da senha de login, conferida pelo servidor e guardada só como resumo (hash com sal). Ela nunca fica no aparelho. O próprio fiscal troca a senha usando a senha de login. Cinco erros seguidos bloqueiam a assinatura, e o desbloqueio é feito pela chefia ou pelo administrador, com registro. Ninguém vê a senha de outro; o administrador só pode zerá-la.
+2. **Quem autoriza alterar uma ficha assinada: a chefia imediata do fiscal (coordenador)**, com o **Diretor** como alternativa na ausência ou nas férias dela. Ninguém autoriza o próprio pedido. É a mesma cadeia da produtividade.
+3. **Sem sinal: a assinatura só acontece com rede.** O relatório sai como rascunho marcado "NÃO ASSINADO" e fica em "Precisa de você", e o fiscal assina com um toque e a senha quando a rede voltar. Nada que permita assinar fica guardado no aparelho.
 
 ## Riscos
 
