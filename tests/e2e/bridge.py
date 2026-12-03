@@ -44,15 +44,30 @@ FUNCS = {}
 
 
 def carregar_funcoes():
-    out, err = run_sql("""select coalesce(jsonb_object_agg(p.proname, jsonb_build_object(
+    # v2.14: funções SOBRECARREGADAS (ex.: dfp_contencioso_decidir com 3 e com 5 argumentos) — guarda todas as versões e escolhe,
+    # como o PostgREST, a que casa com os nomes dos argumentos enviados
+    out, err = run_sql("""select coalesce(jsonb_agg(jsonb_build_object('nome', p.proname,
         'nomes', p.proargnames, 'tipos', (select jsonb_agg(format_type(t, null) order by o) from unnest(p.proargtypes) with ordinality u(t, o)),
-        'ret', format_type(p.prorettype, null))), '{}')
+        'padroes', p.pronargdefaults, 'ret', format_type(p.prorettype, null))), '[]')
       from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'dfp\\_%' or p.proname in
         ('get_my_entitlements', 'plataforma_municipios', 'plataforma_modulos', 'is_platform_admin', 'get_my_tenant_id', 'get_my_role',
          'is_sandbox_user', 'is_tenant_active', 'tenant_has_feature', 'current_tenant_has_feature'))""", role=None)
     if err:
         raise SystemExit(err)
-    FUNCS.update(json.loads(out))
+    for f in json.loads(out):
+        FUNCS.setdefault(f['nome'], []).append(f)
+
+
+def escolher(fn, args):
+    """versão da função cujos argumentos obrigatórios foram todos enviados e que conhece todos os enviados (a menor que servir)"""
+    chaves = set((args or {}).keys())
+    boas = []
+    for f in FUNCS.get(fn, []):
+        nomes = f['nomes'] or []
+        obrig = set(nomes[:len(nomes) - int(f.get('padroes') or 0)])
+        if chaves <= set(nomes) and obrig <= chaves:
+            boas.append(f)
+    return min(boas, key=lambda f: len(f['nomes'] or [])) if boas else None
 
 
 def literal(v, tipo):
@@ -70,12 +85,12 @@ def literal(v, tipo):
 def rpc(fn, args, sub, role=None):
     if fn not in FUNCS:
         return None, {'code': 'PGRST202', 'message': f'Could not find the function public.{fn}'}
-    f = FUNCS[fn]
+    f = escolher(fn, args)
+    if not f:
+        return None, {'code': 'PGRST202', 'message': f'Could not find the function public.{fn}({", ".join(sorted((args or {}).keys()))})'}
     nomes, tipos = f['nomes'] or [], f['tipos'] or []
     partes = []
     for k, v in (args or {}).items():
-        if k not in nomes:
-            return None, {'code': 'PGRST202', 'message': f'Could not find the function public.{fn}({k})'}
         partes.append(f'{k} => {literal(v, tipos[nomes.index(k)])}')
     chamada = f"public.{fn}({', '.join(partes)})"
     sql = f'select {chamada}' if f['ret'] == 'void' else f'select coalesce(to_jsonb({chamada}), \'null\'::jsonb)'
@@ -589,5 +604,5 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     carregar_funcoes()
-    print(f'ponte de teste na porta {PORT} ({len(FUNCS)} funções)', flush=True)
+    print(f'ponte de teste na porta {PORT} ({sum(len(v) for v in FUNCS.values())} funções)', flush=True)
     ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

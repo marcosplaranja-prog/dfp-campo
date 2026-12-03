@@ -100,6 +100,7 @@ Deno.test({
     try {
       // ------------------------------------------------------------------------ e-Cidade: simulação (E3)
       let uSim = "";
+      let tSim = 0;
       await t.step("rotina gera auto.simular; o agente puxa por HTTP: envelope no contrato, dry_run vigente, sem dado proibido, resposta assinada", async () => {
         await q1(`select app.constituir_definitivo_det(d, 'teste-edge', true)::text from public.dfp_documentos d where d.id = 'te_ec1'`);
         await q1(`select app.cobranca_rotina('niteroi-rj')::text`);
@@ -113,6 +114,8 @@ Deno.test({
         assertFalse(/telefone|autuada@exemplo|relato que nunca sai|21900000000/.test(JSON.stringify(ev)), "L-08: contato e relato do auto nunca saem");
         assertEquals(r.j.pausado, false);
         uSim = ev.evento_uuid;
+        tSim = ev.tentativa;
+        assertEquals(tSim, 1, "1ª entrega");
         assertEquals(await status(uSim), "RESERVADO");
       });
       await t.step("replay do mesmo pedido (mesmo nonce e carimbo) → 401 NONCE_REPETIDO; janela: relógio 7 min atrasado → 401 + desvio gravado", async () => {
@@ -140,6 +143,12 @@ Deno.test({
         assertEquals([r.status, r.j.itens[0].resultado, r.j.aplicados, r.assinada], [200, "ENTREGUE", 1, true]);
         r = await ack("con_e_ec", [{ evento_uuid: uSim, status: "ENTREGUE" }, { evento_uuid: crypto.randomUUID(), status: "ENTREGUE" }]);
         assertEquals(r.j.itens.map((x: J) => x.resultado), ["JA_REGISTRADO", "NAO_ENCONTRADO"]);
+        // DEFEITO-J-3: o ack leva a tentativa do envelope; a de outra entrega é ignorada (contrato v2: campo opcional na leitura)
+        r = await ack("con_e_ec", [{ evento_uuid: uSim, tentativa: tSim - 1, status: "ENTREGUE" }, { evento_uuid: uSim, tentativa: tSim, status: "ENTREGUE" }]);
+        assertEquals([r.status, r.assinada], [200, true]);
+        assertEquals(r.j.itens.map((x: J) => `${x.resultado}/${x.codigo ?? ""}`), ["IGNORADO/ENTREGA_VENCIDA", "JA_REGISTRADO/"]);
+        const inval = await ack("con_e_ec", [{ evento_uuid: uSim, tentativa: "1", status: "ENTREGUE" }]);
+        assertEquals([inval.status, inval.j.codigo], [400, "ESQUEMA_INVALIDO"], inval.texto);
         const e = env("ecidade.lancamento_simulado", { modo: "DIVERSOS", numpre: 777001, numcgm: 5001, origem: "CGM", valor_lancado: 1234.56, simulado: true, avisos: [] }, { doc: "te_ec1", resp: uSim });
         r = await ret("con_e_ec", e);
         assertEquals([r.status, r.j.resultado, r.assinada], [200, "APLICADO", true], r.texto);

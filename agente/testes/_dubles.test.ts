@@ -58,6 +58,8 @@ export class DfpFalso {
   fila: J[] = [];
   /** uuid → status no "DFP" */
   status = new Map<string, string>();
+  /** uuid → tentativa da entrega ATUAL (a do último pull); o ack com outra tentativa é ignorado, como no banco (DEFEITO-J-3) */
+  tentativas = new Map<string, number>();
   acks: J[] = [];
   retornos: J[] = [];
   nonces = new Set<string>();
@@ -127,7 +129,10 @@ export class DfpFalso {
       const eventos = this.pausado
         ? []
         : this.fila.filter((e) => ["PENDENTE"].includes(this.status.get(e.evento_uuid) ?? "PENDENTE")).slice(0, pedido.limite ?? 20);
-      for (const e of eventos) this.status.set(e.evento_uuid, "RESERVADO");
+      for (const e of eventos) {
+        this.status.set(e.evento_uuid, "RESERVADO");
+        if (typeof e.tentativa === "number") this.tentativas.set(e.evento_uuid, e.tentativa);
+      }
       resp = { ok: true, eventos, pausado: !!this.pausado, motivo_pausa: this.pausado, retidos: 0, agora: new Date().toISOString() };
     } else if (rota === "/integracao-fila/ack") {
       this.aoReceberAck?.(pedido.itens);
@@ -135,6 +140,10 @@ export class DfpFalso {
       const itens = (pedido.itens as J[]).map((i) => {
         const atual = this.status.get(i.evento_uuid);
         if (!atual) return { evento_uuid: i.evento_uuid, resultado: "NAO_ENCONTRADO" };
+        const t = this.tentativas.get(i.evento_uuid);
+        if (typeof i.tentativa === "number" && t !== undefined && i.tentativa !== t) {
+          return { evento_uuid: i.evento_uuid, resultado: "IGNORADO", codigo: "ENTREGA_VENCIDA", status: atual };
+        }
         if (i.status === "ENTREGUE") {
           if (atual === "ENTREGUE") return { evento_uuid: i.evento_uuid, resultado: "JA_REGISTRADO", status: atual };
           this.status.set(i.evento_uuid, "ENTREGUE");

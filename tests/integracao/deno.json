@@ -1,0 +1,14 @@
+{
+  "imports": {
+    "postgres": "npm:postgres@3.4.5",
+    "@std/toml": "jsr:@std/toml@1.0.11",
+    "@std/assert": "jsr:@std/assert@1.0.13"
+  },
+  "compilerOptions": {
+    "strict": true
+  },
+  "lock": false,
+  "fmt": {
+    "lineWidth": 160
+  }
+}

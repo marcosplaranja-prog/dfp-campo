@@ -1,11 +1,12 @@
 // Edge Function "integracao-fila" (verify_jwt = false; autenticação própria do conector — contrato v2, síntese §2.3/§5.5).
 // O agente do município (dfp-agente, modelo pull: só HTTPS de SAÍDA da rede da prefeitura) busca os eventos e confirma:
 //   POST /integracao-fila/pull {limite?: 1..100}  → {ok, eventos: [envelope v2…], pausado, motivo_pausa, retidos, agora}
-//   POST /integracao-fila/ack  {itens: [{evento_uuid, status: ENTREGUE|REJEITADO|ADIAR, codigo?, motivo?, adiar_segundos?}]}
-//                                                  → {ok, itens: [{evento_uuid, resultado, status}], aplicados}
+//   POST /integracao-fila/ack  {itens: [{evento_uuid, tentativa, status: ENTREGUE|REJEITADO|ADIAR, codigo?, motivo?, adiar_segundos?}]}
+//                                                  → {ok, itens: [{evento_uuid, resultado, codigo?, status}], aplicados}
 // Só conectores e-Cidade/SEI no modo PULL (o DIRETO é atendido pelo sei-direto por RPC interna; PUSH pelo despachar-webhooks).
 // Idempotente: o banco reserva com FOR UPDATE SKIP LOCKED, um evento por documento e em ordem (sequencia_entidade); reserva
-// sem ack volta à fila em 10 min; ack repetido = JA_REGISTRADO. Antes de entregar, cada envelope é conferido contra o
+// sem ack volta à fila em 10 min; ack repetido = JA_REGISTRADO. O ack é amarrado à entrega pela `tentativa` do envelope
+// (DEFEITO-J-3): o de uma entrega vencida volta IGNORADO/ENTREGA_VENCIDA. Antes de entregar, cada envelope é conferido contra o
 // contrato (contratos/integracao/v2): o que estiver fora (inclusive dado proibido ao tributário) NÃO sai — vira REJEITADO
 // com pendência ESQUEMA_INVALIDO (defesa em profundidade da lista fechada L-01/L-08). Resposta assinada (o agente confere).
 import { clienteServico } from "../_shared/comum.ts";
@@ -46,7 +47,7 @@ export async function tratar(req: Request, admin: ClienteRpc): Promise<Response>
       return await responderErro(ctx, e.status, e.codigo, e.mensagem);
     }
     const eventos: Record<string, unknown>[] = [];
-    const retidos: { evento_uuid: string; status: "REJEITADO"; codigo: "ESQUEMA_INVALIDO"; motivo: string }[] = [];
+    const retidos: { evento_uuid: string; tentativa?: number; status: "REJEITADO"; codigo: "ESQUEMA_INVALIDO"; motivo: string }[] = [];
     for (const ev of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
       const r = validarEnvelopeSaida(ev);
       // o envelope é do próprio conector e do município dele (o banco garante; conferido de novo antes de sair)
@@ -57,7 +58,13 @@ export async function tratar(req: Request, admin: ClienteRpc): Promise<Response>
       if (r.ok) eventos.push(ev);
       else if (typeof ev.evento_uuid === "string") {
         console.error(JSON.stringify({ nivel: "erro", msg: "evento fora do contrato retido", conector: ctx.conector_id, evento: ev.evento, evento_uuid: ev.evento_uuid, erros: r.erros.slice(0, 10) }));
-        retidos.push({ evento_uuid: ev.evento_uuid, status: "REJEITADO", codigo: "ESQUEMA_INVALIDO", motivo: `retido pelo DFP (fora do contrato v2): ${resumoErros(r.erros, 3)}`.slice(0, 500) });
+        retidos.push({
+          evento_uuid: ev.evento_uuid,
+          ...(Number.isInteger(ev.tentativa) ? { tentativa: ev.tentativa as number } : {}),
+          status: "REJEITADO",
+          codigo: "ESQUEMA_INVALIDO",
+          motivo: `retido pelo DFP (fora do contrato v2): ${resumoErros(r.erros, 3)}`.slice(0, 500),
+        });
       }
     }
     if (retidos.length) {

@@ -95,7 +95,7 @@ O controle dos atos lavrados fica na aba **Documentos fiscais**, separada das fi
 Tudo do campo funciona offline. O talão digital garante número oficial sem conexão. Ao voltar a internet, o app **sincroniza sozinho, em segundo plano** (ao abrir, ao voltar para o app, ao reconectar e a cada 2 minutos) — não existe mais botão de sincronizar. A confirmação no celular do recebedor, o gov.br/ICP e o e-mail precisam de internet; a via assinada à mão pode ser registrada depois (até 72 h).
 
 ## 6. Coordenação e direção
-- **Distribuição:** Nova Demanda, Importar da Aba SEI, Importar XLSX.
+- **Distribuição:** Nova Demanda (com **Colar e preencher** para trazer os dados do SEI ou do Colab, desde a 2.14), Importar XLSX.
 - **Validar:** abrir, validar ou pedir ajuste com parecer (a pré-revisão por IA só aponta lacunas).
 - **Dados:** produção por fiscal, bairros, origem, medidas e mapa; Análise com IA.
 - **Empresas:** histórico por estabelecimento, exportação XLSX.
@@ -330,7 +330,7 @@ Em **Documentos fiscais → Consultar**, abra os **Detalhes** do auto e use **Re
 Em **Documentos fiscais → Estatísticas**: indicadores do período (documentos, ciência e % em até 7 dias, dias até a ciência, falta assinar, prazo vencido, multas), gráfico por mês e tipo, situação, recursos, cobrança, bairros, **mapa de calor por tipo de documento** e o **Resumo por fiscal** (total e por tipo, pendências, cientes, prazo vencido, cancelados, autos anulados em defesa/recurso, multas e último documento). Clique num fiscal para filtrar.
 
 **Como distribuo demandas para os fiscais?** _(para: chefia, admin)_  
-Aba **Distribuição** → **Nova Demanda**. Você também pode colar o texto do SEI (**Importar da Aba SEI**) ou carregar uma planilha (**Importar XLSX**). O fiscal recebe na aba dele automaticamente.
+Aba **Distribuição** → **Nova Demanda**. Para não digitar: copie a tela do processo no SEI ou o card do Colab e toque em **Colar e preencher** (no computador, Ctrl+V no cartão; no celular Android, **Compartilhar › DFP Campo**). Você confere a prévia antes de aplicar — nome, CPF, telefone e endereço de quem denunciou ficam de fora. Também dá para carregar uma planilha (**Importar XLSX**). O fiscal recebe na aba dele automaticamente.
 
 **Como valido uma vistoria?** _(para: chefia, admin)_  
 Aba **Validar** → **Validar / Ver**. Escolha **Validar** ou **Solicitar ajuste** com parecer. A pré-revisão por IA aponta lacunas e contradições, mas a decisão é da chefia.
@@ -387,4 +387,4 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 **Perdi o celular. O que faço?** _(para: todos)_  
 Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login.
 
-_FAQ versão 2.13.0 — gerada de app/data/faq.json._
+_FAQ versão 2.14.0 — gerada de app/data/faq.json._

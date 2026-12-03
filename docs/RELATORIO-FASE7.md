@@ -23,6 +23,8 @@ Há dois níveis de prova:
 
 **Niterói** está em *Personalizado (Sem Cobrança)* com os **12 módulos** ativos (origem "personalizado"): `checklist_planos.py --municipio niteroi --esperado todos` → 0 divergências.
 
+> **Nota (2.14.0):** o catálogo passou de 12 para **14 módulos** (Integração e-Cidade e Integração SEI, no plano Enterprise). As contagens deste relatório são as de 30/11/2026. O conjunto `todos` de `tests/nuvem/checklist_planos.py` já lista os 14 (inclui `integracao_ecidade` e `integracao_sei`). Antes de refazer o checklist depois da 2.14, rode de novo o arquivo do município (ou ligue os dois módulos em Plataforma → Módulos) — sem isso o roteiro acusa divergência.
+
 **Troca de plano em São Paulo** (feita como administrador da plataforma, mesmo caminho e mesmas regras de RLS do cockpit; ficou na trilha `feature_audit_log`), conferida como fiscal, coordenador e admin de SP:
 
 | Chamada real | Personalizado (12) | Gestão (5) | Essencial (1) |

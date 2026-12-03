@@ -131,6 +131,8 @@ bash deploy/atualizar.sh        # aplica só as migrações novas, atualiza fun�
 
 Os aparelhos recebem o app novo na próxima abertura com internet.
 
+O `atualizar.sh` copia **todas** as pastas de `supabase/functions/` (desde a 2.14; antes era uma lista fixa), mas **não** copia variáveis novas do `deploy/.env`: quando a versão trouxer variável nova, rode também `bash deploy/instalar.sh` (idempotente). Na 2.14.0, confira ainda os agendamentos (§9) e a seção v2.14.0 de `docs/IMPLANTACAO.md`.
+
 Atualizar o **Supabase** em si é outra operação: siga o guia oficial (`deploy/supabase/README.md`, comando `update.sh`). Teste antes em homologação.
 
 ## 8. Servidor sem internet (instalação offline)
@@ -150,13 +152,35 @@ No servidor:
 
 As Edge Functions baixam dependências (`npm:`/`jsr:`) na 1ª execução. Libere `registry.npmjs.org` e `jsr.io` no proxy de saída, ou aceite que IA, e-mail oficial e validador público fiquem indisponíveis até isso.
 
-## 9. Integrações (opcional)
+## 9. Integrações e agendamentos
 
-Se houver conector de webhook (SEI e outros sistemas), agende o envio da fila:
+O servidor próprio não tem `pg_cron`: as tarefas periódicas rodam pelo **cron do sistema**, no usuário que roda o Docker. Os scripts só **imprimem** as linhas; cole-as com `crontab -e`.
 
 ```bash
-bash deploy/agendar-webhooks.sh      # imprime a linha para o crontab
+bash deploy/agendar-webhooks.sh        # webhooks (despachar, a cada minuto) e monitor de leis (1x por dia)
+bash deploy/agendar-integracao.sh      # 2.14: integração e-Cidade/SEI (rotina a cada 15 min; sei-direto a cada 5 min, opcional)
+crontab -e                             # cole as linhas impressas
 ```
+
+| Linha | Quando é preciso |
+|---|---|
+| `agendar-webhooks.sh despachar` (a cada minuto) | Se houver conector no modo PUSH (webhook genérico, middleware do SEI ou do tributário) |
+| `agendar-webhooks.sh monitorar-leis` (diária) | Se a Central de Legislação monitora páginas oficiais |
+| `agendar-integracao.sh rotina` (a cada 15 min) | Sempre que houver conector e-Cidade ou SEI: constituição dos autos definitivos, lançamento ou simulação, reconciliação diária, consultas ao SEI, prazos de eventos sem retorno, pendências e expurgo LGPD |
+| `agendar-integracao.sh sei-direto` (a cada 5 min) | Só se algum município usar o SEI no modo DIRETO |
+
+- **O segredo do agendador** (`DFP_CRON_SECRET`) é lido do `.env` na hora de cada execução e vai ao `curl` pela entrada padrão: não fica escrito no crontab nem aparece na lista de processos (`ps`). Exige curl 7.55 ou mais novo.
+- **Quem instalou com as linhas antigas do `agendar-webhooks.sh`** (antes da 2.14, com o `curl` e o segredo escritos no próprio crontab) deve trocá-las pelas impressas agora. Como o segredo ficou exposto, considere trocar o `DFP_CRON_SECRET` em `deploy/.env` e rodar `bash deploy/instalar.sh` de novo.
+- Teste na hora: `bash deploy/agendar-integracao.sh rotina` (sem saída = ok) e `journalctl -t dfp-integracao` / `journalctl -t dfp-webhooks` para os registros.
+
+**Variáveis da integração** (em `deploy/.env`; depois rode `bash deploy/instalar.sh` de novo, que copia para `deploy/supabase/.env`):
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `DFP_WEBHOOK_REDE_INTERNA` | `nao` | `sim` só se este servidor está **dentro da rede da prefeitura** e algum webhook ou o SEI no modo DIRETO fica em endereço interno. Com `nao`, endereço local ou privado é recusado (proteção contra SSRF) |
+| `DFP_SEI_LEGADO_ATE`, `DFP_SEI_SEGREDO` | vazias | Transição do middleware SEI da 2.13, por no máximo 30 dias (`docs/INTEGRACAO-SEI.md`, seção 11) |
+
+**Agente do e-Cidade e do SEI.** O `dfp-agente` roda **na rede que alcança o e-Cidade (e o SEI, no modo PULL)**, de preferência num servidor separado do DFP. Ele precisa de saída HTTPS para o endereço público da API do DFP (`DFP_URL_API`, caminho `/functions/v1/`). Instalação: `docs/INTEGRACAO-ECIDADE.md`, seção 6, e `agente/README.md`. O pacote SQL do e-Cidade é instalado pelo DBA (`docs/INTEGRACAO-ECIDADE.md`, seção 4).
 
 ## 10. Onde está cada coisa
 
@@ -168,3 +192,5 @@ bash deploy/agendar-webhooks.sh      # imprime a linha para o crontab
 | `deploy/supabase/volumes/storage` | PDFs e fotos |
 | `deploy/supabase/volumes/functions` | Edge Functions (copiadas do pacote pelo instalador) |
 | `deploy/backups/` | backups locais (copie para fora) |
+| `deploy/agendar-webhooks.sh`, `deploy/agendar-integracao.sh` | linhas do crontab (webhooks, monitor de leis, integração e-Cidade/SEI) |
+| `agente/` | agente do município (instalado em outro servidor da rede da prefeitura) e pacote SQL do e-Cidade (`agente/sql/`) |

@@ -501,7 +501,10 @@ def main():
                 page.wait_for_timeout(250)
             r = sql(f"select origem || '|' || coalesce(ia_revisao,'') || '|' || (ia_sugestao->>'origem') from dfp_documentos where numero_doc='{numero_ai}'")
             assert r.startswith('TALAO_OFFLINE|') and r.split('|')[1] in ('ACEITA_SEM_ALTERACAO', 'ALTERADA_PELO_FISCAL'), r
-            ok(f'ao voltar a rede, o auto foi registrado com o MESMO número ({r})')
+            # v2.14: o sujeito passivo estruturado também vai pela fila do talão (domicílio = local do ATO)
+            suj = sql(f"select concat_ws('|', payload->'sujeito'->'domicilio'->>'origem', (length(payload->'sujeito'->>'nome') > 0)::text) from dfp_documentos where numero_doc='{numero_ai}'")
+            assert suj == 'ATO|true', suj
+            ok(f'ao voltar a rede, o auto foi registrado com o MESMO número ({r}) e com o sujeito passivo estruturado')
             page.click('#btnFecharEmitirDoc')
 
             # Validador público (sem login) — exige código e confere

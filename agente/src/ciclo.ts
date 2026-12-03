@@ -14,10 +14,14 @@
 // ja_existia=true com o MESMO numpre; (4) marcador [DFP:<documento>] no débito; (5) reconciliação diária.
 // Escrita no SEI NUNCA é repetida pelo agente: ack ENTREGUE antes de executar; se o agente cair no meio, o evento volta
 // como sei.operacao_incerta (o DFP abre SEI_INCERTO e pede a reconciliação — §7.9).
+// Ack amarrado à entrega (DEFEITO-J-3 do ponta a ponta): todo ack leva a `tentativa` do envelope (número da entrega). Com dois
+// agentes do mesmo conector e uma reserva vencida, o DFP ignora o ack atrasado da entrega anterior (IGNORADO/ENTREGA_VENCIDA) e
+// este agente não executa. Só ENTREGUE autoriza executar; JA_REGISTRADO vale para o e-Cidade (idempotente pela chave), nunca para
+// escrita no SEI (ackAutorizaExecucao).
 import { ehEscrita, type EnvelopeRetorno as RetornoSei, EVENTOS_CONHECIDOS, ExecutorSei } from "../../supabase/functions/_shared/sei/mod.ts";
-import { type EnvelopeRetorno, type ItemAck, resumoErros, validarEnvelopeSaida, validarRetorno } from "../../supabase/functions/_shared/integracao/contrato.ts";
+import { type EnvelopeRetorno, resumoErros, validarEnvelopeSaida, validarRetorno } from "../../supabase/functions/_shared/integracao/contrato.ts";
 import type { ConfigAgente, SegredosAgente } from "./config.ts";
-import { ClienteDfp, ErroDfp } from "./dfp_cliente.ts";
+import { ClienteDfp, ErroDfp, type ItemAckAgente } from "./dfp_cliente.ts";
 import type { Diario, EventoDiario } from "./diario.ts";
 import { ConexaoEcidade, type GanchosConexao, type OpcoesConexao } from "./ecidade/conexao.ts";
 import { EVENTOS_LANCAMENTO, ExecutorEcidade, type ResultadoEcidade } from "./ecidade/executor.ts";
@@ -71,6 +75,22 @@ export interface ResumoCiclo {
 }
 
 const MAX_ACK = 100;
+
+/** `tentativa` do envelope (número da entrega no DFP): vai em todo ack. Envelope sem ela está fora do contrato (o DFP sempre envia). */
+export function tentativaDe(env: Record<string, unknown> | null | undefined): number {
+  const t = env?.tentativa;
+  return typeof t === "number" && Number.isInteger(t) && t >= 0 ? t : 0;
+}
+
+/**
+ * O resultado do ack autoriza executar o evento? Só ENTREGUE (esta entrega confirmada agora). JA_REGISTRADO (a mesma entrega já
+ * estava confirmada — resposta perdida) autoriza o e-Cidade, que é idempotente pela chave; escrita no SEI NUNCA executa com ele:
+ * não há como saber se outra execução já gravou (DEFEITO-J-3). IGNORADO / NAO_ENCONTRADO / INVALIDO / sem resposta: não executa.
+ */
+export function ackAutorizaExecucao(resultado: string | undefined, e: { sistema: string; evento: string }): boolean {
+  if (resultado === "ENTREGUE") return true;
+  return resultado === "JA_REGISTRADO" && !(e.sistema === "SEI" && ehEscrita(e.evento));
+}
 
 function jitter(ms: number): number {
   return Math.round(ms * (0.8 + Math.random() * 0.4));
@@ -668,12 +688,18 @@ export class Agente {
       if (p.pausado) log.aviso("conector pausado no DFP", { motivo: p.motivo_pausa ?? "" });
       r.puxados = p.eventos.length;
       const validos: Envelope[] = [];
-      const recusas: ItemAck[] = [];
+      const recusas: ItemAckAgente[] = [];
       for (const env of p.eventos) {
         const inv = this.executorEc!.validar(env);
         if (inv) {
           if (typeof env.evento_uuid === "string") {
-            recusas.push({ evento_uuid: env.evento_uuid, status: "REJEITADO", codigo: inv.codigo, motivo: inv.motivo.slice(0, 500) });
+            recusas.push({
+              evento_uuid: env.evento_uuid,
+              tentativa: tentativaDe(env),
+              status: "REJEITADO",
+              codigo: inv.codigo,
+              motivo: inv.motivo.slice(0, 500),
+            });
           }
           log.erro("evento recusado (fora do contrato do agente)", {
             evento_uuid: env.evento_uuid,
@@ -740,12 +766,14 @@ export class Agente {
     itens: { e: EventoDiario; ack: "ENTREGUE" | "ADIAR" | "REJEITADO"; codigo?: string; motivo?: string; segundos?: number }[],
     r: ResumoCiclo,
     log: Log,
-    recusas: ItemAck[] = [],
+    recusas: ItemAckAgente[] = [],
   ): Promise<boolean> {
-    const todos: ItemAck[] = [
+    const doDiario = new Map(itens.map((i) => [i.e.uuid, i.e]));
+    const todos: ItemAckAgente[] = [
       ...recusas,
       ...itens.map((i) => {
-        const a: ItemAck = { evento_uuid: i.e.uuid, status: i.ack };
+        // a tentativa é a da entrega que este agente recebeu (o diário a atualiza a cada reentrega do mesmo evento)
+        const a: ItemAckAgente = { evento_uuid: i.e.uuid, tentativa: i.e.tentativa_dfp, status: i.ack };
         if (i.codigo) a.codigo = i.codigo;
         if (i.motivo) a.motivo = i.motivo.slice(0, 500);
         if (i.ack === "ADIAR") a.adiar_segundos = Math.max(30, Math.min(86_400, i.segundos ?? 300));
@@ -762,20 +790,30 @@ export class Agente {
         return false;
       }
       const res = new Map(resp.itens.map((x) => [x.evento_uuid, x.resultado]));
+      const cods = new Map(resp.itens.map((x) => [x.evento_uuid, x.codigo]));
       const marcas: Parameters<Diario["marcarAck"]>[0] = [];
       for (const a of lote) {
         const resultado = res.get(a.evento_uuid);
+        const ev = doDiario.get(a.evento_uuid);
         if (a.status === "REJEITADO") {
           r.recusados++;
           if (this.diario.obter(a.evento_uuid)) marcas.push({ uuid: a.evento_uuid, ack: "REJEITADO", fase: "DESCARTADO", codigo: a.codigo ?? null });
         } else if (a.status === "ADIAR") {
           r.adiados++;
           marcas.push({ uuid: a.evento_uuid, ack: "ADIAR", fase: "DESCARTADO", codigo: a.codigo ?? null });
-        } else if (resultado === "ENTREGUE" || resultado === "JA_REGISTRADO") {
+        } else if (ackAutorizaExecucao(resultado, ev ?? { sistema: "SEI", evento: "sei.documento_registrar" })) {
           marcas.push({ uuid: a.evento_uuid, ack: "ENTREGUE" });
         } else {
-          // NAO_ENCONTRADO/IGNORADO/INVALIDO: a reserva venceu ou o evento mudou no DFP — não executa; o DFP reentrega se for o caso
-          log.aviso("o DFP não confirmou o recebimento: evento não será executado agora", { evento_uuid: a.evento_uuid, resultado: resultado ?? "?" });
+          // NAO_ENCONTRADO/IGNORADO/INVALIDO: a reserva venceu (outro agente pode ter recebido o evento) ou o evento mudou no DFP;
+          // JA_REGISTRADO de escrita no SEI: não se sabe se outra execução já gravou. Não executa; o DFP reentrega se for o caso
+          // (escrita no SEI sem retorno vira INCERTO com pendência — nunca é repetida sozinha)
+          log.aviso("o DFP não confirmou o recebimento: evento não será executado agora", {
+            evento_uuid: a.evento_uuid,
+            evento: ev?.evento,
+            resultado: resultado ?? "?",
+            codigo: cods.get(a.evento_uuid),
+            tentativa: a.tentativa,
+          });
           marcas.push({ uuid: a.evento_uuid, ack: "ADIAR", fase: "DESCARTADO", codigo: `ACK_${resultado ?? "SEM_RESPOSTA"}` });
         }
       }
@@ -844,7 +882,7 @@ export class Agente {
     r.puxados = p.eventos.length;
     const validador = new ExecutorSei({} as ConstructorParameters<typeof ExecutorSei>[0]);
     const validos: Envelope[] = [];
-    const recusas: ItemAck[] = [];
+    const recusas: ItemAckAgente[] = [];
     for (const env of p.eventos) {
       let inv = validador.validar(env as never);
       if (!inv) {
@@ -855,7 +893,13 @@ export class Agente {
       }
       if (inv) {
         if (typeof env.evento_uuid === "string") {
-          recusas.push({ evento_uuid: env.evento_uuid, status: "REJEITADO", codigo: inv.codigo, motivo: inv.motivo.slice(0, 500) });
+          recusas.push({
+            evento_uuid: env.evento_uuid,
+            tentativa: tentativaDe(env),
+            status: "REJEITADO",
+            codigo: inv.codigo,
+            motivo: inv.motivo.slice(0, 500),
+          });
         }
         log.erro("evento recusado (fora do contrato do agente)", { evento_uuid: env.evento_uuid, evento: env.evento, codigo: inv.codigo, motivo: inv.motivo });
         continue;

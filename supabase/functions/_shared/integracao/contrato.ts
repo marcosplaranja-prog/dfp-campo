@@ -88,6 +88,11 @@ export interface EnvelopeRetorno {
 
 export interface ItemAck {
   evento_uuid: string;
+  /**
+   * `tentativa` do envelope confirmado (número da entrega): amarra o ack à entrega (DEFEITO-J-3). Opcional na LEITURA (executores
+   * anteriores à regra; a sei-direto); o agente 2.14 sempre envia — ver ItemAckAgente em agente/src/dfp_cliente.ts.
+   */
+  tentativa?: number;
   status: "ENTREGUE" | "REJEITADO" | "ADIAR";
   codigo?: string;
   motivo?: string;

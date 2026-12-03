@@ -95,7 +95,7 @@ O controle dos atos lavrados fica na aba **Documentos fiscais**, separada das fi
 Tudo do campo funciona offline. O talão digital garante número oficial sem conexão. Ao voltar a internet, o app **sincroniza sozinho, em segundo plano** (ao abrir, ao voltar para o app, ao reconectar e a cada 2 minutos) — não existe mais botão de sincronizar. A confirmação no celular do recebedor, o gov.br/ICP e o e-mail precisam de internet; a via assinada à mão pode ser registrada depois (até 72 h).
 
 ## 6. Coordenação e direção
-- **Distribuição:** Nova Demanda, Importar da Aba SEI, Importar XLSX.
+- **Distribuição:** Nova Demanda (com **Colar e preencher** para trazer os dados do SEI ou do Colab, desde a 2.14), Importar XLSX.
 - **Validar:** abrir, validar ou pedir ajuste com parecer (a pré-revisão por IA só aponta lacunas).
 - **Dados:** produção por fiscal, bairros, origem, medidas e mapa; Análise com IA.
 - **Empresas:** histórico por estabelecimento, exportação XLSX.

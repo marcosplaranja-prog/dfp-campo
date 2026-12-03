@@ -27,7 +27,10 @@
 --     ICP/gov.br como documento externo Tipo R) ou gerado_bloco_sei (Tipo G + bloco; retorno de assinatura com L-05).
 --  5. Acesso e minimização (§7.6, S3): Especificação/Observação sem nome nem CPF; Interessados só a razão social da PJ
 --     (PF: nada); PF e comprovante de ciência → restrito + "Informação Pessoal"; PJ → hipótese própria (hipoteses.PJ) ou
---     público (nivel_acesso "0") — sem decisão da Controladoria a escrita de PJ fica bloqueada (nunca "Informação Pessoal").
+--     público (nivel_acesso "0"), nunca "Informação Pessoal". Enquanto essa decisão da Controladoria não está no conector,
+--     TODA a escrita automática no SEI fica bloqueada — também a de PF e a do comprovante (app.sei_conferir_config →
+--     app.sei_escrita_liberada; o modo MANUAL não é afetado). Conservador de propósito: o conector só grava depois de a
+--     configuração de acesso estar completa para os dois tipos de autuado.
 --  6. Idempotência e INCERTO (§7.9, S2): chaves estáveis; incluirDocumento incerto é reconciliado pelo executor
 --     (listarAndamentos 2/13 + consultarDocumento: Série + Número + Data); gerarProcedimento incerto vai para a pendência
 --     com o marcador [DFP tenant=… doc=…] e o operador informa o protocolo (INFORMAR_PROTOCOLO_SEI).
@@ -1129,8 +1132,11 @@ begin
       select d.tenant_id into v_t from public.dfp_documentos d where d.id = p_documento_id;
       c := app.sei_conector(v_t);
       if c.id is not null then
-        perform app.integracao_pendencia_abrir(v_t, 'CONFIG_INVALIDA', 'Falha ao preparar o envio ao SEI: ' || left(regexp_replace(sqlerrm, '^DFP: ', ''), 300),
-          c.id, p_documento_id, null, 'SEI_SINCRONIZACAO', jsonb_build_object('sqlstate', sqlstate));
+        -- texto para a chefia/admin; o erro cru e o SQLSTATE ficam no detalhe (suporte)
+        perform app.integracao_pendencia_abrir(v_t, 'CONFIG_INVALIDA',
+          'Não foi possível preparar o envio ' || coalesce('do ' || (select d.numero_doc from public.dfp_documentos d where d.id = p_documento_id), 'do documento')
+            || ' ao SEI: ' || coalesce(app.integracao_texto_usuario(sqlerrm), 'erro interno do DFP — o suporte vê o detalhe técnico desta pendência'),
+          c.id, p_documento_id, null, 'SEI_SINCRONIZACAO', jsonb_build_object('sqlstate', sqlstate, 'tecnico', left(sqlerrm, 500)));
       end if;
     exception when others then
       raise warning 'DFP SEI: falha ao sincronizar % (%)', p_documento_id, sqlerrm;
@@ -1801,10 +1807,10 @@ begin
     if e.evento_tipo = 'sei.documento_registrar' then
       update public.dfp_sei_documentos set situacao = 'INCERTO' where evento_saida_id = e.id and situacao = 'PENDENTE' returning * into sd;
       if sd.id is not null and sd.abre_processo then
-        -- gerarProcedimento não tem busca por identificador externo (§7.9): o operador localiza pelo marcador e informa o protocolo
-        perform app.integracao_pendencia_abrir(c.tenant_id, 'SEI_INCERTO', 'Abertura de processo no SEI sem confirmação: procure no SEI pelo marcador '
-          || coalesce(e.payload->>'marcador', '') || ' e informe o protocolo', c.id, sd.documento_id, e.id, 'SEI_TIMEOUT_APOS_ENVIO',
-          jsonb_build_object('marcador', e.payload->>'marcador', 'operacao', 'gerarProcedimento', 'enviado_em', v_d->>'enviado_em'));
+        -- gerarProcedimento não tem busca por identificador externo (§7.9): o operador localiza pelo marcador e informa o protocolo.
+        -- Mesmo texto e detalhe da rotina (E11) — função comum da migração A (DEFEITO-J-1)
+        perform app.integracao_pendencia_sei_incerta(e, 'retorno', jsonb_build_object('marcador', coalesce(v_d->>'marcador', e.payload->>'marcador'),
+          'operacao', 'gerarProcedimento', 'enviado_em', v_d->>'enviado_em'));
       end if;
     elsif e.evento_tipo in ('sei.andamento_lancar', 'sei.processo_enviar', 'sei.processo_concluir') then
       update public.dfp_sei_comandos set situacao = 'INCERTO' where evento_saida_id = e.id and situacao = 'ENFILEIRADO';

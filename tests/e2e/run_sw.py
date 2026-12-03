@@ -7,6 +7,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 import os
+import re
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'app')
 CHROME = os.environ.get('DFP_CHROME')
 web = subprocess.Popen([sys.executable, '-m', 'http.server', '8767', '--bind', '127.0.0.1', '--directory', APP],
@@ -26,7 +27,10 @@ try:
         chaves = page.evaluate("caches.keys()")
         n = page.evaluate("(async () => { const c = await caches.open((await caches.keys()).find(k => k.endsWith('-shell'))); return (await c.keys()).map(r => r.url.split('/').pop()); })()")
         assert any(k.endswith('-shell') for k in chaves), chaves
-        assert {'index.html', 'config.js', 'faq.json', 'manifest.webmanifest'} <= set(n), n
+        assert {'index.html', 'config.js', 'faq.json', 'manifest.webmanifest', 'novidades.json'} <= set(n), n
+        # 2.14 (revisão): o extrator da importação 1 clique vai no app shell, com a versão na URL (a mesma que o index.html pede)
+        v_app = re.search(r"const VERSAO_PADRAO = \{ versao: '([0-9.]+)' \}", open(os.path.join(APP, 'index.html'), encoding='utf-8').read()).group(1)
+        assert f'importador.js?v={v_app}' in n, ('importador.js fora do app shell', n)
         print('  ✓ Service Worker instalado; app shell em cache:', ', '.join(sorted(set(n))))
         # base jurídica do município (pacote municipios/<id>/): entra no cache no 1º uso e abre sem rede
         assert page.evaluate("fetch('municipios/niteroi-rj/base-juridica.json').then(r => r.ok)")
@@ -41,6 +45,8 @@ try:
         page.wait_for_selector('#loginScreen', state='attached', timeout=5000)
         assert 'DFP Campo' in page.title()
         assert page.evaluate("fetch('municipios/niteroi-rj/base-juridica.json').then(r => r.json()).then(j => j.legal_docs.length)") == 5
+        # sem sinal, "Colar e preencher" funciona: o extrator sai do cache (a tela de login nunca o pediu à rede)
+        assert 'ImportadorDemanda' in page.evaluate(f"fetch('importador.js?v={v_app}').then(r => r.ok ? r.text() : '')"), 'importador.js indisponível sem rede'
         print('  ✓ sem rede, a página e a base jurídica do município abrem a partir do cache (campo sem sinal)')
         b.close()
 finally:

@@ -14,7 +14,8 @@ PLANOS = {
     'essencial': {'campo_core'},
     'gestao': {'campo_core', 'painel_gestor', 'dossie_reincidencia', 'ciencia_revistoria', 'ia_enquadramento'},
     'todos': {'campo_core', 'painel_gestor', 'dossie_reincidencia', 'ciencia_revistoria', 'ia_enquadramento', 'portal_autorregularizacao',
-              'contencioso', 'roteirizacao_campanhas', 'multi_fiscalizacoes', 'api_webhooks', 'apreensao_deposito', 'escalas_ferias'},
+              'contencioso', 'roteirizacao_campanhas', 'multi_fiscalizacoes', 'api_webhooks', 'apreensao_deposito', 'escalas_ferias',
+              'integracao_ecidade', 'integracao_sei'},   # v2.14.0: 12 → 14 módulos
 }
 
 

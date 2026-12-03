@@ -1528,6 +1528,208 @@ begin
 end $$;
 reset role;
 
+-- ------------------------------------------------------------------ 15. correções do ponta a ponta (lote J) e textos para pessoas
+-- (no fim do teste de propósito: os pulls abaixo não mexem na fila que as seções anteriores conferem)
+-- DEFEITO-J-3: o ack é amarrado à ENTREGA pela tentativa do envelope. Dois agentes do mesmo conector: A recebe a entrega 1, some
+-- (VM pausada) e a reserva vence; B recebe o MESMO evento (entrega 2). O ack atrasado de A não vale para a entrega de B.
+select set_config('teste.j3', app.integracao_enfileirar_conector('con_t17_ec', 'ecidade.reconciliacao_solicitada', null,
+  'niteroi-rj::ecidade.reconciliacao_solicitada:j3', '{"lote": 1, "itens": []}')::text, false);
+set role service_role;
+do $$
+declare e jsonb; v_id bigint := current_setting('teste.j3')::bigint;
+begin
+  select x into e from public.dfp_srv_fila_pull('con_t17_ec', 100) x where x->>'evento_uuid' = (select evento_uuid::text from public.dfp_eventos_saida where id = v_id);
+  if (e->>'tentativa')::int is distinct from 1 then raise exception 'FALHOU: 1ª entrega (tentativa 1) %', e; end if;
+end $$;
+reset role;
+update public.dfp_eventos_saida set reservado_em = now() - interval '11 minutes' where id = current_setting('teste.j3')::bigint;
+set role service_role;
+do $$
+declare e jsonb; r jsonb; v_id bigint := current_setting('teste.j3')::bigint; u text;
+begin
+  u := (select evento_uuid::text from public.dfp_eventos_saida where id = v_id);
+  select x into e from public.dfp_srv_fila_pull('con_t17_ec', 100) x where x->>'evento_uuid' = u;
+  if (e->>'tentativa')::int is distinct from 2 then raise exception 'FALHOU: reentrega ao agente B (tentativa 2) %', e; end if;
+  -- (antes: ENTREGUE de A confirmava a entrega de B; REJEITADO/ADIAR de A a derrubavam)
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(
+         jsonb_build_object('evento_uuid', u, 'tentativa', 1, 'status', 'ENTREGUE'),
+         jsonb_build_object('evento_uuid', u, 'tentativa', 1, 'status', 'REJEITADO', 'codigo', 'ESQUEMA_INVALIDO'),
+         jsonb_build_object('evento_uuid', u, 'tentativa', 1, 'status', 'ADIAR', 'adiar_segundos', 30)));
+  if (select string_agg(i->>'resultado' || '/' || coalesce(i->>'codigo', ''), ',') from jsonb_array_elements(r->'itens') i)
+       is distinct from 'IGNORADO/ENTREGA_VENCIDA,IGNORADO/ENTREGA_VENCIDA,IGNORADO/ENTREGA_VENCIDA' or (r->>'aplicados')::int <> 0
+     or (select status from public.dfp_eventos_saida where id = v_id) <> 'RESERVADO' then raise exception 'FALHOU: ack atrasado da entrega vencida %', r; end if;
+  -- B confirma a sua; repetir (resposta perdida) = JA_REGISTRADO; sem tentativa (executor anterior, e-Cidade) também
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ENTREGUE')));
+  if r->'itens'->0->>'resultado' is distinct from 'ENTREGUE' then raise exception 'FALHOU: ack de B %', r; end if;
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ENTREGUE'),
+         jsonb_build_object('evento_uuid', u, 'status', 'ENTREGUE')));
+  if (select string_agg(i->>'resultado', ',') from jsonb_array_elements(r->'itens') i) is distinct from 'JA_REGISTRADO,JA_REGISTRADO' then
+    raise exception 'FALHOU: ack repetido da mesma entrega %', r; end if;
+  -- REJEITADO/ADIAR atrasados SEM tentativa (agente anterior) não derrubam a entrega confirmada (J-3 i: antes virava REJEITADO + pendência)
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(
+         jsonb_build_object('evento_uuid', u, 'status', 'REJEITADO', 'codigo', 'ESQUEMA_INVALIDO', 'motivo', 'ack atrasado do agente A'),
+         jsonb_build_object('evento_uuid', u, 'status', 'ADIAR', 'adiar_segundos', 30)));
+  if (select string_agg(i->>'resultado' || '/' || coalesce(i->>'codigo', ''), ',') from jsonb_array_elements(r->'itens') i)
+       is distinct from 'IGNORADO/TENTATIVA_AUSENTE,IGNORADO/TENTATIVA_AUSENTE'
+     or (select status from public.dfp_eventos_saida where id = v_id) <> 'ENTREGUE'
+     or exists (select 1 from public.dfp_integracao_pendencias p where p.evento_saida_id = v_id) then raise exception 'FALHOU: recusa atrasada sem tentativa %', r; end if;
+  -- o dono da entrega 2 adia o que confirmou e não executou; o ADIAR repetido da entrega 2 e um ENTREGUE dela já não valem
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ADIAR', 'adiar_segundos', 30)));
+  if r->'itens'->0->>'resultado' is distinct from 'ADIADO'
+     or (select status || ':' || entregas || ':' || entrega_seq || ':' || adiamentos from public.dfp_eventos_saida where id = v_id) <> 'PENDENTE:1:2:1' then
+    raise exception 'FALHOU: ADIAR do dono da entrega %', r; end if;
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ADIAR', 'adiar_segundos', 30),
+         jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ENTREGUE'), jsonb_build_object('evento_uuid', u, 'tentativa', '2', 'status', 'ENTREGUE')));
+  if (select string_agg(i->>'resultado' || '/' || coalesce(i->>'codigo', ''), ',') from jsonb_array_elements(r->'itens') i)
+       is distinct from 'IGNORADO/ENTREGA_VENCIDA,IGNORADO/ENTREGA_VENCIDA,INVALIDO/TENTATIVA_INVALIDA'
+     or (select status || ':' || adiamentos from public.dfp_eventos_saida where id = v_id) <> 'PENDENTE:1' then raise exception 'FALHOU: ack de entrega encerrada %', r; end if;
+end $$;
+reset role;
+update public.dfp_eventos_saida set proxima_tentativa_em = now() where id = current_setting('teste.j3')::bigint;
+set role service_role;
+do $$
+declare e jsonb; r jsonb; v_id bigint := current_setting('teste.j3')::bigint; u text;
+begin
+  u := (select evento_uuid::text from public.dfp_eventos_saida where id = v_id);
+  select x into e from public.dfp_srv_fila_pull('con_t17_ec', 100) x where x->>'evento_uuid' = u;
+  if (e->>'tentativa')::int is distinct from 3 then raise exception 'FALHOU: a tentativa só cresce (3 depois do ADIAR, que devolve "entregas") %', e; end if;
+  r := public.dfp_srv_fila_ack('con_t17_ec', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 3, 'status', 'REJEITADO',
+         'codigo', 'CONTRATO_VERSAO_NAO_SUPORTADA', 'motivo', 'envelope fora do contrato v2: /dados/lote: valor inesperado')));
+  if r->'itens'->0->>'resultado' is distinct from 'REJEITADO' then raise exception 'FALHOU: recusa da entrega atual %', r; end if;
+end $$;
+reset role;
+-- escrita do SEI já confirmada pela entrega 2 (o agente B está gravando no SEI)
+with i as (
+  insert into public.dfp_eventos_saida (tenant_id, conector_id, evento_tipo, entidade_id, payload, versao, chave_idempotencia, sequencia_entidade,
+                                        status, entregas, entrega_seq, entregue_em)
+  values ('niteroi-rj', 'con_t17_sei', 'sei.andamento_lancar', 't17_g1', '{"protocolo": "NIT-050133/000777/2026", "texto": "andamento de teste"}', 2,
+          'niteroi-rj:t17_g1:sei.andamento_lancar:j3', 99, 'ENTREGUE', 2, 2, now())
+  returning id)
+select set_config('teste.j3sei', (select id from i)::text, false);
+set role service_role;
+do $$
+declare r jsonb; v_id bigint := current_setting('teste.j3sei')::bigint; u text;
+begin
+  u := (select evento_uuid::text from public.dfp_eventos_saida where id = v_id);
+  -- J-3 (iii) ENTREGUE atrasado de A: sem tentativa já não é JA_REGISTRADO (o executor antigo gravaria de novo); com a antiga, vencida
+  r := public.dfp_srv_fila_ack('con_t17_sei', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'status', 'ENTREGUE'),
+         jsonb_build_object('evento_uuid', u, 'tentativa', 1, 'status', 'ENTREGUE')));
+  if (select string_agg(i->>'resultado' || '/' || coalesce(i->>'codigo', ''), ',') from jsonb_array_elements(r->'itens') i)
+       is distinct from 'IGNORADO/TENTATIVA_AUSENTE,IGNORADO/ENTREGA_VENCIDA' then raise exception 'FALHOU: ENTREGUE atrasado de escrita do SEI %', r; end if;
+  -- J-3 (ii) ADIAR atrasado de A durante a gravação de B: ignorado (antes: a escrita voltava à fila e outro agente gravava de novo)
+  r := public.dfp_srv_fila_ack('con_t17_sei', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'status', 'ADIAR', 'codigo', 'SEI_ACESSO_NEGADO'),
+         jsonb_build_object('evento_uuid', u, 'tentativa', 1, 'status', 'ADIAR', 'codigo', 'SEI_ACESSO_NEGADO')));
+  if (select string_agg(i->>'resultado' || '/' || coalesce(i->>'codigo', ''), ',') from jsonb_array_elements(r->'itens') i)
+       is distinct from 'IGNORADO/TENTATIVA_AUSENTE,IGNORADO/ENTREGA_VENCIDA'
+     or (select status || ':' || entregas from public.dfp_eventos_saida where id = v_id) <> 'ENTREGUE:2' then raise exception 'FALHOU: ADIAR atrasado na escrita do SEI %', r; end if;
+  -- a mesma entrega repetida (resposta perdida): JA_REGISTRADO — o agente 2.14 não executa escrita do SEI com ele
+  r := public.dfp_srv_fila_ack('con_t17_sei', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'ENTREGUE')));
+  if r->'itens'->0->>'resultado' is distinct from 'JA_REGISTRADO' then raise exception 'FALHOU: ENTREGUE repetido da mesma entrega %', r; end if;
+  -- o dono da entrega recusa o que confirmou e não gravou (comando fora do contrato): vale
+  r := public.dfp_srv_fila_ack('con_t17_sei', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'tentativa', 2, 'status', 'REJEITADO',
+         'codigo', 'ESQUEMA_INVALIDO', 'motivo', 'campo obrigatório ausente ou inválido: sei.id_unidade')));
+  if r->'itens'->0->>'resultado' is distinct from 'REJEITADO' then raise exception 'FALHOU: recusa do dono da entrega %', r; end if;
+end $$;
+reset role;
+-- modo DIRETO (a sei-direto não manda tentativa): a recusa depois do ENTREGUE, na mesma execução da Edge Function, continua valendo
+update public.dfp_conectores set modo = 'DIRETO' where id = 'con_t17_sei';
+with i as (
+  insert into public.dfp_eventos_saida (tenant_id, conector_id, evento_tipo, entidade_id, payload, versao, chave_idempotencia, sequencia_entidade,
+                                        status, entregas, entrega_seq, entregue_em)
+  values ('niteroi-rj', 'con_t17_sei', 'sei.processo_concluir', 't17_a3', '{"protocolo": "NIT-050133/000778/2026"}', 2,
+          'niteroi-rj:t17_a3:sei.processo_concluir:j3', 100, 'ENTREGUE', 1, 1, now())
+  returning id)
+select set_config('teste.j3dir', (select id from i)::text, false);
+set role service_role;
+do $$
+declare r jsonb; u text := (select evento_uuid::text from public.dfp_eventos_saida where id = current_setting('teste.j3dir')::bigint);
+begin
+  r := public.dfp_srv_fila_ack('con_t17_sei', jsonb_build_array(jsonb_build_object('evento_uuid', u, 'status', 'REJEITADO', 'codigo', 'ESQUEMA_INVALIDO')));
+  if r->'itens'->0->>'resultado' is distinct from 'REJEITADO' then raise exception 'FALHOU: recusa da sei-direto depois do ENTREGUE (DIRETO) %', r; end if;
+end $$;
+reset role;
+update public.dfp_conectores set modo = 'PULL' where id = 'con_t17_sei';
+do $$
+declare p public.dfp_integracao_pendencias;
+begin
+  -- textos para pessoas: a recusa vira pendência com o que foi recusado; código e mensagem crua do agente em campos separados
+  select * into p from public.dfp_integracao_pendencias where evento_saida_id = current_setting('teste.j3sei')::bigint and status = 'ABERTA';
+  if p.id is null or p.tipo <> 'SEI_REJEITADO' or p.codigo <> 'ESQUEMA_INVALIDO' or p.mensagem not like 'O executor do SEI recusou o pedido (registro de andamento no SEI):%'
+     or p.mensagem ~ '(sei[.]andamento_lancar|[(]ESQUEMA_INVALIDO[)]|id_unidade)' or p.detalhe->>'evento' <> 'sei.andamento_lancar'
+     or p.detalhe->>'tecnico' not like 'campo obrigatório ausente%' then raise exception 'FALHOU: pendência da recusa em linguagem do usuário %', to_jsonb(p); end if;
+  select * into p from public.dfp_integracao_pendencias where evento_saida_id = current_setting('teste.j3')::bigint and status = 'ABERTA';
+  if p.id is null or p.mensagem not like 'O agente do município recusou o pedido (conferência diária com o e-Cidade):%'
+     or p.mensagem ~ '(ecidade[.]|CONTRATO_VERSAO|/dados/)' or p.codigo <> 'CONTRATO_VERSAO_NAO_SUPORTADA' then raise exception 'FALHOU: pendência da recusa do agente %', to_jsonb(p); end if;
+  raise notice 'ok: DEFEITO-J-3 — ack amarrado à entrega (tentativa = número da entrega, só cresce: 1, 2 e 3 depois do ADIAR): ENTREGUE/REJEITADO/ADIAR de entrega vencida → IGNORADO (ENTREGA_VENCIDA); sem tentativa, REJEITADO/ADIAR só da reserva e ENTREGUE repetido de escrita do SEI → IGNORADO (TENTATIVA_AUSENTE); o dono da entrega confirma de novo (JA_REGISTRADO), adia ou recusa; DIRETO compatível';
+end $$;
+-- DEFEITO-J-1: SEI_INCERTO aberto pela rotina (E11) com o marcador, o mesmo texto do retorno sei.operacao_incerta
+with i as (
+  insert into public.dfp_eventos_saida (tenant_id, conector_id, evento_tipo, entidade_id, payload, versao, chave_idempotencia, sequencia_entidade,
+                                        status, entregas, entrega_seq, entregue_em)
+  values ('niteroi-rj', 'con_t17_sei', 'sei.documento_registrar', 't17_a1',
+          '{"marcador": "[DFP tenant=niteroi-rj doc=t17_a1]", "arquivo": {"papel": "ATO"}, "processo": {"abrir": {"especificacao": "Auto de Infração AI-2026-9971", "observacao": "[DFP tenant=niteroi-rj doc=t17_a1]"}}}',
+          2, 'niteroi-rj:t17_a1:sei.documento_registrar:j1', 98, 'ENTREGUE', 1, 1, now() - interval '27 hours')
+  returning id)
+select set_config('teste.j1', (select id from i)::text, false);
+-- DEAD_LETTER do legado multa.definitiva (conector genérico) com erro cru do destino
+with i as (
+  insert into public.dfp_eventos_saida (tenant_id, conector_id, evento_tipo, entidade_id, payload, versao, status, tentativas, ultimo_erro)
+  values ('niteroi-rj', 'con_t17_gen', 'multa.definitiva', 't17_g1', '{}', 1, 'DEAD_LETTER', 8,
+          'HTTP 500: ERROR: duplicate key value violates unique constraint "multas_pk" (SQLSTATE 23505)')
+  returning id)
+select set_config('teste.dl', (select id from i)::text, false);
+-- e um DEAD_LETTER do pull (entregue 10 vezes sem conclusão)
+with i as (
+  insert into public.dfp_eventos_saida (tenant_id, conector_id, evento_tipo, entidade_id, payload, versao, chave_idempotencia, status, entregas, entrega_seq)
+  values ('niteroi-rj', 'con_t17_ec', 'ecidade.situacao_solicitada', null, '{}', 2, 'niteroi-rj::ecidade.situacao_solicitada:dl', 'PENDENTE', 10, 10)
+  returning id)
+select set_config('teste.dl2', (select id from i)::text, false);
+set role service_role;
+select public.dfp_srv_integracao_rotina() is not null;
+select count(*) >= 0 from public.dfp_srv_fila_pull('con_t17_ec', 100);
+reset role;
+do $$
+declare p public.dfp_integracao_pendencias;
+begin
+  select * into p from public.dfp_integracao_pendencias where tipo = 'SEI_INCERTO' and documento_id = 't17_a1' and status = 'ABERTA';
+  if (select status from public.dfp_eventos_saida where id = current_setting('teste.j1')::bigint) <> 'INCERTO' or p.id is null
+     or p.mensagem not like 'Abertura de processo no SEI para o AI-2026-9971 sem confirmação do SEI (o agente do município ficou 26 h sem responder): procure no SEI pelo marcador [DFP tenant=niteroi-rj doc=t17_a1] e informe o protocolo'
+     or p.mensagem like '%sei.documento_registrar%' or p.detalhe->>'marcador' <> '[DFP tenant=niteroi-rj doc=t17_a1]' or p.detalhe->>'origem' <> 'rotina'
+     or p.detalhe->>'operacao' <> 'gerarProcedimento' or p.detalhe->>'evento' <> 'sei.documento_registrar' or (p.detalhe->>'sem_retorno_horas')::int <> 26
+     or p.codigo <> 'SEI_TIMEOUT_APOS_ENVIO' or p.evento_saida_id <> current_setting('teste.j1')::bigint then
+    raise exception 'FALHOU: DEFEITO-J-1 — SEI_INCERTO da rotina %', to_jsonb(p); end if;
+  raise notice 'ok: DEFEITO-J-1 — SEI_INCERTO aberto pela rotina (E11) com o marcador [DFP tenant=… doc=…] na mensagem e no detalhe (mesmo texto do retorno sei.operacao_incerta; operação e evento técnicos no detalhe)';
+  select * into p from public.dfp_integracao_pendencias where tipo = 'DEAD_LETTER' and evento_saida_id = current_setting('teste.dl')::bigint and status = 'ABERTA';
+  if p.id is null or p.mensagem not like 'Envio da multa definitiva ao sistema tributário do AI-2026-9974: não foi entregue%'
+     or p.mensagem ~* '(multa[.]definitiva|sqlstate|23505|duplicate)' or p.detalhe->>'evento' <> 'multa.definitiva' or p.detalhe->>'tecnico' not like '%SQLSTATE 23505%' then
+    raise exception 'FALHOU: DEAD_LETTER em linguagem do usuário %', to_jsonb(p); end if;
+  select * into p from public.dfp_integracao_pendencias where tipo = 'DEAD_LETTER' and evento_saida_id = current_setting('teste.dl2')::bigint and status = 'ABERTA';
+  if p.id is null or p.codigo <> 'ENTREGAS_ESGOTADAS'
+     or p.mensagem not like 'Consulta da situação do débito no e-Cidade: o agente do município recebeu o pedido 10 vezes e não respondeu%'
+     or p.mensagem ~ 'ecidade[.]' or p.detalhe->>'evento' <> 'ecidade.situacao_solicitada' then raise exception 'FALHOU: DEAD_LETTER do pull %', to_jsonb(p); end if;
+  raise notice 'ok: pedido do app — pendências montadas pelo servidor em linguagem do usuário (DEAD_LETTER do push e do pull, recusa do agente/executor); nome do evento, código e erro cru em campos separados (codigo, detalhe.evento, detalhe.tecnico)';
+end $$;
+select set_config('request.jwt.claim.sub', :'uid_admin', false);
+set role authenticated;
+do $$
+declare r jsonb; x jsonb;
+begin
+  r := public.dfp_admin_integracao_painel();
+  for x in select y from jsonb_array_elements(r->'problemas') y where (y->>'id')::bigint in (current_setting('teste.j1')::bigint, current_setting('teste.dl')::bigint,
+                                                                                         current_setting('teste.j3sei')::bigint) loop
+    if coalesce(x->>'mensagem', '') = '' or x->>'mensagem' like '%' || (x->>'evento') || '%' or coalesce(x->>'rotulo', '') = '' then
+      raise exception 'FALHOU: problema do painel sem texto para pessoas %', x; end if;
+  end loop;
+  if (select count(*) from jsonb_array_elements(r->'problemas') y where (y->>'id')::bigint in (current_setting('teste.j1')::bigint, current_setting('teste.dl')::bigint,
+                                                                                         current_setting('teste.j3sei')::bigint)) <> 3 then
+    raise exception 'FALHOU: problemas do painel %', r->'problemas'; end if;
+  if not exists (select 1 from jsonb_array_elements(r->'problemas') y where (y->>'id')::bigint = current_setting('teste.j3sei')::bigint
+                  and y->>'mensagem' = 'Registro de andamento no SEI: o executor do SEI recusou o pedido — Mensagem fora do esquema do contrato v2'
+                  and y->>'evento' = 'sei.andamento_lancar' and y->>'codigo' = 'ESQUEMA_INVALIDO') then raise exception 'FALHOU: problema da recusa %', r->'problemas'; end if;
+  raise notice 'ok: painel — cada problema traz "rotulo" e "mensagem" em linguagem do usuário; evento, código e último erro técnicos continuam nos seus campos';
+end $$;
+reset role;
+
 rollback;
 do $$ begin
   if exists (select 1 from public.dfp_conectores where id like 'con_t17%') or exists (select 1 from public.dfp_documentos where id like 't17\_%')

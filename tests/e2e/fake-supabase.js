@@ -7,12 +7,19 @@
     try { session = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) {}
     const listeners = [];
     const emit = (ev, s) => listeners.forEach((cb) => { try { cb(ev, s); } catch (e) {} });
+    // revisão 2.14: como o cliente real (postgrest-js/storage-js/gotrue-js), falha de rede NÃO lança — volta como objeto de erro
+    // { message: 'TypeError: Failed to fetch', code: '' }; os caminhos "sem rede" dos testes passam a ser os de produção
     async function call(path, body) {
-      const res = await fetch(url + path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, sub: session && session.user ? session.user.id : null })
-      });
-      return res.json();
+      let res;
+      try {
+        res = await fetch(url + path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, sub: session && session.user ? session.user.id : null })
+        });
+      } catch (e) {
+        return { error: { message: 'TypeError: Failed to fetch', details: String(e && e.message || e), hint: '', code: '' } };
+      }
+      try { return await res.json(); } catch (e) { return { error: { message: 'Erro de comunicação (resposta inválida)', code: String(res.status || '') } }; }
     }
     function setSession(s) {
       session = s;

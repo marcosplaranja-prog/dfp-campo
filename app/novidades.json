@@ -1,5 +1,155 @@
 [
   {
+    "versao": "2.14.0",
+    "data": "2026-12-02",
+    "titulo": "Integração com o e-Cidade e o SEI LESTE, nova demanda em 1 clique e contencioso completo",
+    "destaques": [
+      {
+        "icone": "clipboard-paste",
+        "texto": "Nova demanda em 1 clique: copie a tela do processo no SEI ou o card do Colab e toque em \"Colar e preencher\". Você confere antes de aplicar.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "distribuicao",
+          "foco": "btnNovaDemandaToggle"
+        }
+      },
+      {
+        "icone": "share-2",
+        "texto": "No celular Android com o DFP instalado: no Colab ou no navegador, toque em Compartilhar › DFP Campo e a nova demanda abre preenchida.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "shield-check",
+        "texto": "Nome, CPF, telefone e endereço de quem denunciou nunca entram na demanda: o importador descarta e mostra o que deixou de fora.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "search",
+        "texto": "Com o SEI ligado ao DFP, o botão \"Buscar no SEI\" traz os dados do processo pelo número (leva até 1 minuto).",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "modulos": [
+          "integracao_sei"
+        ]
+      },
+      {
+        "icone": "gavel",
+        "texto": "Contencioso completo: defesa fora do prazo, decisão com valor, ciência da decisão, reexame e lançamento no tributário em 1 toque.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "modulos": [
+          "contencioso"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "pos-campo"
+        }
+      },
+      {
+        "icone": "list-checks",
+        "texto": "Pós-Campo › Integrações: pendências do e-Cidade e do SEI com a orientação do que fazer e o botão para resolver cada uma.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "modulos": [
+          "integracao_ecidade",
+          "integracao_sei"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "pos-campo"
+        }
+      },
+      {
+        "icone": "landmark",
+        "texto": "Cobrança do auto: dívida ativa pede o nº e a data da inscrição; pago pede a data. O formulário avisa o que falta antes de enviar.",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "consultar"
+        }
+      },
+      {
+        "icone": "plug",
+        "texto": "Administração › Integrações: conectores do e-Cidade e do SEI, teste, homologação, de-para das infrações e parâmetros da cobrança.",
+        "papeis": [
+          "admin"
+        ],
+        "modulos": [
+          "integracao_ecidade",
+          "integracao_sei"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "equipe",
+          "grupo": "integracoes"
+        }
+      },
+      {
+        "icone": "id-card",
+        "texto": "Equipe: nova coluna \"Sigla SEI\" de cada servidor, usada para conferir quem assinou no SEI.",
+        "papeis": [
+          "admin"
+        ],
+        "modulos": [
+          "integracao_sei"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "equipe",
+          "grupo": "equipe"
+        }
+      },
+      {
+        "icone": "file-text",
+        "texto": "No detalhe do auto: a situação do processo (prazo, valor, autuado e cobrança) num só lugar.",
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "consultar"
+        }
+      },
+      {
+        "icone": "folder-open",
+        "texto": "No detalhe do documento: o processo no SEI e, no modo manual, o passo a passo para protocolar e informar o número.",
+        "modulos": [
+          "integracao_sei"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "documentos",
+          "painel": "consultar"
+        }
+      },
+      {
+        "icone": "map-pin",
+        "texto": "No auto, se o autuado declarar outro domicílio, anote em \"O autuado declarou outro domicílio?\". A chefia confere antes do cadastro.",
+        "papeis": [
+          "fiscal"
+        ]
+      }
+    ]
+  },
+  {
     "versao": "2.13.1",
     "data": "2026-12-01",
     "titulo": "Consulta dos seus documentos em campo, departamento do fiscal e novidades a cada atualização",

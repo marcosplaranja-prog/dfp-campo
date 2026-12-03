@@ -1,6 +1,6 @@
 # Checklist para a Procuradoria e o Encarregado de Dados (LGPD)
 
-A tecnologia (v2.11) está pronta para dar suporte às decisões abaixo, mas **as decisões são jurídicas**. Leve este roteiro à Procuradoria-Geral do Município e ao Encarregado (DPO) antes da implantação ampla.
+A tecnologia (v2.11; integrações na v2.14, seção E) está pronta para dar suporte às decisões abaixo, mas **as decisões são jurídicas**. Leve este roteiro à Procuradoria-Geral do Município e ao Encarregado (DPO) antes da implantação ampla. As perguntas fechadas, com o que o sistema faz hoje e o parâmetro que muda, estão em `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.
 
 ## A. Procuradoria — validade dos atos
 
@@ -77,7 +77,7 @@ Para cada item, o que o sistema já faz e o que o Encarregado precisa confirmar 
 - ☐ Registrar este fato no inventário e no RIPD (dado pessoal antigo retido em tabela sem acesso pelo app, pelo prazo de retenção).
 
 ### D.4 Retenção (art. 16, I)
-- **Prazo:** `pii_retencao_anos` (Preferências → Ciência; padrão **8 anos** = prescrição quinquenal da Lei 9.873/1999 + 3 anos de margem; de 5 a 30). A data de anonimização é calculada quando o dado é registrado.
+- **Prazo:** `pii_retencao_anos` (Preferências → Ciência; padrão **8 anos** = prescrição quinquenal da Lei 9.873/1999 + 3 anos de margem; de 5 a 30). A data de anonimização é calculada quando o dado é registrado. ☐ **Rever o fundamento:** a Lei 9.873/1999 não se aplica a municípios (quesito Q-20). Desde a v2.14, o auto que vai à cobrança tem a retenção **suspensa** até PAGO ou EXTINTO e guardada por mais **5 anos** depois (Decreto 20.910/1932).
 - **Anonimização mensal** (`dfp_srv_pii_anonimizar`, agendada pelo `agendar-eletronico-sem-confirmacao.sql`): apaga CPF, telefone e e-mail cifrados, IP, navegador e localização vencidos. Permanecem o HMAC e as máscaras, que sustentam a prova sem identificar diretamente.
 - **Suspensão em contencioso:** quando se protocola defesa ou recurso do Auto, a retenção dos dados daquele documento fica suspensa (não são anonimizados enquanto houver processo).
 - **Via física assinada à mão:** segue a tabela de temporalidade do município (mínimo sugerido: 5 anos após o encerramento). ☐ Confirmar a tabela.
@@ -101,3 +101,40 @@ Para cada item, o que o sistema já faz e o que o Encarregado precisa confirmar 
 
 ### D.7 Para o RIPD e o inventário
 ☐ Incluir: categorias de dados do recebedor (nome, CPF, qualidade, função, IP, navegador, localização, imagens de procuração e de documento do outorgante); operadores (hospedagem, provedor de e-mail, serviço de dados abertos do CNPJ); prazo de retenção; quem lê o dado completo e como (motivo + auditoria); o limite conhecido da chave no banco; e as linhas antigas da v2.10.
+
+## E. Integração com o e-Cidade (cobrança) e com o SEI (v2.14)
+
+O que o sistema já faz e o que a Procuradoria, a Controladoria e o Encarregado precisam decidir ou registrar. Detalhes técnicos: `docs/INTEGRACAO-ECIDADE.md` e `docs/INTEGRACAO-SEI.md`. Parâmetros: `docs/PARAMETROS-JURIDICOS.md`, seção 9.
+
+### E.1 Procuradoria — cobrança da multa
+- **Só auto definitivo é lançado:** revelia (prazo de defesa vencido, com ciência vigente e sem defesa tempestiva), sem recurso (decisão desfavorável + **ciência da decisão** + prazo de recurso vencido) ou decisão final com ciência. A constituição é gravada **uma vez** (data, fundamento, valor, vencimento). O DFP **nunca** marca lançado, dívida ativa ou pago sem retorno do e-Cidade; dívida ativa exige número e data da inscrição; execução e protesto exigem a CDA.
+- ☐ **Lei dos encargos** do crédito não tributário e conformidade com a Selic (Q-02). **Sem ela, o lançamento real não liga.**
+- ☐ **Modo de vencimento** e prazo mínimo de pagamento (Q-03).
+- ☐ **Postagem × recebimento** e carência de protocolo (padrão 10 dias úteis) (Q-04).
+- ☐ **Origem do débito** pela inscrição ou matrícula (Q-05). Hoje: só pelo CGM do autuado, porque a troca de titular da inscrição transfere o débito no e-Cidade.
+- ☐ **Prescrição intercorrente** (Q-06). Sem lei municipal, o painel só mostra alerta de razoável duração (STJ, Tema 1.294).
+- ☐ **Revelia × petição no SEI** (Q-07). Hoje a constituição espera a conferência.
+- ☐ Instâncias, prazo de recurso, recurso de ofício, autoridades e termo de revelia (Q-16); órgão e agente da inscrição (Q-17); exercício e data-base (Q-18); autuado falecido (Q-19).
+- ☐ **CDA de homologação** conferida pela Procuradoria com todos os itens do art. 2º, §5º, da LEF (`docs/integracao/HOMOLOGACAO-ECIDADE.md`, H-05.3), antes da produção.
+- **Cancelamento:** auto anulado com débito lançado e sem pagamento é cancelado no e-Cidade pela trilha oficial (tipo 1, "Normal": anulação não é renúncia). Débito pago, parcelado, inscrito, protestado ou ajuizado **não** é cancelado pelo DFP: vira pendência para a Fazenda ou para a Procuradoria, com o texto do ofício.
+
+### E.2 Procuradoria e Controladoria — SEI
+- ☐ **Acesso de documentos de pessoa jurídica** no SEI (Q-08). Sem a decisão, o DFP não grava nada no SEI de forma automática.
+- **Pessoa física:** processo e documentos restritos com "Informação Pessoal" (LAI, art. 31); Especificação e Observação sem nome nem CPF; Interessados sem pessoa física; comprovante de ciência sempre restrito; sigiloso nunca é o padrão.
+- ☐ Assinatura no SEI (Q-09, Q-10): o serviço web do SEI não informa a modalidade da assinatura; o padrão do DFP é assinar o PDF com gov.br/ICP e incluir no SEI como documento externo (no SEI, documento externo é **autenticado**, não assinado).
+- ☐ Obter o **regulamento de assinatura do SEI-Niterói** (Decreto 589/2025 e atos do grupo de trabalho) — pedido em `docs/integracao/OFICIO-PRODERJ.md`.
+- ☐ Conferir a **Pesquisa Pública** da instância na homologação (`docs/integracao/HOMOLOGACAO-SEI-NITEROI.md`, HS-4.3).
+
+### E.3 Encarregado de Dados — LGPD
+- **Bases legais:** LGPD, art. 7º, II e III, e art. 23 (cobrança do crédito e processo administrativo, na competência legal). Compartilhamento entre Fiscalização, Fazenda e Procuradoria dentro da própria administração; ☐ registrar no inventário e no RIPD (`cobranca.lgpd.compartilhamento_registrado`, P-12).
+- **Minimização (lista fechada):** ao e-Cidade vão só nome, CPF/CNPJ, domicílio estruturado, fundamento, valor e memória, processo, datas e vencimento. **Nunca** telefone, e-mail, WhatsApp, dados de quem recebeu a ciência, IP, localização, fotos ou relato. Evento fora do contrato é retido no DFP. O e-Cidade não recebe PDF.
+- **Domicílio do autuado:** o endereço do local da infração **nunca** cria cadastro (CGM) no e-Cidade; só domicílio confirmado pela chefia, declarado pelo autuado ou de cadastro oficial. A criação de CGM vem desligada (duas travas: DFP e DBA).
+- **Operadores e acordos:** ☐ hospedagem do e-Cidade (prefeitura ou fornecedor); ☐ Estado (SETD/PRODERJ), que mantém a instância SEI LESTE — acordo de cooperação com cláusulas de proteção de dados (papel do Estado, incidentes, suboperadores, retenção e devolução).
+- **Retenção:** payload da fila de integração apagado depois de `cobranca.lgpd.outbox_retencao_dias` (padrão 30), mantido o SHA-256; diário do agente cifrado, envelope apagado na conclusão e metadados por 7 dias; trilha de consultas no e-Cidade (`dfp_integracao.consulta_log`) por 730 dias (DBA); consultas ao SEI (importação) apagadas em 7 dias; dados pessoais do auto em cobrança guardados até PAGO/EXTINTO + 5 anos (☐ Q-20).
+- **Segurança:** assinatura HMAC por conector com janela, nonce e rotação; resposta assinada; TLS até o banco do e-Cidade; papel do agente só com `EXECUTE`; parâmetros do e-Cidade só pelo DBA; logs sem dados pessoais nem segredos; chave do SEI no Vault ou só no agente.
+- **Consultas de CPF/CNPJ:** a verificação do contribuinte no e-Cidade não grava nada, fica registrada (quem, quando, documento) e tem limite por hora (padrão 500), para não virar consulta livre de cadastro.
+- **Achados de segurança do e-Cidade** (rotas sem autenticação, segredo OAuth público, SQL interpolado): ☐ enviados à TI e ao fornecedor com tratamento reservado (`docs/integracao/OFICIO-TI-DBSELLER.md`, seção 3).
+
+### E.4 Ciência em Niterói (parecer técnico de 02/12/2026)
+- ☐ **URGENTE — base legal do meio eletrônico** (Q-01): o art. 492 da Lei 2.624/2008, pelo texto obtido, não lista o meio eletrônico. O sistema vem com o meio eletrônico com confirmação **ligado**, e a primeira ciência válida é definitiva. **Recomendação técnica:** retirar o meio eletrônico em Preferências → Ciência → Meios até o parecer (hoje isso desliga o meio para todos os tipos de ato, inclusive o Termo de Orientação).
+- ☐ Demais quesitos do parecer técnico (Q-09 a Q-15): gov.br do agente no auto, login e senha do SEI, qual hora vale para o prazo, selo do órgão, recusa certificada, Q3 × via manuscrita, força probatória das fotos e da trilha.

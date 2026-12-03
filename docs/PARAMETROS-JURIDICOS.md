@@ -1,4 +1,4 @@
-# Parâmetros jurídicos da emissão, assinatura e ciência (v2.11)
+# Parâmetros jurídicos da emissão, assinatura e ciência (v2.11) e da cobrança e do SEI (v2.14)
 
 Este documento resume as regras que o DFP Campo aplica **no servidor** (o app só repete as mesmas validações para avisar antes). O objetivo é não deixar brecha para contestar a regularidade formal dos atos. As referências federais valem como norma geral, de forma subsidiária ou por analogia. **A lei municipal prevalece.** Antes de operar em produção, a procuradoria do município deve conferir os itens marcados com ⚖️ e ajustar a configuração (Administração → Preferências → Ciência).
 
@@ -37,6 +37,7 @@ O prazo de defesa do Auto também corre da ciência do Auto, a partir do 1º dia
   - **gov.br** (avançada) e **SEI**: dependem do **decreto do nível mínimo** (item 3.3). Sem o decreto cadastrado, são aceitos só até o fim da **transição**; depois dela, o servidor recusa (`govbr_sem_decreto_nivel_minimo`) e o fiscal assina com ICP-Brasil.
 - O servidor confere integridade, cobertura do arquivo, vínculo com o PDF emitido, validade do certificado na data, **cadeia até uma raiz confiável** (obrigatória em produção; a raiz identifica a família ICP-Brasil ou gov.br) e se o assinante é o fiscal. **Sem assinatura válida o documento não pode ser entregue.**
 - **SEI (preparado):** configure `tenants.settings.sei = {"ativo": true, ...}` e um **conector do tipo SEI** (middleware do município). O app emite `documento.assinatura_sei_solicitada`; o middleware põe o PDF no bloco de assinatura e, quando o agente assina, chama a Edge Function **`sei-retorno`** (HMAC com `DFP_SEI_SEGREDO`).
+  - **v2.14:** com o conector SEI da 2.14 (MANUAL, PULL ou DIRETO), o padrão é assinar o PDF com gov.br/ICP no DFP e incluí-lo no SEI como documento externo (no SEI, documento externo é **autenticado**, não assinado). A assinatura **no SEI** só existe na estratégia opcional de documento gerado no SEI, com a sigla SEI do fiscal conferida, e o serviço web do SEI não informa a modalidade (login e senha, gov.br ou certificado) ⚖️. O `sei-retorno` passou a exigir o segredo **do conector**; o segredo global `DFP_SEI_SEGREDO` só vale numa transição de até 30 dias. Ver a seção 9.5 e `docs/INTEGRACAO-SEI.md`.
 
 ## 3. Ciência (sempre depois da emissão e da assinatura)
 
@@ -290,7 +291,7 @@ Recusadas ao salvar: `eletronica_tacita_dias`, `whatsapp_envio_gera_ciencia`, `n
 - **STJ, EREsp 205.275/PR** (Corte Especial): teoria da aparência na citação postal de PJ recebida sem ressalva por funcionário. Precedente postal, usado por analogia no meio pessoal ⚖️ (confirmar a jurisprudência do tribunal local).
 - **Súmula 312 do STJ** (notificações distintas da autuação e da penalidade), como princípio aplicável à Notificação de decisão.
 - **Lei 11.419/2006**, art. 5º, §3º (ciência eletrônica tácita em 10 dias): **afastada** pela exigência de confirmação do Código de Posturas.
-- **Lei 9.873/1999** (prescrição quinquenal e intercorrente da ação punitiva): referência para a retenção da prova e dos dados pessoais.
+- **Lei 9.873/1999** (prescrição quinquenal e intercorrente da ação punitiva): referência para a retenção da prova e dos dados pessoais. ⚖️ **Atenção (v2.14):** a lei rege a ação punitiva **federal** e não se aplica a municípios (STJ, REsp 1.115.078/RS); o fundamento da retenção e da prescrição intercorrente está em revisão (seção 9 e quesitos Q-06 e Q-20).
 - **Decreto 10.278/2020** (documento digitalizado): referência; por isso a via física original é guardada no M2.
 - **LGPD (Lei 13.709/2018):** arts. 6º, III; 7º, II e III e §§3º e 4º; 9º; 11; 16, I; 23; 37; 46. **LAI (Lei 12.527/2011)**, art. 31.
 
@@ -329,6 +330,96 @@ Recusadas ao salvar: `eletronica_tacita_dias`, `whatsapp_envio_gera_ciencia`, `n
 - **Reescrever as linhas antigas da trilha para tirar o CPF:** quebraria a gravação única e os hashes que servem de prova. Substituído por restrição de leitura e por dados pessoais cifrados nas linhas novas (ver `docs/CHECKLIST-JURIDICO-LGPD.md`).
 - **Emissão automática da Notificação de decisão** a partir do Contencioso: é outra entrega. Aqui só se garante que toda Notificação não informativa exige N2.
 - **Assinatura desenhada na tela:** abolida na v2.10 e não reintroduzida.
+
+## 9. Cobrança do auto e integração com o e-Cidade e o SEI (v2.14)
+
+As regras abaixo são aplicadas **no banco** (migrações `20261213000200_integracao_cobranca.sql` e `20261213000300_integracao_sei.sql`). Os itens com ⚖️ dependem de parecer: perguntas fechadas, o que o sistema faz hoje e o parâmetro que muda estão em `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md` (número do quesito entre parênteses).
+
+### 9.1 Quando o auto pode ser cobrado (constituição definitiva)
+
+| Fundamento | Quando | Data da constituição |
+|---|---|---|
+| **Revelia** | Ciência vigente, prazo de defesa vencido, nenhuma defesa tempestiva, **carência de protocolo** cumprida e, se a lei exigir, termo de revelia registrado | Dia seguinte ao fim do prazo de defesa |
+| **Sem recurso** | Decisão de 1ª instância desfavorável (improcedente ou parcial) **+ ciência da decisão** + prazo de recurso vencido sem recurso tempestivo + carência cumprida + sem reexame pendente | Dia seguinte ao fim do prazo de recurso |
+| **Decisão final** | Decisão de última instância desfavorável **+ ciência da decisão** | Data da ciência da decisão |
+
+- **Gravação única** por versão (`dfp_auto_constituicao`): data, fundamento, valor definitivo, vencimento, data-base e exercício. Só é anulada (com auditoria) se a situação mudar (defesa tempestiva registrada depois, ciência renovada, anulação, substituição de valor).
+- **Não constitui** se: auto cancelado, retificado ou rascunho; assinatura não validada; contencioso em análise; defesa ou recurso intempestivo sem juízo de conhecimento; decisão parcial sem valor resultante; suspensão judicial ou óbito registrado; **petição no SEI a conferir** (seção 9.5).
+- **Carência de protocolo** (J1): depois do prazo, espera `carencia_protocolo_dias_uteis` (padrão 10) antes de constituir, para a defesa postada ou protocolada no prazo chegar ⚖️ (Q-04).
+- **Tempestividade:** defesa ou recurso protocolado até o vencimento é tempestivo e suspende. Fora do prazo, não suspende e fica **pendente de conhecimento** até a autoridade decidir (Lei 9.784/1999, art. 63). Por padrão vale a data do recebimento; a data da postagem só com `tempestividade_pela_postagem` ⚖️ (Q-04).
+- **Ciência da decisão:** registrada pela chefia (data e meio: pessoal, AR, edital, eletrônico, comparecimento, domicílio eletrônico), de gravação única; o prazo de recurso é calculado pelo motor de prazos do município (`recurso_dias`, corridos ou úteis). Nesta versão, a ciência da decisão **não passa** pelo fluxo de entrega com nível mínimo usado na ciência do auto.
+- **Decisão:** parcial exige o **valor resultante**; agravamento exige ciência prévia ao recorrente (Lei 9.784/1999, art. 64, parágrafo único); procedente anula o auto (e pede o cancelamento do débito, se houver); a autoridade de cada instância é conferida (`autoridades`).
+- **Prescrição intercorrente** ⚖️ (Q-06): sem lei municipal cadastrada, **não há** rótulo "PRESCRITO" — só "alerta de razoável duração" depois de `alerta_parado_dias` (CF, art. 5º, LXXVIII; STJ, Tema 1.294).
+
+### 9.2 Valor, vencimento e dados do devedor
+
+- **Valor definitivo:** o resultante da última decisão de mérito ou da revisão (Lei 9.784/1999, art. 65), senão o originário. O valor originário vem do número informado na emissão; se só existir no texto do auto, a chefia **confirma** antes da constituição (`VALOR_A_CONFIRMAR`). ⚖️ O cálculo do valor pelo servidor a partir da tabela vigente está na fila de evolução (parecer técnico, item 15).
+- **Vencimento** ⚖️ (Q-03): modo **A** (padrão) = fim do prazo que tornou o auto definitivo, **sem** prazo mínimo inventado; modo **B** = notificação para pagar em `pagamento_dias` depois da constituição. `pagamento_minimo_dias` só com resposta da Procuradoria (J2).
+- **Encargos** ⚖️ (Q-02): o DFP **não calcula** juros, multa de mora nem correção; quem calcula é o e-Cidade, pela regra da receita. **Sem `fundamento.lei_encargos`, o lançamento real não liga.**
+- **Data-base** do valor: a da constituição (padrão) ou a da conversão da unidade de referência (`data_base_valor`) ⚖️ (Q-18). **Exercício:** ano da constituição.
+- **Devedor:** só o autuado, com CPF/CNPJ válido, nome completo e domicílio estruturado com código IBGE (LEF, art. 2º, §5º, I). O endereço do **local da infração** nunca vira domicílio do cadastro (CGM) no e-Cidade; do aparelho só valem o local do ato e o domicílio declarado pelo autuado (que consta do auto assinado); outras origens só valem confirmadas pela chefia.
+
+### 9.3 Situações da cobrança
+
+`AGUARDANDO → ENVIADO → LANÇADO → PAGO | PARCELADO | COBRANÇA ADMINISTRATIVA | DÍVIDA ATIVA | EXTINTO`; dívida ativa → protesto, execução fiscal, parcelamento, pagamento ou extinção; qualquer situação ativa ↔ suspensão judicial; PAGO e EXTINTO são finais.
+
+- **Lançado, dívida ativa e pago só com retorno do e-Cidade** (B-07, B-09). À mão, com o e-Cidade integrado, a chefia só registra protesto e suspensão judicial (atos da Procuradoria).
+- Sem e-Cidade integrado (ou no modo manual): **só auto definitivo** tem cobrança; dívida ativa exige **número e data da inscrição**; execução fiscal e protesto exigem a **CDA**; pago exige a data; extinto exige o motivo.
+- **Anulação ou redução depois do lançamento:** cancelamento pela trilha oficial do e-Cidade (tipo 1, "Normal") e, na redução, novo lançamento; débito pago → restituição é rito próprio; débito parcelado, inscrito, protestado ou ajuizado → **ato da Procuradoria** (LEF, art. 2º, §3º), com o texto do ofício pronto.
+- O DFP **não inscreve** em dívida ativa: reflete a inscrição feita pelo órgão competente ⚖️ (Q-17).
+
+### 9.4 Parâmetros da cobrança (`tenants.settings.cobranca`)
+
+Leitura pela chefia (`dfp_cobranca_parametros`, que lista o que falta configurar); gravação só pelo administrador (`dfp_admin_salvar_cobranca`, com auditoria antes e depois).
+
+**Tela (2.14.0):** Administração → **Integrações** → aba **Parâmetros da cobrança** (aparece com o módulo do e-Cidade ou do contencioso). O quadro **"Falta configurar:"** lista o que ainda falta. Grupos: **Fundamento legal** (leis e artigos, incluindo a "Lei dos encargos do crédito não tributário"), **Prazos** (recurso, instâncias, pagamento, carência, alerta de processo parado, prescrição intercorrente e as opções de dias úteis, termo de revelia, defesa pela data da postagem e recurso de ofício) e **Proteção de dados**. O administrador grava em **Salvar parâmetros**; a chefia só lê ("Só o administrador altera os parâmetros."). Fonte: `app/integracoes.js`, `parametrosView`.
+
+| Chave | Padrão | Limites | Quesito |
+|---|---|---|---|
+| `fundamento.lei_encargos` | vazio | texto até 300 | Q-02 — **obrigatória para o lançamento real** |
+| `fundamento.lei_posturas`, `artigo_defesa`, `artigo_recurso`, `artigo_pagamento`, `lei_processo_administrativo` | vazio | texto até 300 | — |
+| `fundamento.lei_prescricao_intercorrente` | vazio | texto até 300 | Q-06 |
+| `fundamento.lei_valor_minimo_inscricao`, `ato_orgao_inscricao`, `ato_autoriza_rotina_inscricao` | vazio | texto até 300 | Q-17 |
+| `fundamento.parecer_procuradoria` | vazio | texto até 300 | número e data do parecer |
+| `prazos.pagamento_modo` | `A` | `A` / `B` | Q-03 |
+| `prazos.pagamento_dias` | 30 | 1 a 365 | Q-03 |
+| `prazos.pagamento_minimo_dias` | vazio | 1 a 90 | Q-03 |
+| `prazos.carencia_protocolo_dias_uteis` | 10 | 0 a 30 | Q-04 |
+| `prazos.tempestividade_pela_postagem` | não | sim/não | Q-04 |
+| `prazos.recurso_dias`, `recurso_uteis` | 10, não | 1 a 90 | Q-16 |
+| `prazos.instancias` | 2 | 1 ou 2 | Q-16 |
+| `prazos.recurso_oficio`, `recurso_oficio_valor_minimo` | não, vazio | — | Q-16 |
+| `prazos.termo_revelia` | não | sim/não | Q-16 |
+| `prazos.decadencia_punitiva_anos` | 5 | 1 a 20 | — |
+| `prazos.alerta_parado_dias` | 365 | 30 a 3.650 | Q-06 |
+| `prazos.prescricao_intercorrente_dias` | vazio | 30 a 3.650 (só com a lei) | Q-06 |
+| `autoridades.instancia_1` / `instancia_2` | coordenador, diretor, admin / diretor, admin | papéis | Q-16 |
+| `valores_minimos.inscricao`, `protesto`, `ajuizamento` | vazio | número ou vazio | Q-17 |
+| `data_base_valor` | `CONSTITUICAO` | `CONVERSAO` / `CONSTITUICAO` | Q-18 |
+| `notificar_pagamento` | não | sim/não | Q-03 |
+| `lgpd.compartilhamento_registrado` | não | sim/não | registro no inventário (P-12) |
+| `lgpd.aviso_privacidade_versao` | `PRIVACIDADE_V1` | até 40 caracteres | — |
+| `lgpd.outbox_retencao_dias` | 30 | 7 a 3.650 | Q-20 |
+
+### 9.5 Parâmetros do SEI e do e-Cidade com efeito jurídico
+
+| Onde | Chave | Padrão | Efeito | Quesito |
+|---|---|---|---|---|
+| Conector SEI | `hipoteses.PF` | — | Hipótese "Informação Pessoal" (LAI, art. 31) para PF e comprovante de ciência. Sem ela, nada é gravado no SEI | — |
+| Conector SEI | `hipoteses.PJ` / `nivel_acesso` | — / `"1"` | Acesso de documentos de PJ: hipótese própria **ou** público (`"0"`). **Sem decisão, nenhuma escrita automática no SEI.** Nunca "Informação Pessoal" para PJ; sigiloso nunca é o padrão | Q-08 |
+| Conector SEI | `interessado_pf_nome`, `interessado_com_documento` | não, não | Nome de PF e CNPJ de PJ em Interessados | Q-08 |
+| Conector SEI | `estrategia_assinatura` | `externo_assinado_dfp` | PDF assinado no DFP (gov.br/ICP) como documento externo, ou documento gerado e assinado no SEI | Q-10 |
+| Conector SEI | `andamentos` | ciência, contencioso, cancelamento, cobrança | Fatos que viram andamento no processo | — |
+| Rotina do SEI | conferência de petição | ligada com PULL/DIRETO | Petição no SEI depois da ciência segura a revelia (`VERIFICAR_PETICAO`) | Q-07 |
+| Conector e-Cidade | `origem_preferida` + `parecer_origem` | `CGM` | Débito pela inscrição ou matrícula só com o parecer (a troca de titular transfere o débito) | Q-05 |
+| Conector e-Cidade | `cgm.criar_se_ausente` | não | Criação de cadastro no e-Cidade (também travada pelo DBA) | — |
+| Conector e-Cidade | `cgm.enviar_contatos` | **sempre** não | Telefone e e-mail nunca vão ao e-Cidade (a CDA os imprime) | — |
+| Conector e-Cidade | `aceita_cnpj_alfanumerico` | não | CNPJ com letras vai para lançamento manual até o e-Cidade suportar | — |
+| Conector e-Cidade | `dry_run`, `homologado_em` | simulação | Nada é gravado no e-Cidade antes da ata de homologação | — |
+
+### 9.6 Decisões para a procuradoria (v2.14) ⚖️
+
+Ver `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`. **Urgente:** Q-01, base legal do meio eletrônico de ciência em Niterói (art. 492 da Lei 2.624/2008): até a resposta, recomenda-se retirar o meio eletrônico em Preferências → Ciência → Meios.
 
 ## Revisão adversarial da v2.11 (regras endurecidas)
 

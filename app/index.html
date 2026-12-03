@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#3d4146" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- v2.1: bibliotecas servidas pelo PRÓPRIO domínio (app/vendor) — funciona na intranet, offline e sem terceiros.
        CSS do Tailwind compilado (scripts/compilar-css.sh); fonte do sistema (sem Google Fonts). -->
@@ -353,71 +354,119 @@
             Sinalizar Novo Processo / Chamado
           </h3>
           <div class="flex items-center gap-2">
-            <button id="btnColarSei" type="button" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#3d4146] border border-blue-200 text-xs font-bold flex items-center gap-1.5 transition">
-              <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-blue-600"></i>
-              <span>Importar da Aba SEI</span>
+            <button id="btnColarSei" type="button" class="min-h-[44px] px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#3d4146] border border-blue-200 text-xs font-extrabold flex items-center gap-1.5 transition" title="Lê o que você copiou do SEI ou do Colab e mostra o que achou">
+              <i data-lucide="clipboard-paste" class="w-4 h-4 text-blue-600"></i>
+              <span>Colar e preencher</span>
             </button>
-            <button id="btnFecharNovaDemanda" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+            <button id="btnImportarMais" type="button" aria-expanded="false" aria-controls="painelImportSei" class="min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">Mais formas</button>
+            <button id="btnFecharNovaDemanda" type="button" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-slate-600 p-1 rounded-lg flex items-center justify-center" aria-label="Fechar a nova demanda">
               <i data-lucide="x" class="w-5 h-5"></i>
             </button>
           </div>
         </div>
+        <p class="mb-3 text-[11px] text-slate-500">Dica: copie o texto do processo no SEI (ou o card do Colab) e cole em qualquer lugar deste cartão (Ctrl+V) — ou arraste o texto até aqui. Você confere tudo antes de aplicar.</p>
 
-        <!-- Painel rápido de importação SEI (colar texto copiado da aba SEI ou usar Bookmarklet) -->
-        <div id="painelImportSei" class="hidden mb-4 bg-blue-50/80 border border-blue-200 rounded-xl p-3.5 space-y-2.5">
+        <!-- v2.14: importação 1 clique (SEI LESTE / Colab) — colar, arrastar, compartilhar do celular, favorito e "Buscar no SEI" -->
+        <div id="painelImportSei" class="hidden mb-4 bg-blue-50/80 border border-blue-200 rounded-xl p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-[#3d4146] flex items-center gap-1.5">
               <i data-lucide="sparkles" class="w-4 h-4 text-blue-600"></i>
-              Capturar Dados de Processo Aberto no SEI
+              Importar do SEI ou do Colab
             </span>
-            <button id="btnCopiarBookmarklet" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-blue-300 hover:bg-blue-100 text-[11px] font-bold text-[#3d4146]">Copiar Atalho 1-Clique (Favorito SEI)</button>
+            <button id="btnFecharPainelSei" type="button" class="min-h-[44px] px-3 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white">Fechar</button>
           </div>
-          <p class="text-[11px] text-slate-600">Na aba do SEI aberta, selecione os dados do processo (Ctrl+A / Ctrl+C) e cole abaixo — ou use o <strong>Atalho 1-Clique nos Favoritos</strong> para enviar direto da aba do SEI para cá.</p>
-          <textarea id="txtColaSei" rows="3" placeholder="Cole aqui o cabeçalho ou resumo copiado da aba do SEI (nº do processo, interessado, endereço, especificação)..." class="w-full rounded-lg border border-blue-200 bg-white p-2 text-xs"></textarea>
-          <div class="flex justify-end gap-2">
-            <button id="btnFecharPainelSei" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white">Fechar</button>
-            <button id="btnExtrairSei" type="button" class="dfp-navy hover:bg-[#2d3034] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold">Preencher Campos Automaticamente</button>
+          <label for="txtColaSei" class="block text-[11px] text-slate-700">Cole aqui o texto copiado da tela do processo no SEI, de um despacho, de um e-mail ou do card do Colab:</label>
+          <textarea id="txtColaSei" rows="4" placeholder="Cole aqui (Ctrl+V ou toque longo › Colar)…" class="w-full rounded-lg border border-blue-200 bg-white p-2 text-xs"></textarea>
+          <div class="flex justify-end">
+            <button id="btnExtrairSei" type="button" class="min-h-[44px] dfp-navy hover:bg-[#2d3034] text-white px-4 rounded-xl text-xs font-extrabold">Ler e mostrar o que achei</button>
           </div>
+          <div id="ndBuscaSeiBox" class="hidden rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+            <label for="ndBuscaSeiNumero" class="block text-xs font-extrabold text-[#3d4146]">Buscar no SEI pelo número do processo</label>
+            <div class="flex gap-2">
+              <input id="ndBuscaSeiNumero" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="60" class="flex-1 min-w-0 min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-mono" />
+              <button id="btnBuscarSei" type="button" class="shrink-0 min-h-[44px] px-4 rounded-xl dfp-navy text-white text-xs font-extrabold">Buscar no SEI</button>
+            </div>
+            <div id="ndBuscaSeiProgresso" class="hidden space-y-1" role="status" aria-live="polite">
+              <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div id="ndBuscaSeiBarra" class="h-2 rounded-full bg-[#3d4146] transition-all" style="width: 0%"></div></div>
+              <div class="flex items-center justify-between gap-2"><p id="ndBuscaSeiTexto" class="text-[11px] text-slate-600"></p>
+                <button id="btnBuscarSeiCancelar" type="button" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-[11px] font-bold">Parar</button></div>
+            </div>
+            <p id="ndBuscaSeiMsg" class="hidden text-[11px] font-semibold" role="alert"></p>
+          </div>
+          <details class="rounded-xl border border-slate-200 bg-white">
+            <summary class="min-h-[44px] px-3 flex items-center cursor-pointer text-xs font-bold text-slate-700">Atalhos de 1 clique (computador e celular)</summary>
+            <div class="p-3 pt-0 space-y-2 text-[11px] text-slate-700">
+              <p><strong>No computador:</strong> arraste o botão abaixo para a barra de favoritos do navegador. Na tela do processo no SEI (ou no Colab), clique no favorito: o DFP abre com os dados para você conferir. O favorito não envia nada ao SEI.</p>
+              <div class="flex flex-wrap gap-2">
+                <a id="lnkFavoritoDfp" href="#" draggable="true" class="inline-flex items-center min-h-[44px] px-4 rounded-xl bg-[#3d4146] text-white text-xs font-extrabold">Enviar ao DFP</a>
+                <button id="btnCopiarBookmarklet" type="button" class="min-h-[44px] px-3 rounded-xl bg-white border border-blue-300 hover:bg-blue-100 text-[11px] font-bold text-[#3d4146]">Copiar o código do favorito</button>
+              </div>
+              <p><strong>No celular Android:</strong> instale o DFP Campo (menu do navegador › Instalar / Adicionar à tela inicial). No app do Colab ou no navegador, toque em <em>Compartilhar › DFP Campo</em>: a Nova Demanda abre preenchida para conferir.</p>
+              <p><strong>No iPhone:</strong> copie o texto e toque em <em>Colar e preencher</em> (o iPhone pede para permitir colar).</p>
+            </div>
+          </details>
         </div>
+
+        <!-- prévia: cada campo com a confiança; nada é aplicado sem o "Aplicar"; o que você já digitou só muda se você marcar -->
+        <!-- v2.14 (revisão): colagem dentro de um campo é sempre normal; se parecer a tela do SEI/Colab, só OFERECE importar -->
+        <div id="ndOfertaImportar" class="hidden mb-3 rounded-xl border border-blue-300 bg-blue-50 p-2 text-xs text-slate-800 flex flex-wrap items-center gap-2" role="status">
+          <span class="flex-1 min-w-[12rem] font-semibold">O texto colado parece a tela do processo no SEI ou do Colab. Quer importar (você confere antes)?</span>
+          <button id="btnOfertaImportar" type="button" class="min-h-[44px] px-3 rounded-lg bg-[#3d4146] text-white font-bold">Importar este texto</button>
+          <button id="btnOfertaFechar" type="button" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-bold">Não</button>
+        </div>
+        <section id="ndImportPrevia" class="hidden mb-4 rounded-2xl border-2 border-[#3d4146] bg-white p-3 space-y-3" aria-labelledby="ndImportPreviaTit">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 id="ndImportPreviaTit" class="text-sm font-extrabold text-[#3d4146]" tabindex="-1">Confira antes de aplicar</h4>
+            <span id="ndImportOrigem" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-800"></span>
+          </div>
+          <div id="ndImportAvisos" class="space-y-1"></div>
+          <ul id="ndImportCampos" class="space-y-2"></ul>
+          <div id="ndImportDuplicidade" class="space-y-1" aria-live="polite"></div>
+          <div id="ndImportDescartados"></div>
+          <div class="sticky z-10 grid grid-cols-2 gap-2 bg-white pt-2 pb-2 border-t border-slate-200" style="bottom: var(--dfp-inferior, 0px)">
+            <button id="btnImportDescartar" type="button" class="min-h-[48px] rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700">Descartar</button>
+            <button id="btnImportAplicar" type="button" class="min-h-[48px] rounded-xl dfp-navy text-white text-sm font-extrabold">Aplicar selecionados</button>
+          </div>
+        </section>
         <form id="formNovaDemanda" class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Canal de Denúncia *</label>
-            <select id="ndCanal" required data-canais="select" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+            <select id="ndCanal" required data-canais="select" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Nº do processo / chamado / referência *</label>
-            <input id="ndReferencia" type="text" required data-placeholder-processo placeholder="Nº do processo ou do chamado" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="ndReferencia" type="text" required data-placeholder-processo placeholder="Nº do processo ou do chamado" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Ação *</label>
-            <select id="ndTipoAcao" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <select id="ndTipoAcao" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <option value="1ª Diligência">1ª Diligência</option>
               <option value="Retorno">Retorno</option>
             </select>
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Razão Social / Estabelecimento *</label>
-            <input id="ndRazaoSocial" type="text" required placeholder="Nome empresarial ou estabelecimento denunciado" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="ndRazaoSocial" type="text" required placeholder="Nome empresarial ou estabelecimento denunciado" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Bairro *</label>
-            <select id="ndBairro" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+            <select id="ndBairro" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Endereço Completo *</label>
-            <input id="ndEndereco" type="text" required placeholder="Rua, número, complemento" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="ndEndereco" type="text" required placeholder="Rua, número, complemento" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Fiscal Designado *</label>
-            <select id="ndFiscal" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+            <select id="ndFiscal" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Orientação da Coordenação (Opcional)</label>
-            <input id="ndObsCoord" type="text" placeholder="Ex.: Verificar licença de mesas/cadeiras no passeio e faixa amarela" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="ndObsCoord" type="text" placeholder="Ex.: Verificar licença de mesas/cadeiras no passeio e faixa amarela" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Prioridade</label>
-            <select id="ndPrioridade" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <select id="ndPrioridade" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <option value="Normal">Normal</option>
               <option value="Alta">Alta</option>
               <option value="Urgente">Urgente</option>
@@ -425,7 +474,7 @@
           </div>
           <div>
             <label for="ndComplexidade" class="block text-xs font-semibold text-slate-700 mb-1">Complexidade</label>
-            <select id="ndComplexidade" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <select id="ndComplexidade" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <option value="Baixa">Baixa (peso 1)</option>
               <option value="Média">Média (peso 2)</option>
               <option value="Alta">Alta (peso 3)</option>
@@ -433,7 +482,7 @@
           </div>
           <div>
             <label for="ndOrigemCritica" class="block text-xs font-semibold text-slate-700 mb-1">Prazo crítico</label>
-            <select id="ndOrigemCritica" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <select id="ndOrigemCritica" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <option value="">Não</option>
               <option value="MP">Ministério Público</option>
               <option value="Ouvidoria">Ouvidoria</option>
@@ -442,9 +491,11 @@
           </div>
           <!-- v2.13.1 (departamento do fiscal): a demanda fica no departamento do FISCAL designado — não há escolha aqui -->
           <p id="ndDepartamentoInfo" class="hidden md:col-span-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" aria-live="polite"></p>
+          <!-- v2.14 (revisão): o que a importação aplicou e vai junto com ESTA demanda (fica à vista e pode ser removido) -->
+          <div id="ndImportExtras" class="hidden md:col-span-3 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-slate-800 space-y-1.5" aria-live="polite"></div>
           <div class="md:col-span-3 flex justify-end gap-2 pt-2">
-            <button id="btnCancelarNovaDemanda" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">Cancelar</button>
-            <button type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2">
+            <button id="btnCancelarNovaDemanda" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">Cancelar</button>
+            <button type="submit" class="min-h-[44px] dfp-navy hover:bg-[#2d3034] text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2">
               <i data-lucide="check" class="w-4 h-4"></i>
               Cadastrar e Enviar ao Fiscal
             </button>
@@ -735,6 +786,12 @@
         <h2 class="text-xl font-bold text-slate-900">Pós-Campo</h2>
         <p class="text-sm text-slate-600">O que acontece depois da vistoria: respostas do contribuinte, ciência, bens apreendidos e defesas.</p>
       </div>
+      <!-- v2.14: chefia — o que a integração com o e-Cidade e o SEI precisa de decisão humana (só com o módulo contratado) -->
+      <div id="pcIntegracoesBox" class="hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-[#3d4146]">Integrações (e-Cidade e SEI)</h3>
+        <p class="text-[11px] text-slate-600">Pendências com a orientação do que fazer, envios com problema e o que falta fazer no SEI. Cada ação fica na trilha de auditoria.</p>
+        <div id="pcIntegracoes" class="space-y-2"></div>
+      </div>
       <div data-modulo="portal_autorregularizacao" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
         <h3 class="text-sm font-extrabold text-[#3d4146]">Vistoria remota (portal do contribuinte)</h3>
         <p class="text-[11px] text-slate-600">Comprovantes e pedidos de prorrogação enviados pelo QR Code do documento. Deferir um comprovante encerra a revistoria como cumprida, sem deslocamento.</p>
@@ -838,7 +895,7 @@
       </div>
       <div data-modulo="contencioso" id="pcContenciosoBox" class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
         <h3 class="text-sm font-extrabold text-[#3d4146]">Contencioso e pós-autuação</h3>
-        <p class="text-[11px] text-slate-600">Defesa (1ª instância) e recurso (2ª) suspendem a cobrança. Auto definitivo é lançado no sistema tributário em 1 toque.</p>
+        <p class="text-[11px] text-slate-600">Defesa (1ª instância) e recurso (2ª) no prazo suspendem a cobrança; fora do prazo, a autoridade decide se conhece. Decisão → ciência do autuado → prazo de recurso → definitivo. Auto definitivo é lançado no sistema tributário em 1 toque.</p>
         <div id="pcContencioso" class="space-y-2"></div>
       </div>
     </section>
@@ -928,6 +985,7 @@
           <span id="fichaNumeroBadge" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Numeração automática ao gerar despacho</span>
           <span id="fichaStatusBadge" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-800">Em atendimento</span>
           <span id="fichaDepartamento" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200" title="Departamento da demanda (segue o fiscal designado)"></span>
+          <a id="fichaLocalInformado" class="hidden min-h-[44px] inline-flex items-center px-3 rounded-xl text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200" target="_blank" rel="noopener noreferrer" title="Coordenada informada na origem da demanda (cidadão/Colab): só referência — a localização da vistoria é a do GPS do aparelho"></a>
           <span id="fichaAutosaveBadge" class="hidden px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Salvo automaticamente</span>
         </div>
       </div>
@@ -1665,7 +1723,7 @@
         </div>
       </div>
       <div id="faixaFundamentoCiencia" role="alert" class="hidden rounded-xl bg-rose-600 text-white p-3 text-sm font-extrabold"></div>
-      <nav id="adminGrupos" class="grid grid-flow-col auto-cols-fr gap-1.5 bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm sticky top-2 z-20" aria-label="Assuntos da administração">
+      <nav id="adminGrupos" class="grid grid-flow-col auto-cols-[minmax(60px,1fr)] gap-1 sm:gap-1.5 overflow-x-auto bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm sticky top-2 z-20 [&>button]:text-[10px] sm:[&>button]:text-[11px] [&>button]:px-0.5" aria-label="Assuntos da administração">
         <button type="button" data-admin-ir="equipe" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="users" class="w-5 h-5"></i>Equipe</button>
         <button type="button" data-admin-ir="municipio" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="landmark" class="w-5 h-5"></i>Município</button>
         <button type="button" data-admin-ir="leis" class="admin-grupo-btn flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold"><i data-lucide="scale" class="w-5 h-5"></i>Leis</button>
@@ -1725,6 +1783,10 @@
         </div>
       </div>
 
+      <!-- v2.14: integração e-Cidade + SEI LESTE (conectores, painel de pendências, de-para, parâmetros da cobrança, guia manual, SEI).
+           As telas vêm de integracoes.js, baixado só quando este assunto é aberto. Sem o módulo contratado, o cartão não aparece. -->
+      <div data-admin-grupo="integracoes" id="intAdminBox" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5" aria-live="polite"></div>
+
       <!-- Configuração Supabase Card -->
       <div data-admin-grupo="integracoes" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -1733,7 +1795,7 @@
             Conexão em Nuvem — Supabase (Tempo Real nos Celulares)
           </h3>
           <div class="flex flex-wrap gap-2">
-            <button id="btnCopiarBookmarkletAdmin" type="button" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#3d4146] border border-blue-200 text-xs font-bold flex items-center gap-1.5">
+            <button id="btnCopiarBookmarkletAdmin" type="button" class="min-h-[44px] px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#3d4146] border border-blue-200 text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
               Atalho 1-Clique SEI
             </button>
@@ -2109,6 +2171,7 @@
                 <th class="py-2 px-3">Servidor / Matrícula</th>
                 <th class="py-2 px-3">Coordenação</th>
                 <th id="equipeThDepartamento" class="hidden py-2 px-3">Departamento</th>
+                <th id="equipeThSei" class="hidden py-2 px-3" title="Usuário do servidor no SEI: confere quem assinou no SEI">Sigla SEI</th>
                 <th class="py-2 px-3">Perfil</th>
                 <th class="py-2 px-3">E-mail Institucional</th>
                 <th class="py-2 px-3">Acesso</th>
@@ -2646,6 +2709,21 @@
               <input id="edMulta" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-bold" />
             </div>
           </div>
+          <!-- v2.14: domicílio do autuado para o cadastro do tributário (CGM). Sem preencher vale o endereço do ato, que NÃO cria cadastro:
+               a chefia confirma depois. Só o que o autuado DECLAROU (e consta do auto) — dado que o aparelho não confere. -->
+          <details id="edDomicilioBox" class="rounded-lg border border-slate-300 bg-white">
+            <summary class="min-h-[44px] px-2.5 flex items-center cursor-pointer text-[11px] font-bold text-slate-700">O autuado declarou outro domicílio? (opcional)</summary>
+            <div class="grid grid-cols-2 gap-2 p-2.5 pt-0 text-[11px] font-bold text-slate-700">
+              <p class="col-span-2 font-normal text-slate-600">Deixe em branco para usar o endereço do ato. Preencha só com o endereço que o autuado declarou — ele vai para o cadastro no tributário depois da conferência da chefia.</p>
+              <label class="col-span-2">Logradouro<input id="edDomLogradouro" maxlength="100" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>Número<input id="edDomNumero" maxlength="20" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>Complemento<input id="edDomComplemento" maxlength="100" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>Bairro<input id="edDomBairro" maxlength="60" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>CEP<input id="edDomCep" inputmode="numeric" maxlength="10" placeholder="24020-000" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>Município<input id="edDomMunicipio" maxlength="80" placeholder="(este município)" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal" /></label>
+              <label>UF<input id="edDomUf" maxlength="2" autocapitalize="characters" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-normal uppercase" /></label>
+            </div>
+          </details>
         </div>
 
         <!-- Alerta Acessível de Validação Jurídica Pré-Emissão (WCAG 2.1 AA) -->
@@ -2907,7 +2985,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.13.1' };
+      const VERSAO_PADRAO = { versao: '2.14.0' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -2967,16 +3045,23 @@
 
       // --- BIBLIOTECAS PESADAS SOB DEMANDA (abrem mais rápido no 4G e ficam em cache pelo Service Worker) ---
       const LIBS = {
+        // v2.14: módulos do próprio app carregados só quando usados (a abertura do app não aumenta); integridade pelo DFP_CONFIG.sri
+        // revisão 2.14: URL com a versão do app (o service worker guarda exatamente esta) e conferência da versão ao carregar —
+        // index.html novo nunca roda com módulo velho (nem o contrário)
+        importador: { url: 'importador.js?v=' + VERSAO_APP, global: 'ImportadorDemanda', app: true },
+        integracoes: { url: 'integracoes.js?v=' + VERSAO_APP, global: 'DFP_Integracoes', app: true },
         pdflib: { url: 'vendor/pdf-lib.min.js', global: 'PDFLib' },
         xlsx: { url: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', global: 'XLSX' },
         tesseract: { url: 'vendor/tesseract.min.js', global: 'Tesseract' }
       };
       const PDFJS_VERSION = '4.10.38';
       const libPromises = {};
+      const MODULO_DESATUALIZADO = 'O DFP Campo foi atualizado: toque em "Atualizar agora" (ou feche e abra o app) para usar esta parte.';
+      function moduloDaVersao(lib) { const g = window[lib.global]; return !lib.app || (g && g.versao === VERSAO_APP); }
       function loadLib(name) {
         const lib = LIBS[name];
         if (!lib) return Promise.reject(new Error('Biblioteca desconhecida: ' + name));
-        if (window[lib.global]) return Promise.resolve(window[lib.global]);
+        if (window[lib.global]) return moduloDaVersao(lib) ? Promise.resolve(window[lib.global]) : Promise.reject(new Error(MODULO_DESATUALIZADO));
         if (!libPromises[name]) {
           libPromises[name] = new Promise((resolve, reject) => {
             const s = document.createElement('script');
@@ -2984,7 +3069,14 @@
             s.async = true;
             s.crossOrigin = 'anonymous';
             if (DFP_CONFIG.sri && DFP_CONFIG.sri[name]) s.integrity = DFP_CONFIG.sri[name];
-            s.onload = () => (window[lib.global] ? resolve(window[lib.global]) : reject(new Error('Falha ao iniciar ' + name)));
+            s.onload = () => {
+              if (!window[lib.global]) { reject(new Error('Falha ao iniciar ' + name)); return; }
+              if (!moduloDaVersao(lib)) {   // módulo de outra versão (cache antigo): não usa; pede a atualização
+                try { Novidades.avisarAtualizacao(); } catch (e) {}
+                reject(new Error(MODULO_DESATUALIZADO)); return;
+              }
+              resolve(window[lib.global]);
+            };
             s.onerror = () => {
               delete libPromises[name];
               reject(new Error('Sem conexão para carregar este recurso. Use-o uma vez com internet para guardá-lo no aparelho.'));
@@ -3747,7 +3839,10 @@
       // =====================================================================
       // FASE 5 — módulos estratégicos. Cada bloco só aparece com o módulo do município (o servidor confere de novo).
       // =====================================================================
-      const erroDfp = (e) => String((e && e.message) || e || '').replace(/^DFP:\s*/, '');
+      // revisão 2.14: o cliente do Supabase DEVOLVE (não lança) a falha de rede como erro "TypeError: Failed to fetch" — vira linguagem do usuário
+      const ERRO_REDE = /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed|ERR_(?:INTERNET|NETWORK|CONNECTION)/i;
+      const MSG_SEM_REDE = 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+      const erroDfp = (e) => { const m = String((e && e.message) || e || ''); return !/^DFP:/.test(m) && ERRO_REDE.test(m) ? MSG_SEM_REDE : m.replace(/^DFP:\s*/, ''); };
       const $id = (id) => document.getElementById(id);
       const dataBR = (v) => (v ? formatDateBR(String(v).slice(0, 10)) : '—');
       const baixarTexto = (nome, texto) => {
@@ -3804,11 +3899,7 @@
       // 2–5. Pós-Campo: vistoria remota, ciência/edital, custódia e contencioso
       const PosCampo = (() => {
         const MODULOS = ['portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso'];
-        const SIT = { EM_PRAZO_DE_DEFESA: ['Em prazo de defesa', 'bg-sky-100 text-sky-900'], SUSPENSO: ['Exigibilidade suspensa', 'bg-amber-100 text-amber-950'],
-          DEFINITIVO: ['Definitivo', 'bg-rose-100 text-rose-900'], ANULADO: ['Anulado', 'bg-slate-200 text-slate-700'], LANCADO: ['Lançado no tributário', 'bg-emerald-100 text-emerald-900'],
-          // v2.13.1 (correção do "definitivo antes da hora"): decisão registrada, mas o autuado ainda não teve ciência dela — não pode ser lançado
-          DECIDIDO_AGUARDANDO_CIENCIA: ['Decidido — aguarda ciência da decisão', 'bg-amber-100 text-amber-950'],
-          AGUARDANDO_CIENCIA: ['Aguardando ciência do auto', 'bg-slate-100 text-slate-800'], CIENCIA_A_RENOVAR: ['Ciência a renovar', 'bg-amber-100 text-amber-950'] };
+        // (2.14: as situações do auto e o contencioso v3 estão em integracoes.js)
         const chefia = () => isChefia(getCurrentUser());
         // v2.10: as entregas pendentes (assinatura, AR, edital) são do núcleo — a aba existe em todos os planos
         function disponivel() { return (Direitos.tem('campo_core') || MODULOS.some((m) => Direitos.tem(m))) && !modoSandbox(); }
@@ -3817,7 +3908,10 @@
           $id('pcEdital').classList.toggle('hidden', !chefia());
           $id('pcRenovarBox').classList.toggle('hidden', !chefia());
           $id('pcContenciosoBox').classList.toggle('hidden', !chefia() || !Direitos.tem('contencioso'));
+          const comIntegracao = chefia() && Integra.temAlgum();
+          $id('pcIntegracoesBox').classList.toggle('hidden', !comIntegracao);
           const tarefas = [entregas()];
+          if (comIntegracao) tarefas.push(Integra.painel($id('pcIntegracoes')));
           if (chefia()) tarefas.push(renovacoes());
           if (Direitos.tem('portal_autorregularizacao')) tarefas.push(fila());
           if (Direitos.tem('apreensao_deposito')) tarefas.push(custodia());
@@ -4152,39 +4246,9 @@
             showToast('Lacre removido.', 'success'); custodia();
           }
         });
-        // contencioso
-        async function contencioso() {
-          const { data, error } = await sbClient.rpc('dfp_contencioso_painel');
-          const box = $id('pcContencioso');
-          if (error) { box.innerHTML = `<p class="text-xs text-rose-800">${escapeHtml(erroDfp(error))}</p>`; return; }
-          box.innerHTML = (data.autos || []).map((a) => {
-            const [rot, cor] = SIT[a.situacao] || [a.situacao, 'bg-slate-100'];
-            const emAnalise = (a.processos || []).find((p) => p.status === 'EM_ANALISE');
-            return `<div class="rounded-xl border border-slate-200 p-3 text-xs space-y-1.5" data-auto="${escapeHtml(a.documento_id)}">
-              <p class="flex flex-wrap items-center gap-1.5"><strong>${escapeHtml(a.numero)}</strong> · ${escapeHtml(a.razao)} · <span class="px-1.5 rounded-full font-bold ${cor}" data-situacao>${escapeHtml(rot)}</span>${a.multa ? ` · multa ${escapeHtml(a.multa)}` : ''}</p>
-              ${(a.processos || []).map((p) => `<p class="text-[11px] text-slate-700">${p.instancia}ª instância · ${escapeHtml(p.tipo)} ${escapeHtml(p.protocolo)} · ${escapeHtml(p.status.replace('_', ' '))}${p.prescricao ? ` · <span class="font-extrabold ${p.prescricao === 'PRESCRITO' ? 'text-rose-700' : 'text-amber-800'}">${p.prescricao === 'PRESCRITO' ? 'PRESCRIÇÃO INTERCORRENTE' : 'risco de prescrição'} (${p.parado_dias} dias parado)</span>` : ''}</p>`).join('')}
-              ${emAnalise ? `<div class="grid grid-cols-2 gap-1.5" data-processo="${escapeHtml(emAnalise.id)}">
-                  <select data-resultado class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="IMPROCEDENTE">Improcedente (mantém)</option><option value="PARCIAL">Parcialmente procedente</option><option value="PROCEDENTE">Procedente (anula)</option></select>
-                  <input data-texto placeholder="Fundamentação da decisão" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                  <button type="button" data-decidir-proc class="col-span-2 min-h-[44px] rounded-lg dfp-navy text-white font-extrabold">Registrar decisão</button></div>`
-                : ['EM_PRAZO_DE_DEFESA', 'DEFINITIVO', 'DECIDIDO_AGUARDANDO_CIENCIA'].includes(a.situacao) ? `<div class="grid grid-cols-3 gap-1.5">
-                  <input data-protocolo placeholder="Nº do protocolo" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                  <input data-data type="date" value="${todayISO()}" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                  <button type="button" data-protocolar class="min-h-[44px] rounded-lg border border-slate-300 font-bold">${(a.processos || []).length ? 'Protocolar recurso' : 'Protocolar defesa'}</button></div>` : ''}
-              ${a.situacao === 'DEFINITIVO' ? '<button type="button" data-lancar class="w-full min-h-[44px] rounded-lg bg-rose-700 text-white font-extrabold">Lançar multa no sistema tributário</button>' : ''}</div>`;
-          }).join('') || '<p class="text-xs text-slate-500">Nenhum auto de infração.</p>';
-        }
-        $id('pcContencioso').addEventListener('click', async (ev) => {
-          const c = ev.target.closest('[data-auto]'); if (!c) return;
-          let r = null;
-          if (ev.target.closest('[data-protocolar]')) r = await sbClient.rpc('dfp_contencioso_registrar', { p_documento_id: c.dataset.auto, p_protocolo: c.querySelector('[data-protocolo]').value.trim(), p_data: c.querySelector('[data-data]').value });
-          else if (ev.target.closest('[data-decidir-proc]')) { const p = c.querySelector('[data-processo]'); r = await sbClient.rpc('dfp_contencioso_decidir', { p_id: p.dataset.processo, p_resultado: p.querySelector('[data-resultado]').value, p_texto: p.querySelector('[data-texto]').value.trim() }); }
-          else if (ev.target.closest('[data-lancar]')) r = await sbClient.rpc('dfp_contencioso_lancar', { p_documento_id: c.dataset.auto });
-          if (!r) return;
-          if (r.error) { showToast(erroDfp(r.error), 'error'); return; }
-          showToast(r.data && r.data.eventos !== undefined ? `Lançamento enviado a ${r.data.eventos} sistema(s) tributário(s).` : 'Registrado.', 'success');
-          contencioso();
-        });
+        // contencioso v3 (2.14): conhecimento, decisão com valor resultante, ciência da decisão, agravamento, reexame e lançamento —
+        // telas em integracoes.js (o mesmo cartão aparece no detalhe do auto)
+        function contencioso() { return Integra.contencioso($id('pcContencioso')); }
         return { disponivel, render };
       })();
       window.PosCampo = PosCampo;
@@ -4609,6 +4673,7 @@
 
       function friendlyDbError(err) {
         const m = String((err && (err.message || err.error_description || err.msg)) || err || '');
+        if (!/^DFP:/.test(m) && ERRO_REDE.test(m)) return MSG_SEM_REDE;
         return m.replace(/^DFP:\s*/, '') || 'Erro ao comunicar com o servidor.';
       }
 
@@ -4717,12 +4782,14 @@
         async loadUsers() {
           if (!cloudReady()) return null;
           // v2.13.1: departamento do servidor (fiscalizacao_tipo_key); banco ainda sem a coluna → lê sem ela (nada muda na tela)
+          // v2.14: sigla do servidor no SEI (sei_sigla) — banco sem a coluna → lê sem ela
           let { data, error } = await sbClient.from('dfp_servidores')
-            .select('id, nome, matricula, coord, role, email, ativo, auth_user_id, fiscalizacao_tipo_key').order('nome');
+            .select('id, nome, matricula, coord, role, email, ativo, auth_user_id, fiscalizacao_tipo_key, sei_sigla').order('nome');
+          if (error) ({ data, error } = await sbClient.from('dfp_servidores').select('id, nome, matricula, coord, role, email, ativo, auth_user_id, fiscalizacao_tipo_key').order('nome'));
           if (error) ({ data, error } = await sbClient.from('dfp_servidores').select('id, nome, matricula, coord, role, email, ativo, auth_user_id').order('nome'));
           if (error) return null;
           return data.map((u) => ({ id: u.id, nome: u.nome, matricula: u.matricula, coord: u.coord, role: u.role, email: u.email, ativo: u.ativo, vinculado: !!u.auth_user_id, seq: 0,
-            ...(u.fiscalizacao_tipo_key ? { fiscalizacao: u.fiscalizacao_tipo_key } : {}) }));
+            ...(u.fiscalizacao_tipo_key ? { fiscalizacao: u.fiscalizacao_tipo_key } : {}), ...(u.sei_sigla !== undefined ? { seiSigla: u.sei_sigla || '' } : {}) }));
         },
 
         async upsertUser(u) {
@@ -5248,11 +5315,14 @@
       }
 
       function posicionarFaixaDemo() {
-        const faixa = document.getElementById('faixaDemonstracao'); if (!faixa) return;
+        const faixa = document.getElementById('faixaDemonstracao');
         const nav = document.getElementById('mobileBottomNav');
         // (offsetParent é sempre null em elemento "fixed": vale o display calculado — a barra só existe no celular)
         const h = nav && nav.children.length && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
-        faixa.style.bottom = `${Math.round(h)}px`;
+        if (faixa) faixa.style.bottom = `${Math.round(h)}px`;
+        // v2.14: altura ocupada embaixo (abas do celular + faixa de demonstração) — barras de ação "grudadas" ficam acima dela
+        const f = faixa && getComputedStyle(faixa).display !== 'none' && !faixa.classList.contains('hidden') ? faixa.getBoundingClientRect().height : 0;
+        document.documentElement.style.setProperty('--dfp-inferior', `${Math.round(h + f)}px`);
       }
       window.addEventListener('resize', () => { try { posicionarFaixaDemo(); } catch (e) {} });
       try { new ResizeObserver(() => { try { posicionarFaixaDemo(); } catch (e) {} }).observe(document.getElementById('mobileBottomNav')); } catch (e) {}
@@ -5278,7 +5348,7 @@
         if (tabId === 'repositorio') renderRepositorio();
         if (tabId === 'estatisticas') { renderEstatisticas(); ProdutividadeAuto.painel(); }
         if (tabId === 'minhas-demandas') ProdutividadeAuto.minha();
-        if (tabId === 'equipe') { renderEquipe(); if (typeof IntegrationsConnectorEngine !== 'undefined') IntegrationsConnectorEngine.renderAdminList(); if (typeof AuditTrailEngine !== 'undefined') AuditTrailEngine.renderAdminPanels(); if (window.TenantCore) TenantCore.renderAdminTenantPanel(); if (typeof renderAdminLegislacaoList === 'function') renderAdminLegislacaoList(); try { PreferenciasMunicipio.faixa(); } catch (e) {} }
+        if (tabId === 'equipe') { renderEquipe(); try { AdminGrupos.aoAbrirAba(); } catch (e) {} if (typeof IntegrationsConnectorEngine !== 'undefined') IntegrationsConnectorEngine.renderAdminList(); if (typeof AuditTrailEngine !== 'undefined') AuditTrailEngine.renderAdminPanels(); if (window.TenantCore) TenantCore.renderAdminTenantPanel(); if (typeof renderAdminLegislacaoList === 'function') renderAdminLegislacaoList(); try { PreferenciasMunicipio.faixa(); } catch (e) {} }
         if (tabId === 'legislacao' && typeof renderLegislacaoView === 'function') renderLegislacaoView();
         if (tabId === 'ficha') setTimeout(() => initOrRefreshFichaMap(), 100);
         saveState();
@@ -5647,6 +5717,16 @@
           const dep = Departamento.multiplo() && !d.isTest ? Departamento.nome(d.fiscalizacao || Departamento.doServidor(fiscal)) : '';
           depFicha.textContent = dep ? `Departamento: ${dep}` : '';
           depFicha.classList.toggle('hidden', !dep);
+        }
+        // v2.14 (revisão): local informado na origem (Colab/SEI) — referência para chegar; NÃO preenche o GPS da vistoria
+        const locInf = document.getElementById('fichaLocalInformado');
+        if (locInf) {
+          const li = d.localInformado && Number.isFinite(Number(d.localInformado.lat)) && Number.isFinite(Number(d.localInformado.lng)) ? d.localInformado : null;
+          locInf.classList.toggle('hidden', !li);
+          if (li) {
+            locInf.textContent = `Local informado (${String(li.fonte || 'origem').slice(0, 20)}): ver no mapa`;
+            locInf.href = `https://www.google.com/maps/search/?api=1&query=${Number(li.lat).toFixed(6)},${Number(li.lng).toFixed(6)}`;
+          } else locInf.removeAttribute('href');
         }
 
         const fichaTestBanner = document.getElementById('fichaTestModeBanner');
@@ -7105,6 +7185,9 @@
           return extra + ativas.map((f) => `<option value="${escapeHtml(f.tipo_key)}" ${f.tipo_key === selected ? 'selected' : ''}>${escapeHtml(Departamento.curto(f.nome))}</option>`).join('');
         };
         document.getElementById('equipeThDepartamento')?.classList.toggle('hidden', !multiDep);
+        // v2.14: sigla no SEI (só com o módulo Integração SEI; só o administrador altera)
+        const comSei = Direitos.tem('integracao_sei') && me.role === 'admin';
+        document.getElementById('equipeThSei')?.classList.toggle('hidden', !comSei);
         const nfDep = document.getElementById('nfFiscalizacao');
         if (nfDep) {
           const v = nfDep.value;
@@ -7125,6 +7208,9 @@
               ${multiDep ? `<td class="py-2 px-3">
                 <select data-edit-dep="${escapeHtml(u.id)}" aria-label="Departamento de ${escapeHtml(u.nome)}" class="min-h-[44px] rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white font-medium text-slate-700 max-w-[180px]">${Departamento.doServidor(u) ? '' : '<option value="" selected disabled>—</option>'}${depOptionsFor(Departamento.doServidor(u))}</select>
               </td>` : ''}
+              ${comSei ? `<td class="py-2 px-3"><div class="flex items-center gap-1">
+                <input data-edit-sei="${escapeHtml(u.id)}" value="${escapeHtml(u.seiSigla || '')}" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sigla no SEI" aria-label="Sigla no SEI de ${escapeHtml(u.nome)}" class="w-[120px] min-h-[44px] rounded-lg border border-slate-300 px-2 text-xs font-mono bg-white" />
+                <button type="button" data-salvar-sei="${escapeHtml(u.id)}" class="min-h-[44px] px-2 rounded-lg border border-slate-300 bg-white text-[11px] font-bold">Salvar</button></div></td>` : ''}
               <td class="py-2 px-3">
                 <select data-edit-role="${escapeHtml(u.id)}" class="rounded-lg border px-2 py-1 text-xs font-bold ${u.role === 'admin' ? 'bg-purple-50 border-purple-300 text-purple-900' : u.role === 'diretor' ? 'bg-blue-50 border-blue-300 text-blue-900' : u.role === 'coordenador' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-slate-300 text-slate-700'}">
                   <option value="fiscal" ${u.role === 'fiscal' ? 'selected' : ''}>Fiscal</option>
@@ -7173,6 +7259,24 @@
           await recarregar();
           const n = Number((data && data.demandas_movidas) || 0);
           showToast(`Departamento de ${u.nome}: ${Departamento.nome(sel.value)}${n ? ` — ${n} demanda(s) em aberto foram junto` : ''}.`, 'success');
+        }));
+        // v2.14: sigla no SEI (dfp_admin_servidor_sei: valida o formato, recusa sigla de outro servidor e audita)
+        const salvarSei = async (btn) => {
+          const id = btn.getAttribute('data-salvar-sei'); const inp = tbody.querySelector(`[data-edit-sei="${CSS.escape(id)}"]`); const u = getUserById(id);
+          if (!inp || !u.id || btn.disabled) return;
+          const sigla = inp.value.trim();
+          if (sigla && !/^[A-Za-z0-9][A-Za-z0-9._@-]{1,59}$/.test(sigla)) { showToast('Sigla do SEI: letras, números, ponto, hífen, sublinhado ou @ (mínimo 2 caracteres).', 'warning'); inp.focus(); return; }
+          if (!cloudReady()) { showToast('Conecte-se para alterar a sigla do SEI.', 'warning'); return; }
+          btn.disabled = true; const rot = btn.textContent; btn.textContent = 'Salvando…';
+          const { error } = await sbClient.rpc('dfp_admin_servidor_sei', { p_servidor: id, p_sigla: sigla || null, p_id_usuario: null });
+          btn.disabled = false; btn.textContent = rot;
+          if (error) { showToast(friendlyDbError(error), 'error'); return; }
+          u.seiSigla = sigla; saveState();
+          showToast(sigla ? `Sigla do SEI de ${u.nome}: ${sigla}.` : `Sigla do SEI de ${u.nome} removida.`, 'success');
+        };
+        tbody.querySelectorAll('[data-salvar-sei]').forEach((b) => b.addEventListener('click', () => salvarSei(b)));
+        tbody.querySelectorAll('[data-edit-sei]').forEach((inp) => inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); const b = tbody.querySelector(`[data-salvar-sei="${CSS.escape(inp.getAttribute('data-edit-sei'))}"]`); if (b) salvarSei(b); }
         }));
         tbody.querySelectorAll('[data-edit-email]').forEach((inp) => inp.addEventListener('change', () => {
           const u = getUserById(inp.getAttribute('data-edit-email'));
@@ -7619,7 +7723,7 @@
 
       function copyTextFallback(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => showToast('Script PowerShell copiado!', 'success')).catch(() => execCopy(text));
+          navigator.clipboard.writeText(text).catch(() => execCopy(text));   // quem chama mostra o aviso do que foi copiado (revisão 2.14)
         } else {
           execCopy(text);
         }
@@ -7632,7 +7736,6 @@
         ta.select();
         document.execCommand('copy');
         ta.remove();
-        showToast('Script PowerShell copiado!', 'success');
       }
 
       // --- AUTENTICAÇÃO REAL (SUPABASE AUTH): SENHA + CÓDIGO POR E-MAIL NO 1º ACESSO / RECUPERAÇÃO ---
@@ -7675,6 +7778,7 @@
       function hideLoginScreen() {
         document.getElementById('loginScreen').classList.add('hidden');
         try { Novidades.aoEntrar(); } catch (e) {}   // v2.13.1: depois de atualizar, o painel "Novidades da versão" aparece uma vez
+        try { Importacao.aoEntrar(); } catch (e) {}  // v2.14: o que chegou pelo favorito/compartilhar antes do login
       }
 
       function showLoginError(elId, msg) {
@@ -7942,6 +8046,9 @@
         Direitos.limpar();
         Sandbox.encerrar();
         try { DocsFiscais.limpar(); } catch (e) {}
+        try { Importacao.limpar(); SeiCaps.limpar(); } catch (e) {}
+        try { caches.delete('dfp-compartilhado'); } catch (e) {}   // revisão 2.14: o compartilhado não lido sai com o usuário
+        try { AdminGrupos.limpar(); ['pcIntegracoes', 'pcContencioso'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; }); } catch (e) {}   // v2.14: telas da integração saem com o usuário
         try { localStorage.removeItem(OFFLINE_PROFILE_KEY); } catch (e) {}
         // LGPD: em aparelho compartilhado, apaga o cache local (exceto o que ainda não subiu)
         const pendIds = new Set(getOfflineQueue());
@@ -8091,9 +8198,18 @@
 
       // Nova Demanda
       const ndCard = document.getElementById('novaDemandaCard');
-      document.getElementById('btnNovaDemandaToggle').addEventListener('click', () => { ndCard.classList.toggle('hidden'); try { atualizarNdDepartamento(); } catch (e) {} });
-      document.getElementById('btnFecharNovaDemanda').addEventListener('click', () => ndCard.classList.add('hidden'));
-      document.getElementById('btnCancelarNovaDemanda').addEventListener('click', () => ndCard.classList.add('hidden'));
+      document.getElementById('btnNovaDemandaToggle').addEventListener('click', () => {
+        ndCard.classList.toggle('hidden'); try { atualizarNdDepartamento(); } catch (e) {}
+        if (!ndCard.classList.contains('hidden')) {
+          try { Importacao.novoFormulario(); } catch (e) {}   // revisão 2.14: nada de uma importação anterior vai para a demanda nova
+          setTimeout(() => { loadLib('importador').catch(() => {}); SeiCaps.obter().catch(() => {}); }, 400);   // aquece o importador
+        }
+        else { try { Importacao.limpar(); } catch (e) {} }
+      });
+      const fecharNovaDemanda = () => { ndCard.classList.add('hidden'); try { Importacao.limpar(); } catch (e) {} };
+      document.getElementById('btnFecharNovaDemanda').addEventListener('click', fecharNovaDemanda);
+      // Cancelar descarta o que foi preenchido (nada de uma demanda cancelada passa para a próxima); o X só fecha o cartão
+      document.getElementById('btnCancelarNovaDemanda').addEventListener('click', () => { document.getElementById('formNovaDemanda').reset(); try { atualizarNdDepartamento(); } catch (e) {} fecharNovaDemanda(); });
 
       document.getElementById('formNovaDemanda').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -8150,12 +8266,15 @@
           validacaoStatus: 'Pendente',
           validacaoParecer: '',
           validacaoData: '',
-          validacaoAutor: ''
+          validacaoAutor: '',
+          // v2.14: o que veio da importação 1 clique e foi aplicado (CNPJ, localização, origem — nunca o texto bruto)
+          ...Importacao.extrasParaCadastro()
         };
         state.demandas.unshift(nova);
         saveState();
         SharePointAdapter.upsertDemanda(nova).then(() => PainelFiscal.atualizar());
         e.target.reset();
+        try { Importacao.limpar(); } catch (x) {}
         try { atualizarNdDepartamento(); } catch (x) {}
         ndCard.classList.add('hidden');
         renderDistribuicao();
@@ -8883,117 +9002,389 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
       document.getElementById('btnVerificarCadeia')?.addEventListener('click', () => AuditTrailEngine.verificarCadeia());
 
-      // --- IMPORTAÇÃO INTELIGENTE DO SEI (CLIPBOARD + BOOKMARKLET DE OUTRA ABA) ---
-      function parseSeiRawText(raw) {
-        const text = String(raw || '').replace(/\r/g, '\n');
-        const out = { referencia: '', razaoSocial: '', endereco: '', bairro: '', obsCoord: '' };
+      // --- v2.14: IMPORTAÇÃO 1 CLIQUE DE DEMANDAS (SEI LESTE / Colab) ---
+      // Entradas: "Colar e preencher" (área de transferência), Ctrl+V em qualquer lugar do cartão, arrastar e soltar, compartilhar do
+      // celular (Web Share Target → #importar-compartilhado), favorito v2 (#importar=, compatível com #nova-sei= da 2.13) e
+      // "Buscar no SEI" (conector no agente/direto). O extrator (importador.js) é puro e baixado só quando usado. Sempre há PRÉVIA:
+      // nada é aplicado sem "Aplicar"; o que o usuário já digitou só muda se ele marcar. O texto bruto não é guardado em lugar nenhum.
+      const Importacao = (() => {
+        const $i = (id) => document.getElementById(id);
+        const CAMPOS = [ // campo do extrator → [rótulo, id do formulário]
+          ['referencia', 'Nº do processo / referência', 'ndReferencia'], ['canal', 'Canal', 'ndCanal'], ['razaoSocial', 'Razão social / estabelecimento', 'ndRazaoSocial'],
+          ['endereco', 'Endereço', 'ndEndereco'], ['bairro', 'Bairro', 'ndBairro'], ['tipoAcao', 'Tipo de ação', 'ndTipoAcao'], ['prioridade', 'Prioridade', 'ndPrioridade'],
+          ['origemCritica', 'Prazo crítico (origem)', 'ndOrigemCritica'], ['obsCoord', 'Orientação da coordenação', 'ndObsCoord'],
+          ['cnpj', 'CNPJ (vai para a ficha)', ''], ['lat', 'Local informado na origem (só referência; o GPS da vistoria é o do aparelho)', '']];
+        const CONF = { alta: ['confiança alta', 'bg-emerald-100 text-emerald-900'], media: ['confira', 'bg-amber-100 text-amber-950'], baixa: ['baixa — confira', 'bg-slate-200 text-slate-800'] };
+        const ORIGEM = { SEI: 'Detectado: SEI', COLAB: 'Detectado: Colab', DESCONHECIDA: 'Origem não identificada' };
+        let atual = null;          // resultado do extrator em prévia
+        let aplicada = null;       // extras aplicados (cnpj, lat, lng, origem) — vão para a ficha no cadastro
+        let pendente = null;       // recebido antes do login (favorito / compartilhar): processado ao entrar
+        let busca = { ativa: false, cancelada: false };
+        const tocados = new Set();
 
-        // 1. Número de processo (SEI e formatos municipais: 000/000000/0000, 0000000000/0000, 00000.000000/0000-00)
-        const procMatch = text.match(/\b(?:SEI[- ]?)?\d{2,6}[\/.]\d{3,8}\/\d{4}(?:-\d{2})?\b|\b\d{5}\.\d{6}\/\d{4}-\d{2}\b/i);
-        if (procMatch) out.referencia = procMatch[0].trim();
-
-        // 2. Interessado / Razão Social / Requerente
-        const razaoMatch = text.match(/(?:Interessad[oa]s?|Raz[ãa]o\s+Social|Requerente|Estabelecimento)\s*[:\-]\s*([^\n]+)/i);
-        if (razaoMatch) out.razaoSocial = razaoMatch[1].trim();
-
-        // 3. Endereço
-        const endMatch = text.match(/(?:Endere[çc]o|Local(?:iza[çc][ãa]o)?)\s*[:\-]\s*([^\n]+)/i)
-          || text.match(/\b((?:Rua|Av\.?|Avenida|Alameda|Estrada|Travessa|Pra[çc]a|Rodovia)\s+[^\n,]{3,80}(?:,\s*(?:n[º°]?\s*)?\d+[^\n]*)?)/i);
-        if (endMatch) out.endereco = endMatch[1].trim();
-
-        // 4. Bairro do município detectado no texto
-        const normText = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        for (const b of BAIRROS_MUNICIPIO) {
-          if (b === 'Outro') continue;
-          const nb = b.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          if (normText.includes(nb)) { out.bairro = b; break; }
+        function lib() { return loadLib('importador'); }
+        function contexto() {
+          const caps = SeiCaps.atual() || {}; const num = caps.numeracao || Direitos.config('sei_numeracao', null) || {};
+          const imp = Direitos.config('importador', {}) || {}; const cfg = TenantCore.getActiveConfig() || {};
+          return { bairros: BAIRROS_MUNICIPIO, aliasesBairros: imp.aliases_bairros || {}, canais: ConfigTela.canais(), numeracao: num.regex ? num : null,
+            siglasSei: num.orgao_sigla ? [String(num.orgao_sigla).toUpperCase()] : [], cidade: cfg.nome_municipio || '', bbox: imp.bbox || null,
+            cepFaixas: Array.isArray(imp.cep_faixas) ? imp.cep_faixas : [], canalColab: (imp.colab || {}).canal || 'Colab',
+            referenciasExistentes: state.demandas.map((d) => d.referencia).filter(Boolean) };
         }
-
-        // 5. Especificação / Assunto / Observação
-        const obsMatch = text.match(/(?:Especifica[çc][ãa]o|Assunto|Tipo(?:\s+do\s+Processo)?|Observa[çc][ãa]o)\s*[:\-]\s*([^\n]+)/i);
-        if (obsMatch) out.obsCoord = obsMatch[1].trim();
-
-        return out;
-      }
-
-      function applySeiDataToNovaDemanda(parsed) {
-        ndCard.classList.remove('hidden');
-        document.getElementById('ndCanal').value = 'Processo';
-        if (parsed.referencia) document.getElementById('ndReferencia').value = parsed.referencia;
-        if (parsed.razaoSocial) document.getElementById('ndRazaoSocial').value = parsed.razaoSocial;
-        if (parsed.endereco) document.getElementById('ndEndereco').value = parsed.endereco;
-        if (parsed.bairro && BAIRROS_MUNICIPIO.includes(parsed.bairro)) document.getElementById('ndBairro').value = parsed.bairro;
-        if (parsed.obsCoord) document.getElementById('ndObsCoord').value = parsed.obsCoord;
-      }
-
-      function buildSeiBookmarklet() {
-        const appUrl = (window.location.href || '').split('#')[0];
-        return `javascript:(function(){var t=(document.body.innerText||'');Array.from(document.querySelectorAll('iframe')).forEach(function(f){try{t+='\\n'+(f.contentDocument.body.innerText||'');}catch(e){}});var p=(t.match(/(?:SEI[- ]?)?\\d{2,6}[\\/.]\\d{3,8}\\/\\d{4}(?:-\\d{2})?|\\d{5}\\.\\d{6}\\/\\d{4}-\\d{2}/i)||[''])[0];var r=(t.match(/(?:Interessad[oa]s?|Raz[aã]o\\s+Social|Requerente)\\s*[:\\-]\\s*([^\\n]+)/i)||['',''])[1];var e=(t.match(/(?:Endere[cç]o|Local)\\s*[:\\-]\\s*([^\\n]+)/i)||['',''])[1];var o=(t.match(/(?:Especifica[cç][aã]o|Assunto)\\s*[:\\-]\\s*([^\\n]+)/i)||['',''])[1];var payload=encodeURIComponent(JSON.stringify({referencia:p.trim(),razaoSocial:r.trim(),endereco:e.trim(),obsCoord:o.trim()}));window.open('${appUrl}#nova-sei='+payload,'_blank');})();`;
-      }
-
-      document.getElementById('btnColarSei').addEventListener('click', async () => {
-        const painel = document.getElementById('painelImportSei');
-        if (navigator.clipboard && navigator.clipboard.readText) {
+        function podeImportar() { return isChefia(getCurrentUser()); }
+        // colagem de importação × colagem comum num campo (decide na hora, antes de baixar o extrator)
+        function pareceImportavel(t) {
+          t = String(t || '').trim(); if (!t) return false;
+          if (/\n/.test(t) || t.length > 80) return true;
+          return /\b[A-Z]{2,5}\s*-\s*\d{6}\s*\/\s*\d{6}\s*\/\s*\d{4}\b/.test(t) || /colab/i.test(t) || /^#\s?\d{5,12}$/.test(t) || /^https?:\/\//i.test(t)
+            || /\b\d{5}\.\d{6}\/\d{4}-\d{2}\b/.test(t) || /\b\d{10}\/(\d{4}|\d{2})\b/.test(t);
+        }
+        function abrirCartao() {
+          if (state.currentTab !== 'distribuicao') switchTab('distribuicao');
+          if (ndCard.classList.contains('hidden')) novoFormulario();   // cartão reaberto: nada da importação anterior
+          ndCard.classList.remove('hidden');
+          try { atualizarNdDepartamento(); } catch (e) {}
+        }
+        // entrada única: {texto, html} ou payload estruturado (favorito/compartilhar) ou resultado do "Buscar no SEI"
+        async function processar(entrada, origem) {
+          if (!podeImportar()) { showToast('A importação de demandas é da chefia (Distribuição › Nova Demanda).', 'warning'); return; }
+          abrirCartao();
+          let I;
+          try { I = await lib(); } catch (e) { showToast('Não foi possível carregar o importador agora. Confira a internet e tente de novo.', 'error'); return; }
+          const ctx = contexto();
+          let r;
           try {
-            const clip = await navigator.clipboard.readText();
-            if (clip && clip.trim().length > 5) {
-              const parsed = parseSeiRawText(clip);
-              if (parsed.referencia || parsed.razaoSocial || parsed.endereco) {
-                applySeiDataToNovaDemanda(parsed);
-                painel.classList.add('hidden');
-                showToast(`Dados do SEI importados (${parsed.referencia || 'texto identificado'})!`, 'success');
-                return;
-              }
-            }
-          } catch (err) {
-            // Clipboard permission denied — open manual paste box gracefully
+            if (entrada.consulta) r = I.extrairConsultaSei(entrada.consulta, ctx);
+            else if (entrada.payload) r = I.extrairPayload(entrada.payload, ctx);
+            else r = I.extrair(entrada.html && !/\S/.test(entrada.texto || '') ? I.htmlParaTexto(entrada.html) : (entrada.html && entrada.html.length < 300000 && /<t[dh]\b/i.test(entrada.html) ? I.htmlParaTexto(entrada.html) : entrada.texto), ctx);
+          } catch (e) { showToast('Não consegui ler esse texto. Preencha à mão ou copie de novo.', 'error'); return; }
+          atual = { ...r, entrada: origem };
+          desenhar();
+        }
+        function valorAtual(id) { const el = $i(id); return el ? String(el.value || '').trim() : ''; }
+        function exibir(campo, v) {
+          if (campo === 'lat') return `${Number(v).toFixed(5)}, ${Number((atual.campos || {}).lng).toFixed(5)}`;
+          return String(v);
+        }
+        function desenhar() {
+          const r = atual; if (!r) return;
+          const caixa = $i('ndImportPrevia');
+          $i('ndImportOrigem').textContent = (r.entrada === 'sei' ? 'Dados do SEI' : ORIGEM[r.origem] || r.origem);
+          $i('ndImportAvisos').innerHTML = (r.avisos || []).map((a) => `<p class="rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 text-[11px] font-semibold text-amber-950">${escapeHtml(a)}</p>`).join('');
+          const itens = CAMPOS.filter(([c]) => r.campos[c] !== undefined && r.campos[c] !== '' && !(c === 'lat' && r.campos.lng === undefined));
+          $i('ndImportCampos').innerHTML = itens.map(([c, rot, id]) => {
+            const v = r.campos[c]; const el = id ? $i(id) : null;
+            const opcaoOk = !el || el.tagName !== 'SELECT' || Array.from(el.options).some((o) => o.value === v);
+            const ja = id ? valorAtual(id) : '';
+            const digitado = id && tocados.has(id) && ja && ja !== String(v);
+            const igual = id && ja === String(v);
+            const revisar = (r.revisar || []).includes(c);   // texto livre (Especificação/Relato): pode ter dados de quem denunciou
+            const marcado = opcaoOk && !digitado && !igual && !revisar;
+            const [cr, cc] = CONF[r.confianca[c]] || CONF.baixa;
+            return `<li class="rounded-xl border ${digitado || revisar ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'} p-2" ${revisar ? 'data-imp-revisar' : ''}>
+              <label class="flex items-start gap-2 min-h-[44px] cursor-pointer">
+                <input type="checkbox" data-imp-campo="${c}" ${marcado ? 'checked' : ''} ${opcaoOk ? '' : 'disabled'} class="w-5 h-5 mt-0.5 shrink-0 accent-[#3d4146]" />
+                <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-600">${escapeHtml(rot)} <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${cc}">${escapeHtml(cr)}</span></span>
+                  <span class="block text-sm text-slate-900 break-words">${escapeHtml(exibir(c, v))}</span>
+                  ${revisar ? '<span class="block text-[11px] font-bold text-amber-900">Texto livre: pode conter dados de quem denunciou — revise antes de aplicar. Nome e endereço de pessoa que reconheci já saíram ([nome], [endereço]).</span>' : ''}
+                  ${digitado ? `<span class="block text-[11px] font-bold text-amber-900">Você já digitou: “${escapeHtml(ja)}”. Marque para substituir.</span>` : ''}
+                  ${igual ? '<span class="block text-[11px] text-slate-500">Igual ao que já está no formulário.</span>' : ''}
+                  ${!opcaoOk ? '<span class="block text-[11px] text-slate-500">Não existe essa opção neste município: escolha no formulário.</span>' : ''}</span></label></li>`;
+          }).join('') || '<li class="text-xs text-slate-500 rounded-xl bg-slate-50 border border-dashed border-slate-300 p-3">Nada para aplicar. Copie a tela do processo no SEI (ou o card do Colab) e cole de novo — ou preencha à mão.</li>';
+          const d = r.descartados || [];
+          $i('ndImportDescartados').innerHTML = d.length ? `<details class="rounded-lg border border-slate-200 text-[11px]"><summary class="min-h-[44px] px-2 flex items-center cursor-pointer font-bold text-slate-700">Não importado para proteger o cidadão (${d.length})</summary>
+            <ul class="px-3 pb-2 list-disc pl-6 text-slate-600">${d.map((x) => `<li>${escapeHtml(x.rotulo)}: ${escapeHtml(x.motivo)}</li>`).join('')}</ul></details>` : '';
+          $i('btnImportAplicar').disabled = !itens.length;
+          $i('painelImportSei').classList.add('hidden'); $i('btnImportarMais').setAttribute('aria-expanded', 'false');
+          caixa.classList.remove('hidden');
+          caixa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          try { $i('ndImportPreviaTit').focus({ preventScroll: true }); } catch (e) {}
+          duplicidade();
+          const ref = r.campos.referencia;
+          if (ref && $i('ndBuscaSeiNumero') && !$i('ndBuscaSeiNumero').value) $i('ndBuscaSeiNumero').value = r.origem === 'SEI' ? ref : '';
+        }
+        // aviso de duplicidade: mesma referência (demandas do aparelho) e mesmo alvo (documentos já emitidos, no servidor)
+        async function duplicidade() {
+          const r = atual; const box = $i('ndImportDuplicidade'); if (!r || !box) return;
+          const norm = (x) => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+          const semAc = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const avisos = [];
+          const ref = norm(r.campos.referencia);
+          const mesmas = ref.length >= 5 ? state.demandas.filter((d) => norm(d.referencia) === ref) : [];
+          mesmas.slice(0, 3).forEach((d) => avisos.push(`Já existe demanda com a referência ${d.referencia} (${d.status || '—'}${d.fiscalId ? ` · ${getUserById(d.fiscalId).nome}` : ''}). Se for o mesmo caso, cadastre como "Retorno".`));
+          const end = semAc(r.campos.endereco); const raz = semAc(r.campos.razaoSocial);
+          const abertas = state.demandas.filter((d) => d.status !== 'Concluída' && !mesmas.includes(d)
+            && ((end.length >= 8 && semAc(d.endereco) === end) || (raz.length >= 5 && semAc(d.razaoSocial) === raz)));
+          abertas.slice(0, 3).forEach((d) => avisos.push(`Demanda em aberto para o mesmo ${semAc(d.endereco) === end ? 'endereço' : 'estabelecimento'}: ${d.referencia || d.razaoSocial} (${d.status}).`));
+          const pintar = (lista) => { box.innerHTML = lista.map((a) => `<p class="rounded-lg bg-rose-50 border border-rose-200 px-2 py-1.5 text-[11px] font-semibold text-rose-950">${escapeHtml(a)}</p>`).join(''); };
+          pintar(avisos);
+          if (!cloudReady() || (!r.campos.cnpj && end.length < 8 && raz.length < 5)) return;
+          try {
+            const dono = atual;
+            const { data } = await sbClient.rpc('dfp_documentos_mesmo_alvo', { p: { documento: r.campos.cnpj || '', endereco: r.campos.endereco || '', razao: r.campos.razaoSocial || '' } });
+            if (dono !== atual || !data || !data.total) return;
+            const itens = data.itens || [];
+            avisos.push(`${itens.length} documento(s) fiscal(is) já emitido(s) para o mesmo alvo (${[...new Set(itens.flatMap((x) => x.motivos || []))].join(', ')}): ${itens.slice(0, 3).map((x) => `${x.numero}${x.prazo_vencido ? ' — prazo vencido' : ''}`).join('; ')}${itens.length > 3 ? '…' : ''}.`);
+            pintar(avisos);
+          } catch (e) { /* sem rede: fica o aviso local */ }
+        }
+        function aplicar() {
+          const r = atual; if (!r) return;
+          const marcados = new Set(Array.from(document.querySelectorAll('#ndImportCampos [data-imp-campo]:checked')).map((x) => x.dataset.impCampo));
+          const feitos = [];
+          for (const [c, , id] of CAMPOS) {
+            if (!marcados.has(c) || !id) continue;
+            const el = $i(id); if (!el) continue;
+            const v = String(r.campos[c]);
+            if (el.tagName === 'SELECT' && !Array.from(el.options).some((o) => o.value === v)) continue;
+            el.value = v; tocados.delete(id); feitos.push(id);
+            el.classList.add('ring-2', 'ring-emerald-500'); setTimeout(() => el.classList.remove('ring-2', 'ring-emerald-500'), 2500);
           }
+          // revisão 2.14: cada importação aplicada SUBSTITUI a anterior (o CNPJ/local de A nunca vai para a demanda B)
+          aplicada = { origem: { fonte: r.entrada === 'sei' ? 'SEI_CONSULTA' : r.origem, entrada: r.entrada || 'colar', idExterno: (r.extras || {}).idExterno || r.campos.referencia || '', em: new Date().toISOString() } };
+          if (marcados.has('cnpj')) aplicada.cnpj = r.campos.cnpj;
+          if (marcados.has('lat') && Number.isFinite(Number(r.campos.lat)) && Number.isFinite(Number(r.campos.lng))) {
+            aplicada.localInformado = { lat: Number(r.campos.lat), lng: Number(r.campos.lng), fonte: r.origem === 'COLAB' ? 'Colab' : r.origem === 'SEI' ? 'SEI' : 'origem' };
+          }
+          fecharPrevia();
+          mostrarExtras();
+          try { atualizarNdDepartamento(); } catch (e) {}
+          const vazio = ['ndRazaoSocial', 'ndEndereco', 'ndReferencia', 'ndFiscal'].map($i).find((el) => el && !String(el.value || '').trim());
+          showToast(`${feitos.length + (aplicada.cnpj && marcados.has('cnpj') ? 1 : 0)} campo(s) preenchido(s). Confira${vazio ? ' e complete o que falta' : ''} antes de cadastrar.`, 'success');
+          const alvo = vazio || $i('ndFiscal');
+          if (alvo) { alvo.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { alvo.focus({ preventScroll: true }); } catch (e) {} }
         }
-        painel.classList.toggle('hidden');
-        document.getElementById('txtColaSei').focus();
-      });
-
-      document.getElementById('btnFecharPainelSei').addEventListener('click', () => {
-        document.getElementById('painelImportSei').classList.add('hidden');
-      });
-
-      document.getElementById('btnExtrairSei').addEventListener('click', () => {
-        const raw = document.getElementById('txtColaSei').value;
-        if (!raw.trim()) {
-          showToast('Cole o texto copiado da aba do SEI antes de extrair.', 'warning');
-          return;
+        function fecharPrevia() { atual = null; $i('ndImportPrevia').classList.add('hidden'); $i('ndImportCampos').innerHTML = ''; $i('ndImportDuplicidade').innerHTML = ''; }
+        function limpar() { fecharPrevia(); aplicada = null; pendente = null; tocados.clear(); busca.cancelada = true; const t = $i('txtColaSei'); if (t) t.value = ''; mostrarExtras(); }
+        // formulário novo (aberto agora): nada de uma importação anterior vai junto
+        function novoFormulario() {
+          fecharPrevia(); aplicada = null; tocados.clear(); mostrarExtras();
+          // o que ficou digitado no formulário (fechado sem cadastrar) continua protegido: a prévia mostra "Você já digitou"
+          CAMPOS.forEach(([, , id]) => {
+            const el = id && $i(id); if (!el) return;
+            const opts = el.tagName === 'SELECT' ? Array.from(el.options) : null; let def = opts ? opts.findIndex((o) => o.defaultSelected) : -1; if (opts && def < 0) def = 0;
+            const mudou = opts ? el.selectedIndex !== def : el.value !== el.defaultValue;
+            if (mudou && String(el.value || '').trim()) tocados.add(id);
+          });
         }
-        const parsed = parseSeiRawText(raw);
-        applySeiDataToNovaDemanda(parsed);
-        document.getElementById('painelImportSei').classList.add('hidden');
-        document.getElementById('txtColaSei').value = '';
-        showToast('Campos preenchidos com os dados do SEI!', 'success');
-      });
-
-      function copyBookmarkletAction() {
-        copyTextFallback(buildSeiBookmarklet());
-        showToast('Atalho 1-Clique copiado! Crie um favorito no navegador e cole esse código no campo URL.', 'success');
-      }
-      document.getElementById('btnCopiarBookmarklet').addEventListener('click', copyBookmarkletAction);
-      document.getElementById('btnCopiarBookmarkletAdmin').addEventListener('click', copyBookmarkletAction);
-
-      document.getElementById('btnCopiarTeamsFlow')?.addEventListener('click', () => {
-        const msg = `🔔 *Nova Demanda de Fiscalização Atribuída (DFP Campo)*\n\n• **Processo / Ref.:** @{triggerOutputs()?['body/ReferenciaSEI']}\n• **Estabelecimento:** @{triggerOutputs()?['body/RazaoSocial']}\n• **Local:** @{triggerOutputs()?['body/Endereco']}\n• **Prioridade:** @{triggerOutputs()?['body/Prioridade']}\n• **Orientação da Coordenação:** @{triggerOutputs()?['body/ObsCoord']}\n\n👉 Abrir diretamente no celular:\nhttps://SEU_TENANT.sharepoint.com/sites/SEU_SITE/SiteAssets/DFP_Campo.aspx#demanda=@{triggerOutputs()?['body/Title']}`;
-        copyTextFallback(msg);
-        showToast('Modelo de mensagem para o Power Automate (Teams) copiado!', 'success');
-      });
+        // o que a importação aplicou e vai com ESTA demanda, à vista no formulário (com "Remover")
+        function mostrarExtras() {
+          const box = $i('ndImportExtras'); if (!box) return;
+          const a = aplicada || {}; const itens = [];
+          if (a.cnpj) itens.push(['cnpj', `CNPJ ${escapeHtml(a.cnpj)} (vai para a ficha)`]);
+          if (a.localInformado) itens.push(['local', `Local informado na origem (${escapeHtml(a.localInformado.fonte)}): ${a.localInformado.lat.toFixed(5)}, ${a.localInformado.lng.toFixed(5)} — só referência; a vistoria usa o GPS do aparelho`]);
+          if (a.origem && a.origem.idExterno) itens.push(['origem', `Origem registrada: ${escapeHtml(a.origem.fonte === 'SEI_CONSULTA' ? 'SEI (busca)' : a.origem.fonte)} ${escapeHtml(a.origem.idExterno)}`]);
+          box.classList.toggle('hidden', !itens.length);
+          box.innerHTML = itens.length ? `<p class="font-bold text-slate-700">Da importação, vai com esta demanda:</p>` + itens.map(([k, t]) =>
+            `<div class="flex flex-wrap items-center justify-between gap-2" data-imp-extra="${k}"><span>${t}</span><button type="button" data-imp-remover="${k}" class="min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white font-bold">Remover</button></div>`).join('') : '';
+        }
+        // extras do importador no cadastro da demanda (cnpj e localização vão para a ficha; a origem fica registrada, sem o texto bruto)
+        function extrasParaCadastro() {
+          if (!aplicada) return {};
+          const me = getCurrentUser();
+          const x = {};
+          if (aplicada.cnpj) x.cnpj = aplicada.cnpj;
+          // revisão 2.14: a coordenada da origem (cidadão/Colab) é referência da demanda — nunca lat/lng (o "GPS OK" da vistoria)
+          if (aplicada.localInformado) x.localInformado = { ...aplicada.localInformado };
+          if (aplicada.origem) x.origemImportacao = { ...aplicada.origem, por: me.id || '' };
+          return x;
+        }
+        // "Colar e preencher": lê a área de transferência (HTML quando houver); sem permissão, abre a caixa para colar
+        async function colarDaAreaDeTransferencia() {
+          let texto = ''; let html = '';
+          try {
+            if (navigator.clipboard && navigator.clipboard.read) {
+              const itens = await navigator.clipboard.read();
+              for (const it of itens) {
+                if (!html && it.types.includes('text/html')) html = await (await it.getType('text/html')).text();
+                if (!texto && it.types.includes('text/plain')) texto = await (await it.getType('text/plain')).text();
+              }
+            } else if (navigator.clipboard && navigator.clipboard.readText) texto = await navigator.clipboard.readText();
+          } catch (e) {
+            try { if (navigator.clipboard && navigator.clipboard.readText) texto = await navigator.clipboard.readText(); } catch (x) { /* sem permissão */ }
+          }
+          if (!String(texto || '').trim() && !String(html || '').trim()) {
+            abrirCartao();
+            $i('painelImportSei').classList.remove('hidden'); $i('btnImportarMais').setAttribute('aria-expanded', 'true');
+            prepararPainel();
+            showToast('Não consegui ler o que foi copiado. Cole na caixa (toque longo › Colar) e toque em "Ler e mostrar o que achei".', 'info');
+            try { $i('txtColaSei').focus(); } catch (e) {}
+            return;
+          }
+          processar({ texto, html }, 'colar');
+        }
+        // painel "Mais formas": favorito e Buscar no SEI (só quando o conector permite a consulta)
+        async function prepararPainel() {
+          try {
+            const I = await lib();
+            const base = (window.location.href || '').split('#')[0].split('?')[0];
+            $i('lnkFavoritoDfp').setAttribute('href', I.favorito(base));
+          } catch (e) { /* sem rede: o resto do painel funciona */ }
+          const caps = await SeiCaps.obter(true).catch(() => null);   // abriu "Mais formas": lê de novo o que o SEI permite agora
+          const pode = !!(caps && caps.consulta);
+          $i('ndBuscaSeiBox').classList.toggle('hidden', !pode);
+          if (pode && caps.numeracao && caps.numeracao.exemplo) $i('ndBuscaSeiNumero').placeholder = `Ex.: ${caps.numeracao.exemplo}`;
+        }
+        // "Buscar no SEI" (dfp_sei_consultar_processo + dfp_sei_consulta_resultado a cada 2,5 s, até 60 s, com progresso)
+        async function buscarNoSei() {
+          const btn = $i('btnBuscarSei'); const num = $i('ndBuscaSeiNumero').value.trim(); const msg = $i('ndBuscaSeiMsg');
+          const mostrar = (t, erro) => { msg.textContent = t; msg.className = `text-[11px] font-semibold ${erro ? 'text-rose-800' : 'text-slate-700'}`; msg.classList.remove('hidden'); };
+          msg.classList.add('hidden');
+          if (num.length < 5) { mostrar('Digite o número do processo no SEI.', true); $i('ndBuscaSeiNumero').focus(); return; }
+          if (busca.ativa || !cloudReady()) { if (!cloudReady()) mostrar('A busca no SEI precisa de internet.', true); return; }
+          busca = { ativa: true, cancelada: false };
+          btn.disabled = true; const rot = btn.textContent; btn.textContent = 'Buscando…';
+          const prog = $i('ndBuscaSeiProgresso'); const barra = $i('ndBuscaSeiBarra'); const txt = $i('ndBuscaSeiTexto');
+          const fim = () => { busca.ativa = false; btn.disabled = false; btn.textContent = rot; prog.classList.add('hidden'); };
+          try {
+            const { data: v } = await sbClient.rpc('dfp_sei_validar_numero', { p_numero: num });
+            if (v && v.valido === false) { mostrar(`Número inválido: ${v.motivo || 'fora do formato'}.`, true); return; }
+            const { data, error } = await sbClient.rpc('dfp_sei_consultar_processo', { p_numero: (v && v.normalizado) || num });
+            if (error) { mostrar(erroDfp(error), true); return; }
+            let r = data || {};
+            const inicio = Date.now(); const limite = Math.max(10, Math.min(60, Number(r.aguardar_s) || 60)) * 1000;
+            prog.classList.remove('hidden');
+            while (r.status === 'PENDENTE' && !busca.cancelada && Date.now() - inicio < limite) {
+              const pct = Math.min(100, Math.round(((Date.now() - inicio) / limite) * 100));
+              barra.style.width = `${Math.max(5, pct)}%`;
+              txt.textContent = `Consultando o SEI… ${Math.round((Date.now() - inicio) / 1000)} s de até ${Math.round(limite / 1000)} s. Pode continuar preenchendo.`;
+              await new Promise((ok) => setTimeout(ok, 2500));
+              if (busca.cancelada) break;
+              const q = await sbClient.rpc('dfp_sei_consulta_resultado', { p_consulta_id: r.consulta_id });
+              if (q.error) { mostrar(erroDfp(q.error), true); return; }
+              r = { ...r, ...(q.data || {}) };
+            }
+            if (busca.cancelada) { mostrar('Busca interrompida.', false); return; }
+            if (r.status === 'CONCLUIDA' && r.resultado) { barra.style.width = '100%'; processar({ consulta: r.resultado }, 'sei'); mostrar('Dados do SEI recebidos: confira e aplique.', false); return; }
+            if (r.status === 'NAO_ENCONTRADO') { mostrar('Processo não encontrado no SEI (ou sigiloso). Confira o número.', true); return; }
+            if (r.status === 'ERRO') { mostrar(`O SEI não respondeu à consulta: ${r.erro || 'tente mais tarde'}.`, true); return; }
+            mostrar('O SEI não respondeu em 60 s (o agente do município pode estar parado). Tente de novo mais tarde ou copie os dados da tela do SEI.', true);
+          } catch (e) { mostrar('Sem conexão com o servidor. Confira a internet e tente de novo.', true); }
+          finally { fim(); }
+        }
+        // recebido antes do login (favorito, compartilhar): segura na memória e processa ao entrar
+        function receber(entrada, origem) {
+          const me = getCurrentUser();
+          if (!me || !me.id || !$i('loginScreen').classList.contains('hidden')) { pendente = { entrada, origem }; return; }
+          processar(entrada, origem);
+        }
+        function aoEntrar() { if (!pendente) return; const p = pendente; pendente = null; setTimeout(() => processar(p.entrada, p.origem), 300); }
+        // rotas: #importar= (favorito v2), #nova-sei= (2.13), #importar-compartilhado (Web Share Target), #importar-texto= (Atalhos do iPhone)
+        async function rota() {
+          const hash = window.location.hash || '';
+          const qp = new URLSearchParams(window.location.search);
+          const limparUrl = () => history.replaceState(null, '', window.location.pathname + (qp.has('compartilhar') ? '' : window.location.search));
+          // revisão 2.14: "?compartilhar=…" por GET (qualquer link) NÃO abre prévia — o texto da denúncia nem passa pela URL; o
+          // único caminho do celular é o Web Share Target (POST recebido pelo service worker, que confere a origem)
+          if (qp.has('compartilhar')) { limparUrl(); return false; }
+          if (hash.startsWith('#importar-compartilhado')) {
+            limparUrl();
+            try {
+              const c = await caches.open('dfp-compartilhado');
+              const r = await c.match('./__compartilhado.json');
+              await c.delete('./__compartilhado.json');
+              const dados = r ? await r.json() : null;
+              if (dados && (dados.text || dados.title || dados.url)) receber({ payload: { v: 2, origem: 'compartilhar', title: dados.title, text: dados.text, url: dados.url } }, 'compartilhar');
+              else showToast('Nada foi recebido do compartilhamento. Copie o texto e use "Colar e preencher".', 'warning');
+            } catch (e) { showToast('Não consegui ler o que foi compartilhado. Copie o texto e use "Colar e preencher".', 'warning'); }
+            return true;
+          }
+          if (hash.startsWith('#importar-texto=')) {
+            let t = ''; try { t = decodeURIComponent(hash.slice('#importar-texto='.length)).slice(0, 20000); } catch (e) {}
+            limparUrl(); if (t) receber({ texto: t }, 'atalho'); return true;
+          }
+          if (hash.startsWith('#importar=') || hash.startsWith('#nova-sei=')) {
+            const bruto = hash; limparUrl();   // o fragmento sai da barra de endereço (e do histórico) imediatamente
+            let I; try { I = await lib(); } catch (e) { showToast('Não foi possível carregar o importador agora.', 'error'); return true; }
+            const p = I.lerFragmento(bruto);
+            if (!p || p.erro) { showToast('Os dados recebidos do favorito estão incompletos. Use o favorito de novo ou copie e cole.', 'warning'); return true; }
+            receber({ payload: p }, 'favorito'); return true;
+          }
+          return false;
+        }
+        // eventos
+        $i('btnColarSei').addEventListener('click', colarDaAreaDeTransferencia);
+        $i('btnImportarMais').addEventListener('click', () => {
+          const p = $i('painelImportSei'); const abrir = p.classList.contains('hidden');
+          p.classList.toggle('hidden', !abrir); $i('btnImportarMais').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+          if (abrir) { prepararPainel(); try { $i('txtColaSei').focus(); } catch (e) {} }
+        });
+        $i('btnFecharPainelSei').addEventListener('click', () => { $i('painelImportSei').classList.add('hidden'); $i('btnImportarMais').setAttribute('aria-expanded', 'false'); });
+        $i('btnExtrairSei').addEventListener('click', () => {
+          const raw = $i('txtColaSei').value;
+          if (!raw.trim()) { showToast('Cole o texto copiado do SEI ou do Colab na caixa antes de ler.', 'warning'); $i('txtColaSei').focus(); return; }
+          $i('txtColaSei').value = '';   // o texto bruto não fica na tela
+          processar({ texto: raw }, 'colar');
+        });
+        $i('btnImportAplicar').addEventListener('click', aplicar);
+        $i('btnImportDescartar').addEventListener('click', () => { fecharPrevia(); showToast('Importação descartada: nada foi alterado.', 'info'); });
+        $i('btnBuscarSei').addEventListener('click', buscarNoSei);
+        $i('ndBuscaSeiNumero').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); buscarNoSei(); } });
+        $i('btnBuscarSeiCancelar').addEventListener('click', () => { busca.cancelada = true; });
+        $i('lnkFavoritoDfp').addEventListener('click', (ev) => { ev.preventDefault(); showToast('Arraste este botão para a barra de favoritos. Depois, use-o na tela do processo no SEI ou no Colab.', 'info'); });
+        const copiarFavorito = async () => {
+          try { const I = await lib(); copyTextFallback(I.favorito((window.location.href || '').split('#')[0].split('?')[0])); showToast('Código do favorito copiado: crie um favorito e cole no campo "URL" (endereço).', 'success'); }
+          catch (e) { showToast('Não foi possível gerar o favorito agora.', 'error'); }
+        };
+        $i('btnCopiarBookmarklet').addEventListener('click', copiarFavorito);
+        $i('btnCopiarBookmarkletAdmin')?.addEventListener('click', copiarFavorito);
+        // Ctrl+V no cartão FORA dos campos importa; dentro de um campo a colagem é sempre normal (revisão 2.14: número do processo,
+        // orientação longa e o "Buscar no SEI" eram sequestrados) — se o texto parecer a tela inteira do SEI/Colab, só oferece importar
+        let oferta = null;
+        const esconderOferta = () => { oferta = null; $i('ndOfertaImportar').classList.add('hidden'); };
+        ndCard.addEventListener('paste', (e) => {
+          const cd = e.clipboardData; if (!cd) return;
+          const alvo = e.target;
+          const txt = cd.getData('text/plain') || ''; const html = cd.getData('text/html') || '';
+          if (!txt.trim() && !html.trim()) return;
+          const campo = alvo && alvo.closest ? alvo.closest('input, textarea, select, [contenteditable="true"]') : null;
+          if (campo) {
+            if (campo.id !== 'txtColaSei' && campo.id !== 'ndBuscaSeiNumero' && /\n/.test(txt.trim()) && pareceImportavel(txt)) {
+              oferta = { texto: txt, html, campo, antes: campo.value };
+              $i('ndOfertaImportar').classList.remove('hidden');
+            }
+            return;   // colagem normal no campo
+          }
+          e.preventDefault();
+          esconderOferta();
+          processar({ texto: txt, html }, 'colar');
+        });
+        $i('btnOfertaImportar').addEventListener('click', () => {
+          const o = oferta; esconderOferta(); if (!o) return;
+          if (o.campo && document.contains(o.campo)) o.campo.value = o.antes;   // o que foi colado no campo sai (vira importação)
+          processar({ texto: o.texto, html: o.html }, 'colar');
+        });
+        $i('btnOfertaFechar').addEventListener('click', esconderOferta);
+        // arrastar e soltar (texto, HTML ou link)
+        let arrastando = 0;
+        const temTexto = (ev) => { const t = Array.from((ev.dataTransfer && ev.dataTransfer.types) || []); return t.includes('text/plain') || t.includes('text/html') || t.includes('text/uri-list'); };
+        ndCard.addEventListener('dragenter', (ev) => { if (!temTexto(ev)) return; arrastando++; ndCard.classList.add('ring-4', 'ring-blue-300'); });
+        ndCard.addEventListener('dragleave', () => { arrastando = Math.max(0, arrastando - 1); if (!arrastando) ndCard.classList.remove('ring-4', 'ring-blue-300'); });
+        ndCard.addEventListener('dragover', (ev) => { if (temTexto(ev)) ev.preventDefault(); });
+        ndCard.addEventListener('drop', (ev) => {
+          arrastando = 0; ndCard.classList.remove('ring-4', 'ring-blue-300');
+          if (!temTexto(ev)) return;
+          const alvo = ev.target; const txt = ev.dataTransfer.getData('text/plain') || ev.dataTransfer.getData('text/uri-list') || ''; const html = ev.dataTransfer.getData('text/html') || '';
+          if (alvo && alvo.closest && alvo.closest('input, textarea, select, [contenteditable="true"]')) return;   // soltar num campo: normal
+          ev.preventDefault();
+          processar({ texto: txt, html }, 'arrastar');
+        });
+        // o que o usuário digitou (para a prévia nunca sobrescrever sem mostrar)
+        CAMPOS.forEach(([, , id]) => { const el = id && $i(id); if (el) { el.addEventListener('input', () => tocados.add(id)); el.addEventListener('change', (ev) => { if (ev.isTrusted) tocados.add(id); }); } });
+        $i('ndImportExtras')?.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-imp-remover]'); if (!b || !aplicada) return;
+          const k = b.dataset.impRemover;
+          if (k === 'cnpj') delete aplicada.cnpj; else if (k === 'local') delete aplicada.localInformado; else if (k === 'origem') delete aplicada.origem;
+          mostrarExtras(); showToast('Removido desta demanda.', 'info');
+        });
+        return { processar, receber, aoEntrar, rota, limpar, novoFormulario, extrasParaCadastro, fecharPrevia, prepararPainel, tocados };
+      })();
+      window.Importacao = Importacao;
 
       function handleUrlHashRouting() {
         const hash = window.location.hash || '';
-        if (hash.startsWith('#nova-sei=')) {
-          try {
-            const payload = JSON.parse(decodeURIComponent(hash.slice('#nova-sei='.length)));
-            switchTab('distribuicao');
-            applySeiDataToNovaDemanda(payload);
-            showToast('Dados recebidos diretamente da aba do SEI!', 'success');
-            history.replaceState(null, '', window.location.pathname + window.location.search);
-          } catch (err) {}
-        } else if (hash.startsWith('#demanda=')) {
+        if (hash.startsWith('#importar') || hash.startsWith('#nova-sei=') || new URLSearchParams(window.location.search).has('compartilhar')) { Importacao.rota(); return; }
+        if (hash.startsWith('#demanda=')) {
           const targetId = decodeURIComponent(hash.slice('#demanda='.length));
           const found = state.demandas.find(d => d.id === targetId || d.referencia === targetId);
           if (found) {
@@ -9003,6 +9394,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
       }
       window.addEventListener('hashchange', handleUrlHashRouting);
+
+      document.getElementById('btnCopiarTeamsFlow')?.addEventListener('click', () => {
+        const msg = `🔔 *Nova Demanda de Fiscalização Atribuída (DFP Campo)*\n\n• **Processo / Ref.:** @{triggerOutputs()?['body/ReferenciaSEI']}\n• **Estabelecimento:** @{triggerOutputs()?['body/RazaoSocial']}\n• **Local:** @{triggerOutputs()?['body/Endereco']}\n• **Prioridade:** @{triggerOutputs()?['body/Prioridade']}\n• **Orientação da Coordenação:** @{triggerOutputs()?['body/ObsCoord']}\n\n👉 Abrir diretamente no celular:\nhttps://SEU_TENANT.sharepoint.com/sites/SEU_SITE/SiteAssets/DFP_Campo.aspx#demanda=@{triggerOutputs()?['body/Title']}`;
+        copyTextFallback(msg);
+        showToast('Modelo de mensagem para o Power Automate (Teams) copiado!', 'success');
+      });
+
 
       // --- 1. MENU DO USUÁRIO: APARÊNCIA (texto, contraste, animações) — guardada neste aparelho ---
       const LAYOUT_KEY = 'dfp_campo_layout_v1';
@@ -9193,7 +9591,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (me.role === 'fiscal') return ['fiscal'];
           return me.role === 'admin' ? ['admin', 'chefia'] : ['chefia'];
         }
-        const paraMim = (x) => !Array.isArray(x.papeis) || !x.papeis.length || x.papeis.some((p) => papeis().includes(p));
+        // v2.14: "modulos" (opcional) — o destaque só aparece no município que contratou pelo menos um deles
+        const paraMim = (x) => (!Array.isArray(x.papeis) || !x.papeis.length || x.papeis.some((p) => papeis().includes(p)))
+          && (!Array.isArray(x.modulos) || !x.modulos.length || x.modulos.some((m) => Direitos.tem(String(m))));
         const abaExiste = (id) => !!document.querySelector(`#mobileBottomNav [data-tab="${CSS.escape(id)}"], #mainNav [data-tab="${CSS.escape(id)}"]`);
         function acaoPossivel(a) {
           if (!a || typeof a !== 'object') return false;
@@ -9205,6 +9605,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (a.tipo === 'menu') { setTimeout(() => $n('btnMenuUsuario')?.click(), 60); return; }
           if (a.alvo === 'documentos') { DocsFiscais.abrirConsulta({ painel: a.painel || 'consultar' }); return; }
           switchTab(a.alvo);
+          if (a.alvo === 'equipe' && a.grupo) { try { AdminGrupos.ir(a.grupo); } catch (e) {} }   // v2.14: assunto da Administração
           window.scrollTo({ top: 0, behavior: 'smooth' });
           if (a.foco) setTimeout(() => { const e = $n(a.foco); if (e && e.offsetParent) { e.scrollIntoView({ block: 'center' }); try { e.focus(); } catch (x) {} } }, 200);
         }
@@ -9658,7 +10059,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           validacaoParecer: '',
           validacaoData: '',
           validacaoAutor: ''
+          // (revisão 2.14) o Retorno herda o CNPJ e o GPS da demanda de origem; nada da importação 1 clique entra aqui
         };
+        delete nova.origemImportacao;
         state.demandas.unshift(nova);
         saveState();
         SharePointAdapter.upsertDemanda(nova);
@@ -11430,6 +11833,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         document.getElementById('edTextoInformativo').value = fvIrreg;
         document.getElementById('edBaseInformativa').value = '';
         document.getElementById('edSancaoPrevista').value = '';
+        ['edDomLogradouro', 'edDomNumero', 'edDomComplemento', 'edDomBairro', 'edDomCep', 'edDomMunicipio', 'edDomUf'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const domBox = document.getElementById('edDomicilioBox'); if (domBox) domBox.open = false;
         HipoteseAuto.limpar();
 
         if (fromIa && lastLegisAiData) {
@@ -12825,8 +13230,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         };
         const RECURSO = { EM_ANALISE: ['em análise', 'bg-amber-100 text-amber-950'], PROCEDENTE: ['procedente (anulado)', 'bg-emerald-100 text-emerald-900'],
           IMPROCEDENTE: ['improcedente (mantido)', 'bg-rose-100 text-rose-900'], PARCIAL: ['parcialmente procedente', 'bg-sky-100 text-sky-900'] };
-        const COBRANCA = { AGUARDANDO: 'aguardando lançamento', LANCADO: 'lançado no tributário', COBRANCA_ADMINISTRATIVA: 'cobrança administrativa',
-          DIVIDA_ATIVA: 'inscrito em dívida ativa', EXECUCAO_FISCAL: 'execução fiscal', PARCELADO: 'parcelado', PAGO: 'pago', EXTINTO: 'extinto / cancelado' };
+        const COBRANCA = { AGUARDANDO: 'aguardando lançamento', ENVIADO: 'enviado ao tributário', LANCADO: 'lançado no tributário', COBRANCA_ADMINISTRATIVA: 'cobrança administrativa',
+          DIVIDA_ATIVA: 'inscrito em dívida ativa', PROTESTADO: 'protestado', EXECUCAO_FISCAL: 'execução fiscal', PARCELADO: 'parcelado',
+          SUSPENSO_JUDICIAL: 'suspenso por decisão judicial', PAGO: 'pago', EXTINTO: 'extinto / cancelado' };
         let usuario = null;          // dono do estado: trocar de usuário no aparelho limpa tudo (nada vaza entre sessões)
         let painel = null;
         const cons = { itens: [], total: 0, filtros: null, pedido: 0, feita: false, local: null };
@@ -13242,17 +13648,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const vinc = (d.vinculos || []).map((v) => `<li>${escapeHtml(v.relacao)}: <strong>${escapeHtml(v.numero || '')}</strong></li>`).join('');
           const recursos = (d.recursos || []).map((r) => { const [rr, cor] = RECURSO[r.status] || [r.status, 'bg-slate-100'];
             return `<li class="rounded-lg border border-slate-200 p-2 space-y-1"><p><strong>${escapeHtml(r.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} (${Number(r.instancia)}ª instância)</strong> · protocolo ${escapeHtml(r.protocolo)} em ${escapeHtml(dataBR(r.protocolado_em))} <span class="px-1.5 py-0.5 rounded ${cor}">${escapeHtml(rr)}</span></p>
-              ${r.decisao ? `<p class="text-slate-700">Decisão (${escapeHtml(quando(r.decidido_em))}): ${escapeHtml(r.decisao)}</p>` : ''}
-              ${r.status === 'EM_ANALISE' && d.pode_registrar && Direitos.tem('contencioso') ? `<form data-decidir="${escapeHtml(r.id)}" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                <select name="resultado" class="min-h-[44px] rounded-lg border border-slate-300 px-2"><option value="IMPROCEDENTE">Improcedente (mantém)</option><option value="PROCEDENTE">Procedente (anula)</option><option value="PARCIAL">Parcialmente procedente</option></select>
-                <input name="texto" required minlength="10" placeholder="Fundamentação da decisão" class="sm:col-span-2 min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                <button class="sm:col-span-3 min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar decisão</button></form>` : ''}</li>`; }).join('');
+              ${r.decisao ? `<p class="text-slate-700">Decisão (${escapeHtml(quando(r.decidido_em))}): ${escapeHtml(r.decisao)}</p>` : ''}</li>`; }).join('');
           const auto = d.tipo === 'AUTO DE INFRAÇÃO';
-          const podeProtocolar = auto && d.pode_registrar && Direitos.tem('contencioso') && !d.cancelado
-            && !(d.recursos || []).some((r) => r.status === 'EM_ANALISE') && (d.recursos || []).length < 2
-            && !(d.recursos || []).some((r) => r.status === 'PROCEDENTE');
+          // v2.14: protocolo, decisão (com valor resultante), ciência da decisão, reexame e lançamento ficam no cartão do contencioso
+          // (integracoes.js), abaixo — o mesmo de Pós-Campo
+          const contChefia = auto && d.pode_registrar && Direitos.tem('contencioso') && !d.cancelado;
           const cob = d.cobranca;
-          const cobOpts = Object.entries(COBRANCA).map(([k, v]) => `<option value="${k}" ${cob && cob.situacao === k ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+          const cobOpts = COBRANCA_MANUAL.map((k) => `<option value="${k}" ${cob && cob.situacao === k ? 'selected' : ''}>${escapeHtml(COBRANCA[k] || k)}</option>`).join('');
+          const cobSit = (cob && COBRANCA_MANUAL.includes(cob.situacao)) ? cob.situacao : 'LANCADO';
           $d('docDetCorpo').innerHTML = `
             <section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Sujeito passivo</h4>
               <p class="text-sm font-bold">${escapeHtml(d.razao || '—')}</p>
@@ -13263,40 +13666,135 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             ${vinc ? `<section class="space-y-1"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Documentos vinculados</h4><ul class="list-disc pl-4">${vinc}</ul></section>` : ''}
             ${auto ? `<section class="space-y-2"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Defesa e recursos</h4>
               ${recursos ? `<ul class="space-y-2">${recursos}</ul>` : '<p class="text-slate-500">Nenhuma defesa ou recurso registrado.</p>'}
-              ${podeProtocolar ? `<form id="docDetProtocolo" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"><input name="protocolo" required minlength="3" placeholder="Nº do protocolo" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                <input name="data" type="date" required max="${todayISO()}" class="min-h-[44px] rounded-lg border border-slate-300 px-2" />
-                <button class="col-span-2 sm:col-span-1 min-h-[44px] rounded-lg bg-[#3d4146] text-white font-extrabold">Registrar ${(d.recursos || []).length ? 'recurso' : 'defesa'}</button></form>` : ''}</section>
+              ${contChefia ? '<p class="text-[11px] text-slate-500">Para protocolar, decidir ou registrar a ciência da decisão, use o cartão "Contencioso e lançamento" abaixo.</p>' : ''}</section>
             <section class="space-y-2"><h4 class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Processo de cobrança</h4>
-              ${cob ? `<p><strong>${escapeHtml(COBRANCA[cob.situacao] || cob.situacao)}</strong>${cob.processo ? ` · processo ${escapeHtml(cob.processo)}` : ''}${cob.numero_cda ? ` · CDA ${escapeHtml(cob.numero_cda)}` : ''}${cob.valor != null ? ` · ${escapeHtml(fmtBRL(Number(cob.valor)))}` : ''}${cob.data_referencia ? ` · ${escapeHtml(dataBR(cob.data_referencia))}` : ''}</p>${cob.observacao ? `<p class="text-slate-600">${escapeHtml(cob.observacao)}</p>` : ''}<p class="text-[10px] text-slate-500">Atualizado em ${escapeHtml(quando(cob.atualizado_em))}</p>` : '<p class="text-slate-500">Sem processo de cobrança registrado.</p>'}
+              ${cob ? `<p><strong>${escapeHtml(COBRANCA[cob.situacao] || cob.situacao)}</strong>${cob.processo ? ` · processo ${escapeHtml(cob.processo)}` : ''}${cob.numero_inscricao ? ` · inscrição ${escapeHtml(cob.numero_inscricao)}${cob.data_inscricao ? ` de ${escapeHtml(dataBR(cob.data_inscricao))}` : ''}` : ''}${cob.numero_cda ? ` · CDA ${escapeHtml(cob.numero_cda)}` : ''}${cob.numpre ? ` · numpre ${escapeHtml(String(cob.numpre))}` : ''}${cob.valor != null ? ` · ${escapeHtml(fmtBRL(Number(cob.valor)))}` : ''}${cob.extinto_motivo ? ` · extinto: ${escapeHtml(String(cob.extinto_motivo).toLowerCase())}` : ''}${cob.data_referencia ? ` · ${escapeHtml(dataBR(cob.data_referencia))}` : ''}</p>${cob.observacao ? `<p class="text-slate-600">${escapeHtml(cob.observacao)}</p>` : ''}<p class="text-[10px] text-slate-500">Atualizado em ${escapeHtml(quando(cob.atualizado_em))}</p>` : '<p class="text-slate-500">Sem processo de cobrança registrado.</p>'}
               ${d.pode_registrar && !d.cancelado ? `<details class="rounded-lg border border-slate-200"><summary class="min-h-[44px] px-2 flex items-center cursor-pointer font-bold">${cob ? 'Atualizar' : 'Registrar'} cobrança</summary>
-                <form id="docDetCobranca" class="grid grid-cols-2 gap-1.5 p-2 pt-0">
+                <form id="docDetCobranca" class="grid grid-cols-2 gap-1.5 p-2 pt-0" novalidate>
+                  <p class="col-span-2 text-[11px] text-slate-600">Só auto definitivo tem cobrança. Com o e-Cidade integrado, a situação vem do e-Cidade (aqui só protesto e suspensão judicial).</p>
                   <label class="col-span-2">Situação<select name="situacao" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2">${cobOpts}</select></label>
-                  <label>Nº do processo<input name="processo" value="${escapeHtml((cob && cob.processo) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
-                  <label>Nº da CDA<input name="numero_cda" value="${escapeHtml((cob && cob.numero_cda) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
-                  <label>Valor (R$)<input name="valor" inputmode="decimal" value="${cob && cob.valor != null ? escapeHtml(String(cob.valor).replace('.', ',')) : (d.multa_valor != null ? escapeHtml(String(d.multa_valor).replace('.', ',')) : '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
-                  <label>Data<input name="data_referencia" type="date" max="${todayISO()}" value="${escapeHtml((cob && cob.data_referencia) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
-                  <label class="col-span-2">Observação<input name="observacao" value="${escapeHtml((cob && cob.observacao) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="processo">Nº do processo<input name="processo" maxlength="80" value="${escapeHtml((cob && cob.processo) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="numpre">Numpre no e-Cidade<input name="numpre" inputmode="numeric" maxlength="10" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="numero_inscricao">Nº da inscrição em dívida *<input name="numero_inscricao" maxlength="40" value="${escapeHtml((cob && cob.numero_inscricao) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="data_inscricao">Data da inscrição *<input name="data_inscricao" type="date" max="${todayISO()}" value="${escapeHtml((cob && cob.data_inscricao) ? String(cob.data_inscricao).slice(0, 10) : '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="numero_cda">Nº da CDA<input name="numero_cda" maxlength="60" value="${escapeHtml((cob && cob.numero_cda) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="extinto_motivo" class="col-span-2">Motivo da extinção *<select name="extinto_motivo" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2">
+                    <option value="">Escolha…</option><option value="PAGAMENTO">Pagamento</option><option value="CANCELADO">Cancelamento</option><option value="PRESCRICAO">Prescrição</option>
+                    <option value="REMISSAO">Remissão</option><option value="DECISAO_JUDICIAL">Decisão judicial</option><option value="ANULACAO_ADMINISTRATIVA">Anulação administrativa</option></select></label>
+                  <label data-cob-campo="valor">Valor (R$)<input name="valor" inputmode="decimal" value="${cob && cob.valor != null ? escapeHtml(String(cob.valor).replace('.', ',')) : (d.multa_valor != null ? escapeHtml(String(d.multa_valor).replace('.', ',')) : '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label data-cob-campo="data_referencia"><span data-cob-data-rot>Data</span><input name="data_referencia" type="date" max="${todayISO()}" value="${escapeHtml((cob && cob.data_referencia) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <label class="col-span-2">Observação<input name="observacao" maxlength="1000" value="${escapeHtml((cob && cob.observacao) || '')}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 px-2" /></label>
+                  <div data-cob-msg class="col-span-2" aria-live="polite"></div>
                   <button class="col-span-2 min-h-[44px] rounded-lg bg-violet-700 text-white font-extrabold">Salvar cobrança</button></form></details>` : ''}</section>` : ''}
+            <div id="docDetIntegra" class="space-y-4"></div>
             <section class="grid grid-cols-2 gap-1.5">
               <button type="button" data-det-acao="pdf" class="min-h-[48px] rounded-xl border border-blue-300 bg-blue-50 text-blue-900 font-extrabold" ${d.pdf_path ? '' : 'disabled'}>Ver PDF${d.pdf_assinado ? ' (assinado)' : ''}</button>
               <button type="button" data-det-acao="entrega" class="min-h-[48px] rounded-xl bg-[#3d4146] text-white font-extrabold" ${d.cancelado ? 'disabled' : ''}>Assinatura e entrega</button>
             </section>`;
+          const fCob = $d('docDetCobranca');
+          if (fCob) { fCob.elements.situacao.value = cobSit; cobrancaCampos(fCob, cob); fCob.elements.situacao.addEventListener('change', () => cobrancaCampos(fCob, cob)); }
+          // v2.14: situação do auto, contencioso, SEI e integrações (carregados sob demanda; só com internet)
+          // revisão 2.14 (desempenho): integracoes.js (144 KB) só desce quando a tela precisa e o papel/módulo permite — chefia com
+          // contencioso (cartão do auto) ou com e-Cidade/SEI; para o fiscal (e município sem esses módulos) fica um botão "ver"
+          const caixaInt = $d('docDetIntegra');
+          if (cloudReady() && (auto || Integra.temAlgum())) {
+            if (Integra.precisaNoDetalhe(d, auto)) Integra.documento(caixaInt, d);
+            else {
+              const rot = auto && Direitos.tem('integracao_sei') ? 'Ver a situação do auto e o processo no SEI' : auto ? 'Ver a situação do auto' : 'Ver o processo no SEI';
+              caixaInt.innerHTML = `<button type="button" data-int-abrir class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-bold text-[#3d4146]">${escapeHtml(rot)}</button>`;
+              caixaInt.querySelector('[data-int-abrir]').addEventListener('click', (ev) => {
+                ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Carregando…'; Integra.documento(caixaInt, d);
+              });
+            }
+          }
+        }
+        // cobrança v3 (B-09/B-11): cada situação mostra só os campos que pede
+        const COBRANCA_MANUAL = ['LANCADO', 'COBRANCA_ADMINISTRATIVA', 'PARCELADO', 'DIVIDA_ATIVA', 'PROTESTADO', 'EXECUCAO_FISCAL', 'SUSPENSO_JUDICIAL', 'PAGO', 'EXTINTO'];
+        const COB_CAMPOS = { LANCADO: ['processo', 'numpre', 'valor', 'data_referencia'], COBRANCA_ADMINISTRATIVA: ['processo', 'valor', 'data_referencia'],
+          PARCELADO: ['processo', 'valor', 'data_referencia'], DIVIDA_ATIVA: ['processo', 'numero_inscricao', 'data_inscricao', 'numero_cda', 'valor', 'data_referencia'],
+          PROTESTADO: ['processo', 'numero_inscricao', 'data_inscricao', 'numero_cda', 'valor', 'data_referencia'],
+          EXECUCAO_FISCAL: ['processo', 'numero_inscricao', 'data_inscricao', 'numero_cda', 'valor', 'data_referencia'], SUSPENSO_JUDICIAL: ['processo', 'data_referencia'],
+          PAGO: ['valor', 'data_referencia'], EXTINTO: ['extinto_motivo', 'data_referencia'] };
+        const COB_INSCRITA = ['DIVIDA_ATIVA', 'PROTESTADO', 'EXECUCAO_FISCAL'];
+        function cobrancaCampos(form, cob) {
+          const sit = form.elements.situacao.value; const campos = COB_CAMPOS[sit] || [];
+          form.querySelectorAll('[data-cob-campo]').forEach((l) => l.classList.toggle('hidden', !campos.includes(l.dataset.cobCampo)));
+          const jaInscrita = cob && COB_INSCRITA.includes(cob.situacao);
+          const rotInsc = form.querySelector('[data-cob-campo="numero_inscricao"]'); const rotData = form.querySelector('[data-cob-campo="data_inscricao"]');
+          if (rotInsc) rotInsc.firstChild.textContent = `Nº da inscrição em dívida${sit === 'DIVIDA_ATIVA' || !jaInscrita ? ' *' : ' (mantém a anterior se vazio)'}`;
+          if (rotData) rotData.firstChild.textContent = `Data da inscrição${sit === 'DIVIDA_ATIVA' || !jaInscrita ? ' *' : ''}`;
+          const rotCda = form.querySelector('[data-cob-campo="numero_cda"]'); if (rotCda) rotCda.firstChild.textContent = `Nº da CDA${['EXECUCAO_FISCAL', 'PROTESTADO'].includes(sit) ? ' *' : ''}`;
+          const rotProc = form.querySelector('[data-cob-campo="processo"]'); if (rotProc) rotProc.firstChild.textContent = `Nº do processo${['DIVIDA_ATIVA', 'EXECUCAO_FISCAL', 'PARCELADO', 'COBRANCA_ADMINISTRATIVA', 'SUSPENSO_JUDICIAL'].includes(sit) ? ' *' : sit === 'LANCADO' ? ' (ou o numpre) *' : ''}`;
+          const dr = form.querySelector('[data-cob-data-rot]'); if (dr) dr.textContent = sit === 'PAGO' ? 'Data do pagamento *' : sit === 'EXTINTO' ? 'Data da extinção' : 'Data';
+        }
+        function erroNoCampo(input, msg) {
+          const id = `${input.name || 'campo'}_cob_erro`;
+          let p = document.getElementById(id);
+          if (!p) { p = document.createElement('p'); p.id = id; p.className = 'mt-1 text-[11px] font-bold text-rose-700'; p.setAttribute('role', 'alert'); input.insertAdjacentElement('afterend', p); }
+          p.textContent = msg; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id);
+          const limpar = () => { p.remove(); input.removeAttribute('aria-invalid'); input.removeEventListener('input', limpar); input.removeEventListener('change', limpar); };
+          input.addEventListener('input', limpar); input.addEventListener('change', limpar);
+          try { input.focus(); } catch (e) {}
+          return null;
+        }
+        // valida ANTES de enviar e diz como corrigir; devolve o objeto da RPC (só os campos da situação)
+        function lerCobranca(form, cob) {
+          const el = form.elements; const sit = el.situacao.value; const campos = COB_CAMPOS[sit] || [];
+          const v = (n) => String((el[n] || {}).value || '').trim();
+          const jaInscrita = cob && COB_INSCRITA.includes(cob.situacao);
+          const p = { situacao: sit };
+          if (['DIVIDA_ATIVA', 'EXECUCAO_FISCAL', 'PARCELADO', 'COBRANCA_ADMINISTRATIVA', 'SUSPENSO_JUDICIAL'].includes(sit) && v('processo').length < 3) return erroNoCampo(el.processo, 'Informe o número do processo de cobrança.');
+          if (sit === 'LANCADO' && v('processo').length < 3 && !v('numpre')) return erroNoCampo(el.processo, 'Informe o número do lançamento no tributário (ou o numpre do e-Cidade).');
+          if (v('numpre') && campos.includes('numpre') && !/^\d{1,10}$/.test(v('numpre'))) return erroNoCampo(el.numpre, 'O numpre tem só números.');
+          if (COB_INSCRITA.includes(sit) && (sit === 'DIVIDA_ATIVA' || !jaInscrita)) {
+            if (!v('numero_inscricao')) return erroNoCampo(el.numero_inscricao, 'Dívida ativa exige o número da inscrição (LEF art. 2º §5º).');
+            if (!v('data_inscricao')) return erroNoCampo(el.data_inscricao, 'Informe a data da inscrição em dívida ativa.');
+          }
+          if (v('data_inscricao') && v('data_inscricao') > todayISO()) return erroNoCampo(el.data_inscricao, 'A data da inscrição não pode estar no futuro.');
+          if (['EXECUCAO_FISCAL', 'PROTESTADO'].includes(sit) && !v('numero_cda') && !(cob && cob.numero_cda)) return erroNoCampo(el.numero_cda, 'Execução fiscal e protesto exigem o número da CDA.');
+          if (sit === 'PAGO' && !v('data_referencia')) return erroNoCampo(el.data_referencia, 'Informe a data do pagamento.');
+          if (sit === 'EXTINTO' && !v('extinto_motivo')) return erroNoCampo(el.extinto_motivo, 'Escolha o motivo da extinção.');
+          if (v('data_referencia') && v('data_referencia') > todayISO()) return erroNoCampo(el.data_referencia, 'A data não pode estar no futuro.');
+          if (campos.includes('valor') && v('valor') && !/^(\d{1,3}(\.\d{3})+|\d{1,12})(,\d{1,2})?$|^\d{1,12}\.\d{1,2}$/.test(v('valor').replace(/^R\$\s*/i, ''))) return erroNoCampo(el.valor, 'Valor em reais, por exemplo 1.234,56.');
+          for (const c of campos) { if (v(c)) p[c] = c === 'valor' ? v(c).replace(/^R\$\s*/i, '') : v(c); }
+          if (v('observacao')) p.observacao = v('observacao');
+          return p;
+        }
+        // "só auto definitivo tem cobrança (SITUAÇÃO)": mostra a situação processual em linguagem do usuário
+        const SIT_PROCESSUAL = { AGUARDANDO_CIENCIA: 'aguardando a ciência do autuado', CIENCIA_A_RENOVAR: 'ciência a renovar', EM_PRAZO_DE_DEFESA: 'ainda no prazo de defesa',
+          CARENCIA_PROTOCOLO: 'prazo vencido, aguardando a carência das defesas postadas no prazo', SUSPENSO: 'defesa ou recurso em análise',
+          PENDENTE_CONHECIMENTO: 'defesa fora do prazo aguardando o juízo de conhecimento', DECIDIDO_1A: 'decidido, falta a ciência da decisão',
+          DECIDIDO_2A: 'decidido em 2ª instância, falta a ciência da decisão', EM_PRAZO_DE_RECURSO: 'ainda no prazo de recurso', AGUARDANDO_REEXAME: 'aguardando o reexame necessário',
+          AGUARDANDO_TERMO_REVELIA: 'aguardando o termo de revelia', ANULADO: 'anulado', CANCELADO: 'cancelado' };
+        function mensagemCobranca(err) {
+          const m = erroDfp(err);
+          const x = /só auto definitivo tem cobrança \((.*)\)\s*$/i.exec(m);
+          if (x) {
+            const dentro = x[1].trim(); const cod = (/\b([A-Z][A-Z_]{5,})\b/.exec(dentro) || [])[1];
+            const motivo = cod && SIT_PROCESSUAL[cod] ? SIT_PROCESSUAL[cod]
+              : dentro.replace(/^o auto não está definitivo\s*\(?/i, '').replace(/\)$/, '').replace(/_/g, ' ').toLowerCase();
+            return `Só auto definitivo tem cobrança. Situação deste auto: ${motivo}. Registre a cobrança quando ele ficar definitivo (veja "Situação do auto" abaixo).`;
+          }
+          return m;
         }
         async function aoEnviarDetalhe(ev) {
-          const form = ev.target; if (!detAtual) return;
+          const form = ev.target; if (!detAtual || form.id !== 'docDetCobranca') return;
           ev.preventDefault();
-          const docId = detAtual.id; const voltar = detVoltar;
-          const botao = form.querySelector('button'); if (botao) { if (botao.disabled) return; botao.disabled = true; }
-          const fd = Object.fromEntries(new FormData(form).entries());
+          const docId = detAtual.id; const voltar = detVoltar; const cob = detAtual.cobranca;
+          const botao = form.querySelector('button'); if (!botao || botao.disabled) return;
+          const p = lerCobranca(form, cob); if (!p) return;
+          const rot = botao.textContent; botao.disabled = true; botao.textContent = 'Salvando…';
           let r;
-          try {
-            if (form.id === 'docDetProtocolo') r = await sbClient.rpc('dfp_contencioso_registrar', { p_documento_id: docId, p_protocolo: fd.protocolo, p_data: fd.data });
-            else if (form.id === 'docDetCobranca') r = await sbClient.rpc('dfp_cobranca_registrar', { p_documento_id: docId, p: fd });
-            else if (form.dataset.decidir) r = await sbClient.rpc('dfp_contencioso_decidir', { p_id: form.dataset.decidir, p_resultado: fd.resultado, p_texto: fd.texto });
-            else return;
-          } finally { if (botao) botao.disabled = false; }
-          if (r.error) { showToast(erroDfp(r.error), 'error'); return; }
-          showToast('Registrado no controle do documento.', 'success');
+          try { r = await sbClient.rpc('dfp_cobranca_registrar', { p_documento_id: docId, p }); }
+          catch (e) { r = { error: { message: 'Sem conexão com o servidor. Confira a internet e tente de novo.' } }; }
+          finally { botao.disabled = false; botao.textContent = rot; }
+          const caixa = form.querySelector('[data-cob-msg]');
+          if (r.error) {
+            const m = mensagemCobranca(r.error);
+            if (caixa) caixa.innerHTML = `<div class="rounded-xl border border-rose-300 bg-rose-50 p-2 text-xs font-semibold text-rose-950" role="alert">${escapeHtml(m)}</div>`;
+            showToast(m, 'error'); return;
+          }
+          showToast(r.data && r.data.status === 'VINCULO_SOLICITADO' ? 'Pedido de vínculo enviado: o agente confere o débito no e-Cidade.' : 'Cobrança registrada no controle do documento.', 'success');
           if (!$d('modalDocDetalhe').classList.contains('hidden') && detAtual && detAtual.id === docId) abrirDetalhe(docId, voltar);
           if (cons.feita) buscar(false);
         }
@@ -13564,9 +14062,65 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (cons.local !== null) cons.feita = false;   // a próxima consulta já mostra o documento novo
           return doc.simulacao ? DocsLocais.guardarSimulado(meta, blob) : DocsLocais.registrar(meta);
         }
-        return { disponivel, render, limpar, mostrar, buscar, pendencias, atualizarResumo, abrirConsulta, desenharBuscaRapida, guardarEmitido, interpretarBusca };
+        return { disponivel, render, limpar, mostrar, buscar, pendencias, atualizarResumo, abrirConsulta, desenharBuscaRapida, guardarEmitido, interpretarBusca, abrirDetalhe };
       })();
       window.DocsFiscais = DocsFiscais;
+
+      // =====================================================================
+      // v2.14 — INTEGRAÇÃO e-CIDADE + SEI LESTE (telas em app/integracoes.js, baixado SÓ quando alguém abre Integrações, o
+      // contencioso ou o detalhe de um documento; fica no cache do aparelho depois). O banco decide quem pode o quê.
+      // =====================================================================
+      const SeiCaps = (() => {
+        let cache = null; let em = 0; let dono = '';
+        async function obter(forcar = false) {
+          const me = getCurrentUser();
+          if (!Direitos.tem('integracao_sei') || !sbClient || !cloudReady()) return null;
+          if (!forcar && cache && dono === me.id && Date.now() - em < 300000) return cache;
+          try {
+            const { data, error } = await sbClient.rpc('dfp_sei_capacidades');
+            if (error) return cache && dono === me.id ? cache : null;
+            cache = data || null; em = Date.now(); dono = me.id;
+          } catch (e) { return null; }
+          return cache;
+        }
+        function limpar() { cache = null; dono = ''; }
+        return { obter, limpar, atual: () => (dono === getCurrentUser().id ? cache : null) };
+      })();
+      const Integra = (() => {
+        let carga = null;
+        function contexto() {
+          return {
+            sb: () => sbClient, escapeHtml, toast: showToast, papel: () => getCurrentUser().role || '', usuarioId: () => getCurrentUser().id || '',
+            tem: (m) => Direitos.tem(m), hoje: todayISO, copiar: copyTextFallback, baixarTexto,
+            abrirDocumento: (id, origem) => DocsFiscais.abrirDetalhe(id, origem),
+            municipio: () => { const t = Direitos.tenant() || {}; const caps = SeiCaps.atual() || {}; return { ibge: t.ibge_code || '', uf: t.uf || '', exemploSei: (caps.numeracao || {}).exemplo || '' }; },
+          };
+        }
+        function carregar() {
+          if (!carga) carga = loadLib('integracoes').then((M) => M.iniciar(contexto())).catch((e) => { carga = null; throw e; });
+          return carga;
+        }
+        async function em(el, fn) {
+          if (!el) return;
+          if (!cloudReady()) {   // sem rede: não apaga o que está na tela (formulário em edição); marca para recarregar ao voltar
+            if (!el.firstElementChild || el.querySelector('[data-int-offline]')) el.innerHTML = '<p data-int-offline class="text-xs text-amber-900">Esta parte precisa de internet. Ela volta sozinha quando a conexão voltar.</p>';
+            return;
+          }
+          try { const M = await carregar(); SeiCaps.obter().catch(() => {}); await fn(M); }
+          catch (e) { el.innerHTML = `<p class="text-xs text-rose-800" role="alert">${escapeHtml('Não foi possível abrir esta parte agora. Confira a internet e tente de novo.')}</p>`; }
+        }
+        return {
+          carregar,
+          admin: (el) => em(el, (M) => M.admin(el)),
+          painel: (el) => em(el, (M) => M.painel(el)),
+          contencioso: (el) => em(el, (M) => M.contencioso(el)),
+          documento: (el, doc) => em(el, (M) => M.documento(el, doc)),
+          temAlgum: () => Direitos.tem('integracao_ecidade') || Direitos.tem('integracao_sei'),
+          // detalhe do documento: carrega já só para a chefia que vai agir (cartão do contencioso; e-Cidade/SEI)
+          precisaNoDetalhe: (d, auto) => !!(d && d.pode_registrar) && ((auto && Direitos.tem('contencioso') && !d.cancelado) || Direitos.tem('integracao_ecidade') || Direitos.tem('integracao_sei')),
+        };
+      })();
+      window.Integra = Integra;
 
       const btnEdFecha = document.getElementById('btnFecharEmitirDoc');
       if (btnEdFecha) btnEdFecha.addEventListener('click', () => document.getElementById('modalEmitirDoc').classList.add('hidden'));
@@ -13603,6 +14157,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           if (informativo) { preCheck.prazo = ''; preCheck.exigencia = ''; preCheck.sancaoPrevista = ''; preCheck.baseLegal = val('edBaseInformativa'); preCheck.fato = preCheck.textoInformativo; }
           if (tipo === 'AUTO DE INFRAÇÃO') preCheck.sancaoPrevista = '';
           const valErrs = validateLegalDocumentBeforeEmission(preCheck);
+          if (tipo === 'AUTO DE INFRAÇÃO') { const errDom = errosDomicilioDeclarado(); if (errDom.length) { valErrs.push(...errDom); const bx = document.getElementById('edDomicilioBox'); if (bx) bx.open = true; } }
           // v2.11: sem CPF/CNPJ, o fiscal informa se o sujeito passivo é PF ou PJ (define quem recebe e o nível mínimo da ciência)
           const sujeitoNatureza = CienciaRegra.naturezaEmissao(preCheck.cnpj);
           if (!sujeitoNatureza) valErrs.push('Sem CPF/CNPJ: informe se o sujeito passivo é pessoa física ou jurídica (logo abaixo do campo CNPJ/CPF).');
@@ -13743,6 +14298,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               if (tipo === 'NOTIFICAÇÃO') pDoc.notificacao_informativa = !!docData.notificacaoInformativa;
               // natureza do sujeito passivo: o CPF/CNPJ prevalece no servidor; sem documento, vale a escolha do fiscal (vai também na fila do talão offline)
               pDoc.sujeito_natureza = sujeitoNatureza;
+              // v2.14: sujeito passivo estruturado do auto (cadastro no tributário). Do aparelho só saem ATO (local da infração — nunca
+              // cria cadastro) ou DECLARADO_AUTUADO (o que o autuado declarou ao fiscal); o resto é conferido pela chefia.
+              if (tipo === 'AUTO DE INFRAÇÃO') pDoc.sujeito = sujeitoDoAuto({ razao, cnpj: docData.cnpj, inscricao: docData.inscricao, endereco });
               if (regraCiencia && regraCiencia.versao && !regraCiencia.offline) pDoc.ciencia_regra_versao = regraCiencia.versao;
               // F2: o PDF refeito (regra de ciência nova) vai para um caminho NOVO — o da 1ª tentativa já ficou no Storage
               // (gravação única) e o hash registrado tem de ser o do arquivo apontado por pdf_path
@@ -13831,6 +14389,47 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             btnEdGerar.disabled = false;
           }
         });
+      }
+
+      // v2.14 (§6.1 "Emissão do auto"): payload.sujeito = {nome, cpf_cnpj, inscricao_municipal, domicilio{logradouro, numero, complemento,
+      // bairro, municipio_ibge, uf, cep, origem}} — origem só ATO ou DECLARADO_AUTUADO (J3: o aparelho não cria cadastro no e-Cidade)
+      // v2.14: o domicílio que o autuado declarou é conferido no aparelho antes de emitir (o servidor não completa nada sozinho)
+      function errosDomicilioDeclarado() {
+        const v = (id) => String((document.getElementById(id) || {}).value || '').trim();
+        const campos = ['edDomLogradouro', 'edDomNumero', 'edDomComplemento', 'edDomBairro', 'edDomCep', 'edDomMunicipio', 'edDomUf'];
+        if (!campos.some((id) => v(id))) return [];
+        const e = [];
+        if (!v('edDomLogradouro')) e.push('Domicílio declarado: informe o logradouro (ou apague os outros campos para usar o endereço do ato).');
+        if (v('edDomCep') && v('edDomCep').replace(/\D/g, '').length !== 8) e.push('Domicílio declarado: o CEP tem 8 dígitos (ex.: 24020-000).');
+        if (v('edDomUf') && !/^[A-Za-z]{2}$/.test(v('edDomUf'))) e.push('Domicílio declarado: a UF tem 2 letras (ex.: RJ).');
+        const sem = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const t = Direitos.tenant() || {}; const cfg = TenantCore.getActiveConfig() || {};
+        const ufAqui = String(t.uf || cfg.uf || '').toUpperCase(); const uf = v('edDomUf').toUpperCase();
+        if (v('edDomMunicipio') && sem(v('edDomMunicipio')) !== sem(cfg.nome_municipio || t.name || '') && !uf) e.push('Domicílio declarado em outro município: informe a UF.');
+        // revisão 2.14: outro estado sem a cidade não pode ficar com o código IBGE deste município
+        if (uf && ufAqui && uf !== ufAqui && !v('edDomMunicipio')) e.push(`Domicílio declarado em outro estado (${uf}): informe a cidade.`);
+        return e;
+      }
+      function sujeitoDoAuto({ razao, cnpj, inscricao, endereco }) {
+        const v = (id) => String((document.getElementById(id) || {}).value || '').trim();
+        const t = Direitos.tenant() || {}; const cfg = TenantCore.getActiveConfig() || {};
+        const sem = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        // revisão 2.14: emissão sem ficha (Documentos › Pendências) não usa a ficha aberta (o bairro seria o de OUTRA demanda)
+        const dem = (!emissaoSemFicha && currentEditingId) ? state.demandas.find((x) => x.id === currentEditingId) : null;
+        let domicilio;
+        if (v('edDomLogradouro')) {
+          const mun = v('edDomMunicipio');
+          const ufAqui = String(t.uf || cfg.uf || '').toUpperCase(); const ufDecl = v('edDomUf').toUpperCase();
+          const mesmaUf = !ufDecl || !ufAqui || ufDecl === ufAqui;
+          const mesma = mesmaUf && (!mun || sem(mun) === sem(cfg.nome_municipio || t.name || ''));
+          domicilio = { logradouro: v('edDomLogradouro').slice(0, 100), numero: v('edDomNumero').slice(0, 20), complemento: v('edDomComplemento').slice(0, 100),
+            bairro: v('edDomBairro').slice(0, 60), municipio_ibge: mesma ? (t.ibge_code || '') : '', municipio_nome: mun.slice(0, 80),
+            uf: (v('edDomUf') || (mesma ? (t.uf || cfg.uf || '') : '')).toUpperCase().slice(0, 2), cep: v('edDomCep').replace(/\D/g, '').slice(0, 8), origem: 'DECLARADO_AUTUADO' };
+        } else {
+          domicilio = { logradouro: String(endereco || '').slice(0, 100), numero: '', complemento: '', bairro: String((dem && dem.bairro) || '').slice(0, 60),
+            municipio_ibge: t.ibge_code || '', uf: String(t.uf || cfg.uf || '').toUpperCase().slice(0, 2), cep: '', origem: 'ATO' };
+        }
+        return { nome: String(razao || '').slice(0, 150), cpf_cnpj: String(cnpj || ''), inscricao_municipal: String(inscricao || '').slice(0, 30), domicilio };
       }
 
       // Leitura do PDF assinado NO APARELHO (sem criptografia): é PDF? tem dicionário de assinatura (/ByteRange)? a última assinatura
@@ -14963,6 +15562,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           try { localStorage.setItem(CHAVE, g); } catch (e) {}
           if (g === 'plataforma') setTimeout(() => { try { Plataforma.carregar(); } catch (e) {} }, 0);
           if (g === 'municipio') setTimeout(() => { try { PreferenciasMunicipio.preencher(); } catch (e) {} }, 0);
+          // v2.14: e-Cidade + SEI (só com um dos módulos contratados e com o administrador conectado)
+          if (g === 'integracoes') setTimeout(() => {
+            const box = document.getElementById('intAdminBox'); if (!box) return;
+            const me = getCurrentUser();
+            if (!me || me.role !== 'admin' || !Integra.temAlgum()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+            Integra.admin(box);
+          }, 0);
           if (g === 'leis') setTimeout(() => {
             try { MonitorLeis.carregar(); } catch (e) {}
             try { CentralLeis.carregar(); } catch (e) {}
@@ -14978,8 +15584,16 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const sugestoes_legislacao = { consulta: ler('sugLeisConsulta'), multas: ler('sugLeisMultas') };
           if (await TenantCore.saveTenant({ sugestoes_legislacao })) { showToast('Sugestões salvas.', 'success'); try { renderLegisQuickChips(); } catch (e) {} }
         });
+        // v2.14: ao entrar na Administração (ou na sincronização periódica, que redesenha a aba), só carrega as telas do e-Cidade/SEI
+        // se o assunto aberto for Integrações e elas ainda não estiverem na tela — nada é redesenhado por cima do que se digita
+        function aoAbrirAba() {
+          let g = 'equipe'; try { g = localStorage.getItem(CHAVE) || 'equipe'; } catch (e) {}
+          const box = document.getElementById('intAdminBox');
+          if (g === 'integracoes' && box && (!box.firstElementChild || box.querySelector('[data-int-offline]'))) ir(g);   // vazia ou "sem internet": recarrega
+        }
+        function limpar() { const box = document.getElementById('intAdminBox'); if (box) box.innerHTML = ''; }
         ir();
-        return { ir };
+        return { ir, aoAbrirAba, limpar };
       })();
 
       // Monitoramento de leis: lista, cadastro e "marcar como revisada" (o servidor é quem detecta mudanças).
@@ -15974,8 +16588,10 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             box.innerHTML = '<div class="text-slate-400 p-3">Conecte-se como administrador para gerenciar conectores.</div>';
             return;
           }
-          const { data, error } = await sbClient.from('dfp_conectores').select('id, tipo, nome, endpoint_url, eventos, ativo, updated_at').order('nome');
-          connectors = error ? [] : (data || []);
+          // v2.14: aqui só os webhooks genéricos — e-Cidade e SEI têm a tela própria (cartão "Integração e-Cidade e SEI")
+          let { data, error } = await sbClient.from('dfp_conectores').select('id, tipo, nome, endpoint_url, eventos, ativo, updated_at, sistema').order('nome');
+          if (error) ({ data, error } = await sbClient.from('dfp_conectores').select('id, tipo, nome, endpoint_url, eventos, ativo, updated_at').order('nome'));
+          connectors = error ? [] : (data || []).filter((c) => !c.sistema || c.sistema === 'GENERICO');
           const { data: fila } = await sbClient.from('dfp_eventos_saida').select('status').order('id', { ascending: false }).limit(500);
           const cont = (fila || []).reduce((acc, e) => { acc[e.status] = (acc[e.status] || 0) + 1; return acc; }, {});
           box.innerHTML = (connectors.length ? connectors.map((c) => `

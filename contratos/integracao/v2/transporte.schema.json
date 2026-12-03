@@ -27,6 +27,7 @@
             "additionalProperties": false,
             "properties": {
               "evento_uuid": { "$ref": "comum.schema.json#/$defs/uuid" },
+              "tentativa": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "A `tentativa` do envelope que está sendo confirmado (número da entrega). Amarra o ack à entrega: ack de uma entrega vencida (reserva de 10 min expirada e reentregue a outro agente) volta IGNORADO com codigo ENTREGA_VENCIDA e não muda nada. Opcional na leitura (executores anteriores); o agente 2.14 sempre envia." },
               "status": { "enum": ["ENTREGUE", "REJEITADO", "ADIAR"], "description": "ENTREGUE: gravado no diário do agente. REJEITADO: o agente não processa (ex.: CONTRATO_VERSAO_NAO_SUPORTADA, ESQUEMA_INVALIDO). ADIAR: volta à fila sem gastar entrega (ex.: FINGERPRINT_DIVERGENTE)." },
               "codigo": { "$ref": "comum.schema.json#/$defs/codigo_erro" },
               "motivo": { "type": "string", "maxLength": 500 },
@@ -78,7 +79,8 @@
             "required": ["evento_uuid", "resultado"],
             "properties": {
               "evento_uuid": { "type": ["string", "null"] },
-              "resultado": { "enum": ["ENTREGUE", "REJEITADO", "ADIADO", "JA_REGISTRADO", "IGNORADO", "NAO_ENCONTRADO", "INVALIDO"] },
+              "resultado": { "enum": ["ENTREGUE", "REJEITADO", "ADIADO", "JA_REGISTRADO", "IGNORADO", "NAO_ENCONTRADO", "INVALIDO"], "description": "Só ENTREGUE autoriza a execução. JA_REGISTRADO = esta mesma entrega já estava confirmada (resposta perdida): o e-Cidade pode executar (idempotente pela chave); escrita no SEI NÃO executa. IGNORADO/NAO_ENCONTRADO/INVALIDO: não executar." },
+              "codigo": { "enum": ["ENTREGA_VENCIDA", "TENTATIVA_AUSENTE", "TENTATIVA_INVALIDA"], "description": "Por que o ack foi ignorado: ENTREGA_VENCIDA (a tentativa não é a da entrega atual, ou a reserva venceu e o evento voltou à fila); TENTATIVA_AUSENTE (ack sem tentativa que só vale com ela: repetir ENTREGUE de escrita do SEI, REJEITADO/ADIAR depois do ENTREGUE); TENTATIVA_INVALIDA." },
               "status": { "type": ["string", "null"] }
             }
           }

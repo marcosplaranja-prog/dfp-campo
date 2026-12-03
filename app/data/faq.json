@@ -1,5 +1,5 @@
 {
- "versao": "2.13.0",
+ "versao": "2.14.0",
  "aviso": "Fonte única das perguntas frequentes: o app (botão Ajuda) e o docs/MANUAL-DO-APP.md são gerados a partir deste arquivo.",
  "categorias": [
   {
@@ -414,7 +414,7 @@
     "admin"
    ],
    "p": "Como distribuo demandas para os fiscais?",
-   "r": "Aba <strong>Distribuição</strong> → <strong>Nova Demanda</strong>. Você também pode colar o texto do SEI (<strong>Importar da Aba SEI</strong>) ou carregar uma planilha (<strong>Importar XLSX</strong>). O fiscal recebe na aba dele automaticamente."
+   "r": "Aba <strong>Distribuição</strong> → <strong>Nova Demanda</strong>. Para não digitar: copie a tela do processo no SEI ou o card do Colab e toque em <strong>Colar e preencher</strong> (no computador, Ctrl+V no cartão; no celular Android, <strong>Compartilhar › DFP Campo</strong>). Você confere a prévia antes de aplicar — nome, CPF, telefone e endereço de quem denunciou ficam de fora. Também dá para carregar uma planilha (<strong>Importar XLSX</strong>). O fiscal recebe na aba dele automaticamente."
   },
   {
    "cat": "chefia",

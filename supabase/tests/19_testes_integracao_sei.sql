@@ -424,6 +424,43 @@ do $$ declare c public.dfp_conectores; begin
     and array_to_string(app.sei_conferir_config(c), '|') like '%pessoa jurídica%S3%',
     'homologado, mas sem decisão de acesso para PJ a gravação continua bloqueada (S3: "Informação Pessoal" não serve a todo auto)');
 end $$;
+-- o bloqueio é do CONECTOR (conservador, como diz o cabeçalho da migração C): sem a decisão de PJ nem o ato de PESSOA FÍSICA vai ao
+-- SEI, embora a hipótese "Informação Pessoal" já esteja configurada (teste de fixação: comportamento mantido de propósito)
+do $$ declare c public.dfp_conectores; v_evento boolean; v_sd boolean; begin
+  select * into c from public.dfp_conectores where id = 'con_t19_sei';
+  begin
+    perform teste.assinar19('t19_p1');   -- auto de PF (CPF), assinado com o conector homologado
+    v_evento := exists (select 1 from public.dfp_eventos_saida where conector_id = 'con_t19_sei' and entidade_id = 't19_p1');
+    v_sd := exists (select 1 from public.dfp_sei_documentos where documento_id = 't19_p1');
+    raise exception using errcode = 'P0099', message = 'desfaz a assinatura (o envio do t19_p1 é testado na seção 5)';
+  exception when sqlstate 'P0099' then null;
+  end;
+  perform teste.verdade(app.sei_cfg_id(c.config->'hipoteses'->'PF') is not null and app.sei_cfg_id(c.config->'hipoteses'->'PJ') is null
+    and cardinality(app.sei_conferir_config(c)) = 1 and not v_evento and not v_sd,
+    'S3 conservador: sem a decisão de acesso para PJ TODA a escrita automática fica bloqueada — o ato de pessoa física (hipótese PF já definida) também não vai ao SEI');
+end $$;
+-- pedido do app: falha interna ao preparar o envio ao SEI vira pendência em linguagem do usuário; o erro cru do banco e o SQLSTATE
+-- ficam só no detalhe (suporte). A troca de app.sei_sincronizar é desfeita junto com a subtransação.
+do $$ declare v_msg text; v_det jsonb; v_msg2 text; begin
+  begin
+    execute $f$create or replace function app.sei_sincronizar(p_documento_id text) returns integer language plpgsql security definer set search_path = ''
+               as $b$ begin return 1 / 0; end $b$ $f$;
+    perform app.sei_sincronizar_seguro('t19_p2');
+    select mensagem, detalhe into v_msg, v_det from public.dfp_integracao_pendencias
+     where documento_id = 't19_p2' and tipo = 'CONFIG_INVALIDA' and codigo = 'SEI_SINCRONIZACAO' and status = 'ABERTA';
+    execute $f$create or replace function app.sei_sincronizar(p_documento_id text) returns integer language plpgsql security definer set search_path = ''
+               as $b$ begin raise exception 'DFP: série do SEI não configurada para o tipo do documento (series)' using errcode = '22023'; end $b$ $f$;
+    perform app.sei_sincronizar_seguro('t19_p2');
+    select mensagem into v_msg2 from public.dfp_integracao_pendencias
+     where documento_id = 't19_p2' and tipo = 'CONFIG_INVALIDA' and codigo = 'SEI_SINCRONIZACAO' and status = 'ABERTA';
+    raise exception using errcode = 'P0099', message = 'desfaz';
+  exception when sqlstate 'P0099' then null;
+  end;
+  perform teste.verdade(v_msg = 'Não foi possível preparar o envio do AI-2026-1922 ao SEI: erro interno do DFP — o suporte vê o detalhe técnico desta pendência'
+    and v_det->>'sqlstate' = '22012' and v_det->>'tecnico' like '%division by zero%'
+    and v_msg2 = 'Não foi possível preparar o envio do AI-2026-1922 ao SEI: série do SEI não configurada para o tipo do documento (series)',
+    'pedido do app: falha ao preparar o envio ao SEI em linguagem do usuário (erro interno do banco só no detalhe técnico, com o SQLSTATE)');
+end $$;
 update public.dfp_conectores set config = config || '{"hipoteses": {"PF": {"id": "4", "nome": "Informação Pessoal (art. 31 da Lei 12.527/2011)"}, "PJ": {"id": "18", "nome": "Documento preparatório"}}}' where id = 'con_t19_sei';
 do $$ declare c public.dfp_conectores; begin
   select * into c from public.dfp_conectores where id = 'con_t19_sei';

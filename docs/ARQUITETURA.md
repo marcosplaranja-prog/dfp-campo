@@ -104,7 +104,10 @@ flowchart LR
 | `dfp_auditoria` | Trilha encadeada | leitura direção/admin (e eventos próprios) |
 | `dfp_comunicacoes` | Envios (e-mail, WhatsApp, entrega) com hash | leitura por RLS |
 | `dfp_legislacao`, `dfp_tabela_valores` | Base jurídica e valores por vigência | leitura; escrita admin |
-| `dfp_conectores`, `dfp_eventos_saida` | Integrações e fila de saída | só admin; segredos inacessíveis |
+| `dfp_conectores`, `dfp_eventos_saida` | Integrações e fila de saída (v2.14: sistema, modo, configuração, UUID, chave de idempotência, ordem por documento) | só admin; segredos inacessíveis; fila lida sem payload |
+| `dfp_eventos_entrada`, `dfp_integracao_vinculos`, `dfp_integracao_pendencias` | Caixa de entrada dos retornos, vínculos externos (numpre, processo SEI), pendências humanas | entrada sem acesso pelo app; vínculos e pendências: chefia |
+| `dfp_auto_constituicao`, `dfp_auto_cobranca`, `dfp_ecidade_mapa_infracao` | Constituição definitiva (gravação única), cobrança, de-para infração × procedência | leitura chefia/fiscal autor; escrita só por RPC |
+| `dfp_sei_processos`, `dfp_sei_documentos`, `dfp_sei_comandos` | Processo, documentos e andamentos no SEI | chefia; fiscal pelas RPCs |
 
 ## Limites conhecidos e próximos passos técnicos
 
@@ -204,3 +207,54 @@ Duas camadas ligadas 1:1 pelo identificador do município:
 - `dfp_auto_cobranca` + `dfp_cobranca_registrar` (chefia; só auto não cancelado; processo obrigatório a partir da cobrança administrativa; auditoria `COBRANCA_ATUALIZADA`).
 - `dfp_documentos_estatisticas(p)` (chefia) — totais, por mês e tipo, situação, ciência por meio, tempos, autos (multas por `app.valor_multa`, recursos, cobrança), bairros, resumo por fiscal e pontos `[lat, lng, tipo]` do mapa de calor (coordenadas da ficha ou do alvo).
 - Leveza (v2.13): ícones de `vendor/lucide-dfp.js` (gerado), Chart.js sob demanda (`garantirGraficos`), jsPDF/QR com `defer`, `preconnect` ao servidor do município e `Link: rel=preconnect` no `_headers` (Early Hints). Detalhes: `docs/LEVEZA-REDE-E-METODO.md`.
+
+## Integração v2 — e-Cidade e SEI (v2.14)
+
+Guias de operação: `docs/INTEGRACAO-ECIDADE.md` e `docs/INTEGRACAO-SEI.md`. Contrato técnico: `contratos/integracao/v2/README.md`.
+
+```mermaid
+flowchart LR
+  subgraph DFP["DFP Campo (nuvem ou servidor próprio)"]
+    PG[(Postgres<br/>fila v2, caixa de entrada,<br/>pendências, vínculos)]
+    FILA[Edge integracao-fila<br/>pull / ack]
+    RET[Edge integracao-retorno]
+    PDF[Edge integracao-pdf<br/>URL 5 min, só SEI]
+    SD[Edge sei-direto<br/>modo DIRETO]
+    ROT[Rotina 15 min<br/>dfp_srv_integracao_rotina]
+    PG --> FILA
+    RET --> PG
+    ROT --> PG
+    SD --> PG
+  end
+  subgraph MUN["Rede da prefeitura"]
+    AG[dfp-agente<br/>diário cifrado] -- só funções dfp_integracao.* --> EC[(e-Cidade)]
+    AG -- SOAP SeiWS.php --> SEI[SEI LESTE]
+  end
+  AG -- HTTPS de saída, HMAC --> FILA
+  AG -- HTTPS de saída --> RET
+  AG -- HTTPS de saída --> PDF
+  SD -. só se a instância aceitar Internet .-> SEI
+```
+
+**Princípios**
+- **Saída, nunca entrada.** O agente do município só faz conexões de saída (pull com confirmação, no padrão REDESIM). O DFP não alcança a rede da prefeitura. O modo DIRETO do SEI (a função `sei-direto` chama o SEI) só vale para instância aberta à Internet com chave.
+- **Um conector por sistema e município** (`dfp_conectores.sistema` = `GENERICO` | `ECIDADE` | `SEI`; `modo` = `PUSH` | `PULL` | `DIRETO` | `MANUAL`). Segredos fora de `config` (`dfp_conectores_segredos`; chave do SEI no Vault). Módulos de plano próprios: `integracao_ecidade` e `integracao_sei`.
+- **Contrato v2 único.** Envelope com `evento_uuid`, `chave_idempotencia` estável (`<município>:<documento>:<evento>:v<n>`), `sequencia_entidade` (um evento por documento por vez, na ordem) e esquemas JSON de lista fechada, conferidos pelo DFP **antes de sair** e **antes de gravar** o retorno, e pelo agente na chegada.
+- **Assinatura por conector.** `HMAC-SHA256(segredo, "<t>.<nonce>.<MÉTODO> <caminho>.<corpo>")`, janela de ±300 s, nonce único gravado só depois do HMAC, rotação com o segredo anterior válido por 24 h, **resposta assinada** (o agente descarta resposta sem assinatura). O município vem do conector, nunca do corpo.
+- **Idempotência em cinco camadas** (e-Cidade): chave única na fila; diário local do agente; vínculo com trava consultiva no banco do e-Cidade (`dfp_integracao.vinculo`); marcador `[DFP:<id>]` na observação do débito (`DUPLICIDADE_SUSPEITA`); reconciliação diária. No SEI, escrita sem resposta vira **INCERTO** e nunca é repetida sozinha.
+- **Simulação que não consome o real** (CRITICA E3): `auto.simular` tem chave própria e fica fora da ordem do documento; o `dry_run` efetivo é o mais restritivo entre DFP (no pull), payload e agente, e o DBA tem a trava própria (`lancamento_real_habilitado`).
+- **Fronteira de confiança no e-Cidade** (E2): instituição, usuário, departamento, procedências, origens e teto são parâmetros do DBA (`dfp_integracao.parametro`); o DFP só manda os mesmos valores para conferência. Funções com dono não superusuário e `search_path` fixo (E1).
+- **Escrita só com o conector liberado:** e-Cidade fora da simulação, homologado, com a lei dos encargos, diagnóstico sem falha e impressões digitais aprovadas; SEI com o WSDL da instância verificado (S1), hipótese legal de PF, decisão de PJ (S3), unidades do órgão e homologação (`app.integracao_bloqueios_operacao`, `app.sei_conferir_config`).
+- **Rede (SSRF):** destinos configurados pelo município (webhooks, SEI DIRETO) conferidos pelo texto e pelo DNS (`_shared/integracao/rede.ts`); rede interna só com `DFP_WEBHOOK_REDE_INTERNA=sim`.
+
+**Banco (migrações 0100, 0200, 0300)**
+
+| Migração | Conteúdo principal |
+|---|---|
+| `20261213000100_integracao_base.sql` | Catálogos de eventos, tipos de pendência e códigos; conectores v2; fila v2 (`dfp_eventos_saida`: UUID, chave, sequência, entregas, ack, conclusão, SHA-256, expurgo); `dfp_eventos_entrada` (só acrescenta); vínculos; pendências; nonces; reconciliações; diagnósticos; RPCs de serviço `dfp_srv_*` (pull, ack, retorno, PDF, relógio, rotina) e do app `dfp_admin_*` (salvar conector, rotacionar segredo, homologar, aprovar impressões digitais, painel, resolver pendência, reprocessar/regerar/descartar) |
+| `20261213000200_integracao_cobranca.sql` | Situação processual do auto (`app.auto_processo`: ciência, defesa com tempestividade e conhecimento, decisão, ciência da decisão, prazo de recurso, reexame, termo de revelia, carência de protocolo J1, impedimentos); `dfp_auto_valor`, `dfp_auto_sujeito`, `dfp_auto_constituicao`; cobrança com máquina de estados e aplicador dos retornos do e-Cidade; cancelamento e substituição; de-para; parâmetros jurídicos (`app.cfg_cobranca`, `tenants.settings.cobranca`); painel do contencioso v3; retenção LGPD vinculada à cobrança |
+| `20261213000300_integracao_sei.sql` | Presets de numeração (`dfp_sei_presets`, SEI LESTE com sigla do órgão); processos, documentos, comandos e consultas do SEI; `dfp_servidores.sei_sigla`; granularidade do processo; nível de acesso por natureza; modo MANUAL (pacote e checklist); aplicador dos retornos (`app.integracao_aplicar_sei`, assinatura L-05); rotina (catch-up, reconciliação de incerto, blocos, petição J1, polling) |
+
+**Código compartilhado.** `supabase/functions/_shared/integracao/` (contrato, HMAC, autenticação, rede) e `supabase/functions/_shared/sei/` (cliente SOAP 1.1 RPC/encoded sem dependências, leitor de XML sem DTD, contrato do WSDL, executor, descoberta) são usados pelas Edge Functions **e** pelo agente (`agente/src`), sem duas implementações. O pacote do e-Cidade (`agente/sql/dfp_integracao_ecidade.sql`) reproduz a tela oficial de Diversos e é testado contra o dump oficial (variantes 2022 e 2024).
+
+**Revisão independente da 2.14:** 13 achados, todos corrigidos com teste (lista no `CHANGELOG.md`, 2.14.0).

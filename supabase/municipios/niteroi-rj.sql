@@ -112,4 +112,57 @@ begin
    where tenant_id = v_t and tipo_key = 'posturas' and secretaria_vinculada = '';
 end $$;
 
+-- 2.15: PRODUTIVIDADE FISCAL — tabela de pontos do Decreto nº 10.419/2008 (Anexo I; arts. 7º, 8º e 10) e padrões.
+-- Só preenche o que falta (o que o admin ajustar prevalece). Decreto novo = nova versão com nova vigência, nunca alterar esta.
+-- competencia_inicial: o 1º mês apurado é o da carga (meses anteriores ficam no papel). Parâmetros [decidir] = padrões do sistema.
+do $$
+declare v_id bigint;
+begin
+  if to_regclass('public.dfp_prod_tabelas') is null then return; end if;   -- banco ainda sem a 2.15
+  insert into public.dfp_prod_tabelas (tenant_id, vigencia_inicio, norma, cota, teto_banco, prazo_envio_dia, prazo_remessa_dias, parametros, observacao, criado_por)
+  values ('niteroi-rj', date '2008-11-27', 'Decreto nº 10.419/2008 (Anexo I)', 600, 150, 5, 5,
+          jsonb_build_object('competencia_inicial', to_char(date_trunc('month', now() at time zone 'America/Sao_Paulo'), 'YYYY-MM-DD'),
+                             'departamentos', jsonb_build_array('posturas'), 'orgao_proprio', 'SMF'),
+          'Carga de supabase/municipios/niteroi-rj.sql. Parâmetros [decidir]: valores propostos em docs/PRODUTIVIDADE-FISCAL-NITEROI.md (§8).', 'carga')
+  on conflict (tenant_id, vigencia_inicio) do nothing;
+  select id into v_id from public.dfp_prod_tabelas where tenant_id = 'niteroi-rj' and vigencia_inicio = date '2008-11-27';
+  insert into public.dfp_prod_itens (tabela_id, tenant_id, chave, numero, descricao, pontos, unidade, forma, regra_fonte, fonte_param, regra_texto, ordem)
+  select v_id, 'niteroi-rj', x.chave, x.numero, x.descricao, x.pontos, x.unidade, x.forma, x.regra, x.param::jsonb, x.texto, coalesce(x.numero, 90)
+    from (values
+    ('FICHA_CAMPO', 1, 'Informação fiscal de Ficha de Campo', 15, 'POR_ATO', 'AUTO', 'FICHA', '{}', '1 por ficha concluída e validada pela chefia, no mês da conclusão; retorno com nova vistoria conta (art. 11)'),
+    ('CAC', 2, 'Informação fiscal de Comunicação de Atualização Cadastral (CAC)', 15, 'POR_ATO', 'DECLARADO', 'DECLARACAO', '{"evidencia": "numero_documento"}', 'O fiscal informa o número da CAC; a chefia valida (AUTO quando o app emitir a CAC)'),
+    ('PROCESSO_ADMINISTRATIVO', 3, 'Informação fiscal em Processo Administrativo', 20, 'POR_ATO', 'DECLARADO', 'DECLARACAO', '{"evidencia": "sei"}', 'Número do processo e do documento (SEI); a chefia valida (AUTO quando o SEI registrar a informação do fiscal)'),
+    ('CONSULTA_PREVIA', 4, 'Informação fiscal em Consulta ou Consulta Prévia', 15, 'POR_ATO', 'AUTO', 'FICHA_CANAL', '{"canais": ["Consulta Prévia", "Consulta", "Consulta Previa"]}', 'Ficha concluída e validada do canal Consulta/Consulta Prévia (no lugar do item 1)'),
+    ('CI_OS', 5, 'Informação fiscal em Comunicação de Irregularidades (CI) ou Ordem de Serviços (OS)', 15, 'POR_ATO', 'AUTO', 'FICHA_CANAL', '{"canais": ["CI", "OS", "CI/OS", "Comunicação de Irregularidades", "Ordem de Serviço", "Ordem de Serviços"]}', 'Ficha concluída e validada do canal CI ou OS (no lugar do item 1)'),
+    ('TERMO_ORIENTACAO', 6, 'Lavratura de Termo de Orientação (TO)', 10, 'POR_ATO', 'AUTO', 'DOCUMENTO', '{"tipo": "TERMO DE ORIENTAÇÃO"}', '1 por documento emitido; cancelado, rascunho e retificação não geram pontos novos'),
+    ('NOTIFICACAO', 7, 'Lavratura de Notificação', 20, 'POR_ATO', 'AUTO', 'DOCUMENTO', '{"tipo": "NOTIFICAÇÃO"}', 'Idem'),
+    ('INTIMACAO', 8, 'Lavratura de Intimação', 20, 'POR_ATO', 'AUTO', 'DOCUMENTO', '{"tipo": "INTIMAÇÃO"}', 'Idem'),
+    ('AUTO_INFRACAO', 9, 'Lavratura de Auto de Infração', 30, 'POR_ATO', 'AUTO', 'DOCUMENTO', '{"tipo": "AUTO DE INFRAÇÃO"}', 'Idem, com o desconto do art. 5º'),
+    ('AUTO_APREENSAO', 10, 'Lavratura de Auto de Apreensão', 50, 'POR_ATO', 'AUTO', 'APREENSAO', '{}', '1 por auto de apreensão registrado (os itens não contam separados)'),
+    ('EMBARGO_INTERDICAO', 11, 'Embargo ou Interdição', 50, 'POR_ATO', 'AUTO', 'LACRE_ATO', '{"tipos": ["INTERDICAO", "EMBARGO"]}', '1 por ato: lacres da mesma demanda, mesmo tipo e mesmo dia contam uma vez'),
+    ('PLANTAO_EXTERNO_DIURNO', 12, 'Plantão fiscal externo diurno', 50, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["PLANTAO_EXTERNO"], "classe": "DIURNO"}', 'Escala realizada (art. 6º)'),
+    ('PLANTAO_EXTERNO_NOTURNO', 13, 'Plantão fiscal externo noturno', 60, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["PLANTAO_EXTERNO"], "classe": "NOTURNO"}', 'Turno entre 18h e 6h; o que cruza a meia-noite conta 1 dia'),
+    ('PLANTAO_FDS_FERIADO', 14, 'Plantão fiscal externo ou interno, em sábados, domingos, feriados e pontos facultativos', 100, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["PLANTAO_EXTERNO", "PLANTAO_INTERNO"], "classe": "ESPECIAL"}', 'Prevalece sobre os itens 12, 13, 15 e 16 no mesmo dia'),
+    ('PLANTAO_INTERNO_DIURNO', 15, 'Plantão fiscal interno diurno', 50, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["PLANTAO_INTERNO"], "classe": "DIURNO"}', 'Escala interna realizada'),
+    ('PLANTAO_INTERNO_NOTURNO', 16, 'Plantão fiscal interno noturno', 60, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["PLANTAO_INTERNO"], "classe": "NOTURNO"}', 'Idem'),
+    ('DIRIGIDA_DIURNA', 17, 'Fiscalização dirigida ou especial, diurna, por ordem expressa da Chefia', 30, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["DIRIGIDA"], "classe": "DIURNO"}', 'A operação cadastrada na escala é a ordem expressa; 1 por dia por fiscal com o realizado'),
+    ('DIRIGIDA_NOTURNA', 18, 'Fiscalização dirigida ou especial, noturna, por ordem expressa da Chefia', 60, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["DIRIGIDA"], "classe": "NOTURNO"}', 'Idem, entre 18h e 6h'),
+    ('DIRIGIDA_FDS_FERIADO', 19, 'Fiscalização dirigida ou especial, em sábados, domingos, feriados e pontos facultativos, por ordem expressa da Chefia', 75, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["DIRIGIDA"], "classe": "ESPECIAL"}', 'Pelo calendário do município'),
+    ('PARECER_ESTUDO', 20, 'Elaboração de pareceres, estudos e relatórios', 60, 'POR_ATO', 'DECLARADO', 'DECLARACAO', '{}', '60 por trabalho entregue, com o documento ou o número no SEI; a chefia valida'),
+    ('VISTORIA_FISCAL', 21, 'Informação fiscal de Documento de Vistoria Fiscal', 15, 'POR_ATO', 'AUTO', 'REVISTORIA', '{}', 'Proposta [decidir]: 1 por revistoria concluída (cumprida ou descumprida)'),
+    ('SUBSTITUICAO_DIRECAO', 22, 'Designação do fiscal para substituição eventual de direção', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{"substituicao": true}', 'Designação com período e ato; também faz do designado o substituto do Diretor na cadeia'),
+    ('ASSESSORIA_CADASTRAL', 23, 'Designação do fiscal para assessoria cadastral', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{}', 'Designação com período e ato'),
+    ('ASSESSORIA_CHEFIA_SMF', 24, 'Designação do fiscal para assessoria da Chefia ou na SMF', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{"orgao": "PROPRIO"}', 'Somente dentro da SMF (decidido em 02/12/2026); assessorar coordenador entra aqui'),
+    ('CONSELHO_CONTRIBUINTES', 25, 'Designação do fiscal para o Conselho de Contribuinte, inclusive de seus substitutos', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{"integral": true}', 'Art. 8º: gratificação integral'),
+    ('TAREFA_OUTRO_ORGAO', 26, 'Designação do fiscal para tarefa eventual em outros órgãos da Administração Municipal', 30, 'POR_DIA', 'AGENDA', 'DESIGNACAO', '{"orgao": "OUTRO"}', 'Art. 9º (decidido em 02/12/2026); 1 por dia (úteis ou corridos: parâmetro)'),
+    ('FUNCAO_INTERNA', 27, 'Função fiscal interna', 50, 'POR_DIA', 'AGENDA', 'ESCALA', '{"tipos": ["FUNCAO_INTERNA"], "classe": "INTERNA"}', 'Dias de atendimento interno na escala, confirmados no realizado'),
+    ('GRUPO_TRABALHO', 28, 'Participação em grupos de trabalho, comissões, reuniões, programas ou cursos, quando convocado ou autorizado oficialmente, com dedicação exclusiva', 30, 'POR_DIA', 'DECLARADO', 'DECLARACAO', '{"dedicacao_exclusiva": true}', 'Datas e convocação/autorização anexadas; a chefia valida; impede outros pontos de campo no dia (alerta)'),
+    ('MAPA_PRODUTIVIDADE', 29, 'Designação do fiscal para elaboração e controle de Mapa de Produtividade Fiscal', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{}', 'Designação com período e ato'),
+    ('VIAGEM_SERVICO', 30, 'Viagens de serviço no país ou no exterior', 200, 'POR_DIA', 'DECLARADO', 'DECLARACAO', '{}', 'Período e ato de autorização; a chefia valida'),
+    ('CARGO_COMISSAO_ART7', null, 'Cargo em comissão ou função gratificada na Administração Direta (art. 7º) — gratificação integral', 600, 'POR_MES_INTEGRAL', 'AGENDA', 'DESIGNACAO', '{"integral": true}', 'Art. 7º: o mapa mostra a cota; os pontos de campo ficam para estatística, sem excedente no banco'),
+    ('FISCALIZACAO_ESPECIAL_ART10', null, 'Fiscalização especial por determinação expressa do Diretor (art. 10)', null, 'POR_ATO', 'DECLARADO', 'ART10', '{}', 'Lançado só pelo Diretor, com relatório; pontos até o limite legal')
+  ) as x(chave, numero, descricao, pontos, unidade, forma, regra, param, texto)
+  on conflict (tabela_id, chave) do nothing;
+end $$;
+
 commit;

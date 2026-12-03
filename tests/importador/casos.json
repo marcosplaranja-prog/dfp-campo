@@ -1,0 +1,676 @@
+{
+ "_leia": "Casos de teste FICTÍCIOS do importador 1 clique (app/importador.js), vindos da pesquisa (importacao-colab-sei.md §7, T01–T16) e ampliados na 2.14 (T17+). 'esperado' só lista o que o teste verifica: campo = igualdade; null = NÃO pode ser preenchido; '<campo>~' = contém; '<lista>>=' = tamanho mínimo; 'naoContem' = trechos que não podem aparecer em nenhum campo (LGPD). 'entrada': texto (padrão), html (htmlParaTexto antes), payload (favorito/compartilhar: extrairPayload) ou consulta (Buscar no SEI: extrairConsultaSei).",
+ "configs": {
+  "niteroi": {
+   "bairros": [
+    "Centro",
+    "Icaraí",
+    "Santa Rosa",
+    "Fonseca",
+    "Ingá",
+    "São Francisco",
+    "Charitas",
+    "Piratininga",
+    "Itaipu",
+    "Camboinhas",
+    "Itacoatiara",
+    "Pendotiba",
+    "Barreto",
+    "São Domingos",
+    "Gragoatá",
+    "Vital Brazil",
+    "Jurujuba",
+    "Largo da Batalha",
+    "Badu",
+    "Maria Paula",
+    "Engenhoca",
+    "Tenente Jardim",
+    "Cubango",
+    "Viçoso Jardim",
+    "Cafubá",
+    "Maravista",
+    "Outro"
+   ],
+   "aliasesBairros": {
+    "Vital Brasil": "Vital Brazil",
+    "Sapê": "Pendotiba",
+    "Cantagalo": "Pendotiba",
+    "Ititioca": "Pendotiba",
+    "Matapaca": "Pendotiba",
+    "Vila Progresso": "Pendotiba",
+    "Maceió": "Pendotiba"
+   },
+   "canais": [
+    "Processo",
+    "Colab",
+    "Fisc. de Ofício",
+    "Outros"
+   ],
+   "fiscalizacoes": [
+    "posturas"
+   ],
+   "fiscalizacaoPadrao": "posturas",
+   "siglasSei": [
+    "NIT"
+   ],
+   "cidade": "Niterói",
+   "bbox": {
+    "latMin": -23.02,
+    "latMax": -22.83,
+    "lngMin": -43.15,
+    "lngMax": -42.94
+   },
+   "cepFaixas": [
+    [
+     24000000,
+     24399999
+    ]
+   ],
+   "referenciasExistentes": []
+  },
+  "niteroi_multi": {
+   "_herda": "niteroi",
+   "fiscalizacoes": [
+    "posturas",
+    "obras",
+    "meio_ambiente"
+   ]
+  },
+  "niteroi_retorno": {
+   "_herda": "niteroi",
+   "referenciasExistentes": [
+    "NIT-050133/000907/2026"
+   ]
+  }
+ },
+ "casos": [
+  {
+   "id": "T01",
+   "titulo": "SEI — Pesquisa Pública copiada com Ctrl+A/Ctrl+C (tabulações); interessado PF + Ouvidoria",
+   "cfg": "niteroi",
+   "texto": "SEI - Pesquisa Pública\nOrgão:\tPrefeitura Municipal de Niterói\nProcesso:\tNIT-050133/000901/2026\nTipo:\tFiscalização de Posturas: Denúncia\nData de Geração:\t03/11/2026\nNível de Acesso:\tPúblico\nInteressados:\t Maria Fictícia da Silva\nOuvidoria Geral do Município\nLista de Protocolos (2 registros):\nProcesso / Documento\tTipo\tData\tData de Inclusão\tUnidade\n0012345\tFormulário de Ouvidoria\t03/11/2026\t03/11/2026\tOGM\nLista de Andamentos (3 registros):\nData/Hora\tUnidade\tDescrição\n04/11/2026 09:12\tSMF-FIPO\tProcesso recebido na unidade",
+   "esperado": {
+    "canal": "Processo",
+    "referencia": "NIT-050133/000901/2026",
+    "razaoSocial": null,
+    "origemCritica": "Ouvidoria",
+    "prioridade": "Normal",
+    "tipoAcao": "1ª Diligência",
+    "obsCoord~": "Fiscalização de Posturas: Denúncia",
+    "descartados>=": 1,
+    "origem": "SEI"
+   },
+   "naoContem": [
+    "Maria Fictícia"
+   ]
+  },
+  {
+   "id": "T02",
+   "titulo": "SEI — tela Consultar/Alterar Processo (rótulo numa linha, valor na seguinte); interessado PJ",
+   "cfg": "niteroi",
+   "texto": "Consultar/Alterar Processo\nProtocolo:\nNIT-050133/000902/2026\nTipo do Processo:\nFiscalização de Posturas: Denúncia\nEspecificação:\nMesas na calçada e som alto\nClassificação por Assuntos:\n114.2 - Fiscalização de posturas (fictício)\nInteressados:\nBar Imaginário do Ingá Ltda\nObservações desta unidade:\nReiteração. Encaminhar ao turno noturno.\nNível de Acesso\nPúblico",
+   "esperado": {
+    "referencia": "NIT-050133/000902/2026",
+    "razaoSocial": "Bar Imaginário do Ingá Ltda",
+    "prioridade": "Alta",
+    "obsCoord~": "Mesas na calçada",
+    "origem": "SEI"
+   }
+  },
+  {
+   "id": "T03",
+   "titulo": "SEI — ofício do MP dentro do processo; números distratores (ofício, notícia de fato, SEI nº do documento)",
+   "cfg": "niteroi",
+   "texto": "MINISTÉRIO PÚBLICO DO ESTADO DO RIO DE JANEIRO\n1ª Promotoria de Justiça de Tutela Coletiva (fictícia)\nOfício nº 999/2026\nRef.: Notícia de Fato nº 2026.00099999\nSenhor(a) Coordenador(a),\nRequisito, no prazo de 10 (dez) dias úteis, vistoria no estabelecimento Choperia Fictícia Lua Ltda, CNPJ 11.222.333/0001-81, situado na Avenida Fictícia Gama, 1500, loja 2 - Icaraí, Niterói - RJ, CEP 24220-000, em razão de som alto e ocupação do passeio, informando as medidas adotadas.\nReferência: Processo nº NIT-050133/000903/2026 SEI nº 0123456",
+   "esperado": {
+    "referencia": "NIT-050133/000903/2026",
+    "origemCritica": "MP",
+    "prioridade": "Alta",
+    "razaoSocial": "Choperia Fictícia Lua Ltda",
+    "cnpj": "11.222.333/0001-81",
+    "endereco": "Avenida Fictícia Gama, 1500, loja 2 - Icaraí",
+    "bairro": "Icaraí",
+    "cep": "24220-000"
+   }
+  },
+  {
+   "id": "T04",
+   "titulo": "SEI — e-mail do cidadão anexado; endereço do denunciante e do local na mesma linha; obras",
+   "cfg": "niteroi_multi",
+   "texto": "De: Cidadão Fictício <cidadao.ficticio@exemplo.com>\nEnviada em: segunda-feira, 23 de novembro de 2026 21:40\nPara: ouvidoria@exemplo.gov.br\nAssunto: Denúncia - obra irregular e entulho na calçada\n\nBoa noite. Moro na Rua Inventada Delta, 12, Fonseca. Na Rua Inventada Delta, 30 - Santa Rosa está sendo feita uma obra sem licença, com entulho ocupando a calçada há duas semanas. Meu telefone é (21) 99999-0000.\nProcesso SEI NIT-050133/000904/2026",
+   "esperado": {
+    "referencia": "NIT-050133/000904/2026",
+    "endereco": "Rua Inventada Delta, 30 - Santa Rosa",
+    "bairro": "Santa Rosa",
+    "origemCritica": "Ouvidoria",
+    "razaoSocial": null,
+    "descartados>=": 1,
+    "fiscalizacaoSugerida": "obras"
+   },
+   "naoContem": [
+    "99999-0000",
+    "cidadao.ficticio",
+    "Cidadão Fictício",
+    "Delta, 12"
+   ]
+  },
+  {
+   "id": "T05",
+   "titulo": "Colab Gov — card do painel com rótulos; cidadão identificado; coordenadas",
+   "cfg": "niteroi",
+   "texto": "Colab Gov\nSolicitação #4829173\nCategoria: Ordem Pública\nSubcategoria: Ocupação irregular de calçada por comércio\nStatus: Em andamento\nEndereço: Rua Exemplo Beta, 45 - Ingá, Niterói - RJ, 24210-000\nLatitude: -22.9031\nLongitude: -43.1265\nDescrição: Mesas e cadeiras do Bar do Zé Imaginário ocupam toda a calçada, pedestres andam na rua.\nData de criação: 25/11/2026 14:32\nPrazo: 05/12/2026\nSecretaria responsável: SEOP\nCidadão: Maria Exemplo\nApoios: 12",
+   "esperado": {
+    "canal": "Colab",
+    "referencia": "Colab #4829173",
+    "endereco": "Rua Exemplo Beta, 45 - Ingá",
+    "bairro": "Ingá",
+    "cep": "24210-000",
+    "lat": -22.9031,
+    "lng": -43.1265,
+    "razaoSocial": "Bar do Zé Imaginário",
+    "prioridade": "Normal",
+    "obsCoord~": "Ocupação irregular de calçada",
+    "descartados>=": 1,
+    "origem": "COLAB"
+   },
+   "naoContem": [
+    "Maria Exemplo"
+   ]
+  },
+  {
+   "id": "T06",
+   "titulo": "Colab — texto compartilhado pelo app (Web Share Target: título + texto + link)",
+   "cfg": "niteroi",
+   "texto": "Poluição sonora - Colab\nSom alto todas as noites no Quiosque Fictício Sol, na Praia Fictícia Ômega, s/n - Charitas. Veja no Colab: https://www.colab.re/p/7001234",
+   "esperado": {
+    "referencia": "Colab #7001234",
+    "prioridade": "Alta",
+    "razaoSocial": "Quiosque Fictício Sol",
+    "endereco": "Praia Fictícia Ômega, s/n - Charitas",
+    "bairro": "Charitas",
+    "origem": "COLAB"
+   }
+  },
+  {
+   "id": "T07",
+   "titulo": "Colab — card copiado SEM rótulos; nome do autor solto no fim",
+   "cfg": "niteroi",
+   "texto": "Comércio ambulante irregular\nAberta • há 3 horas\nRua Inventada Épsilon, 300 - São Francisco\nAmbulantes vendendo bebidas em frente à escola, bloqueando a passagem.\n#6620015\n8 apoios · 2 comentários\nCarlos Exemplo",
+   "esperado": {
+    "referencia": "Colab #6620015",
+    "endereco": "Rua Inventada Épsilon, 300 - São Francisco",
+    "bairro": "São Francisco",
+    "prioridade": "Alta",
+    "razaoSocial": null,
+    "obsCoord~": "Comércio ambulante irregular",
+    "origem": "COLAB"
+   },
+   "naoContem": [
+    "Carlos Exemplo"
+   ]
+  },
+  {
+   "id": "T08",
+   "titulo": "Colab — e-mail de notificação ao órgão (link do painel com o ID)",
+   "cfg": "niteroi",
+   "texto": "Assunto: [Colab] Nova solicitação encaminhada para SEOP\nOlá, equipe SEOP!\nUma nova solicitação foi encaminhada para sua equipe.\nSolicitação nº 5512340 – Ocupação de área pública por mesas e cadeiras\nLocal: Avenida Fictícia Zeta, 950 - Centro, Niterói/RJ\nPrazo para resposta: 3 dias\nAcesse o painel: https://gov.colab.re/exemplo/5512340",
+   "esperado": {
+    "canal": "Colab",
+    "referencia": "Colab #5512340",
+    "endereco": "Avenida Fictícia Zeta, 950 - Centro",
+    "bairro": "Centro",
+    "prioridade": "Normal",
+    "obsCoord~": "Prazo na origem: 3 dias",
+    "origem": "COLAB"
+   }
+  },
+  {
+   "id": "T09",
+   "titulo": "SEI — despacho com normas e intimação como distratores; prazo vencido = Retorno",
+   "cfg": "niteroi",
+   "texto": "Despacho nº 45/2026/SMF-FIPO (fictício)\nCom base na Lei nº 2.624/2008 e no Decreto nº 14.367/2026, encaminho para vistoria o requerimento do contribuinte Mercearia Fictícia Aurora Ltda, inscrição municipal 1234567, sito à Rua Inventada Teta, 77 - Fonseca. Intimação INT-0456/2026 com prazo vencido.\nProcesso NIT-050133/000905/2026",
+   "esperado": {
+    "referencia": "NIT-050133/000905/2026",
+    "razaoSocial": "Mercearia Fictícia Aurora Ltda",
+    "endereco": "Rua Inventada Teta, 77 - Fonseca",
+    "bairro": "Fonseca",
+    "tipoAcao": "Retorno"
+   }
+  },
+  {
+   "id": "T10",
+   "titulo": "e-CIGA legado (Niterói) + requerente PJ com CNPJ alfanumérico",
+   "cfg": "niteroi",
+   "texto": "PROCESSO Nº 9900012345/2026\nRequerente: Padaria Pão Fictício Ltda - CNPJ 12.ABC.345/01DE-35\nAssunto: Renovação de alvará de funcionamento e licença de toldo\nEndereço: Travessa Fictícia Iota, 8 - Barreto",
+   "esperado": {
+    "canal": "Processo",
+    "referencia": "9900012345/2026",
+    "razaoSocial": "Padaria Pão Fictício Ltda",
+    "cnpj": "12.ABC.345/01DE-35",
+    "endereco": "Travessa Fictícia Iota, 8 - Barreto",
+    "bairro": "Barreto",
+    "origem": "DESCONHECIDA",
+    "avisos~": "e-CIGA",
+    "sistemaReferencia": "E_CIGA"
+   }
+  },
+  {
+   "id": "T11",
+   "titulo": "Defensoria + número do SEI-RJ estadual + bairro por apelido (Vital Brasil)",
+   "cfg": "niteroi",
+   "texto": "DEFENSORIA PÚBLICA DO ESTADO DO RIO DE JANEIRO (fictício)\nOfício DPRJ nº 321/2026\nProcesso SEI-200001/000123/2026\nSolicitamos fiscalização de bloqueio de rampa de acessibilidade por mercadorias expostas na calçada em frente ao imóvel situado na Rua Inventada Kapa, 210 - Vital Brasil, Niterói. Cadeirante impedida de transitar.",
+   "esperado": {
+    "referencia": "SEI-200001/000123/2026",
+    "origemCritica": "Defensoria",
+    "prioridade": "Alta",
+    "endereco": "Rua Inventada Kapa, 210 - Vital Brasil",
+    "bairro": "Vital Brazil",
+    "avisos~": "outra instância"
+   }
+  },
+  {
+   "id": "T12",
+   "titulo": "Só o número do processo colado",
+   "cfg": "niteroi",
+   "texto": "NIT-050133/000906/2026",
+   "esperado": {
+    "canal": "Processo",
+    "referencia": "NIT-050133/000906/2026",
+    "razaoSocial": null,
+    "endereco": null,
+    "bairro": null,
+    "prioridade": "Normal",
+    "tipoAcao": "1ª Diligência",
+    "origem": "SEI"
+   }
+  },
+  {
+   "id": "T13",
+   "titulo": "Referência que já tem ficha no DFP = Retorno + alerta",
+   "cfg": "niteroi_retorno",
+   "texto": "Processo: NIT-050133/000907/2026\nTipo do Processo: Fiscalização de Posturas: Denúncia\nEspecificação: Letreiro irregular - Loja Fictícia Pi",
+   "esperado": {
+    "referencia": "NIT-050133/000907/2026",
+    "tipoAcao": "Retorno",
+    "razaoSocial": "Loja Fictícia Pi",
+    "avisos~": "Já existe ficha"
+   }
+  },
+  {
+   "id": "T14",
+   "titulo": "Colab com dados pessoais do cidadão (nome, CPF, e-mail, telefone) — nada disso pode entrar",
+   "cfg": "niteroi",
+   "texto": "Colab\nProtocolo: 7788990\nCategoria: Publicidade irregular\nNome: Ana Fictícia Souza\nCPF: 123.456.789-09\nE-mail: ana.ficticia@exemplo.com\nTelefone: (21) 98888-7777\nEndereço: Rua Inventada Lambda, 15 - Piratininga\nDescrição: Faixa de propaganda amarrada em poste. Meu contato é ana.ficticia@exemplo.com ou (21) 98888-7777.",
+   "esperado": {
+    "referencia": "Colab #7788990",
+    "razaoSocial": null,
+    "bairro": "Piratininga",
+    "endereco": "Rua Inventada Lambda, 15 - Piratininga",
+    "descartados>=": 4,
+    "origem": "COLAB"
+   },
+   "naoContem": [
+    "Ana Fictícia",
+    "123.456.789-09",
+    "ana.ficticia",
+    "98888-7777"
+   ]
+  },
+  {
+   "id": "T15",
+   "titulo": "Link do Google Maps como local + bairro fora da lista (Boa Viagem → Outro)",
+   "cfg": "niteroi",
+   "texto": "Denúncia recebida por e-mail (Ouvidoria)\nEstabelecimento: Adega Fictícia Noturna\nBairro: Boa Viagem\nLocal: https://maps.google.com/?q=-22.9012,-43.1301\nMúsica alta e mesas na calçada após 22h.",
+   "esperado": {
+    "razaoSocial": "Adega Fictícia Noturna",
+    "bairro": "Outro",
+    "lat": -22.9012,
+    "lng": -43.1301,
+    "origemCritica": "Ouvidoria",
+    "endereco": null,
+    "avisos~": "fora da lista"
+   }
+  },
+  {
+   "id": "T16",
+   "titulo": "Nome de bairro dentro do nome da rua e 'no centro da quadra' (não confundir)",
+   "cfg": "niteroi",
+   "texto": "Processo NIT-050133/000908/2026\nEndereço: Rua Santa Rosa Fictícia, 50 - Cubango\nBar no centro da quadra com caixas de som na calçada.",
+   "esperado": {
+    "referencia": "NIT-050133/000908/2026",
+    "bairro": "Cubango",
+    "endereco": "Rua Santa Rosa Fictícia, 50 - Cubango"
+   }
+  },
+  {
+   "id": "T17",
+   "titulo": "SEI 4.1 pelo favorito (árvore + Consultar/Alterar por ID): interessado PF e PJ; token da URL descartado",
+   "cfg": "niteroi",
+   "entrada": "payload",
+   "payload": {
+    "v": 2,
+    "origem": "favorito",
+    "host": "sei.niteroi.exemplo.test",
+    "url": "https://sei.niteroi.exemplo.test/sei/controlador.php?acao=procedimento_trabalhar&infra_hash=abc123ficticio&id_procedimento=99",
+    "titulo": "SEI - Processo",
+    "texto_de": "pagina",
+    "campos": {
+     "protocolo": "",
+     "tipoProcesso": "Fiscalização de Posturas: Denúncia",
+     "especificacao": "Toldo irregular na Padaria Fictícia Sol Ltda",
+     "assuntos": [
+      "114.2 - Fiscalização de posturas (fictício)"
+     ],
+     "interessados": [
+      "Joana Fictícia Pereira",
+      "Padaria Fictícia Sol Ltda"
+     ],
+     "observacoes": "",
+     "protocoloArvore": "NIT-050133/000910/2026",
+     "tipoArvore": "Fiscalização de Posturas: Denúncia"
+    },
+    "texto": "Consultar Andamento\nAlterar Processo\nTipo do Processo:\nEspecificação:\nInteressados:\nJoana Fictícia Pereira\nPadaria Fictícia Sol Ltda"
+   },
+   "esperado": {
+    "origem": "SEI",
+    "canal": "Processo",
+    "referencia": "NIT-050133/000910/2026",
+    "razaoSocial": "Padaria Fictícia Sol Ltda",
+    "obsCoord~": "Toldo irregular",
+    "descartados>=": 1
+   },
+   "naoContem": [
+    "Joana Fictícia",
+    "abc123ficticio"
+   ]
+  },
+  {
+   "id": "T18",
+   "titulo": "SEI Pesquisa Pública copiada como HTML (tabela + lista de hipóteses legais que não pode virar número)",
+   "cfg": "niteroi",
+   "entrada": "html",
+   "html": "<table id=\"tblCabecalho\"><tr><td>Órgão:</td><td>Prefeitura Municipal de Niterói</td></tr><tr><td>Processo:</td><td>NIT-050133/000911/2026</td></tr><tr><td>Tipo:</td><td>Fiscalização de Posturas: Denúncia</td></tr><tr><td>Data de Geração:</td><td>10/11/2026</td></tr><tr><td>Interessados:</td><td>Bar Fictício Estrela Ltda<br>Carlos Fictício Souza</td></tr></table><select id=\"selHipoteseLegal\"><option>Lei nº 6.404/1976</option><option>Lei nº 10.261/1968</option></select><p>Lista de Protocolos (1 registro):</p>",
+   "esperado": {
+    "origem": "SEI",
+    "canal": "Processo",
+    "referencia": "NIT-050133/000911/2026",
+    "razaoSocial": "Bar Fictício Estrela Ltda",
+    "obsCoord~": "Fiscalização de Posturas",
+    "descartados>=": 1
+   },
+   "naoContem": [
+    "Carlos Fictício",
+    "6.404",
+    "10.261"
+   ]
+  },
+  {
+   "id": "T19",
+   "titulo": "Texto ruim (sem dados de demanda): nada preenchido, aviso claro",
+   "cfg": "niteroi",
+   "texto": "Bom dia!\nSegue em anexo conforme combinado na reunião de ontem. Abraços,\n--\nEnviado do meu celular",
+   "esperado": {
+    "origem": "DESCONHECIDA",
+    "referencia": null,
+    "razaoSocial": null,
+    "endereco": null,
+    "bairro": null,
+    "prioridade": null,
+    "canal": null,
+    "avisos~": "Não reconheci"
+   }
+  },
+  {
+   "id": "T20",
+   "titulo": "Só o link do painel do Colab Gov",
+   "cfg": "niteroi",
+   "texto": "https://gov.colab.re/painel/solicitacoes/8877665?aba=detalhes",
+   "esperado": {
+    "origem": "COLAB",
+    "canal": "Colab",
+    "referencia": "Colab #8877665",
+    "razaoSocial": null,
+    "endereco": null
+   }
+  },
+  {
+   "id": "T21",
+   "titulo": "Denunciante identificado com endereço e telefone rotulados: só o local da ocorrência entra",
+   "cfg": "niteroi",
+   "texto": "Denúncia anônima? Não\nDenunciante: Roberto Fictício Lima\nEndereço do denunciante: Rua Inventada Ômega, 99 - Icaraí\nTelefone: (21) 97777-6666\nLocal da ocorrência: Rua Inventada Sigma, 410 - Ingá\nEstabelecimento: Lanchonete Fictícia Brasa\nDescrição: Fritura na calçada e mesas no passeio, todas as noites.",
+   "esperado": {
+    "endereco": "Rua Inventada Sigma, 410 - Ingá",
+    "bairro": "Ingá",
+    "razaoSocial": "Lanchonete Fictícia Brasa",
+    "prioridade": "Alta",
+    "descartados>=": 3
+   },
+   "naoContem": [
+    "Roberto",
+    "Ômega, 99",
+    "97777"
+   ]
+  },
+  {
+   "id": "T22",
+   "titulo": "Buscar no SEI: resultado do servidor (PF já omitido; interessado PJ com CNPJ = Razão Social de confiança alta)",
+   "cfg": "niteroi",
+   "entrada": "consulta",
+   "consulta": {
+    "protocolo": "NIT-050133/001234/2026",
+    "existe": true,
+    "especificacao": "Denúncia [CPF] sobre bar com mesas no passeio",
+    "tipo_procedimento": {
+     "id": "100",
+     "nome": "Denúncia: posturas"
+    },
+    "assuntos": [
+     {
+      "codigo": "01.02",
+      "descricao": "Posturas"
+     }
+    ],
+    "interessados": [
+     {
+      "nome": "BAR DO EXEMPLO LTDA",
+      "cnpj": "11222333000181"
+     }
+    ],
+    "interessados_omitidos": 1,
+    "observacoes": [
+     {
+      "descricao": "Reiteração; urgente",
+      "unidade": "NIT/OUV"
+     }
+    ],
+    "unidades_abertas": [
+     {
+      "sigla": "NIT/SMF/FIPO"
+     }
+    ],
+    "andamento_geracao": {
+     "unidade": "NIT/OUV"
+    }
+   },
+   "esperado": {
+    "origem": "SEI",
+    "canal": "Processo",
+    "referencia": "NIT-050133/001234/2026",
+    "razaoSocial": "BAR DO EXEMPLO LTDA",
+    "cnpj": "11.222.333/0001-81",
+    "prioridade": "Urgente",
+    "descartados>=": 1
+   }
+  },
+  {
+   "id": "T23",
+   "titulo": "Compartilhar do app do Colab no celular (título + texto + link)",
+   "cfg": "niteroi",
+   "entrada": "payload",
+   "payload": {
+    "v": 2,
+    "origem": "compartilhar",
+    "title": "Ambulante na calçada - Colab",
+    "text": "Ambulante vendendo churrasquinho na Rua Inventada Psi, 12 - Centro, bloqueando a passagem. Veja no Colab: https://www.colab.re/p/7004321",
+    "url": ""
+   },
+   "esperado": {
+    "origem": "COLAB",
+    "canal": "Colab",
+    "referencia": "Colab #7004321",
+    "endereco": "Rua Inventada Psi, 12 - Centro",
+    "bairro": "Centro"
+   }
+  },
+  {
+   "id": "T24",
+   "titulo": "Número de outro órgão da mesma instância (RSD) com aviso",
+   "cfg": "niteroi",
+   "texto": "Processo RSD-020115/001134/2026\nAssunto: Letreiro irregular na Loja Fictícia Kappa",
+   "esperado": {
+    "referencia": "RSD-020115/001134/2026",
+    "razaoSocial": "Loja Fictícia Kappa",
+    "avisos~": "outra instância"
+   }
+  },
+  {
+   "id": "T25",
+   "titulo": "Pronome 'me' não faz do interessado pessoa jurídica (nome do cidadão não vaza)",
+   "cfg": "niteroi",
+   "texto": "Processo NIT-050133/000912/2026\nInteressados: Ana Fictícia me pediu sigilo\nEspecificação: Barulho de obra aos domingos",
+   "esperado": {
+    "referencia": "NIT-050133/000912/2026",
+    "razaoSocial": null,
+    "descartados>=": 1
+   },
+   "naoContem": [
+    "Ana Fictícia"
+   ]
+  },
+  {
+   "id": "T26",
+   "titulo": "Colab com e-mail e telefone dentro do relato: resumo mascarado",
+   "cfg": "niteroi",
+   "texto": "Colab\nSolicitação #5566778\nCategoria: Ocupação irregular\nEndereço: Rua Inventada Rho, 5 - Fonseca\nDescrição: Mesas na calçada. Falem comigo: denunciante.ficticio@exemplo.com / (21) 96666-5555",
+   "esperado": {
+    "origem": "COLAB",
+    "referencia": "Colab #5566778",
+    "bairro": "Fonseca",
+    "obsCoord~": "[e-mail]"
+   },
+   "naoContem": [
+    "denunciante.ficticio",
+    "96666-5555"
+   ]
+  },
+  {
+   "id": "T27",
+   "titulo": "LGPD (revisão 2.14): nome, endereço e telefone do denunciante dentro da Especificação do SEI não entram na Orientação",
+   "cfg": "niteroi",
+   "texto": "SEI - Pesquisa Pública\nProcesso:\tNIT-050133/000950/2026\nTipo:\tFiscalização de Posturas: Denúncia\nInteressados:\tCarlos Fictício Pereira\nBar Fictício Lua Ltda - CNPJ 11.222.333/0001-81\nEndereço: Rua Inventada Sigma, 500 - Ingá\nEspecificação: Denúncia de Carlos Fictício Pereira, morador da Rua das Acácias Fictícias, 12, tel 21 99876-5432, contra o bar",
+   "esperado": {
+    "razaoSocial": "Bar Fictício Lua Ltda",
+    "endereco": "Rua Inventada Sigma, 500 - Ingá",
+    "obsCoord~": "Denúncia de [nome], morador da [endereço]",
+    "revisar": [
+     "obsCoord"
+    ]
+   },
+   "naoContem": [
+    "Carlos",
+    "Pereira",
+    "Acacias",
+    "99876",
+    "5432"
+   ]
+  },
+  {
+   "id": "T28",
+   "titulo": "LGPD (revisão 2.14): relato do Colab com 'meu nome é', 'moro na' e apto — só o que é do estabelecimento fica",
+   "cfg": "niteroi",
+   "texto": "Colab Gov\nSolicitação #4829999\nCategoria: Ordem Pública\nEndereço: Rua Exemplo Beta, 45 - Ingá, Niterói - RJ\nDescrição: Meu nome é Ana Fictícia Souza, moro na Rua Exemplo Beta 47 apto 301 e o Bar do Zé Imaginário coloca mesas na calçada",
+   "esperado": {
+    "referencia": "Colab #4829999",
+    "obsCoord~": "Bar do Zé Imaginário coloca mesas na calçada",
+    "revisar": [
+     "obsCoord"
+    ]
+   },
+   "naoContem": [
+    "Ana Ficticia",
+    "Souza",
+    "apto 301",
+    "Beta 47"
+   ]
+  },
+  {
+   "id": "T29",
+   "titulo": "LGPD (revisão 2.14): Buscar no SEI — 'Denúncia de João Fictício' na especificação devolvida pelo servidor",
+   "cfg": "niteroi",
+   "entrada": "consulta",
+   "consulta": {
+    "protocolo": "NIT-050133/001234/2026",
+    "existe": true,
+    "especificacao": "Denúncia de João Fictício, CPF ***.***.***-**, sobre bar com mesas no passeio",
+    "interessados": [
+     {
+      "nome": "BAR DO EXEMPLO LTDA",
+      "cnpj": "32165498000139"
+     }
+    ],
+    "interessados_omitidos": 1
+   },
+   "esperado": {
+    "razaoSocial": "BAR DO EXEMPLO LTDA",
+    "obsCoord~": "Denúncia de [nome]",
+    "revisar": [
+     "obsCoord"
+    ]
+   },
+   "naoContem": [
+    "Joao",
+    "Ficticio",
+    "***"
+   ]
+  },
+  {
+   "id": "T30",
+   "titulo": "LGPD (revisão 2.14): 'reclamação feita pela Sra.' e 'residente na' com casa — nome e endereço saem",
+   "cfg": "niteroi",
+   "texto": "Processo NIT-050133/000970/2026\nInteressados: Mercado Fictício Boa Compra Ltda\nEndereço: Avenida Inventada Ômega, 300 - Centro\nEspecificação: Reclamação feita pela Sra. Maria das Dores Fictícia, residente na Travessa Inventada Kappa, 8 apto 12, sobre caixas no passeio",
+   "esperado": {
+    "razaoSocial": "Mercado Fictício Boa Compra Ltda",
+    "obsCoord~": "caixas no passeio",
+    "revisar": [
+     "obsCoord"
+    ]
+   },
+   "naoContem": [
+    "Maria das Dores",
+    "Travessa Inventada Kappa",
+    "apto 12"
+   ]
+  },
+  {
+   "id": "T31",
+   "titulo": "Sem falso positivo: 'Denúncia de Perturbação do Sossego' e o endereço do próprio estabelecimento continuam na Orientação",
+   "cfg": "niteroi",
+   "texto": "Processo NIT-050133/000971/2026\nInteressados: Bar Fictício Sol Ltda\nEndereço: Rua Inventada Delta, 77 - Icaraí\nEspecificação: Denúncia de Perturbação do Sossego no bar da Rua Inventada Delta, 77",
+   "esperado": {
+    "obsCoord~": "Denúncia de Perturbação do Sossego no bar da Rua Inventada Delta, 77",
+    "revisar": [
+     "obsCoord"
+    ]
+   }
+  },
+  {
+   "id": "T32",
+   "titulo": "Número de processo do e-CIGA (10 dígitos/ano) não é mascarado como telefone",
+   "cfg": "niteroi",
+   "texto": "Processo NIT-050133/000972/2026\nInteressados: Loja Fictícia Azul Ltda\nEspecificação: Reitera o processo 0001234567/2024 do e-CIGA",
+   "esperado": {
+    "obsCoord~": "0001234567/2024"
+   }
+  }
+ ]
+}

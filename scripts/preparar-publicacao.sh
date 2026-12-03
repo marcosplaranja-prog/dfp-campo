@@ -29,11 +29,20 @@ OUT="build/publicar/$NOME"; rm -rf "$OUT"; mkdir -p "$OUT"
 node scripts/gerar-icones.mjs --conferir >/dev/null || { echo "ERRO: ícones desatualizados — rode: node scripts/gerar-icones.mjs"; exit 1; }
 # v2.13.1: "sempre que atualizar, mostrar o que mudou" — sem a entrada da versão em app/novidades.json, não publica
 node scripts/conferir-novidades.mjs || { echo "ERRO: novidades ou número da versão incompletos (veja a mensagem acima: app/novidades.json ou bash scripts/nova-versao.sh)"; exit 1; }
+# v2.14 (pedido do lote F): o agente do município (agente/) é publicado junto — os testes dele precisam passar antes de publicar
+# (sem as variáveis DFP_AGENTE_TESTE_*, os testes de integração com banco ficam de fora e rodam os de unidade)
+DENO_BIN="${DENO:-$(command -v deno || true)}"
+[ -n "$DENO_BIN" ] || { echo "ERRO: os testes do agente precisam do Deno 2 (https://deno.land) — instale ou informe DENO=/caminho/do/deno"; exit 1; }
+case "$DENO_BIN" in /*) ;; */*) DENO_BIN="$PWD/$DENO_BIN";; esac   # caminho relativo (DENO=./deno) continua valendo dentro de agente/
+( cd agente && "$DENO_BIN" task testar ) || { echo "ERRO: testes do agente do município falharam — rode: (cd agente && deno task testar)"; exit 1; }
 cp -a app/. "$OUT/"; rm -rf "$OUT/estilos" "$OUT/config.exemplo.js"
 rm -f "$OUT/vendor/lucide.min.js"   # v2.13: o app usa lucide-dfp.js (só os ícones usados); o pacote completo fica só no repositório (fonte)
 BRASAO=""; [ -f "app/municipios/$MUN/brasao.png" ] && BRASAO="municipios/$MUN/brasao.png"
 BASE=""; [ -f "app/municipios/$MUN/base-juridica.json" ] && BASE="municipios/$MUN/base-juridica.json"   # sem pacote: vale o cadastro do município (tenants.settings)
 VERSAO="$(sed -nE "s/^const VERSAO = 'dfp-campo-v([0-9.]+)';/\1/p" app/sw.js)"
+# v2.14 (revisão): integridade (SRI) dos módulos do app carregados sob demanda — o navegador recusa arquivo diferente do publicado
+sri() { node -e "process.stdout.write('sha384-' + require('crypto').createHash('sha384').update(require('fs').readFileSync(process.argv[1])).digest('base64'))" "$1"; }
+SRI_IMP="$(sri "$OUT/importador.js")"; SRI_INT="$(sri "$OUT/integracoes.js")"
 cat > "$OUT/config.js" <<CFG
 /* Gerado por scripts/preparar-publicacao.sh em $(date -u +%FT%TZ) — publicação "$NOME". */
 window.DFP_CONFIG = {
@@ -49,7 +58,7 @@ window.DFP_CONFIG = {
   iaAudio: false,
   versao: '$VERSAO',
   libs: {},
-  sri: {}
+  sri: { importador: '$SRI_IMP', integracoes: '$SRI_INT' }
 };
 CFG
 sed -i "s#SEU-PROJETO.supabase.co#$HOST#g" "$OUT/_headers"

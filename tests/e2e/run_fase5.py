@@ -228,7 +228,12 @@ def main():
             page.click(f'{auto} [data-protocolar]')
             page.wait_for_function(f"() => /suspensa/i.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
             page.fill(f'{auto} [data-texto]', 'Defesa improcedente: infração comprovada por fotos.')
+            # 2.14 (revisão): o resultado não vem escolhido e a decisão pede confirmação (nomeia o auto; foco em Cancelar)
+            page.select_option(f'{auto} [data-resultado]', 'IMPROCEDENTE')
             page.click(f'{auto} [data-decidir-proc]')
+            page.wait_for_selector('#intConfirmar #intConfirmarSim')
+            page.click('#intConfirmarSim')
+            page.wait_for_selector('#intConfirmar', state='detached')
             # 2.13.1 (hotfix E0): decisão desfavorável só torna o auto definitivo depois da CIÊNCIA DA DECISÃO — não há lançamento antes
             page.wait_for_function(f"() => /aguarda ciência da decisão/.test(document.querySelector('{auto} [data-situacao]').textContent)", timeout=8000)
             assert page.locator(f'{auto} [data-lancar]').count() == 0

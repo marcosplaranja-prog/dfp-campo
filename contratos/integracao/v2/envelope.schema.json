@@ -29,7 +29,7 @@
       "pattern": "^[a-z0-9][a-z0-9_-]{1,62}:[^\\u0000-\\u001f]*:[a-z][a-z0-9_.]+(:[^\\u0000-\\u001f]*)?$",
       "description": "Estável por intenção de negócio: {tenant}:{documento}:{evento}:v{versão} (ou {tenant}::{evento}:{…} sem documento). O e-Cidade deduplica por ela."
     },
-    "tentativa": { "type": "integer", "minimum": 0, "maximum": 1000 },
+    "tentativa": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "Número desta entrega (1 na primeira reserva; cada nova reserva — reserva vencida, ADIAR, Reenviar — é outra tentativa, sempre maior). O executor a devolve no ack (amarra o ack à entrega) e o executor do SEI a usa no UUID dos retornos. No PUSH é o número do envio HTTP." },
     "dados": { "type": "object" },
     "dry_run": {
       "type": "boolean",

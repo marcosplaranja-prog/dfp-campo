@@ -1150,6 +1150,104 @@ begin
   perform teste.v18(r->>'resultado' = 'REJEITADO' and r->>'erro' like '%sem vínculo%', 'situação de numpre sem vínculo no DFP é recusada');
 end $$;
 reset role;
+-- DEFEITO-J-2 (ponta a ponta): o lançamento automático foi recusado porque o pacote achou o débito lançado à mão (diverso com o marcador
+-- e sem vínculo: DUPLICIDADE_SUSPEITA, com o numpre achado no detalhe). A chefia informa o numpre, o agente confere o marcador e
+-- confirma o vínculo → a recusa fica superada: pendência resolvida e o auto.definitivo recusado sai dos problemas (DESCARTADO).
+-- Vínculo de OUTRO numpre (não o que o pacote achou) não supera nada.
+select teste.auto18('t18_j2', 9861, teste.cnpj18('180000610001'), 60, 30);
+select teste.auto18('t18_j2b', 9862, teste.cnpj18('180000620001'), 60, 30);
+select set_config('request.jwt.claim.sub', :'uid_coord', false);
+set role authenticated;
+do $$ begin
+  perform public.dfp_contencioso_lancar('t18_j2');
+  perform public.dfp_contencioso_lancar('t18_j2b');
+end $$;
+reset role;
+set role service_role;
+do $$
+declare e jsonb; r jsonb; n integer := 0;
+begin
+  for e in select x from public.dfp_srv_fila_pull('con_t18_ec', 100) x where x->'entidade'->>'id' in ('t18_j2', 't18_j2b') loop
+    if e->>'evento' <> 'auto.definitivo' then raise exception 'FALHOU: J-2 — esperava o lançamento, veio %', e->>'evento'; end if;
+    perform public.dfp_srv_fila_ack('con_t18_ec', jsonb_build_array(jsonb_build_object('evento_uuid', e->>'evento_uuid', 'tentativa', (e->>'tentativa')::int, 'status', 'ENTREGUE')));
+    r := public.dfp_srv_integracao_retorno('con_t18_ec', teste.env18('ecidade.lancamento_rejeitado', e->'entidade'->>'id', (e->>'evento_uuid')::uuid,
+           jsonb_build_object('codigo', 'DUPLICIDADE_SUSPEITA', 'mensagem', 'já existe diverso com o marcador deste documento e sem vínculo (lançamento manual?)',
+             'definitivo', true, 'detalhe', jsonb_build_object('coddiver', 41, 'numpre', case e->'entidade'->>'id' when 't18_j2' then 930101 else 930201 end))));
+    n := n + 1;
+  end loop;
+  perform teste.v18(n = 2 and (select count(*) from public.dfp_eventos_saida where entidade_id in ('t18_j2', 't18_j2b') and evento_tipo = 'auto.definitivo' and status = 'REJEITADO') = 2
+    and (select count(*) from public.dfp_integracao_pendencias where documento_id in ('t18_j2', 't18_j2b') and tipo = 'DUPLICIDADE_SUSPEITA' and status = 'ABERTA') = 2,
+    'J-2: o pacote achou o débito lançado à mão (marcador): lançamento recusado com DUPLICIDADE_SUSPEITA, nada duplicado');
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', :'uid_coord', false);
+set role authenticated;
+do $$ begin
+  perform teste.v18((public.dfp_cobranca_registrar('t18_j2', '{"situacao": "LANCADO", "numpre": 930101}')->>'status') = 'VINCULO_SOLICITADO'
+                    and (public.dfp_cobranca_registrar('t18_j2b', '{"situacao": "LANCADO", "numpre": 930202}')->>'status') = 'VINCULO_SOLICITADO',
+    'J-2: a chefia informa o numpre do lançamento à mão → pedido de vínculo ao agente');
+end $$;
+reset role;
+set role service_role;
+do $$
+declare e jsonb; r jsonb; n integer := 0;
+begin
+  for e in select x from public.dfp_srv_fila_pull('con_t18_ec', 100) x
+            where x->'entidade'->>'id' in ('t18_j2', 't18_j2b') and x->>'evento' = 'ecidade.vinculo_manual_solicitado' loop
+    r := public.dfp_srv_integracao_retorno('con_t18_ec', teste.env18('ecidade.situacao_atualizada', e->'entidade'->>'id', (e->>'evento_uuid')::uuid,
+           jsonb_build_object('numpre', (e->'dados'->>'numpre')::int, 'situacao', 'LANCADO', 'bloqueado', false), 1));
+    if r->>'resultado' <> 'APLICADO' then raise exception 'FALHOU: J-2 — vínculo manual não aplicado %', r; end if;
+    n := n + 1;
+  end loop;
+  if n <> 2 then raise exception 'FALHOU: J-2 — pedidos de vínculo (%)', n; end if;
+end $$;
+reset role;
+do $$ begin
+  perform teste.v18((select situacao = 'LANCADO' and numpre = 930101 from public.dfp_auto_cobranca where documento_id = 't18_j2')
+    and (select status = 'DESCARTADO' and ultimo_erro like 'superado: débito lançado à mão e vinculado (numpre 930101)%' and resposta->>'superado_por' = 'VINCULO_MANUAL'
+           from public.dfp_eventos_saida where entidade_id = 't18_j2' and evento_tipo = 'auto.definitivo')
+    and not exists (select 1 from public.dfp_integracao_pendencias where documento_id = 't18_j2' and status = 'ABERTA')
+    and exists (select 1 from public.dfp_integracao_pendencias where documento_id = 't18_j2' and tipo = 'DUPLICIDADE_SUSPEITA' and status = 'RESOLVIDA'
+                  and (resolucao->>'automatica')::boolean and resolucao->>'numpre' = '930101')
+    and exists (select 1 from public.dfp_auditoria where acao = 'INTEGRACAO_RECUSA_SUPERADA' and entidade_id = 't18_j2'),
+    'DEFEITO-J-2: vínculo do débito lançado à mão confirmado pelo agente → DUPLICIDADE_SUSPEITA resolvida e o auto.definitivo recusado marcado como superado (DESCARTADO, fora dos problemas)');
+  perform teste.v18((select status from public.dfp_eventos_saida where entidade_id = 't18_j2b' and evento_tipo = 'auto.definitivo') = 'REJEITADO'
+    and exists (select 1 from public.dfp_integracao_pendencias where documento_id = 't18_j2b' and tipo = 'DUPLICIDADE_SUSPEITA' and status = 'ABERTA'),
+    'J-2: vínculo de OUTRO numpre (o pacote achou 930201, a chefia vinculou 930202) não supera a recusa: a pendência continua');
+end $$;
+select set_config('request.jwt.claim.sub', :'uid_admin', false);
+set role authenticated;
+do $$ declare r jsonb := public.dfp_admin_integracao_painel(); begin
+  perform teste.v18(not exists (select 1 from jsonb_array_elements(r->'problemas') x where x->>'documento_id' = 't18_j2')
+                    and exists (select 1 from jsonb_array_elements(r->'problemas') x where x->>'documento_id' = 't18_j2b' and x->>'status' = 'REJEITADO'),
+    'J-2: o painel de problemas não mostra mais a recusa superada (o outro caso continua)');
+end $$;
+reset role;
+-- pedido do app: o nome do município do domicílio declarado (outro município vai sem IBGE) vai para dfp_auto_sujeito — só exibição e
+-- conferência pela chefia; o payload do e-Cidade (lista fechada) não o leva
+select teste.auto18('t18_mun', 9863, teste.cnpj18('180000630001'), 60, 30,
+  '{"sujeito": {"domicilio": {"logradouro": "Rua Declarada", "numero": "9", "bairro": "Alcântara", "municipio_ibge": "", "municipio_nome": " São  Gonçalo ", "uf": "RJ", "cep": "24450-000", "origem": "DECLARADO_AUTUADO"}}}');
+do $$ begin
+  perform app.auto_sujeito_garantir(teste.doc18('t18_mun'));
+  perform teste.v18((select domicilio->>'municipio_nome' = 'São Gonçalo' and domicilio->>'origem' = 'DECLARADO_AUTUADO' and domicilio->>'municipio_ibge' = ''
+                       from public.dfp_auto_sujeito where documento_id = 't18_mun'),
+    'pedido do app: app.auto_sujeito_garantir copia municipio_nome do domicílio declarado para dfp_auto_sujeito');
+end $$;
+select set_config('request.jwt.claim.sub', :'uid_coord', false);
+set role authenticated;
+do $$ begin
+  perform teste.v18(public.dfp_auto_situacao('t18_mun')->'sujeito'->'domicilio'->>'municipio_nome' = 'São Gonçalo', 'a chefia vê o município declarado no detalhe do auto');
+  perform public.dfp_auto_sujeito_confirmar('t18_mun', '{"domicilio": {"logradouro": "Rua Declarada", "numero": "9", "bairro": "Alcântara", "municipio_ibge": "3304904", "municipio_nome": "São Gonçalo", "uf": "RJ", "cep": "24450000", "origem": "DECLARADO_AUTUADO"}}');
+  perform public.dfp_auto_sujeito_confirmar('t18_mun', '{"domicilio": {"logradouro": "Rua Declarada", "numero": "9-A", "bairro": "Alcântara", "municipio_ibge": "3304904", "uf": "RJ", "cep": "24450000", "origem": "DECLARADO_AUTUADO"}}');
+end $$;
+reset role;
+do $$ declare p jsonb; begin
+  perform app.constituir_definitivo_det(teste.doc18('t18_mun'), 'teste', true);
+  p := app.payload_auto_definitivo(teste.doc18('t18_mun'), 1::smallint);
+  perform teste.v18((select domicilio->>'municipio_nome' = 'São Gonçalo' and domicilio->>'numero' = '9-A' from public.dfp_auto_sujeito where documento_id = 't18_mun')
+                    and p->'sujeito_passivo'->'domicilio'->>'municipio_ibge' = '3304904' and not (p->'sujeito_passivo'->'domicilio' ? 'municipio_nome'),
+    'confirmação da chefia guarda o nome (e o mantém se o IBGE não mudar); o payload do e-Cidade não leva municipio_nome (lista fechada)');
+end $$;
 
 -- ------------------------------------------------------------------ 9. cancelamento, decisão depois do lançamento, revisão (§3.6, E12)
 select teste.auto18('t18_c1', 9832, teste.cnpj18('180000320001'), 60, 30);
@@ -1381,6 +1479,33 @@ do $$ begin
                     and teste.sim18($s$select 1 from public.dfp_auditoria where acao = 'COBRANCA_ATUALIZADA' and entidade_id = 'AI-2026-9838' and detalhes->>'documento_id' = 't18_rm'$s$),
     'A5: registro manual só de auto definitivo, pela máquina de estados (B-09, B-11, pagamento com data, extinção com motivo); auditado como na 2.13');
 end $$;
+reset role;
+-- pedido do app: o detalhe do documento traz fiscal_id e o resumo da cobrança v3 (inscrição em dívida — B-09 —, CDA, numpre), com a
+-- MESMA visibilidade de antes (chefia ou fiscal autor; a de dfp_auto_situacao, que já devolve a cobrança inteira)
+select teste.auto18('t18_det', 9864, teste.cnpj18('180000640001'), 60, 30);
+select set_config('request.jwt.claim.sub', :'uid_coord', false);
+set role authenticated;
+do $$ declare r jsonb; begin
+  perform public.dfp_cobranca_registrar('t18_det', '{"situacao": "LANCADO", "processo": "LANC-2026/44"}');
+  perform public.dfp_cobranca_registrar('t18_det', jsonb_build_object('situacao', 'DIVIDA_ATIVA', 'processo', 'PA-2026/0451', 'numero_inscricao', 'DA-2026/000451',
+            'data_inscricao', app.hoje('niteroi-rj') - 1));
+  r := public.dfp_documento_detalhe('t18_det');
+  perform teste.v18(r->>'fiscal_id' = 'u_fa' and r->'cobranca'->>'situacao' = 'DIVIDA_ATIVA' and r->'cobranca'->>'numero_inscricao' = 'DA-2026/000451'
+                    and r->'cobranca'->>'data_inscricao' = (app.hoje('niteroi-rj') - 1)::text and r->'cobranca'->>'processo' = 'PA-2026/0451'
+                    and r->'cobranca'->>'origem_atualizacao' = 'MANUAL' and r->>'numero' = 'AI-2026-9864' and (r->>'pode_registrar')::boolean,
+    'pedido do app: dfp_documento_detalhe devolve fiscal_id e o resumo da cobrança (número e data da inscrição em dívida)');
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', :'uid_fa', false);
+set role authenticated;
+do $$ declare r jsonb := public.dfp_documento_detalhe('t18_det'); begin
+  perform teste.v18(r->>'fiscal_id' = 'u_fa' and r->'cobranca'->>'numero_inscricao' = 'DA-2026/000451' and not (r->>'pode_registrar')::boolean,
+    'o fiscal autor vê o mesmo resumo (como em dfp_auto_situacao), sem poder registrar');
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', :'uid_fb', false);
+set role authenticated;
+select teste.deve_falhar($q$select public.dfp_documento_detalhe('t18_det')$q$, 'documento não encontrado');
 reset role;
 
 -- ------------------------------------------------------------------ 11. painel (A8), parâmetros, de-para, detalhe, sandbox, RLS e isolamento

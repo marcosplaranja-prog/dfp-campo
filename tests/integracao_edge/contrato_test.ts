@@ -294,6 +294,13 @@ Deno.test("transporte: pull/ack/pdf validados (limite, status, código, papel)",
   assert(!ack({ evento_uuid: crypto.randomUUID(), status: "CONCLUIDO" }));
   assert(!ack({ evento_uuid: crypto.randomUUID(), status: "ADIAR", adiar_segundos: 5 }));
   assert(!ack({ evento_uuid: "x", status: "ENTREGUE" }));
+  // DEFEITO-J-3: tentativa do envelope no ack — opcional na leitura (executor anterior), inteira quando vem
+  assert(ack({ evento_uuid: crypto.randomUUID(), tentativa: 2, status: "ENTREGUE" }));
+  assert(ack({ evento_uuid: crypto.randomUUID(), tentativa: 1001, status: "ADIAR", adiar_segundos: 30 }), "tentativa só cresce: pode passar de 1000");
+  assert(!ack({ evento_uuid: crypto.randomUUID(), tentativa: "2", status: "ENTREGUE" }));
+  assert(!ack({ evento_uuid: crypto.randomUUID(), tentativa: -1, status: "ENTREGUE" }));
+  assert(!ack({ evento_uuid: crypto.randomUUID(), tentativa: 1.5, status: "ENTREGUE" }));
+  assert(validarEsquema("transporte.schema.json#/$defs/resposta_ack", { ok: true, aplicados: 0, itens: [{ evento_uuid: crypto.randomUUID(), resultado: "IGNORADO", codigo: "ENTREGA_VENCIDA" }] }).ok);
   assert(!validarEsquema("transporte.schema.json#/$defs/pedido_ack", { itens: [] }).ok);
   assert(!validarEsquema("transporte.schema.json#/$defs/pedido_ack", { itens: Array(101).fill({ evento_uuid: crypto.randomUUID(), status: "ENTREGUE" }) }).ok);
   assert(!validarEsquema("transporte.schema.json#/$defs/pedido_pull", { limite: 101 }).ok);
@@ -301,4 +308,14 @@ Deno.test("transporte: pull/ack/pdf validados (limite, status, código, papel)",
   assert(validarEsquema("transporte.schema.json#/$defs/pedido_pull", {}).ok);
   assert(!validarEsquema("transporte.schema.json#/$defs/pedido_pdf", { documento_id: "x", papel: "DEFESA" }).ok);
   assert(!validarEsquema("transporte.schema.json#/$defs/pedido_pdf", { papel: "ATO" }).ok);
+});
+
+Deno.test("envelope: a tentativa é o número da entrega e só cresce (cada ADIAR/reserva vencida é outra entrega): passa de 1000 sem sair do contrato", async () => {
+  const e = await exemplo("saida.auto.definitivo");
+  e.tentativa = 5000;
+  assert(validarEnvelopeSaida(e).ok, erros(validarEnvelopeSaida(e)));
+  e.tentativa = -1;
+  assert(!validarEnvelopeSaida(e).ok);
+  e.tentativa = "3";
+  assert(!validarEnvelopeSaida(e).ok);
 });

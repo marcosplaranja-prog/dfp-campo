@@ -9,7 +9,7 @@ sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk  jspdf.u
 sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0  leaflet-heat.js
 sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H  leaflet.css
 sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH  leaflet.js
-sha384-qJgvbstbIe5Cksy5oyzPIkl5OTT8l7ipZqh2RdZ0tqtYdN9E+0zwbAWoAlqTKWN0  lucide-dfp.js
+sha384-oZ8jLkH89z+5ZlKfFHg3P31DcuTMqftul3h/RIO1x7gt7zuCOuuTZxv+rOvpYszs  lucide-dfp.js
 sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge  lucide.min.js
 sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI  pdf-lib.min.js
 sha384-dIfJx5IERVwWkDwmUITjq6FFmOOiUluv24tT2o6vrjEpXyjYGE/BIj5rw25rSNr0  pdfjs/LICENSE
@@ -17,6 +17,6 @@ sha384-z/XbAtvhBXJoK+yvYimnFuTCF6/2wTCDSIFD09/HtIfwFtvDKOMdAe5Z3wOChkmW  pdfjs/p
 sha384-vbNBYP03jHFPlgtK4qSXtazEmGfmpTWlSsfq9OiU20MroW/Q9TbaEXiM7PpeWg+6  pdfjs/pdf.worker.min.mjs
 sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k  qrcode.js
 sha384-8ljL080xacUYrqBXUJRcP68fd1dVCh9qK/xi9QMzxUgOVNycXp0s6mBZAjBMp9W0  supabase.js
-sha384-b51q7WAzNbaQeNvpddGe96O5l1fg+TWZMpWgcB+hsifuhA1bbB6vx/2WQspge++P  tailwind.css
+sha384-VSYNoXPpQJRf1vjMf7mgV4nqpD71WQqrMDZUUITB57psdgGuH+rc0L3BXQzBMEre  tailwind.css
 sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F  tesseract.min.js
 sha384-zxn+VqofFzXpH99dUb3fa4ywoSBQJPy6/6oEaJHPlblZXr53a0g1Jl6720vgSzB7  worker.min.js

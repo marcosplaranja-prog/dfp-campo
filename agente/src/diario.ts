@@ -370,13 +370,17 @@ export class Diario {
         const atual = this.eventos.get(uuid);
         const texto = JSON.stringify(env);
         if (atual && atual.fase !== "DESCARTADO" && !(atual.fase === "CONCLUIDO" && reabrirConcluido({ ...atual }))) {
+          const tentativa = Number(env.tentativa ?? 1);
           if (atual.fase !== "CONCLUIDO" && atual.cifra === null) {
             // payload perdido (cifra ilegível) num evento ainda vivo: regrava o payload, mantém a fase
             regs.push({
               k: "st",
               u: uuid,
-              m: { cifra: await this.cifrar(texto, uuid), sha256: await sha256Hex(texto), tentativa_dfp: Number(env.tentativa ?? 1) },
+              m: { cifra: await this.cifrar(texto, uuid), sha256: await sha256Hex(texto), tentativa_dfp: tentativa },
             });
+          } else if (tentativa !== atual.tentativa_dfp) {
+            // reentrega (nova reserva no DFP): o próximo ack é desta entrega — com a tentativa antiga o DFP o ignoraria (DEFEITO-J-3)
+            regs.push({ k: "st", u: uuid, m: { tentativa_dfp: tentativa } });
           }
           res.set(uuid, "EXISTENTE");
           continue;

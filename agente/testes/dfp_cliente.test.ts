@@ -19,7 +19,7 @@ Deno.test("pedido assinado sobre método + rota + corpo; a assinatura de um ack 
     },
   });
   try {
-    await c.ack([{ evento_uuid: crypto.randomUUID(), status: "ENTREGUE" }]);
+    await c.ack([{ evento_uuid: crypto.randomUUID(), tentativa: 1, status: "ENTREGUE" }]);
     await c.pull(5, { versao: "1.0.0" });
     const [ack] = capt;
     const ok = await verificarPedido({
@@ -83,7 +83,7 @@ Deno.test("relógio 10 min adiantado: 401 FORA_DA_JANELA, desvio calculado pelo 
     const ok = cliente(dfp);
     dfp.falhas.push({ rota: "/integracao-fila/ack", vezes: 1, status: 401, corpo: { ok: false, codigo: "NONCE_REPETIDO", erro: "x" } });
     const antes = dfp.pedidos.length;
-    const r = await ok.ack([{ evento_uuid: crypto.randomUUID(), status: "ENTREGUE" }]);
+    const r = await ok.ack([{ evento_uuid: crypto.randomUUID(), tentativa: 1, status: "ENTREGUE" }]);
     assertEquals(r.itens[0].resultado, "NAO_ENCONTRADO");
     const dois = dfp.pedidos.slice(antes);
     assertEquals(dois.length, 2);

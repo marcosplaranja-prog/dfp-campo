@@ -156,7 +156,12 @@ def main():
                       f"(select status from dfp_revistorias v where v.documento_id = d.intimacao_vinculada_id) from dfp_documentos d where d.numero_doc = '{num_a}'")
             assert r == f'A|{num_int}|DESCUMPRIDA', r
             assert f'Hipótese A — descumprimento da Intimação nº {num_int}' in txt, txt[:600]
-            R.ok(f'auto {num_a} hipótese A: intimação vinculada em 1 toque, revistoria encerrada como descumprida e fundamento no PDF')
+            # v2.14: sujeito passivo estruturado no payload do auto; sem domicílio declarado = local da infração (ATO, nunca cria cadastro)
+            suj = R.sql(f"select concat_ws('|', payload->'sujeito'->'domicilio'->>'origem', payload->'sujeito'->>'nome', "
+                        f"payload->'sujeito'->'domicilio'->>'logradouro', payload->'sujeito'->'domicilio'->>'municipio_ibge', "
+                        f"payload->'sujeito'->'domicilio'->>'uf') from dfp_documentos where numero_doc = '{num_a}'")
+            assert suj == 'ATO|Café Herança Ltda|' + page.input_value('#edEndereco')[:100] + '|3303302|RJ', suj
+            R.ok(f'auto {num_a} hipótese A: intimação vinculada em 1 toque, revistoria encerrada como descumprida e fundamento no PDF; sujeito estruturado (domicílio = local do ATO)')
             page.click('#btnFecharEmitirDoc')
 
             # AUTO — hipótese B
@@ -172,11 +177,38 @@ def main():
             page.fill('#edFundamentoDireto', 'Art. 90 da Lei 2.624/2008 — autuação independente de intimação')
             if page.is_visible('#edChkConfirmoIa'):
                 page.check('#edChkConfirmoIa')
+            # v2.14: o autuado declarou outro domicílio (outro município) — vai como DECLARADO_AUTUADO, sem IBGE (a chefia confere)
+            page.click('#edDomicilioBox > summary')
+            page.fill('#edDomLogradouro', 'Rua Declarada Fictícia')
+            page.fill('#edDomNumero', '77')
+            page.fill('#edDomBairro', 'Centro')
+            page.fill('#edDomMunicipio', 'São Gonçalo')
+            page.fill('#edDomUf', 'rj')
+            page.fill('#edDomCep', '24.440')
+            page.click('#btnEdGerarPdf')
+            page.wait_for_selector('#edValidationAlert:not(.hidden)')
+            assert 'o CEP tem 8 dígitos' in page.inner_text('#edValidationAlert'), page.inner_text('#edValidationAlert')
+            # revisão 2.14 (P3): outro estado sem a cidade → pede a cidade (antes ia com o código IBGE deste município)
+            page.fill('#edDomMunicipio', '')
+            page.fill('#edDomUf', 'sp')
+            page.fill('#edDomCep', '24.440-000')
+            page.click('#btnEdGerarPdf')
+            page.wait_for_function("() => /outro estado \\(SP\\): informe a cidade/.test(document.getElementById('edValidationAlert').innerText)", timeout=5000)
+            assert R.sql("select count(*) from dfp_documentos where tipo = 'AUTO DE INFRAÇÃO' and auto_hipotese = 'B'") == '0', 'nada emitido com o domicílio incompleto'
+            page.fill('#edDomMunicipio', 'São Gonçalo')
+            page.fill('#edDomUf', 'rj')
+            page.fill('#edDomCep', '24.440-000')   # com ponto e hífen cabe no campo
             num_b, txt = emitir()
             r = R.sql(f"select auto_hipotese || '|' || fundamento_autuacao_direta from dfp_documentos where numero_doc = '{num_b}'")
             assert r.startswith('B|Art. 90'), r
             assert 'Hipótese B — infração que não admite intimação prévia' in txt
-            R.ok(f'auto {num_b} hipótese B: sem hipótese não emite; com o dispositivo da autuação direta, registra e imprime o fundamento')
+            suj = R.sql(f"select concat_ws('|', payload->'sujeito'->'domicilio'->>'origem', payload->'sujeito'->'domicilio'->>'logradouro', "
+                        f"payload->'sujeito'->'domicilio'->>'numero', payload->'sujeito'->'domicilio'->>'municipio_nome', "
+                        f"coalesce(payload->'sujeito'->'domicilio'->>'municipio_ibge', '?'), payload->'sujeito'->'domicilio'->>'uf', "
+                        f"payload->'sujeito'->'domicilio'->>'cep') from dfp_documentos where numero_doc = '{num_b}'")
+            assert suj == 'DECLARADO_AUTUADO|Rua Declarada Fictícia|77|São Gonçalo||RJ|24440000', suj
+            R.ok(f'auto {num_b} hipótese B: sem hipótese não emite; com o dispositivo da autuação direta, registra e imprime o fundamento; '
+                 'domicílio declarado pelo autuado (outro município) conferido antes de emitir (CEP) e enviado como DECLARADO_AUTUADO, sem IBGE, para a chefia conferir')
             page.click('#btnFecharEmitirDoc')
 
             # despacho em 1 toque pelo modelo do município + complemento técnico

@@ -79,7 +79,7 @@ Para outra prefeitura, siga `docs/NOVO-MUNICIPIO.md`.
    supabase/tests/rodar_testes.sh
    ```
 
-   São 3 cenários de instalação e 74 verificações de segurança.
+   São 3 cenários de instalação e 74 verificações de segurança (na v2.14.0, os arquivos de teste 01 a 19 somam 972 verificações com o banco recriado do zero).
 
 ## 3. Autenticação (Authentication)
 
@@ -112,6 +112,8 @@ DFP_AMBIENTE=homologacao DFP_EMAIL_SANDBOX_PARA=caixa-de-teste@fazenda.niteroi.r
 
 Para não gastar IA, use também `DFP_IA_PROVEDOR=simulado`.
 
+> **v2.14.0:** publique também `integracao-fila`, `integracao-retorno`, `integracao-pdf` e `sei-direto` (novas) e de novo `despachar-webhooks` e `sei-retorno` (alteradas). Variáveis novas e agendamentos: seção **v2.14.0**, abaixo.
+
 - O `supabase/config.toml` já define `verify_jwt`. `validar-documento`, `despachar-webhooks` e `monitorar-leis` ficam públicas: a primeira por natureza, as outras protegidas pelo segredo do cron (`x-dfp-cron-secret`). Agende `monitorar-leis` 1x por dia (`supabase/nuvem/agendar-monitor-leis.sql` no Supabase hospedado; `deploy/agendar-webhooks.sh` em servidor próprio). Ela só precisa alcançar os sites oficiais de legislação cadastrados. `ler-documento` exige sessão de servidor.
 - **Provedores simulados** (`DFP_IA_PROVEDOR=simulado`, `DFP_EMAIL_PROVEDOR=simulado`) servem para demonstração e homologação. As funções **recusam** o modo simulado quando `DFP_AMBIENTE=producao`.
 - **IP no validador:** por padrão as funções usam `cf-connecting-ip`, `x-real-ip` ou o 1º valor de `x-forwarded-for`. Atrás de outro proxy, defina `DFP_IP_CABECALHO` com o cabeçalho que **o seu** proxy preenche.
@@ -130,6 +132,8 @@ X-DFP-Assinatura: t=<unix>,v1=<HMAC-SHA256(segredo, "t.corpo")>
 ```
 
 A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fila em 5 minutos; após 8 falhas vão para `DEAD_LETTER`.
+
+Desde a v2.14.0, a fila serve só conectores no modo **PUSH** (os do e-Cidade e do SEI no modo PULL são puxados pelo agente), e o despachante classifica as respostas: 2xx e 409 = entregue; 400/422 = `DEAD_LETTER` na hora; 401/403 = conector pausado (pendência no painel); 404, 408, 425, 429, 5xx e falha de rede = nova tentativa. O destino é conferido pelo texto e pelo DNS: endereço local ou privado só com `DFP_WEBHOOK_REDE_INTERNA=sim`. Para o e-Cidade e o SEI, rode também `supabase/sql/agendar_integracao.sql` (seção v2.14.0).
 
 ## 6. Publicação do app
 
@@ -254,7 +258,7 @@ A v2.1 reserva os eventos de forma atômica. Eventos interrompidos voltam à fil
 1. **Banco:** aplique `supabase/migrations/20261205000100_fase5_modulos.sql` (cria o cadastro de alvos e preenche os existentes; termina com `select app.instalar_trava_sandbox();`).
 2. **Funções:** nenhuma Edge Function muda. O portal público usa duas funções do banco liberadas ao papel `anon` (`dfp_portal_consultar`, `dfp_portal_enviar`), protegidas pelo token de 128 bits e limite de 5 envios/dia por documento.
 3. **Tributário:** para o lançamento automático, cadastre um conector **"Sistema tributário (multa definitiva)"** (tipo `TRIBUTARIO`) — ou `ECIDADE`, ou "Cadastro BIC / REGIN / e-Cidade" que assine `multa.definitiva`/`multa.*`. Desde a v2.13.1, conectores genéricos (webhook) **não recebem** a multa definitiva, e o lançamento é recusado se nenhum conector do tributário a receber.
-4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal.
+4. **Prescrição:** o padrão é 1.095 dias parado; ajuste em `tenants.settings.prescricao_intercorrente_dias` conforme a lei municipal. **Mudou na v2.14.0:** sem lei municipal de prescrição intercorrente cadastrada (`cobranca.fundamento.lei_prescricao_intercorrente`), o painel não mostra mais "PRESCRITO", só o alerta de razoável duração (STJ, Tema 1.294). Ver `docs/PARAMETROS-JURIDICOS.md`, seção 9.
 - 2.8.0 publicada (Fases 4 e 5 aplicadas no Supabase de demonstração; migração da Fase 5 aplicada a partir do arquivo do repositório).
 
 ## v2.9 — Fase 6: férias com CI de dupla assinatura
@@ -282,6 +286,53 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 - 2.10.0 publicada no projeto de demonstração: as três migrações foram aplicadas, as funções `ler-documento`, `confirmar-recebimento`, `verificar-assinatura` e `sei-retorno` publicadas e o agendamento `dfp-ciencia-tacita` ficou ativo (removido pela migração da v2.11).
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
+
+## v2.14.0 — Integração com o e-Cidade (cobrança do auto) e com o SEI LESTE
+
+Guias completos: `docs/INTEGRACAO-ECIDADE.md` (TI e DBA) e `docs/INTEGRACAO-SEI.md`. Roteiros de homologação em `docs/integracao/`. Decisões jurídicas pendentes: `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.
+
+> **App e retaguarda vão juntos.** O app 2.13.1 funciona com o banco da 2.14, mas a chefia **não consegue registrar dívida ativa à mão** (faltam os campos da inscrição) e só registra cobrança de auto **definitivo**. Publique o banco, as funções e o app 2.14.0 na mesma janela. O **agente** do município também deve ser da mesma versão do DFP (o envelope do SEI ganhou um campo).
+
+Pré-requisito: v2.13.1 aplicada (`20261213000040_departamento_fiscal.sql` e `20261213000050_correcao_definitivo.sql`).
+
+1. **Backup** do banco (e, no servidor próprio, `bash deploy/backup.sh`).
+2. **Banco**, nesta ordem (`npx supabase db push` ou `bash deploy/atualizar.sh`; idempotentes, sem `begin/commit`):
+   - `supabase/migrations/20261213000100_integracao_base.sql` — módulos `integracao_ecidade` e `integracao_sei`; conectores v2 (sistema, modo, configuração sem segredos, pausa, homologação); fila com UUID, chave de idempotência, ordem por documento e SHA-256; caixa de entrada; pendências; nonces; diagnósticos. Conector SEI da tela antiga (`PROCESSO_SEI`) passa ao sistema SEI, modo PUSH: o middleware dele precisa do contrato v2 ou da transição de até 30 dias (passo 5). Se houver mais de um conector SEI (ou e-Cidade) ativo no município, fica o mais recente e os demais são desativados (auditado); conectores genéricos, inclusive os do tributário da 2.13.1, não são tocados;
+   - `20261213000200_integracao_cobranca.sql` — situação processual do auto (ciência da decisão, prazo de recurso, carência de protocolo), constituição definitiva, valor numérico e sujeito estruturado, cobrança com máquina de estados, de-para, parâmetros jurídicos. Na primeira aplicação estrutura valor e sujeito dos autos já emitidos (aviso no final: os valores extraídos do texto aguardam confirmação da chefia);
+   - `20261213000300_integracao_sei.sql` — presets de numeração (SEI LESTE), processos e documentos no SEI, modos MANUAL/PULL/DIRETO, consulta de processo.
+3. **Módulos do plano.** Os dois módulos novos são do plano **Enterprise** (agora são **14 módulos**: 12 de plano + 2 add-ons). Município no **Personalizado (Sem Cobrança)**: rode de novo o arquivo do município (`supabase/municipios/<id>.sql`, idempotente) para criar as personalizações dos módulos novos — no caso de Niterói, ele também grava a numeração do SEI LESTE (órgão `NIT`). Alternativa: ligar os módulos em Plataforma → Módulos, com justificativa.
+4. **Edge Functions** (nuvem: `npx supabase functions deploy …`; servidor próprio: `deploy/atualizar.sh` copia todas as pastas):
+   - **novas**, todas com `verify_jwt = false` (autenticação própria do conector; já no `supabase/config.toml`): `integracao-fila` (pull e ack do agente), `integracao-retorno` (retornos do agente ou do middleware), `integracao-pdf` (URL de 5 min do PDF, só para o conector do SEI) e `sei-direto` (SEI no modo DIRETO, chamada pelo agendador com `DFP_CRON_SECRET`);
+   - **alteradas**: `despachar-webhooks` (só PUSH, classificação das respostas, proteção contra SSRF) e `sei-retorno` (contrato v2 por conector; legado desligado por padrão).
+   ```bash
+   npx supabase functions deploy integracao-fila integracao-retorno integracao-pdf sei-direto despachar-webhooks sei-retorno
+   ```
+5. **Variáveis novas das funções** (nuvem: `npx supabase secrets set …`; servidor próprio: acrescente em `deploy/.env` e rode de novo `bash deploy/instalar.sh`, que é idempotente e copia as variáveis para `deploy/supabase/.env` — o `atualizar.sh` não copia variáveis):
+
+   | Variável | Padrão | Quando mudar |
+   |---|---|---|
+   | `DFP_WEBHOOK_REDE_INTERNA` | `nao` | `sim` **só** no servidor próprio dentro da rede da prefeitura: libera destino local ou privado para webhooks **e** para o SEI no modo DIRETO. Na nuvem, nunca |
+   | `DFP_SEI_LEGADO_ATE` | vazio (legado desligado) | Só se o middleware SEI da 2.13 ainda não usa o contrato v2: data `AAAA-MM-DD` a **no máximo 30 dias** de hoje. Data mais longe é recusada |
+   | `DFP_SEI_SEGREDO` | vazio | Segredo antigo do middleware, só junto com `DFP_SEI_LEGADO_ATE`. Apague os dois quando o middleware migrar (`docs/INTEGRACAO-SEI.md`, seção 11) |
+
+   `DFP_CRON_SECRET` já existia e agora protege também `sei-direto`.
+6. **Agendamentos.**
+   - **Nuvem:** com o segredo do agendador já no Vault (`dfp_cron_secret`, o mesmo do `agendar_webhooks.sql`), troque `<PROJECT_REF>` e rode `supabase/sql/agendar_integracao.sql`. Ele cria `dfp-integracao-rotina` (a cada 15 min, SQL puro) e `dfp-sei-direto` (a cada 5 min; só é preciso se algum município usar o SEI no modo DIRETO — para desligar: `select cron.unschedule('dfp-sei-direto');`). Conferência: `select jobname, schedule, active from cron.job where jobname like 'dfp-%';`.
+   - **Servidor próprio:** `bash deploy/agendar-integracao.sh` imprime as linhas do crontab (com `flock`): rotina a cada 15 min e `sei-direto` a cada 5 min (opcional). Teste na hora com `bash deploy/agendar-integracao.sh rotina`.
+   - **Mudou o `deploy/agendar-webhooks.sh`:** ele agora imprime linhas que chamam o próprio script (`despachar` e `monitorar-leis`); o segredo é lido do `.env` na hora e vai ao `curl` pela entrada padrão (exige curl 7.55+). **Quem instalou com as linhas antigas** (curl com `x-dfp-cron-secret` escrito no crontab) deve trocá-las: `crontab -e`, apague as linhas antigas do DFP e cole a saída de `bash deploy/agendar-webhooks.sh`. Como o segredo ficou visível no crontab e na lista de processos, considere trocar o `DFP_CRON_SECRET` (e o valor no Vault, na nuvem).
+7. **Conectores do tributário.** Os conectores da 2.13.1 que recebem a multa (`TRIBUTARIO`, ou "Cadastro BIC / REGIN / e-Cidade" que assine `multa.*`) continuam reconhecidos (`multa.definitiva` v1), mas **não devolvem a situação nem recebem cancelamento**: a cobrança fica em ENVIADO até o registro manual, e a anulação vira a pendência `CANCELAR_NO_TRIBUTARIO`. Para o e-Cidade, cadastre o conector **e-Cidade** (sistema `ECIDADE`, modo PULL) e o agente, siga a homologação e só então desative o antigo. Com os dois ativos, o lançamento vai ao conector e-Cidade.
+8. **Parâmetros jurídicos da cobrança** (Administração → **Integrações** → aba **Parâmetros da cobrança** → **Salvar parâmetros**; só o administrador grava; função `dfp_admin_salvar_cobranca`): ver `docs/PARAMETROS-JURIDICOS.md`, seção 9. **Sem a lei dos encargos do crédito não tributário, o lançamento real no e-Cidade não liga.**
+9. **e-Cidade:** o DBA instala o pacote (`agente/sql/`), a TI instala o agente e o administrador cadastra o conector **em simulação** (`docs/INTEGRACAO-ECIDADE.md`, seções 4 a 7). O lançamento real só depois da ata (`docs/integracao/HOMOLOGACAO-ECIDADE.md`) e das três travas abertas.
+10. **SEI:** o modo **MANUAL** pode ser ligado no dia 1 (numeração `SEI_LESTE`, órgão `NIT`). PULL ou DIRETO só depois da resposta da SETD/PRODERJ (`docs/integracao/OFICIO-PRODERJ.md`), do teste de contrato do WSDL e da homologação (`docs/integracao/HOMOLOGACAO-SEI-NITEROI.md`).
+11. **App:** o pacote já vem na versão 2.14.0 (`app/sw.js` e `app/novidades.json`). Rode `bash scripts/preparar-publicacao.sh …`. A preparação recusa publicar sem a entrada da versão em `app/novidades.json` e roda os testes do agente (`agente/`, exige Deno 2; sem Deno, para com erro). O `app/importador.js` vai no pacote básico do app; o `app/integracoes.js` só é baixado por quem tem os módulos de integração.
+12. **Conferência pós-implantação:**
+    - [ ] `select public.dfp_srv_integracao_rotina();` (como `postgres`/`service_role`) devolve as contagens com `"erros": []` (ou `{"ocupado": true}` se o agendamento estiver rodando naquele instante).
+    - [ ] `curl -s -X POST https://<API>/functions/v1/integracao-fila/pull` sem cabeçalhos responde **401** `NAO_AUTENTICADO`.
+    - [ ] Os agendamentos aparecem (`cron.job` ou `crontab -l`) e o `ps` não mostra o segredo do agendador.
+    - [ ] `select key from public.features where key like 'integracao_%';` devolve os dois módulos; `get_my_entitlements()` do município mostra os que ele contratou.
+    - [ ] Administração → **Integrações** → aba **Painel** (ou, para a chefia, Pós-Campo → **Integrações (e-Cidade e SEI)**): nenhuma pendência inesperada; no cartão de cada conector PULL, "Último contato do agente" recente (aba **Conectores**).
+13. **Testes locais** (opcional): `DFP_TEST_DB=<banco> bash supabase/tests/rodar_testes.sh` (972 verificações). Demais suítes (Edge Functions, SEI, agente, pacote do e-Cidade): `agente/README.md` §10 e `ferramentas/sei-simulador/README.md`. **Ponta a ponta** (DFP + agente + cópia do e-Cidade + simulador do SEI + middleware PHP, com dados fictícios): `DENO=<deno> bash tests/integracao/rodar.sh` — exige os dois clusters PostgreSQL (DFP e cópia do e-Cidade), Deno 2, PHP e as portas 8831-8839 livres; limpa tudo no fim; exit 0 = verde (8 testes, 48 etapas). Variáveis no cabeçalho do script.
+14. **Rollback:** restaure o backup do passo 1. As migrações só acrescentam; não há caminho de volta automático para a 2.13.1.
 
 ## v2.13.1 — Consulta de documentos em campo, departamento do fiscal, novidades da versão e correção do auto definitivo
 

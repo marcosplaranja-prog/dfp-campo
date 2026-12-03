@@ -151,7 +151,8 @@ async function verificar(o: Args["opcoes"]): Promise<number> {
       tempoLimiteMs: cfg.dfp.tempo_limite_s * 1000,
     });
     try {
-      const r = await c.ack([{ evento_uuid: crypto.randomUUID(), status: "ENTREGUE" }]);
+      // (evento inexistente: NAO_ENCONTRADO; a tentativa é obrigatória no agente 2.14 e não muda nada aqui)
+      const r = await c.ack([{ evento_uuid: crypto.randomUUID(), tentativa: 1, status: "ENTREGUE" }]);
       return { ok: true, autenticado: true, resultado: r.itens[0]?.resultado ?? null, desvio_relogio_s: c.desvio?.s ?? null };
     } catch (e) {
       const ed = e instanceof ErroDfp ? e : null;

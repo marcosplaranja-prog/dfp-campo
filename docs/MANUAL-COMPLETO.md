@@ -1,6 +1,6 @@
 # DFP Campo — Manual completo do usuário
 
-Versão 2.11 · para fiscais, coordenadores, diretores e administradores.
+Versão 2.14 · para fiscais, coordenadores, diretores e administradores. Integrações com o e-Cidade e o SEI: capítulo 12.
 Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de suporte** (`python3 scripts/gerar-base-chatbot.py`). Ao mudar o app, atualize este arquivo e gere a base de novo.
 
 ---
@@ -134,6 +134,22 @@ Qualificação do intimado; **1. Fato constatado** (com a data da diligência); 
 ### Campos do auto de infração
 **Relato**, **Local da infração**, **Infringência** (dispositivo violado), **Sanção** (artigo da penalidade) e **Multa imposta** (referência e valor vigente na data do fato). O botão **Enquadrar Valor e Base da Multa (IA)** sugere infringência, sanção e multa a partir do catálogo do município e da IA; a emissão só é liberada depois de marcar **Conferi e assumo o enquadramento**. A sugestão e as suas alterações ficam registradas. Os prazos de pagamento e de recurso impressos vêm do cadastro do município.
 
+### Domicílio declarado pelo autuado (auto de infração, 2.14)
+O endereço do auto é o **local da infração**. Ele não serve de endereço de cadastro no sistema tributário. Se o autuado **declarar** outro domicílio na hora da autuação, anote assim:
+1. Na emissão do auto, abaixo da multa, toque em **O autuado declarou outro domicílio? (opcional)**.
+2. Preencha **Logradouro**, **Número**, **Complemento**, **Bairro**, **CEP**, **Município** e **UF**. O **Município** em branco vale como este município.
+3. Emita como de costume. Antes de emitir, o app confere:
+   - preencheu qualquer campo → o **Logradouro** é obrigatório (*"Domicílio declarado: informe o logradouro (ou apague os outros campos para usar o endereço do ato)."*);
+   - o **CEP** tem 8 dígitos (aceita `24020-000`);
+   - a **UF** tem 2 letras (ex.: `RJ`);
+   - **outro município** exige a UF.
+
+Cuidados:
+- **Não declarou nada? Deixe em branco.** Vale o endereço do ato, que **não** cria cadastro.
+- Anote **só** o que o autuado declarou e que consta do auto. O app não confere esse endereço.
+- A chefia confere o domicílio antes do cadastro no tributário (**Confirmar autuado e domicílio**, capítulo 12).
+- Funciona **sem internet**: o domicílio vai junto com o auto na fila do talão.
+
 ### Entrega e ciência: o que vale e o que não vale
 A ciência **não** é marcada na emissão: ela é registrada na **entrega**, depois da assinatura (passo **3. Entregar** da tela de emissão, ou depois, em **Pós-Campo → Entregas pendentes**). O Código de Posturas só admite quatro meios:
 - **pessoal**, com o recebedor identificado e a assinatura no nível exigido;
@@ -252,7 +268,9 @@ A assinatura desenhada na tela foi **abolida**: não tem validade jurídica. Tod
 **Decreto do nível mínimo:** o gov.br e o SEI dependem do decreto municipal que fixa o nível mínimo de assinatura. Se o município ainda não o cadastrou, eles são aceitos só durante a transição de 30 dias; depois, o servidor recusa (*gov.br sem decreto do nível mínimo*) e você assina com certificado **ICP-Brasil**. Em produção, a cadeia do certificado precisa ser conferida até uma raiz confiável.
 
 ### Assinar pelo SEI
-Com o SEI configurado pelo município (Administração → Integrações), toque em **Enviar para assinatura no SEI** no passo 2. O documento vai para o bloco de assinatura do processo; quando você assina no SEI, o app recebe a confirmação (protocolo e assinante) e libera a entrega. Toque em **Atualizar** para ver a situação.
+**A partir da 2.14, o normal é assinar no próprio DFP com gov.br ou ICP-Brasil.** O PDF assinado vai para o processo SEI como documento externo (no SEI ele é anexado, não assinado de novo). Se você tocar em **Enviar para assinatura no SEI** (passo **2. Assinatura** da emissão) e o município usa esse padrão, o app responde *"assine com gov.br ou ICP-Brasil: o SEI recebe o PDF já assinado"*.
+
+Só quando o município escolheu **assinar no SEI** (configuração da administração): toque em **Enviar para assinatura no SEI** no passo **2. Assinatura** (no detalhe do documento, o quadro do SEI tem o mesmo pedido: **Pedir assinatura no SEI**). O documento vai para o bloco de assinatura; quando **você** assina no SEI com o seu usuário, o app recebe a confirmação e libera a entrega. A assinatura de outra pessoa não vale como sua. Toque em **Atualizar** para ver a situação. Mais detalhes no capítulo 12.
 
 ### Assinar digitalmente com gov.br ou ICP-Brasil
 1. Emita o documento: o PDF abre na tela. Use **Salvar / compartilhar** (ou **Baixar PDF**) para guardar o arquivo no aparelho — ou, depois, **Ver PDF** no passo 2.
@@ -351,6 +369,7 @@ A aba **Pós-Campo → Entregas pendentes** lista o que falta: entregar, aguarda
 - **Via física a arquivar:** informe **lote** e **caixa** (e o local) onde a via assinada foi guardada.
 - **Ciência a renovar:** a ciência antiga foi registrada por meio que não vale mais (ex.: tácita, WhatsApp enviado, clique no link da versão anterior). Faça **nova entrega** por qualquer meio; a nova ciência substitui a antiga, que continua guardada.
 - **Domicílio eletrônico:** só aparece se o município tiver lei do domicílio eletrônico; registro pela chefia, com comprovante.
+- **Integrações (e-Cidade e SEI)** (só chefia, com o módulo contratado): pendências com a orientação do que fazer, envios com problema e o que falta fazer no SEI. Veja o capítulo 12.
 
 ---
 
@@ -370,7 +389,40 @@ Primeiro acesso, alterar senha, envio por e-mail, envio do PDF assinado digitalm
 ## 9. Coordenação e direção
 
 ### Distribuir demandas
-Aba **Distribuição** → **Nova Demanda**: escolha o fiscal, informe origem, processo, endereço, bairro e prazo. **Importar da Aba SEI** lê o texto copiado do SEI e **Preencher Campos Automaticamente** completa o formulário. **Importar XLSX** cadastra várias de uma vez. O fiscal recebe na aba dele automaticamente.
+Aba **Distribuição** → **Nova Demanda**: escolha o fiscal, informe origem, processo, endereço, bairro e prazo. Para trazer os dados de um processo do SEI ou de um card do Colab sem digitar, use **Colar e preencher** (veja a seção seguinte). **Importar XLSX** cadastra várias de uma vez. O fiscal recebe na aba dele automaticamente.
+
+### Nova demanda em 1 clique (SEI ou Colab, 2.14)
+Só a **chefia** e a **administração** importam. Se um fiscal tentar (por exemplo, pelo favorito), o app avisa *"A importação de demandas é da chefia (Distribuição › Nova Demanda)"* e não preenche nada.
+
+**Passo a passo:**
+1. Copie o texto da tela do processo no SEI (pesquisa pública ou tela do processo), de um despacho, de um e-mail ou o card do Colab.
+2. Aba **Distribuição** → **Nova Demanda** (cartão "Sinalizar Novo Processo / Chamado") → **Colar e preencher**. Também vale colar com **Ctrl+V** em qualquer lugar do cartão ou **arrastar** o texto até ele.
+3. Abre a prévia **Confira antes de aplicar**. A etiqueta do alto mostra a origem: *Detectado: SEI*, *Detectado: Colab* ou *Origem não identificada*.
+4. Cada campo traz a confiança (*confiança alta*, *confira* ou *baixa — confira*) e uma caixa de marcar. Desmarque o que não quer.
+5. Se você já tinha digitado algo, o app mostra *"Você já digitou: … Marque para substituir"*. O que você digitou só muda se você marcar.
+6. Leia os avisos em vermelho: demanda com a mesma referência, demanda em aberto no mesmo endereço ou estabelecimento e documentos já emitidos para o mesmo alvo. Se for o mesmo caso, cadastre como **Retorno**.
+7. Toque em **Aplicar selecionados** (ou **Descartar** para desistir). O app diz quantos campos preencheu.
+8. Complete o que falta, escolha o fiscal e o departamento e cadastre como de costume. CNPJ e localização no mapa, se encontrados, vão para a ficha.
+
+**Outras formas de trazer os dados** (todas abrem a mesma prévia):
+
+| Situação | Como fazer |
+|---|---|
+| O app não consegue ler o que foi copiado | **Mais formas** → cole na caixa → **Ler e mostrar o que achei** |
+| Computador, na tela do SEI ou do Colab | Clique no favorito **Enviar ao DFP** (veja abaixo). O DFP abre com os dados para conferir. O favorito não envia nada ao SEI |
+| Celular Android | Com o DFP Campo instalado, no app do Colab ou no navegador, toque em **Compartilhar › DFP Campo**. A Nova Demanda abre preenchida para conferir |
+| iPhone | Copie o texto e toque em **Colar e preencher** (o iPhone pede para permitir colar) |
+| Só o número do processo | **Mais formas** → **Buscar no SEI pelo número do processo** → digite o número → **Buscar no SEI** |
+
+**Instalar o favorito (computador):** **Mais formas** → **Atalhos de 1 clique (computador e celular)**. Arraste o botão **Enviar ao DFP** para a barra de favoritos do navegador. Se não conseguir arrastar, use **Copiar o código do favorito** e crie o favorito à mão. Se você ainda não entrou no DFP, os dados são lidos depois do login. A administração tem o mesmo código no botão **Atalho 1-Clique SEI** (Administração → Integrações).
+
+**Buscar no SEI:** só aparece quando a ligação automática com o SEI está ativa e liberada para consulta. A barra mostra o andamento e a resposta chega em até um minuto; **Parar** cancela. Número de outro órgão é recusado. A resposta não traz CPF nem nome de pessoa física. Há um limite de buscas por hora para cada usuário.
+
+**Proteção de dados:**
+- Nome, CPF, telefone e endereço de quem denunciou **nunca** entram na demanda. Quem denunciou nunca vira "razão social".
+- O que ficou de fora aparece em **Não importado para proteger o cidadão**.
+- O texto colado não é guardado.
+- O importador **não escolhe o departamento**: quem escolhe é você.
 
 ### Validar vistorias
 Aba **Validar** (Repositório & Validação): filtre por coordenação, situação, fiscal e validação. Toque em **Validar / Ver** para abrir a ficha, use **Pré-revisar com IA** (aponta lacunas e contradições) e decida: **Validar Ação Fiscal** ou **Não Validar (Solicitar Ajuste)**, com parecer. A autoria da validação é gravada pelo banco.
@@ -414,10 +466,11 @@ Os valores vêm da tabela vigente na **data do fato**: um fato de 2026 usa a tab
 Um assunto por vez, no topo da tela: **Equipe**, **Município**, **Leis**, **Segurança** e **Integrações** (e **Plataforma**, só para a administração da plataforma). O app lembra o último assunto aberto. Um anel amarelo no botão **Leis** indica norma alterada a revisar. Logo abaixo dos assuntos aparecem o **plano** do município (com o selo *SEM COBRANÇA* quando for o caso), a situação do contrato e as fiscalizações ativas.
 
 ### Plano e módulos do município
-O que aparece no app depende do plano contratado pelo município: **Essencial** (campo: demandas, vistoria, documentos, offline, validador), **Gestão** (mais painel do gestor e estatísticas, dossiê e reincidência, ciência e revistoria, IA de enquadramento), **Enterprise** (mais portal de autorregularização, contencioso, roteirização, várias fiscalizações e API/webhooks) ou **Personalizado (Sem Cobrança)**, em que cada módulo é liberado individualmente. Módulo não contratado some da tela e o servidor também recusa. Município suspenso ou com a avaliação vencida não opera: a tela de login avisa e é preciso falar com a administração.
+O que aparece no app depende do plano contratado pelo município: **Essencial** (campo: demandas, vistoria, documentos, offline, validador), **Gestão** (mais painel do gestor e estatísticas, dossiê e reincidência, ciência e revistoria, IA de enquadramento), **Enterprise** (mais portal de autorregularização, contencioso, roteirização, várias fiscalizações, API/webhooks e, desde a 2.14, **Integração e-Cidade** e **Integração SEI**) ou **Personalizado (Sem Cobrança)**, em que cada módulo é liberado individualmente. Módulo não contratado some da tela e o servidor também recusa. Município suspenso ou com a avaliação vencida não opera: a tela de login avisa e é preciso falar com a administração.
 
 ### Equipe: servidores e coordenações
 Para incluir: preencha nome, matrícula, e-mail institucional, coordenação e perfil e toque em **Incluir**. O servidor ativa o acesso com o código enviado ao e-mail (aparece *Aguardando 1º acesso* até lá). Na lista, troque coordenação e perfil ou toque em **Desativar** para tirar o acesso (o histórico continua). Coordenações podem ser criadas, renomeadas e removidas.
+Com o módulo **Integração SEI**, o administrador vê a coluna **Sigla SEI**: digite o usuário do servidor no SEI e toque em **Salvar**. A sigla serve para conferir quem assinou no SEI.
 
 ### Município: preferências de campo
 Contagem dos prazos (corridos ou úteis), se o vencimento em dia não útil passa para o próximo dia útil, se o prazo **começa no 1º dia útil seguinte à ciência** (padrão: sim), feriados municipais, fluxo de assinatura (gov.br/ICP ou SEI), **modelo do despacho** (com campos como {{razao}}, {{irregularidades}}, {{medidas}} e {{complemento}}) e **pesos da produtividade**.
@@ -447,7 +500,7 @@ Nome, sigla do órgão, nomes oficiais e brasão (saem nos PDFs), e-mail de aten
 **Verificar integridade** confere a trilha de auditoria encadeada por resumos (hash): qualquer alteração quebra a corrente e aparece. Abaixo ficam os últimos eventos e as **comunicações oficiais** com a situação de entrega de cada e-mail.
 
 ### Integrações
-Conexão com a nuvem, ambiente (produção, homologação, demonstração) e conectores (webhooks assinados com HMAC) para SEI e outros sistemas. Os conectores só aparecem com o módulo **API e Webhooks**.
+Conexão com a nuvem, ambiente (produção, homologação, demonstração) e conectores. Os webhooks genéricos aparecem com o módulo **API e Webhooks**; o **e-Cidade** e o **SEI** têm módulos próprios (Integração e-Cidade e Integração SEI). Com eles aparece o cartão da integração, com as abas **Painel**, **Conectores**, **De-para e-Cidade**, **Guia (manual)**, **Parâmetros da cobrança** e **SEI: descoberta e feriados** (cada aba só com o módulo correspondente). O botão **Atalho 1-Clique SEI** copia o código do favorito da Nova Demanda (capítulo 9). O que cada pendência quer dizer e o que fazer: capítulo 12.
 
 ### Plataforma (administração da plataforma)
 Exclusivo de quem administra a plataforma (cadastro feito pela TI direto no banco). Mostra todos os municípios em cartões: plano, situação (avaliação, ativo, suspenso, cancelado), selo **SEM COBRANÇA**, usuários ativos × limite do plano, fiscalizações e itens de lei a aprovar. Toque num município para:
@@ -462,7 +515,149 @@ Para treinar sem risco existe um **usuário de testes** por município (ex.: log
 
 ---
 
-## 12. Privacidade e segurança
+## 12. Integrações: e-Cidade (cobrança) e SEI (processo)
+
+Este capítulo é para a **chefia** (coordenação e direção) e a **administração**. O fiscal só vê a parte do SEI dos próprios documentos. Os nomes de telas e botões são os da versão 2.14.0.
+
+### O que as integrações fazem
+- **e-Cidade (cobrança):** quando o auto de infração fica **definitivo**, o DFP manda a multa para o sistema tributário (e-Cidade). Depois, o e-Cidade conta ao DFP o que aconteceu com o débito: pago, parcelado, inscrito em dívida ativa, com certidão (CDA), em execução fiscal ou cancelado. Ninguém precisa digitar a multa duas vezes.
+- **SEI (processo):** os documentos assinados vão para o processo no SEI, e os fatos importantes (ciência, defesa, decisão, cobrança) viram andamento. No começo, isso é feito **à mão**, com a ajuda do DFP (modo manual); quando a ligação automática for liberada, o DFP faz sozinho.
+- Um programa da prefeitura (o **agente**) faz a ponte com o e-Cidade e, em alguns casos, com o SEI. Se ele parar, o DFP avisa.
+
+### Onde acompanhar
+- **Chefia:** aba **Pós-Campo** → quadro **Integrações (e-Cidade e SEI)**.
+- **Administração:** Administração → **Integrações** → aba **Painel**.
+
+No alto aparecem os totais (**Pendências abertas**, **Envios com problema** e **Retornos não aplicados**) e um cartão por conector: ativo, em simulação ("Ativo — simulação"), pausado ou inativo, e há quanto tempo o agente falou com o DFP. Abaixo ficam as abas **Pendências**, **Envios com problema**, **Retornos** e **SEI a fazer** (esta só com o módulo do SEI). **↻ Atualizar** recarrega a lista.
+
+No detalhe de cada documento, o quadro **Integrações** mostra o que foi enviado e o que voltou, sem expor dados pessoais. O auto de infração tem também o quadro **Situação do auto** (com **Ações da chefia sobre o auto**), o quadro **Contencioso e lançamento** (chefia, com o módulo do contencioso) e o quadro do **SEI**. Olhe o painel **todo dia útil**.
+
+### O que é uma pendência e como resolver
+Pendência é algo que o sistema não consegue resolver sozinho e precisa de uma pessoa. Cada uma traz um título, uma orientação e só os botões que servem para ela:
+- **Reenviar:** tenta de novo depois que você corrigiu a causa. O DFP usa os dados atuais do auto.
+- **Informar o CGM:** você informa o número do cadastro do contribuinte no e-Cidade (CGM) confirmado pela Fazenda.
+- **Confirmar o valor:** você confere o valor da multa e a conta (memória de cálculo).
+- **Confirmar autuado e domicílio:** você confirma nome, CPF/CNPJ e domicílio (com o município).
+- **Informar o processo no SEI:** você informa o número do processo encontrado no SEI.
+- **Marcar como resolvida:** você resolveu fora do sistema; descreva o que fez (pelo menos 15 caracteres).
+- **Descartar:** a pendência não faz sentido; explique por quê (pelo menos 10 caracteres).
+Tudo fica registrado na auditoria, com o seu nome. Algumas pendências **fecham sozinhas** quando o problema some (ex.: o agente voltou a falar com o DFP).
+
+### Pendências da cobrança (e-Cidade)
+| Título no app | O que aconteceu | O que fazer |
+|---|---|---|
+| Infração sem receita/procedência mapeada | Falta dizer ao DFP em que receita do e-Cidade essa infração é cobrada | A administração cadastra a linha em Administração → Integrações → aba **De-para e-Cidade**; depois, **Reenviar** |
+| Dados do auto incompletos para o lançamento | Falta CPF/CNPJ válido, nome, domicílio com município ou valor | **Confirmar autuado e domicílio**; depois, **Reenviar** |
+| Valor da multa precisa de confirmação | O valor foi lido do texto do auto | **Confirmar o valor** |
+| Auto definitivo, mas a constituição está impedida | Há impedimento: assinatura não validada, óbito, suspensão judicial ou decisão parcial sem valor | Resolva a causa; o sistema tenta de novo |
+| Domicílio do autuado não confirmado | O endereço do auto é o **local da infração**, que não serve como endereço de cadastro | **Confirmar autuado e domicílio** (cadastro, consulta do CNPJ ou o declarado pelo autuado) |
+| Contribuinte sem cadastro (CGM) no e-Cidade | O autuado não tem cadastro no e-Cidade | Peça o cadastro à Fazenda e toque em **Informar o CGM** |
+| Contribuinte com mais de um cadastro (CGM) no e-Cidade | Há dois cadastros com o mesmo CPF/CNPJ | Confirme com a Fazenda qual é o certo e toque em **Informar o CGM** |
+| CNPJ alfanumérico sem suporte no e-Cidade | O e-Cidade ainda não aceita CNPJ com letras | A Fazenda lança na tela do e-Cidade e você registra a cobrança |
+| Lançamento recusado pelo e-Cidade | O e-Cidade recusou; o motivo aparece no detalhe | Corrija a causa e Reenviar |
+| Possível débito já lançado à mão no e-Cidade | Já existe um débito com a marca deste auto | Confira com a Fazenda. **Não lance de novo sem certeza** |
+| Valor acima do teto aceito pelo e-Cidade | Passou do limite combinado com a Fazenda | Confirme o valor com a Fazenda |
+| Débito passou a outro titular no e-Cidade | O débito foi parar no nome de outra pessoa (troca de titular) | A multa é do autuado: avise a Procuradoria; não inscreva contra o novo titular |
+| Multa inscrita em procedência tributária | A dívida foi inscrita com a natureza errada | Avise a Procuradoria (a CDA sairia errada) |
+| Cancelamento recusado: débito com pagamento | O auto foi anulado, mas a multa já foi paga | Devolução de valores é com a Fazenda |
+| Cancelamento depende de ato da Procuradoria | O débito já está parcelado, inscrito ou na Justiça | Envie o ofício (texto pronto na pendência) à Procuradoria |
+| Cancelamento com boleto ou PIX emitido | Há boleto ou PIX em aberto para o débito | Peça à Fazenda a baixa no banco e Reenviar |
+| Cancelar o débito no sistema tributário | O auto foi anulado e o sistema antigo não recebe cancelamento | Cancele no tributário e registre a situação no auto |
+| Divergência entre o DFP e o e-Cidade | A conferência diária achou diferença | Confira e registre a correção |
+| Valor atualizado indisponível | O e-Cidade não conseguiu calcular juros e correção agora | Só aviso; some no próximo cálculo |
+
+### Pendências do SEI
+| Título no app | O que aconteceu | O que fazer |
+|---|---|---|
+| Operação no SEI sem confirmação | O DFP mandou ao SEI mas não recebeu resposta; não se sabe se gravou | Procure no SEI pelo código do documento que aparece na mensagem. Achou: **Informar o processo no SEI**. Não achou: **Reenviar** **depois de 1 hora** |
+| Cópia do documento no processo do SEI | O documento entrou duas vezes no processo | Cancele a cópia a mais no SEI e marque como resolvida |
+| Documento aguardando o número do processo SEI | A configuração só anexa a processo já existente | Informe o número do processo |
+| Processo SEI informado não encontrado | O número não existe no SEI | Confira e informe de novo |
+| Operação recusada pelo SEI | O SEI recusou (unidade, tipo, permissão) | A administração corrige a configuração; depois, Reenviar |
+| Arquivo incluído no SEI difere do PDF assinado do DFP | O arquivo no SEI não é o mesmo que o fiscal assinou | Confira no SEI; se for o caso, cancele e inclua de novo |
+| Documento aguardando assinatura no SEI | O documento está no bloco de assinatura há dias | Lembre o fiscal de assinar |
+| Assinatura no SEI por usuário diferente do fiscal | Outra pessoa assinou no SEI | A assinatura não vale como do fiscal; trate com a chefia |
+| Petição no SEI depois da ciência: confira antes de constituir | O autuado mandou documento pelo SEI dentro do prazo | Veja se é defesa ou recurso e registre no contencioso |
+
+### Pendências do agente e da configuração
+| Título no app | O que aconteceu | O que fazer |
+|---|---|---|
+| Agente sem contato com o DFP | O programa da prefeitura parou há mais de 2 horas | Avise a TI. Fecha sozinha quando ele voltar |
+| Relógio do servidor do agente fora de hora | O relógio do servidor da prefeitura está errado | Avise a TI (ajuste de hora automática) |
+| Conector pausado (acesso negado) | O e-Cidade, o SEI ou outro sistema recusou o acesso | A administração corrige e toca em **Retomar** no cartão do conector (Administração → Integrações → aba **Conectores**) |
+| Configuração da integração com problema | O teste encontrou algo errado | A administração vê o detalhe e toca em **Testar** de novo (no SEI, **Testar e descobrir**) |
+| e-Cidade atualizado: funções oficiais mudaram | O e-Cidade foi atualizado; o envio de multas parou por segurança | A TI refaz os testes; a administração toca em **Aprovar impressões digitais** no cartão do conector |
+| Evento não entregue depois de várias tentativas | Algo não chegou ao destino | Avise a TI; depois, Reenviar ou Descartar |
+
+### Quando a multa vai para o e-Cidade
+1. O auto precisa estar **definitivo**: o prazo de defesa passou sem defesa, ou a decisão saiu, o autuado tomou ciência da decisão e o prazo de recurso passou. Sem **ciência**, nada é cobrado.
+2. Depois do prazo, o sistema espera mais **10 dias úteis** (carência), porque uma defesa enviada pelo correio no último dia ainda pode chegar. Nesse período, o quadro **Situação do auto** mostra "Prazo vencido — aguardando defesas postadas no prazo (carência)".
+3. Se o município ligou o **envio automático**, a multa vai sozinha, no horário combinado. Se não, a chefia abre o auto e toca em **Lançar no tributário**, no quadro **Contencioso e lançamento**. O app pede confirmação antes.
+4. Enquanto a integração está **em teste (simulação)**, o e-Cidade só faz um ensaio: nada é gravado e a cobrança do auto não muda. O painel mostra o resultado do ensaio.
+5. Quando o e-Cidade confirma, a cobrança passa a **Lançado**, com o número do débito (numpre).
+
+### Situação da cobrança do auto
+| Situação | O que quer dizer |
+|---|---|
+| Aguardando | Auto definitivo; a multa ainda não saiu |
+| Enviado | A multa foi mandada; falta a confirmação do e-Cidade |
+| Lançado | O débito existe no e-Cidade |
+| Cobrança administrativa | A Fazenda está cobrando antes da dívida ativa |
+| Parcelado | O contribuinte parcelou |
+| Dívida ativa | A multa foi inscrita em dívida ativa (com número e data da inscrição) |
+| Protestado | A certidão (CDA) foi a protesto |
+| Execução fiscal | A cobrança está na Justiça |
+| Suspenso judicialmente | Uma decisão judicial suspendeu a cobrança |
+| Pago | Quitado |
+| Extinto | Encerrado por outro motivo (cancelamento, prescrição, decisão judicial) |
+
+Com o e-Cidade integrado, **a situação vem do e-Cidade**. Para pedir a mais recente, abra o auto e, no quadro **Situação do auto** → **Ações da chefia sobre o auto**, toque em **Atualizar a situação no e-Cidade** (o botão aparece depois que o débito foi lançado). À mão, a chefia só registra **protesto** e **suspensão judicial**.
+
+### Registrar a cobrança à mão
+Vale quando o município **não** tem o e-Cidade integrado (ou usa o modo manual). No detalhe do auto, quadro **Processo de cobrança**, abra **Registrar cobrança** (ou **Atualizar cobrança**), escolha a **Situação**, preencha os campos que aparecem e toque em **Salvar cobrança**. Regras do app:
+- só **auto definitivo** tem cobrança; se não for, o app mostra a situação do auto;
+- **dívida ativa** exige **Nº da inscrição em dívida** e **Data da inscrição**;
+- **execução fiscal** e **protesto** exigem a CDA;
+- **pago** exige a **Data do pagamento**; **extinto** exige o **Motivo da extinção**.
+No modo manual do e-Cidade, abra Administração → Integrações → aba **Guia (manual)**. Cada auto definitivo à espera traz **Copiar os dados** (para colar na tela Diversos › Inclusão do e-Cidade). Depois que a Fazenda lançar, toque em **Abrir o auto (informar o numpre)** e preencha **Numpre no e-Cidade** em **Registrar cobrança**.
+
+### Anular ou reduzir um auto já enviado
+Quando um recurso é aceito, o auto é revisto ou cancelado, o DFP cuida da cobrança:
+- se a multa ainda não saiu, ela simplesmente não sai;
+- se já foi lançada e não foi paga, o DFP pede o **cancelamento** ao e-Cidade (e, na redução, lança o valor novo);
+- se já foi paga, abre pendência para a Fazenda (devolução);
+- se já está parcelada, inscrita ou na Justiça, abre pendência com o texto do **ofício à Procuradoria**.
+
+### SEI no modo manual
+1. Quando o documento fica assinado (gov.br ou ICP-Brasil), ele aparece na aba **SEI a fazer** do painel como **Protocolar no SEI (modo manual)**. Toque em **Abrir o documento**.
+2. No quadro do SEI do documento, toque em **Pacote para protocolar no SEI**: ele diz se é para abrir processo novo ou usar um existente, o tipo, o texto da especificação, o nível de acesso, o arquivo e os passos. **Copiar os passos** copia a lista.
+3. Faça o protocolo no SEI. Na especificação, **nunca** escreva CPF nem nome de pessoa física.
+4. Volte ao DFP e toque em **Já protocolei: informar** (no pacote) ou **Informar o processo** (no quadro do SEI). Preencha **Número do processo no SEI** (ex.: `NIT-050133/000334/2026`) e, se houver, **Nº do documento no SEI**; escolha **Qual documento** e toque em **Informar**. Para trocar um número errado, use **Corrigir o processo**.
+5. Depois, a cada ciência, defesa, decisão ou mudança na cobrança, aparece um andamento a lançar (aba **SEI a fazer**: **Lançar andamento no SEI (manual)**). Lance no SEI e, no quadro do SEI do documento, em **Andamentos**, toque em **Marcar como feito**.
+
+### SEI: o que o fiscal pode e o que é da chefia
+- O fiscal **pode** indicar o processo de um documento seu que ainda não foi para o SEI e, no modo manual, informar o processo e o documento que ele mesmo protocolou.
+- É da **chefia**: confirmar documento incluído pelo envio automático e resolver qualquer **operação sem confirmação**. Se o fiscal tentar, o app explica e não grava.
+- Processos antigos do **e-CIGA** (ex.: `9900007873/2026`) são aceitos como referência, mas nunca recebem documentos.
+
+### Buscar um processo no SEI (Nova Demanda)
+Com a ligação automática ativa e liberada para consulta, Distribuição → **Nova Demanda** → **Mais formas** mostra **Buscar no SEI pelo número do processo**. Digite o número e toque em **Buscar no SEI**: o DFP traz o resumo do processo em até um minuto, **sem** CPF e sem nome de pessoa física. Há um limite de buscas por hora para cada usuário. No modo manual, copie o texto da tela do SEI e use **Colar e preencher**. Passo a passo no capítulo 9, "Nova demanda em 1 clique".
+
+### Simulação, homologação e travas (administração)
+- A integração com o e-Cidade nasce **em teste** (simulação). Para lançar de verdade, três pessoas precisam liberar: a **administração do DFP** (com a ata de homologação), a **TI** (no agente) e o **DBA** do e-Cidade. Enquanto qualquer uma não liberar, nada é gravado no e-Cidade.
+- O DFP também **não lança** sem a **lei dos encargos** cadastrada em Administração → Integrações → aba **Parâmetros da cobrança** (campo "Lei dos encargos do crédito não tributário").
+- A gravação automática no SEI só começa depois do teste com o SEI real, das decisões sobre o acesso aos documentos e da homologação.
+- Roteiros: `docs/integracao/HOMOLOGACAO-ECIDADE.md` e `docs/integracao/HOMOLOGACAO-SEI-NITEROI.md`.
+
+### Cuidados importantes
+- **Nunca lance a mesma multa duas vezes** (pelo e-Cidade e pelo DFP). Se houver dúvida, pare e confira com a Fazenda.
+- **Não descarte** pendência só para limpar a lista: descartar fecha o aviso, mas o problema continua (a multa, por exemplo, não sai sozinha depois).
+- **Dados pessoais:** telefone, e-mail, fotos e relato nunca vão para o e-Cidade. No SEI, documento de pessoa física é sempre restrito.
+- **Ciência em Niterói:** até a Procuradoria responder sobre o meio eletrônico, siga a orientação da administração sobre entrega por e-mail (ver `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`, Q-01).
+
+---
+
+## 13. Privacidade e segurança
 
 ### Proteção LGPD sempre ativa
 E-mails, CPF/CNPJ e nomes em listas aparecem borrados ou mascarados. Toque no dado para vê-lo por 8 segundos; cada visualização fica registrada na auditoria. Relatórios exportados saem mascarados.
@@ -478,7 +673,7 @@ Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat o
 
 ---
 
-## 13. Solução de problemas
+## 14. Solução de problemas
 
 ### O endereço do app não abre
 O app precisa estar publicado pela prefeitura (Cloudflare Pages no protótipo, servidor próprio em produção). Confira o endereço com a chefia. Se abrir mas aparecer *Servidor não configurado nesta publicação*, a publicação foi feita sem o arquivo de configuração: avise a administração.
@@ -534,9 +729,30 @@ Sem data não se presume a entrega. Consulte o rastreamento dos Correios, anexe 
 ### "Representante legal sem conferência"
 O QSA não confirmou, não foi consultado ou a pessoa é sócia sem poder de administração. Anexe a foto do ato constitutivo que lhe dê poderes ou, se ela gerencia o local, registre como **gerente ou encarregado**.
 
+### "Só auto definitivo tem cobrança"
+O auto ainda está em prazo de defesa, em análise, aguardando a ciência da decisão ou o prazo de recurso. A mensagem mostra a situação. Espere o auto ficar definitivo (capítulo 12).
+
+### "O lançamento aguarda a carência de protocolo até dd/mm/aaaa"
+O prazo venceu, mas o sistema espera alguns dias úteis porque uma defesa enviada no prazo ainda pode chegar. Depois da data, o lançamento sai (automático ou pela chefia).
+
+### "Com o e-Cidade integrado, a situação da cobrança vem do e-Cidade"
+Com a integração ligada, só protesto e suspensão judicial são registrados à mão. Para ver a situação mais recente, abra o auto e toque em **Atualizar a situação no e-Cidade** (quadro **Situação do auto** → **Ações da chefia sobre o auto**).
+
+### "Informe a lei dos encargos do crédito não tributário"
+A administração ainda não cadastrou a lei que define juros e correção da multa. Sem ela, nenhuma multa é lançada de verdade no e-Cidade. Avise a administração.
+
+### "Assine com gov.br ou ICP-Brasil: o SEI recebe o PDF já assinado"
+O município assina no DFP, não no SEI. Assine o documento com gov.br ou certificado ICP-Brasil (capítulo 6).
+
+### "É da chefia" ou "operação incerta" ao informar o processo SEI
+O fiscal não pode confirmar documento enviado automaticamente ao SEI nem mexer em envio sem confirmação. Peça à chefia.
+
+### "Número de processo SEI inválido"
+Confira o número. Em Niterói, os processos do SEI começam por `NIT-` (ex.: `NIT-050133/000334/2026`). Números antigos do e-CIGA são aceitos só como referência.
+
 ---
 
-## 14. Glossário
+## 15. Glossário
 
 ### Termos usados no app
 - **Ciência:** registro de que o contribuinte tomou conhecimento do documento, por um dos meios do Código de Posturas (pessoal, AR, edital ou eletrônico com confirmação). O prazo começa no 1º dia útil seguinte.
@@ -555,3 +771,14 @@ O QSA não confirmou, não foi consultado ou a pessoa é sócia sem poder de adm
 - **PAdES:** padrão de assinatura digital dentro do PDF (usado pelo gov.br e pela ICP-Brasil).
 - **Trilha de auditoria:** registro encadeado e imutável de tudo o que acontece no sistema.
 - **Ambiente de testes / Demonstração:** ambientes sem validade jurídica, para treino.
+- **Auto definitivo (constituição definitiva):** auto que não pode mais ser contestado no processo administrativo (prazo de defesa ou de recurso vencido, ou decisão final com ciência). Só ele vai para a cobrança.
+- **Carência de protocolo:** espera de 10 dias úteis (padrão) depois do prazo de defesa ou de recurso, antes de cobrar, para uma defesa enviada no prazo ainda chegar.
+- **e-Cidade:** sistema tributário da prefeitura, onde a multa vira débito.
+- **CGM:** cadastro do contribuinte no e-Cidade.
+- **Numpre:** número do débito no e-Cidade.
+- **CDA (Certidão de Dívida Ativa):** documento da dívida inscrita, usado no protesto e na execução fiscal.
+- **Agente:** programa instalado na rede da prefeitura que leva as multas ao e-Cidade e traz a situação de volta.
+- **Pendência (integrações):** aviso de algo que a integração não resolve sozinha e precisa de uma pessoa.
+- **Simulação (integração em teste):** ensaio do lançamento no e-Cidade, sem gravar nada.
+- **SEI LESTE:** SEI dos municípios do Leste Fluminense e de Niterói, mantido pelo Estado; em Niterói, os processos começam por `NIT-`.
+- **Pacote SEI:** resumo pronto do que protocolar no SEI no modo manual.

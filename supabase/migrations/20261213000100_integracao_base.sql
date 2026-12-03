@@ -21,8 +21,12 @@
 --     E11: ENTREGUE sem retorno além do prazo (config.entregue_max_horas, padrão 26 h) volta à fila (e-Cidade é idempotente
 --     pela chave) ou vira INCERTO + pendência SEI_INCERTO (SEI não é idempotente).
 --     E17: "Regerar e reenviar" remonta o snapshot atual (gancho da migração B/C), novo evento_uuid com a mesma chave.
+--     Ack amarrado à entrega (DEFEITO-J-3 do teste ponta a ponta): cada reserva é uma entrega nova (entrega_seq, que só
+--     cresce) e vai no envelope como `tentativa`; o executor a devolve no ack e o de uma entrega vencida é ignorado
+--     (dfp_srv_fila_ack) — com dois agentes do mesmo conector, a escrita no SEI não se repete.
 --  6. Caixa de entrada (inbox) somente acréscimo; vínculos externos; pendências humanas (painel); nonces; reconciliações;
---     diagnósticos (desvio de relógio, impressões digitais aprovadas × recebidas).
+--     diagnósticos (desvio de relógio, impressões digitais aprovadas × recebidas). Mensagens de pendência e de problema em
+--     linguagem do usuário; o técnico (evento, código, erro cru) em campo separado (codigo, detalhe.evento/tecnico).
 --  7. RPCs do serviço (service_role: Edge Functions integracao-fila/-retorno/-pdf, sei-direto, pg_cron) e do app
 --     (admin/chefia), todas SECURITY DEFINER com search_path = '' e isolamento por município.
 -- Ganchos opcionais (criados pelas migrações B/C; esta migração os chama só se existirem e nunca os sobrescreve):
@@ -403,7 +407,12 @@ alter table public.dfp_eventos_saida
   add column if not exists payload_sha256 text,
   add column if not exists expurgado_em timestamptz,
   add column if not exists regerado_em timestamptz,
-  add column if not exists adiamentos integer not null default 0;
+  add column if not exists adiamentos integer not null default 0,
+  -- número da ENTREGA atual (DEFEITO-J-3): +1 a cada reserva do pull; nunca diminui (o ADIAR devolve a entrega sem gastá-la em
+  -- "entregas", e o Reenviar zera "entregas", mas a entrega seguinte é sempre outra). Vai no envelope como `tentativa` e volta no ack:
+  -- é o que amarra o ack à entrega a que ele se refere.
+  add column if not exists entrega_seq integer not null default 0;
+update public.dfp_eventos_saida set entrega_seq = entregas where entrega_seq < entregas;
 update public.dfp_eventos_saida set payload_sha256 = encode(sha256(convert_to(payload::text, 'UTF8')), 'hex') where payload_sha256 is null;
 create unique index if not exists dfp_eventos_saida_uuid_uq on public.dfp_eventos_saida (evento_uuid);
 create unique index if not exists dfp_eventos_saida_chave_uq on public.dfp_eventos_saida (conector_id, chave_idempotencia)
@@ -417,7 +426,7 @@ alter table public.dfp_eventos_saida add constraint dfp_eventos_saida_status_ck 
   ('PENDENTE', 'ENVIANDO', 'RESERVADO', 'SUCESSO', 'ENTREGUE', 'CONCLUIDO', 'REJEITADO', 'INCERTO', 'DEAD_LETTER', 'DESCARTADO'));
 alter table public.dfp_eventos_saida drop constraint if exists dfp_eventos_saida_v2_ck;
 alter table public.dfp_eventos_saida add constraint dfp_eventos_saida_v2_ck check (
-  versao in (1, 2) and entregas >= 0 and adiamentos >= 0 and (sequencia_entidade is null or sequencia_entidade > 0)
+  versao in (1, 2) and entregas >= 0 and adiamentos >= 0 and entrega_seq >= 0 and (sequencia_entidade is null or sequencia_entidade > 0)
   and (chave_idempotencia is null or length(chave_idempotencia) between 3 and 300)
   and (resposta is null or octet_length(resposta::text) <= 16384)
   and (payload_sha256 is null or payload_sha256 ~ '^[0-9a-f]{64}$'));
@@ -704,6 +713,126 @@ language sql stable security definer set search_path = ''
 as $$ select coalesce((app.integracao_codigo(p_codigo)).pendencia_tipo,
                       case upper(coalesce(p_sistema, '')) when 'SEI' then 'SEI_REJEITADO' else 'LANCAMENTO_REJEITADO' end) $$;
 
+-- Textos para pessoas (pedido do app na 2.14): a mensagem de pendência e de problema montada pelo servidor sai em linguagem do
+-- usuário. O técnico fica em campo separado, para o suporte: na pendência, `codigo` + detalhe.evento / detalhe.operacao /
+-- detalhe.tecnico (erro cru, SQLSTATE); no problema do painel, `evento`, `codigo` e `ultimo_erro` (a `mensagem` é a do usuário).
+create or replace function app.integracao_evento_rotulo(p_evento text) returns text
+language sql immutable set search_path = ''
+as $$ select case p_evento
+    when 'auto.definitivo' then 'lançamento da multa no e-Cidade'
+    when 'auto.simular' then 'simulação do lançamento no e-Cidade'
+    when 'auto.cancelamento_solicitado' then 'cancelamento do débito no e-Cidade'
+    when 'contribuinte.verificar' then 'consulta do contribuinte (CGM) no e-Cidade'
+    when 'ecidade.situacao_solicitada' then 'consulta da situação do débito no e-Cidade'
+    when 'ecidade.reconciliacao_solicitada' then 'conferência diária com o e-Cidade'
+    when 'ecidade.vinculo_manual_solicitado' then 'vínculo do débito lançado à mão no e-Cidade'
+    when 'ecidade.diagnostico_solicitado' then 'teste do conector do e-Cidade'
+    when 'sei.documento_registrar' then 'inclusão do documento no SEI'
+    when 'sei.andamento_lancar' then 'registro de andamento no SEI'
+    when 'sei.processo_enviar' then 'envio do processo a outra unidade no SEI'
+    when 'sei.processo_concluir' then 'conclusão do processo no SEI'
+    when 'sei.processo_verificar' then 'conferência do processo no SEI'
+    when 'sei.processo_consultar' then 'consulta de processo no SEI'
+    when 'sei.descoberta_solicitada' then 'teste e descoberta do SEI'
+    when 'multa.definitiva' then 'envio da multa definitiva ao sistema tributário'
+    when 'documento.assinatura_sei_solicitada' then 'pedido de assinatura ao SEI do município'
+    when 'ecidade.contribuinte_verificado' then 'resultado da consulta do contribuinte'
+    when 'ecidade.debito_lancado' then 'confirmação do lançamento'
+    when 'ecidade.lancamento_simulado' then 'resultado da simulação do lançamento'
+    when 'ecidade.lancamento_rejeitado' then 'recusa do lançamento'
+    when 'ecidade.situacao_atualizada' then 'situação do débito'
+    when 'ecidade.debito_cancelado' then 'confirmação do cancelamento'
+    when 'ecidade.cancelamento_rejeitado' then 'recusa do cancelamento'
+    when 'ecidade.reconciliacao_resultado' then 'resultado da conferência diária'
+    when 'ecidade.diagnostico' then 'resultado do teste do conector'
+    when 'sei.processo_registrado' then 'confirmação da abertura do processo'
+    when 'sei.documento_registrado' then 'confirmação da inclusão do documento'
+    when 'sei.documento_assinado' then 'assinatura do documento no SEI'
+    when 'sei.andamento_lancado' then 'confirmação do andamento'
+    when 'sei.processo_enviado' then 'confirmação do envio do processo'
+    when 'sei.processo_concluido' then 'confirmação da conclusão do processo'
+    when 'sei.processo_verificado' then 'resultado da conferência do processo'
+    when 'sei.processo_consultado' then 'resultado da consulta do processo'
+    when 'sei.operacao_rejeitada' then 'recusa do SEI'
+    when 'sei.operacao_incerta' then 'operação do SEI sem confirmação'
+    when 'sei.descoberta' then 'resultado do teste e descoberta do SEI'
+    else case when p_evento like 'documento.%' then 'aviso de documento ao sistema do município'
+              when p_evento like 'ecidade.%' then 'mensagem do e-Cidade'
+              when p_evento like 'sei.%' then 'mensagem do SEI'
+              else 'envio ao sistema do município' end
+  end $$;
+
+-- erro em linguagem do usuário: sem o prefixo "DFP: " nem o código ("CODIGO: "); erro interno do banco ou do runtime (inglês,
+-- SQLSTATE, nome de coluna, função ou restrição) vira null — quem chama usa o próprio texto e guarda o cru em detalhe.tecnico
+create or replace function app.integracao_texto_usuario(p_erro text) returns text
+language sql immutable set search_path = ''
+as $$ select case when x = '' then null
+    when x ~* '(violat|constraint|column|relation|function|syntax|null value|operator|does not exist|permission denied|duplicate key|invalid input|sqlstate|out of range|division by zero|deadlock|could not|canceling statement|query returned|unexpected|undefined|exception|stack|[a-z0-9_]+[.][a-z0-9_]+[(])'
+      then null
+    else left(x, 300) end
+  from (select btrim(regexp_replace(regexp_replace(coalesce(p_erro, ''), '^DFP: ', ''), '^[A-Z][A-Z0-9_]{2,60}: ', '')) as x) s $$;
+
+-- pendência SEI_INCERTO (escrita no SEI sem confirmação): o MESMO texto e detalhe nos dois caminhos — o retorno sei.operacao_incerta
+-- do executor (app.integracao_processar_entrada e app.integracao_aplicar_sei) e a rotina (E11: agente sem retorno no prazo do
+-- ENTREGUE; DEFEITO-J-1). A mensagem diz o que ficou sem confirmação e traz o marcador [DFP tenant=… doc=…] (gravado na Observação do
+-- processo) para a chefia procurar no SEI; o técnico (evento, operação do WSDL, origem) fica no detalhe.
+create or replace function app.integracao_pendencia_sei_incerta(p_e public.dfp_eventos_saida, p_origem text, p_extra jsonb default '{}'::jsonb)
+returns bigint language plpgsql security definer set search_path = ''
+as $$
+declare x jsonb; v_marc text; v_num text; v_prot text; v_abrir boolean; v_oq text; v_acao text; v_op text; v_causa text;
+begin
+  x := case when jsonb_typeof(p_extra) = 'object' then p_extra else '{}'::jsonb end;
+  v_marc := nullif(left(btrim(coalesce(nullif(x->>'marcador', ''), p_e.payload->>'marcador', '')), 200), '');
+  select d.numero_doc into v_num from public.dfp_documentos d where d.id = p_e.entidade_id and d.tenant_id = p_e.tenant_id;
+  v_prot := nullif(left(btrim(coalesce(p_e.payload->'processo'->>'protocolo', p_e.payload->>'protocolo', '')), 60), '');
+  v_abrir := p_e.evento_tipo = 'sei.documento_registrar' and jsonb_typeof(p_e.payload->'processo'->'abrir') = 'object';
+  v_op := coalesce(nullif(left(x->>'operacao', 60), ''), case
+            when v_abrir then 'gerarProcedimento' when p_e.evento_tipo = 'sei.documento_registrar' then 'incluirDocumento'
+            when p_e.evento_tipo = 'sei.andamento_lancar' then 'lancarAndamento' when p_e.evento_tipo = 'sei.processo_enviar' then 'enviarProcesso'
+            when p_e.evento_tipo = 'sei.processo_concluir' then 'concluirProcesso' end);
+  v_oq := case
+    when v_abrir then 'Abertura de processo no SEI' || coalesce(' para o ' || v_num, '')
+    when p_e.evento_tipo = 'sei.documento_registrar' then 'Inclusão ' || coalesce('do ' || v_num, 'do documento') || coalesce(' no processo ' || v_prot, ' no SEI')
+    when p_e.evento_tipo = 'sei.andamento_lancar' then 'Registro de andamento' || coalesce(' no processo ' || v_prot, ' no SEI')
+    when p_e.evento_tipo = 'sei.processo_enviar' then 'Envio do processo' || coalesce(' ' || v_prot, '') || ' a outra unidade do SEI'
+    when p_e.evento_tipo = 'sei.processo_concluir' then 'Conclusão do processo' || coalesce(' ' || v_prot, '') || ' no SEI'
+    else 'Consulta ao SEI' || coalesce(' sobre o processo ' || v_prot, '') end;
+  v_acao := case
+    when v_abrir then ' e informe o protocolo'
+    when p_e.evento_tipo = 'sei.documento_registrar' then ' e informe o número do documento no SEI'
+    when p_e.evento_tipo in ('sei.andamento_lancar', 'sei.processo_enviar', 'sei.processo_concluir') then ' e confira se a operação foi feita'
+    else '' end;
+  v_causa := case when p_origem = 'rotina' and x->>'sem_retorno_horas' is not null
+                  then ' (o agente do município ficou ' || (x->>'sem_retorno_horas') || ' h sem responder)' else '' end;
+  return app.integracao_pendencia_abrir(p_e.tenant_id, 'SEI_INCERTO',
+    v_oq || ' sem confirmação do SEI' || v_causa
+      || case when v_marc is not null then ': procure no SEI pelo marcador ' || v_marc || v_acao
+              when v_prot is not null then ': confira no processo ' || v_prot || v_acao
+              else ': confira no SEI' || v_acao end,
+    p_e.conector_id, p_e.entidade_id, p_e.id, coalesce(nullif(left(x->>'codigo', 80), ''), 'SEI_TIMEOUT_APOS_ENVIO'),
+    jsonb_strip_nulls(jsonb_build_object('marcador', v_marc, 'operacao', v_op, 'evento', p_e.evento_tipo, 'origem', p_origem,
+      'protocolo', v_prot, 'enviado_em', x->>'enviado_em', 'entrada_id', x->'entrada_id', 'sem_retorno_horas', x->'sem_retorno_horas')));
+end $$;
+
+-- mensagem de um envio com problema (painel e detalhe do documento), em linguagem do usuário; o técnico continua em evento/codigo/ultimo_erro
+create or replace function app.integracao_problema_mensagem(p_e public.dfp_eventos_saida, p_sistema text) returns text
+language sql stable security definer set search_path = ''
+as $$ select upper(left(r, 1)) || substr(r, 2) || case p_e.status
+    when 'DEAD_LETTER' then ': o pedido não foi concluído depois de várias tentativas — confira o '
+                            || case p_sistema when 'GENERICO' then 'sistema de destino' else 'agente do município' end || ' e use Reenviar'
+    -- recusa no ack: foi o executor (agente/sei-direto) que não aceitou o pedido — a descrição do código vem primeiro;
+    -- recusa no retorno: foi o sistema externo — a mensagem dele vem primeiro
+    when 'REJEITADO' then case when p_e.resposta->>'origem' = 'ack'
+                               then ': o ' || case p_sistema when 'SEI' then 'executor do SEI' else 'agente do município' end || ' recusou o pedido'
+                                    || coalesce(' — ' || coalesce(rtrim((app.integracao_codigo(p_e.resposta->>'codigo')).descricao, '.'),
+                                                                  app.integracao_texto_usuario(p_e.resposta->>'mensagem')), '')
+                               else ': o ' || case p_sistema when 'SEI' then 'SEI' when 'ECIDADE' then 'e-Cidade' else 'sistema de destino' end || ' recusou o pedido'
+                                    || coalesce(' — ' || coalesce(app.integracao_texto_usuario(p_e.resposta->>'mensagem'),
+                                                                  rtrim((app.integracao_codigo(p_e.resposta->>'codigo')).descricao, '.')), '') end
+    when 'INCERTO' then ': sem confirmação do SEI — confira no SEI antes de reenviar (a operação não é repetida sozinha)'
+    else '' end
+  from (select app.integracao_evento_rotulo(p_e.evento_tipo) as r) x $$;
+
 -- e-Cidade em simulação? (dry_run ausente = simulação; sem homologação = simulação: B-00/E3)
 create or replace function app.integracao_dry_run(p_c public.dfp_conectores) returns boolean
 language sql stable set search_path = ''
@@ -954,7 +1083,8 @@ begin
     'versao', 2, 'evento_uuid', p_e.evento_uuid, 'evento', p_e.evento_tipo, 'ocorrido_em', app.iso_tz(p_e.criado_em, p_e.tenant_id),
     'tenant_id', p_e.tenant_id, 'conector_id', p_e.conector_id,
     'entidade', case when p_e.entidade_id is null then null else jsonb_build_object('tipo', 'documento', 'id', p_e.entidade_id, 'numero', v_num) end,
-    'sequencia_entidade', p_e.sequencia_entidade, 'chave_idempotencia', p_e.chave_idempotencia, 'tentativa', p_e.entregas,
+    -- tentativa = número desta entrega (entrega_seq: só cresce). O executor a devolve no ack (DEFEITO-J-3) e a usa no UUID dos retornos
+    'sequencia_entidade', p_e.sequencia_entidade, 'chave_idempotencia', p_e.chave_idempotencia, 'tentativa', greatest(p_e.entrega_seq, p_e.entregas),
     'dados', p_e.payload)
     || case when c.sistema = 'ECIDADE' then jsonb_build_object('dry_run', app.integracao_dry_run(c)) else '{}'::jsonb end
     -- SEI (S1; revisão da 2.14): a impressão do WSDL homologado VIGENTE no conector vai no envelope, decidida no pull (como o
@@ -1060,8 +1190,13 @@ begin
            resolucao = jsonb_build_object('diagnostico_id', v_id, 'automatica', true), atualizado_em = now()
      where p.tenant_id = p_c.tenant_id and p.tipo = 'CONFIG_INVALIDA' and p.status = 'ABERTA' and p.conector_id = p_c.id and p.documento_id is null;
   else
+    -- cada falha em linguagem do usuário: código conhecido → descrição do catálogo; texto livre → o próprio texto (sem erro cru)
     perform app.integracao_pendencia_abrir(p_c.tenant_id, 'CONFIG_INVALIDA',
-      'Diagnóstico com falhas: ' || coalesce(nullif(array_to_string(v_falhas, ', '), ''), 'veja o detalhe'), p_c.id, null, null, 'DIAGNOSTICO',
+      'O teste do conector ' || case p_c.sistema when 'SEI' then 'do SEI' else 'do e-Cidade' end || ' encontrou problemas: '
+        || coalesce(nullif((select string_agg(distinct coalesce(rtrim((app.integracao_codigo(f)).descricao, '.'), app.integracao_texto_usuario(f),
+                                                              'falha interna (o suporte vê o detalhe)'), '; ')
+                              from unnest(v_falhas) f), ''), 'veja o detalhe do diagnóstico'),
+      p_c.id, null, null, 'DIAGNOSTICO',
       jsonb_build_object('diagnostico_id', v_id, 'falhas', to_jsonb(v_falhas)));
   end if;
   if p_c.sistema = 'ECIDADE' and jsonb_typeof(v_res->'fingerprints') = 'object' and jsonb_typeof(p_c.config->'fingerprints_aprovados') = 'object' then
@@ -1104,7 +1239,13 @@ begin
     select x.id into v_doc from public.dfp_documentos x where x.id = d->>'documento_id' and x.tenant_id = p_c.tenant_id;
     if v_doc is not null then
       perform app.integracao_pendencia_abrir(p_c.tenant_id, case v_tipo when 'TITULAR_ALTERADO' then 'TITULAR_ALTERADO' else 'DIVERGENCIA_RECONCILIACAO' end,
-        'Reconciliação: ' || v_tipo || coalesce(' — ' || left(d->>'detalhe', 300), ''), p_c.id, v_doc, null, v_tipo,
+        'Conferência diária com o e-Cidade: ' || case v_tipo
+           when 'SO_NO_DFP' then 'o débito vinculado no DFP não foi achado no e-Cidade'
+           when 'SO_NO_ECIDADE' then 'há débito no e-Cidade com o marcador do auto e sem vínculo no DFP'
+           when 'SITUACAO_DIFERENTE' then 'a situação do débito no e-Cidade é diferente da registrada no DFP'
+           when 'VALOR_DIFERENTE' then 'o valor do débito no e-Cidade é diferente do registrado no DFP'
+           else 'o titular do débito mudou no e-Cidade' end
+          || coalesce(' — ' || app.integracao_texto_usuario(left(d->>'detalhe', 300)), ''), p_c.id, v_doc, null, v_tipo,
         jsonb_build_object('divergencia', d, 'reconciliacao_id', v_id));
       n := n + 1;
     else
@@ -1179,8 +1320,10 @@ begin
          reaplicacoes = reaplicacoes + case when processado_em is null then 0 else 1 end
    where id = r.id;
   if v_res = 'REJEITADO' then
-    perform app.integracao_pendencia_abrir(c.tenant_id, 'RETORNO_REJEITADO', 'Retorno ' || r.evento_tipo || ' não aplicado: ' || coalesce(v_err, ''),
-      c.id, r.entidade_id, null, 'RETORNO', jsonb_build_object('entrada_id', r.id, 'evento', r.evento_tipo));
+    perform app.integracao_pendencia_abrir(c.tenant_id, 'RETORNO_REJEITADO',
+      'Uma resposta do ' || case c.sistema when 'SEI' then 'SEI' else 'e-Cidade' end || ' (' || app.integracao_evento_rotulo(r.evento_tipo)
+        || ') não pôde ser aplicada no DFP' || coalesce(': ' || app.integracao_texto_usuario(v_err), ''),
+      c.id, r.entidade_id, null, 'RETORNO', jsonb_build_object('entrada_id', r.id, 'evento', r.evento_tipo, 'tecnico', left(v_err, 500)));
   elsif r.processado_em is not null then
     update public.dfp_integracao_pendencias p set status = 'RESOLVIDA', resolvida_em = now(), resolvida_por = left(p_por, 80),
            resolucao = jsonb_build_object('reaplicado', true, 'resultado', v_res), atualizado_em = now()
@@ -1207,15 +1350,15 @@ begin
       if v_status_saida = 'CONCLUIDO' then
         perform app.integracao_pendencias_evento_fechar(s.id, 'RESOLVIDA', 'integracao', jsonb_build_object('concluido_por', r.evento_tipo));
       elsif v_status_saida = 'REJEITADO' then
+        -- o código fica na coluna `codigo` (e a mensagem crua do sistema externo em detalhe.tecnico); a mensagem diz o que foi recusado
         perform app.integracao_pendencia_abrir(c.tenant_id, app.integracao_pendencia_do_codigo(v_cod, c.sistema),
-          coalesce(nullif(v_msg, ''), 'Recusado pelo sistema externo') || coalesce(' (' || v_cod || ')', ''), c.id, s.entidade_id, s.id, v_cod,
-          jsonb_build_object('evento', s.evento_tipo, 'definitivo', v_def, 'entrada_id', r.id));
+          'O ' || case c.sistema when 'SEI' then 'SEI' else 'e-Cidade' end || ' recusou o pedido (' || app.integracao_evento_rotulo(s.evento_tipo)
+            || '): ' || coalesce(app.integracao_texto_usuario(v_msg), (app.integracao_codigo(v_cod)).descricao, 'veja o código e use Reenviar depois de corrigir'),
+          c.id, s.entidade_id, s.id, v_cod,
+          jsonb_strip_nulls(jsonb_build_object('evento', s.evento_tipo, 'definitivo', v_def, 'entrada_id', r.id, 'tecnico', nullif(left(v_msg, 500), ''))));
       else
-        perform app.integracao_pendencia_abrir(c.tenant_id, 'SEI_INCERTO',
-          'Operação ' || coalesce(v_dados->>'operacao', s.evento_tipo) || ' sem confirmação do SEI'
-            || coalesce(' — procure no SEI pelo marcador ' || nullif(left(v_dados->>'marcador', 200), ''), ''), c.id, s.entidade_id, s.id, v_cod,
-          jsonb_strip_nulls(jsonb_build_object('evento', s.evento_tipo, 'entrada_id', r.id, 'enviado_em', v_dados->>'enviado_em',
-            'marcador', nullif(left(v_dados->>'marcador', 200), ''))));
+        perform app.integracao_pendencia_sei_incerta(s, 'retorno', jsonb_build_object('marcador', v_dados->>'marcador', 'operacao', v_dados->>'operacao',
+          'enviado_em', v_dados->>'enviado_em', 'entrada_id', r.id, 'codigo', v_cod));
       end if;
     end if;
   end if;
@@ -1368,8 +1511,11 @@ begin
                   ultimo_erro = 'entregue ' || e.entregas || ' vezes sem conclusão'
             where e.conector_id = c.id and e.status = 'PENDENTE' and e.entregas >= v_max
            returning e.id, e.entidade_id, e.evento_tipo, e.entregas loop
-    perform app.integracao_pendencia_abrir(c.tenant_id, 'DEAD_LETTER', 'Evento ' || r.evento_tipo || ' entregue ' || r.entregas || ' vezes sem conclusão',
-      c.id, r.entidade_id, r.id, 'ENTREGAS_ESGOTADAS', jsonb_build_object('evento', r.evento_tipo));
+    perform app.integracao_pendencia_abrir(c.tenant_id, 'DEAD_LETTER',
+      upper(left(app.integracao_evento_rotulo(r.evento_tipo), 1)) || substr(app.integracao_evento_rotulo(r.evento_tipo), 2)
+        || coalesce(' do ' || (select d.numero_doc from public.dfp_documentos d where d.id = r.entidade_id and d.tenant_id = c.tenant_id), '')
+        || ': o agente do município recebeu o pedido ' || r.entregas || ' vezes e não respondeu. Confira o agente e use Reenviar',
+      c.id, r.entidade_id, r.id, 'ENTREGAS_ESGOTADAS', jsonb_build_object('evento', r.evento_tipo, 'tecnico', 'entregue ' || r.entregas || ' vezes sem conclusão'));
   end loop;
   v_lib := app.integracao_liberado_escrita(c.id);
   return query
@@ -1385,69 +1531,102 @@ begin
      order by x.id limit v_lim
      for update of x skip locked),
   upd as (
-    update public.dfp_eventos_saida e set status = 'RESERVADO', reservado_em = now(), entregas = e.entregas + 1, atualizado_em = now()
+    update public.dfp_eventos_saida e set status = 'RESERVADO', reservado_em = now(), entregas = e.entregas + 1,
+           entrega_seq = greatest(e.entrega_seq, e.entregas) + 1, atualizado_em = now()
       from sel where e.id = sel.id
     returning e as ev)
   select app.integracao_envelope(u.ev) from upd u
    order by (u.ev).entidade_id nulls first, (u.ev).sequencia_entidade nulls first, (u.ev).id;
 end $$;
 
--- ack do agente: [{evento_uuid, status: ENTREGUE|REJEITADO|ADIAR, codigo?, motivo?, adiar_segundos?}] — idempotente, só do próprio conector
+-- ack do executor: [{evento_uuid, tentativa, status: ENTREGUE|REJEITADO|ADIAR, codigo?, motivo?, adiar_segundos?}] — idempotente, só do
+-- próprio conector. O ack é AMARRADO À ENTREGA (DEFEITO-J-3 do ponta a ponta): `tentativa` é a do envelope (número da entrega,
+-- entrega_seq — cada reserva é uma entrega nova). Com dois agentes do mesmo conector e uma reserva vencida (10 min), o ack atrasado
+-- da entrega anterior nunca vale para a entrega de outro agente:
+--   · tentativa diferente da entrega atual → IGNORADO (codigo ENTREGA_VENCIDA): nada muda;
+--   · ENTREGUE só sobre RESERVADO; repetido na mesma entrega (resposta perdida) → JA_REGISTRADO;
+--   · REJEITADO/ADIAR só da entrega atual: sobre RESERVADO, ou sobre o ENTREGUE confirmado por ESSA MESMA entrega (o executor que
+--     confirmou recusa ou adia o que não chegou a gravar — p.ex. comando do SEI fora do contrato);
+--   · reserva vencida que voltou à fila (PENDENTE) → IGNORADO (ENTREGA_VENCIDA): o evento sai de novo, com tentativa nova;
+--   · sem `tentativa` (executor anterior a esta regra; a sei-direto do modo DIRETO): ENTREGUE sobre ENTREGUE de ESCRITA do SEI →
+--     IGNORADO (TENTATIVA_AUSENTE) e não JA_REGISTRADO — não se sabe de qual entrega é, e escrita no SEI nunca se repete;
+--     REJEITADO/ADIAR só sobre RESERVADO, salvo no modo DIRETO: lá o executor é a própria Edge Function, numa execução de no máximo
+--     ~2,5 min (bem menor que a reserva de 10 min), e nenhuma outra entrega cabe no meio.
 create or replace function public.dfp_srv_fila_ack(p_conector text, p_itens jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare c public.dfp_conectores; it jsonb; e public.dfp_eventos_saida; v_uuid uuid; v_st text; v_res text; v_out jsonb := '[]'::jsonb;
-        v_cod text; v_mot text; v_seg integer; n integer := 0;
+        v_cod text; v_mot text; v_seg integer; n integer := 0; v_tent integer; v_com_tent boolean; v_motivo text; v_esc_sei boolean;
+        v_pos_entrega boolean;
 begin
   select * into c from public.dfp_conectores k where k.id = p_conector;
   if c.id is null or not c.ativo then raise exception 'DFP: conector inexistente ou inativo' using errcode = '42501'; end if;
   if jsonb_typeof(p_itens) <> 'array' then raise exception 'DFP: ESQUEMA_INVALIDO: itens deve ser uma lista' using errcode = '22023'; end if;
   if jsonb_array_length(p_itens) > 100 then raise exception 'DFP: ESQUEMA_INVALIDO: no máximo 100 itens por confirmação' using errcode = '22023'; end if;
   for it in select y from jsonb_array_elements(p_itens) y loop
-    v_res := null; e := null;
+    v_res := null; e := null; v_motivo := null; v_tent := null;
     begin v_uuid := (it->>'evento_uuid')::uuid; exception when others then v_uuid := null; end;
     v_st := upper(coalesce(it->>'status', ''));
     v_cod := upper(left(nullif(btrim(it->>'codigo'), ''), 80)); v_mot := left(nullif(btrim(it->>'motivo'), ''), 500);
+    v_com_tent := jsonb_typeof(it->'tentativa') is not null and jsonb_typeof(it->'tentativa') <> 'null';
+    if v_com_tent and app.integracao_json_inteiro(it->'tentativa', 0, 1000000) then v_tent := (it->>'tentativa')::integer; end if;
     if v_uuid is null or v_st not in ('ENTREGUE', 'REJEITADO', 'ADIAR') then
       v_res := 'INVALIDO';
+    elsif v_com_tent and v_tent is null then
+      v_res := 'INVALIDO'; v_motivo := 'TENTATIVA_INVALIDA';
     else
       select * into e from public.dfp_eventos_saida x where x.evento_uuid = v_uuid and x.conector_id = c.id for update;
       if e.id is null then v_res := 'NAO_ENCONTRADO';
-      elsif v_st = 'ENTREGUE' then
-        if e.status = 'ENTREGUE' then v_res := 'JA_REGISTRADO';
-        elsif e.status = 'RESERVADO' or (e.status = 'PENDENTE' and e.entregas > 0) then
-          update public.dfp_eventos_saida set status = 'ENTREGUE', entregue_em = now(), reservado_em = null, atualizado_em = now() where id = e.id;
-          v_res := 'ENTREGUE';
-        else v_res := 'IGNORADO';
-        end if;
-      elsif v_st = 'REJEITADO' then
-        if e.status = 'REJEITADO' then v_res := 'JA_REGISTRADO';
-        elsif e.status in ('RESERVADO', 'ENTREGUE') or (e.status = 'PENDENTE' and e.entregas > 0) then
-          update public.dfp_eventos_saida set status = 'REJEITADO', concluido_em = now(), reservado_em = null, atualizado_em = now(),
-                 ultimo_erro = left(coalesce(v_cod, 'REJEITADO') || coalesce(': ' || v_mot, ''), 500),
-                 resposta = jsonb_strip_nulls(jsonb_build_object('origem', 'ack', 'codigo', v_cod, 'mensagem', v_mot, 'definitivo', true))
-           where id = e.id;
-          perform app.integracao_pendencia_abrir(c.tenant_id, app.integracao_pendencia_do_codigo(v_cod, c.sistema),
-            coalesce(v_mot, 'Recusado pelo agente') || coalesce(' (' || v_cod || ')', ''), c.id, e.entidade_id, e.id, v_cod,
-            jsonb_build_object('evento', e.evento_tipo, 'origem', 'ack'));
-          v_res := 'REJEITADO';
-        else v_res := 'IGNORADO';
-        end if;
-      else  -- ADIAR (ex.: impressões digitais divergentes): volta à fila sem gastar entrega
-        if e.status in ('RESERVADO', 'ENTREGUE') or (e.status = 'PENDENTE' and e.entregas > 0 and e.reservado_em is null and e.entregue_em is null) then
-          v_seg := least(greatest(coalesce(case when (it->>'adiar_segundos') ~ '^[0-9]{1,6}$' then (it->>'adiar_segundos')::integer end, 3600), 30), 86400);
-          update public.dfp_eventos_saida set status = 'PENDENTE', reservado_em = null, entregue_em = null, atualizado_em = now(),
-                 proxima_tentativa_em = now() + make_interval(secs => v_seg), entregas = greatest(entregas - 1, 0), adiamentos = adiamentos + 1,
-                 ultimo_erro = left('adiado pelo agente' || coalesce(': ' || v_cod, '') || coalesce(' — ' || v_mot, ''), 500)
-           where id = e.id;
-          v_res := 'ADIADO';
-        else v_res := 'IGNORADO';
+      elsif v_tent is not null and v_tent <> greatest(e.entrega_seq, e.entregas) then
+        v_res := 'IGNORADO'; v_motivo := 'ENTREGA_VENCIDA';   -- ack de outra entrega (reserva vencida e reentregue)
+      else
+        v_esc_sei := c.sistema = 'SEI' and coalesce((select k.escrita from public.dfp_integracao_eventos k where k.evento = e.evento_tipo), false);
+        -- REJEITADO/ADIAR depois do ENTREGUE: só de quem confirmou ESTA entrega (tentativa conferida) — ou da sei-direto (DIRETO)
+        v_pos_entrega := e.status = 'ENTREGUE' and (v_tent is not null or c.modo = 'DIRETO');
+        if v_st = 'ENTREGUE' then
+          if e.status = 'ENTREGUE' then
+            if v_tent is null and v_esc_sei then v_res := 'IGNORADO'; v_motivo := 'TENTATIVA_AUSENTE';
+            else v_res := 'JA_REGISTRADO'; end if;
+          elsif e.status = 'RESERVADO' then
+            update public.dfp_eventos_saida set status = 'ENTREGUE', entregue_em = now(), reservado_em = null, atualizado_em = now() where id = e.id;
+            v_res := 'ENTREGUE';
+          else
+            v_res := 'IGNORADO'; v_motivo := case when e.status = 'PENDENTE' then 'ENTREGA_VENCIDA' end;
+          end if;
+        elsif v_st = 'REJEITADO' then
+          if e.status = 'REJEITADO' then v_res := 'JA_REGISTRADO';
+          elsif e.status = 'RESERVADO' or v_pos_entrega then
+            update public.dfp_eventos_saida set status = 'REJEITADO', concluido_em = now(), reservado_em = null, atualizado_em = now(),
+                   ultimo_erro = left(coalesce(v_cod, 'REJEITADO') || coalesce(': ' || v_mot, ''), 500),
+                   resposta = jsonb_strip_nulls(jsonb_build_object('origem', 'ack', 'codigo', v_cod, 'mensagem', v_mot, 'definitivo', true))
+             where id = e.id;
+            perform app.integracao_pendencia_abrir(c.tenant_id, app.integracao_pendencia_do_codigo(v_cod, c.sistema),
+              'O ' || case c.sistema when 'SEI' then 'executor do SEI' else 'agente do município' end || ' recusou o pedido ('
+                || app.integracao_evento_rotulo(e.evento_tipo) || '): '
+                || coalesce((app.integracao_codigo(v_cod)).descricao, app.integracao_texto_usuario(v_mot), 'veja o código e use Reenviar depois de corrigir'),
+              c.id, e.entidade_id, e.id, v_cod,
+              jsonb_strip_nulls(jsonb_build_object('evento', e.evento_tipo, 'origem', 'ack', 'tecnico', v_mot)));
+            v_res := 'REJEITADO';
+          else
+            v_res := 'IGNORADO'; v_motivo := case when e.status = 'ENTREGUE' then 'TENTATIVA_AUSENTE' when e.status = 'PENDENTE' then 'ENTREGA_VENCIDA' end;
+          end if;
+        else  -- ADIAR (ex.: impressões digitais divergentes): volta à fila sem gastar entrega (a próxima entrega é outra tentativa)
+          if e.status = 'RESERVADO' or v_pos_entrega then
+            v_seg := least(greatest(coalesce(case when (it->>'adiar_segundos') ~ '^[0-9]{1,6}$' then (it->>'adiar_segundos')::integer end, 3600), 30), 86400);
+            update public.dfp_eventos_saida set status = 'PENDENTE', reservado_em = null, entregue_em = null, atualizado_em = now(),
+                   proxima_tentativa_em = now() + make_interval(secs => v_seg), entregas = greatest(entregas - 1, 0), adiamentos = adiamentos + 1,
+                   ultimo_erro = left('adiado pelo agente' || coalesce(': ' || v_cod, '') || coalesce(' — ' || v_mot, ''), 500)
+             where id = e.id;
+            v_res := 'ADIADO';
+          else
+            v_res := 'IGNORADO'; v_motivo := case when e.status = 'ENTREGUE' then 'TENTATIVA_AUSENTE' when e.status = 'PENDENTE' then 'ENTREGA_VENCIDA' end;
+          end if;
         end if;
       end if;
     end if;
     if v_res in ('ENTREGUE', 'REJEITADO', 'ADIADO') then n := n + 1; end if;
     v_out := v_out || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('evento_uuid', it->>'evento_uuid', 'resultado', v_res,
-             'status', (select x.status from public.dfp_eventos_saida x where x.id = e.id))));
+             'codigo', v_motivo, 'status', (select x.status from public.dfp_eventos_saida x where x.id = e.id))));
   end loop;
   return jsonb_build_object('itens', v_out, 'aplicados', n);
 end $$;
@@ -1644,8 +1823,9 @@ begin
     if r.sistema = 'SEI' then
       update public.dfp_eventos_saida set status = 'INCERTO', atualizado_em = now(),
              ultimo_erro = 'sem retorno do agente em ' || r.horas || ' h: operação do SEI incerta (não é repetida sozinha)' where id = r.id;
-      perform app.integracao_pendencia_abrir(r.tenant_id, 'SEI_INCERTO', 'Sem retorno do agente em ' || r.horas || ' h para ' || r.evento_tipo,
-        r.conector_id, r.entidade_id, r.id, 'SEI_TIMEOUT_APOS_ENVIO', jsonb_build_object('evento', r.evento_tipo, 'origem', 'rotina'));
+      -- DEFEITO-J-1: o mesmo texto e detalhe do retorno sei.operacao_incerta (com o marcador do processo para a chefia procurar no SEI)
+      perform app.integracao_pendencia_sei_incerta(x, 'rotina', jsonb_build_object('sem_retorno_horas', r.horas))
+         from public.dfp_eventos_saida x where x.id = r.id;
     else
       update public.dfp_eventos_saida set status = 'PENDENTE', entregue_em = null, reservado_em = null, atualizado_em = now(), proxima_tentativa_em = now(),
              ultimo_erro = 'sem retorno do agente em ' || r.horas || ' h: reentregue (o e-Cidade é idempotente pela chave)' where id = r.id;
@@ -1675,8 +1855,12 @@ begin
                                where p.tenant_id = e.tenant_id and p.tipo = 'DEAD_LETTER'
                                  and (p.evento_saida_id = e.id or p.detalhe->'eventos' @> to_jsonb(e.id)))
             limit 500 loop
-    perform app.integracao_pendencia_abrir(r.tenant_id, 'DEAD_LETTER', 'Evento ' || r.evento_tipo || ' não entregue: ' || coalesce(r.ultimo_erro, 'tentativas esgotadas'),
-      r.conector_id, r.entidade_id, r.id, null, jsonb_build_object('evento', r.evento_tipo));
+    perform app.integracao_pendencia_abrir(r.tenant_id, 'DEAD_LETTER',
+      upper(left(app.integracao_evento_rotulo(r.evento_tipo), 1)) || substr(app.integracao_evento_rotulo(r.evento_tipo), 2)
+        || coalesce(' do ' || (select d.numero_doc from public.dfp_documentos d where d.id = r.entidade_id and d.tenant_id = r.tenant_id), '')
+        || ': não foi entregue ao sistema do município depois de várias tentativas. Confira o sistema de destino e use Reenviar',
+      r.conector_id, r.entidade_id, r.id, null,
+      jsonb_strip_nulls(jsonb_build_object('evento', r.evento_tipo, 'tecnico', left(coalesce(r.ultimo_erro, 'tentativas esgotadas'), 500))));
     n := n + 1;
   end loop;
   v := v || jsonb_build_object('dead_letter_pendencias', n);
@@ -1954,6 +2138,7 @@ begin
       from public.dfp_conectores c where c.tenant_id = v_me.tenant_id and c.sistema = any (v_sis) and (p_conector is null or c.id = p_conector)), '[]'::jsonb),
     'problemas', coalesce((select jsonb_agg(x.j order by x.atualizado_em desc) from (
         select e.atualizado_em, jsonb_build_object('id', e.id, 'evento_uuid', e.evento_uuid, 'evento', e.evento_tipo, 'conector_id', e.conector_id,
+          'rotulo', app.integracao_evento_rotulo(e.evento_tipo), 'mensagem', app.integracao_problema_mensagem(e, c.sistema),
           'sistema', c.sistema, 'documento_id', e.entidade_id, 'numero', d.numero_doc, 'status', e.status, 'tentativas', e.tentativas, 'entregas', e.entregas,
           'ultimo_erro', e.ultimo_erro, 'codigo', e.resposta->>'codigo', 'definitivo', e.resposta->'definitivo', 'criado_em', e.criado_em,
           'atualizado_em', e.atualizado_em, 'expurgado', e.expurgado_em is not null, 'acoes', app.integracao_acoes_evento(e)) as j
@@ -2271,8 +2456,10 @@ begin
     'vinculos', coalesce((select jsonb_agg(jsonb_build_object('sistema', l.sistema, 'versao', l.versao, 'chave_externa', l.chave_externa,
         'situacao_externa', l.situacao_externa, 'dados', l.dados, 'ativo', l.ativo, 'sincronizado_em', l.sincronizado_em) order by l.sistema, l.versao)
       from public.dfp_integracao_vinculos l where l.documento_id = v.id and l.tenant_id = v.tenant_id and l.sistema = any (v_sis)), '[]'::jsonb),
-    'saida', coalesce((select jsonb_agg(jsonb_build_object('evento', e.evento_tipo, 'sistema', c.sistema, 'status', e.status,
+    'saida', coalesce((select jsonb_agg(jsonb_build_object('evento', e.evento_tipo, 'rotulo', app.integracao_evento_rotulo(e.evento_tipo),
+        'sistema', c.sistema, 'status', e.status,
         'criado_em', e.criado_em, 'entregue_em', e.entregue_em, 'concluido_em', e.concluido_em, 'sequencia', e.sequencia_entidade,
+        'mensagem', case when e.status in ('REJEITADO', 'DEAD_LETTER', 'INCERTO') then app.integracao_problema_mensagem(e, c.sistema) end,
         'erro', case when e.status in ('REJEITADO', 'DEAD_LETTER', 'INCERTO') then e.ultimo_erro end) order by e.id)
       from public.dfp_eventos_saida e join public.dfp_conectores c on c.id = e.conector_id
      where e.entidade_id = v.id and e.tenant_id = v.tenant_id and c.sistema = any (v_sis)), '[]'::jsonb),
@@ -2281,7 +2468,7 @@ begin
       from public.dfp_eventos_entrada x join public.dfp_conectores c on c.id = x.conector_id
      where x.entidade_id = v.id and x.tenant_id = v.tenant_id and c.sistema = any (v_sis)), '[]'::jsonb),
     'pendencias', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'tipo', p.tipo, 'titulo', t.titulo, 'mensagem', p.mensagem,
-        'criada_em', p.criada_em) order by p.id)
+        'codigo', p.codigo, 'criada_em', p.criada_em) order by p.id)
       from public.dfp_integracao_pendencias p join public.dfp_integracao_pendencia_tipos t on t.tipo = p.tipo
      where p.documento_id = v.id and p.tenant_id = v.tenant_id and p.status = 'ABERTA' and (p.sistema is null or p.sistema = any (v_sis))), '[]'::jsonb));
 end $$;
@@ -2369,6 +2556,9 @@ begin
       'app.integracao_pendencia_abrir(text, text, text, text, text, bigint, text, jsonb)',
       'app.integracao_pendencia_resolver(text, text, text, text, text, jsonb)', 'app.integracao_pendencias_evento_fechar(bigint, text, text, jsonb)',
       'app.integracao_pendencia_do_codigo(text, text)', 'app.integracao_dry_run(public.dfp_conectores)',
+      'app.integracao_evento_rotulo(text)', 'app.integracao_texto_usuario(text)',
+      'app.integracao_pendencia_sei_incerta(public.dfp_eventos_saida, text, jsonb)',
+      'app.integracao_problema_mensagem(public.dfp_eventos_saida, text)',
       'app.integracao_bloqueios_ativacao(public.dfp_conectores)', 'app.integracao_bloqueios_operacao(text)', 'app.integracao_liberado_escrita(text)',
       'app.validar_config_conector(text, jsonb, text)', 'app.integracao_envelope(public.dfp_eventos_saida)',
       'app.integracao_enfileirar_conector(text, text, text, text, jsonb)', 'app.integracao_enfileirar(text, text, text, text, text, jsonb)',

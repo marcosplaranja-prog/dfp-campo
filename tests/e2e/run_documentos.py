@@ -277,25 +277,35 @@ def main():
             page.click('#docDetCorpo summary')
             assert page.input_value('#docDetCobranca [name=valor]') == '1234,56'
             page.select_option('#docDetCobranca [name=situacao]', 'DIVIDA_ATIVA')
+            # 2.14 (juridico A5/B-09): cada situação mostra os campos que pede; o formulário confere ANTES de enviar e diz o que falta
+            assert page.is_visible('#docDetCobranca [name=numero_inscricao]') and page.is_visible('#docDetCobranca [name=data_inscricao]')
+            assert page.is_hidden('#docDetCobranca [name=extinto_motivo]') and page.is_hidden('#docDetCobranca [name=numpre]')
+            n_rpc = len([c for c in chamadas() if c.get('rpc') == 'dfp_cobranca_registrar'])
             page.click('#docDetCobranca button')
-            page.wait_for_selector('#toastContainer :text("informe o número do processo")', timeout=5000)
+            page.wait_for_selector('#processo_cob_erro:text("Informe o número do processo de cobrança")', timeout=5000)
             page.fill('#docDetCobranca [name=processo]', 'PA-2026/0123')
             page.fill('#docDetCobranca [name=numero_cda]', '2026.0077')
             page.click('#docDetCobranca button')
-            # 2.14 (juridico A5/B-09): dívida ativa só com o número e a data da inscrição — campos que o formulário da 2.13.1 ainda
-            # não tem (lote H); o app mostra a recusa do servidor e nada é gravado
-            page.wait_for_selector('#toastContainer :text("dívida ativa exige o número e a data da inscrição")', timeout=10000)
-            assert R.sql("select count(*) from dfp_auto_cobranca where documento_id = 'd_auto' and situacao = 'DIVIDA_ATIVA'") == '0'
-            page.select_option('#docDetCobranca [name=situacao]', 'LANCADO')
-            page.fill('#docDetCobranca [name=processo]', 'LANC-2026/0123')
-            page.fill('#docDetCobranca [name=numero_cda]', '')
+            page.wait_for_selector('#numero_inscricao_cob_erro:text("Dívida ativa exige o número da inscrição")', timeout=5000)
+            page.fill('#docDetCobranca [name=numero_inscricao]', 'DA-2026/000451')
             page.click('#docDetCobranca button')
-            page.wait_for_function("() => /lançado no tributário · processo LANC-2026\\/0123/.test(document.getElementById('docDetCorpo').textContent)", timeout=10000)
-            assert R.sql("select situacao || '|' || processo || '|' || valor from dfp_auto_cobranca where documento_id = 'd_auto'") == 'LANCADO|LANC-2026/0123|1234.56'
+            page.wait_for_selector('#data_inscricao_cob_erro:text("data da inscrição")', timeout=5000)
+            assert len([c for c in chamadas() if c.get('rpc') == 'dfp_cobranca_registrar']) == n_rpc, 'validação no aparelho: nada foi enviado com campo faltando'
+            assert R.sql("select count(*) from dfp_auto_cobranca where documento_id = 'd_auto' and situacao = 'DIVIDA_ATIVA'") == '0'
+            page.fill('#docDetCobranca [name=data_inscricao]', R.sql("select to_char(current_date - 3, 'YYYY-MM-DD')"))
+            page.click('#docDetCobranca button')
+            page.wait_for_function("() => /inscrito em dívida ativa · processo PA-2026\\/0123 · inscrição DA-2026\\/000451 de \\d{2}\\/\\d{2}\\/\\d{4} · CDA 2026.0077/.test(document.getElementById('docDetCorpo').textContent)", timeout=10000)
+            assert R.sql("select situacao || '|' || processo || '|' || numero_cda || '|' || valor || '|' || (divida->>'coddiv') || '|' || (divida->>'dtinsc') from dfp_auto_cobranca where documento_id = 'd_auto'") \
+                == 'DIVIDA_ATIVA|PA-2026/0123|2026.0077|1234.56|DA-2026/000451|' + R.sql("select to_char(current_date - 3, 'YYYY-MM-DD')")
+            # a situação do auto (servidor) aparece no detalhe: definitivo e a cobrança com a inscrição
+            page.wait_for_function("() => /Inscrição DA-2026\\/000451/i.test((document.getElementById('docDetIntegra') || {}).textContent || '')", timeout=10000)
+            # 2.14 (retaguarda): o resumo da cobrança no próprio detalhe (dfp_documento_detalhe) já traz a inscrição e a data
+            resumo = page.inner_text('#docDetCorpo')
+            assert re.search(r'inscrito em dívida ativa · processo PA-2026/0123 · inscrição DA-2026/000451 de \d{2}/\d{2}/\d{4} · CDA 2026\.0077', resumo), resumo
             captura(page, '05-detalhe-cobranca-chefia')
             page.click('#btnDocDetFechar')
-            page.wait_for_function("() => /cobrança: lançado no tributário/.test(document.getElementById('docConsResultados').textContent)", timeout=10000)
-            R.ok('chefia: processo de cobrança vinculado ao auto definitivo (processo obrigatório; dívida ativa só com a inscrição — B-09; valor sugerido da multa); aparece na consulta')
+            page.wait_for_function("() => /cobrança: inscrito em dívida ativa/.test(document.getElementById('docConsResultados').textContent)", timeout=10000)
+            R.ok('chefia: cobrança do auto definitivo em DÍVIDA ATIVA com nº e data da inscrição (B-09): o formulário pede só os campos da situação, confere antes de enviar e diz o que falta; aparece no detalhe e na consulta')
 
             # ------------------------------------------------ estatísticas + mapa de calor + resumo por fiscal
             page.click('#docAbas [data-doc-aba="estatisticas"]')
@@ -307,13 +317,53 @@ def main():
             nota = page.inner_text('#docEstMapaNota')
             assert nota.startswith('3 documento(s) com localização · 3 sem localização'), nota
             barras = page.inner_text('#docEstBarras')
-            assert 'lançado no tributário' in barras and 'Icaraí' in barras, barras
+            assert 'inscrito em dívida ativa' in barras and 'Icaraí' in barras, barras
             page.click('#docEstMapaTipos [data-mapa-tipo="AUTO DE INFRAÇÃO"]')
             page.wait_for_function("() => /^1 documento\\(s\\) com localização/.test(document.getElementById('docEstMapaNota').textContent)", timeout=5000)
             captura(page, '06-estatisticas-mapa-fiscais')
             page.click('#docEstFiscais [data-est-fiscal="u_fd"]')
             page.wait_for_function("() => document.getElementById('docEstFiscal').value === 'u_fd' && document.querySelectorAll('#docEstFiscais [data-est-fiscal]').length === 1", timeout=10000)
             R.ok('estatísticas da chefia: indicadores (multas em R$), cobrança e bairros, mapa de calor por tipo (3 pontos; filtro Auto = 1), resumo por fiscal com filtro em um clique')
+            ctx.close()
+
+            # ================================================================== revisão 2.14 (P2): auto lavrado pelas Pendências (emissão SEM ficha)
+            # com a ficha de OUTRO estabelecimento aberta antes — o sujeito passivo do auto não pode levar o bairro dessa ficha
+            R.sql("""set session_replication_role = replica;
+              insert into dfp_documentos (id, tenant_id, tipo, ano, seq_num, numero_doc, codigo_verificacao, status_doc, fiscal_id, fiscal_nome,
+                                          razao_social, cnpj, endereco, data_fato, emitido_em, prazo_dias, payload, assinatura_meio, entrega_situacao,
+                                          ciencia_em, prazo_inicio, prazo_vencimento, pdf_path, hash_pdf_sha256, hash_conteudo_sha256) values
+                ('d_venc2', 'niteroi-rj', 'INTIMAÇÃO', 2026, 977, 'INT-2026-0977', 'DOCS00977', 'ASSINADO', 'u_fd', 'FISCAL DOCUMENTOS E2E',
+                 'Bar Sem Ficha Teste Ltda', '11.222.333/0001-81', 'Rua Sem Ficha, 30 - Icaraí', current_date - 25, now() - interval '25 days', 10,
+                 '{"exigencia": "Retirar o toldo", "baseLegal": "Art. 191 do Código de Posturas"}', 'GOVBR', 'CIENTE',
+                 current_date - 20, current_date - 19, current_date - 3, 'niteroi-rj/2026/INT-2026-0977_d_venc2.pdf', repeat('7', 64), repeat('8', 64));
+              insert into dfp_revistorias (tenant_id, documento_id, fiscal_id, numero_doc, razao_social, previsto_para)
+                values ('niteroi-rj', 'd_venc2', 'u_fd', 'INT-2026-0977', 'Bar Sem Ficha Teste Ltda', current_date - 2);
+              set session_replication_role = origin;""")
+            ctx, page = entrar(FISCAL, SENHA_F)
+            page.locator('[data-tab="minhas-demandas"]:visible').first.click()
+            page.click('#btnNovaOficio')
+            page.wait_for_selector('#view-ficha:not(.hidden)')
+            page.fill('#fvRazaoSocial', 'Padaria Outra Ficha Ltda')
+            page.fill('#fvEndereco', 'Rua da Outra Ficha, 5')
+            page.select_option('#fvBairro', 'Fonseca')
+            page.click('#btnSalvarRascunho')
+            page.wait_for_timeout(600)
+            aba_documentos(page, 'pendencias')
+            pendencias(page)
+            page.click('[data-pend-acao="d_venc2"]')
+            page.wait_for_selector('#modalEmitirDoc:not(.hidden)', timeout=8000)
+            page.wait_for_function("() => document.getElementById('edTipo').value === 'AUTO DE INFRAÇÃO' && document.getElementById('edIntimacaoVinculada').value === 'd_venc2'", timeout=10000)
+            page.fill('#edSancao', 'Art. 191 c/c Anexo I da Lei 2.597/2008')
+            page.fill('#edMulta', 'Referência M2 — R$ 500,00')
+            if page.is_visible('#edChkConfirmoIa'):
+                page.check('#edChkConfirmoIa')
+            R.emitir_na_tela(page)
+            page.wait_for_function("() => /falta assinar/.test(document.getElementById('edStatusBadge').textContent)", timeout=10000)
+            num = page.input_value('#edNumero')
+            suj = R.sql(f"select concat_ws('|', razao_social, payload->'sujeito'->'domicilio'->>'logradouro', coalesce(payload->'sujeito'->'domicilio'->>'bairro', '?'), "
+                        f"payload->'sujeito'->'domicilio'->>'origem', coalesce(demanda_id, '(sem demanda)')) from dfp_documentos where numero_doc = '{num}'")
+            assert suj == 'Bar Sem Ficha Teste Ltda|Rua Sem Ficha, 30 - Icaraí||ATO|(sem demanda)', suj
+            R.ok(f'auto {num} lavrado pelas Pendências com a ficha de outro estabelecimento aberta: o sujeito passivo leva só o endereço do ato (sem o bairro "Fonseca" da outra ficha)')
             ctx.close()
             b.close()
         assert not erros, erros

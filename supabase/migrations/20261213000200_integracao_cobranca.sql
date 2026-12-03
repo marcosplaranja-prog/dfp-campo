@@ -582,7 +582,11 @@ begin
                'municipio_ibge', coalesce(nullif(regexp_replace(coalesce(s->'domicilio'->>'municipio_ibge', ''), '[^0-9]', '', 'g'), ''), ''),
                'uf', upper(left(coalesce(s->'domicilio'->>'uf', ''), 2)), 'cep', left(regexp_replace(coalesce(s->'domicilio'->>'cep', ''), '[^0-9]', '', 'g'), 8),
                'origem', case when v_og = 'DECLARADO_AUTUADO' then v_og else 'ATO' end)
-             || case when v_og in ('CADASTRO_MOBILIARIO', 'BRASILAPI', 'CHEFIA', 'ECIDADE') then jsonb_build_object('origem_informada', v_og) else '{}'::jsonb end;
+             || case when v_og in ('CADASTRO_MOBILIARIO', 'BRASILAPI', 'CHEFIA', 'ECIDADE') then jsonb_build_object('origem_informada', v_og) else '{}'::jsonb end
+             -- nome do município como o fiscal anotou (o domicílio declarado de outro município vai sem IBGE: é o que a chefia confere);
+             -- só para exibição e conferência — o payload do e-Cidade é lista fechada e não leva este campo
+             || jsonb_strip_nulls(jsonb_build_object('municipio_nome',
+                  nullif(left(btrim(regexp_replace(coalesce(s->'domicilio'->>'municipio_nome', ''), '[[:cntrl:][:space:]]+', ' ', 'g')), 80), '')));
   else
     v_dom := jsonb_build_object('logradouro', left(coalesce(p_doc.endereco, ''), 100), 'numero', '', 'complemento', '',
                'bairro', left(coalesce(p_doc.payload->>'bairro', ''), 60), 'municipio_ibge', coalesce(v_ibge, ''), 'uf', coalesce(v_uf, ''),
@@ -1541,7 +1545,9 @@ begin
         'Ofício à Procuradoria: a multa (crédito não tributário) foi inscrita sob a procedência ' || coalesce(p->>'proced', '?')
         || ' (tributária): a CDA sairia com natureza e fundamento errados (LEF art. 2º §5º III) — retificar a inscrição.', p_c.id, p_doc, null, v_cod, p);
     elsif v_cod <> '' and exists (select 1 from public.dfp_integracao_pendencia_tipos t where t.tipo = v_cod) then
-      perform app.integracao_pendencia_abrir(p_c.tenant_id, v_cod, coalesce(p->>'mensagem', v_cod), p_c.id, p_doc, null, v_cod, p);
+      perform app.integracao_pendencia_abrir(p_c.tenant_id, v_cod,
+        coalesce(app.integracao_texto_usuario(p->>'mensagem'), (select t.titulo from public.dfp_integracao_pendencia_tipos t where t.tipo = v_cod)),
+        p_c.id, p_doc, null, v_cod, p);
     end if;
   end loop;
   if exists (select 1 from jsonb_array_elements(case when jsonb_typeof(p_dados->'avisos') = 'array' then p_dados->'avisos' else '[]'::jsonb end) a
@@ -1557,6 +1563,52 @@ end $$;
 -- aplicador dos retornos do e-Cidade (§2.9/§2.10/§3.5). Recebe o ENVELOPE completo já validado pela base (dados em
 -- p_payload->'dados'). A base já registrou diagnóstico/reconciliação, marcou o evento de origem e abre a pendência pelo código;
 -- aqui ficam a cobrança, os vínculos, o cache do contribuinte e as pendências de domínio. Erro → REJEITADO (reaplicável).
+-- DEFEITO-J-2 (ponta a ponta): o débito lançado à mão (achado pelo marcador [DFP:id] quando o lançamento automático foi recusado com
+-- DUPLICIDADE_SUSPEITA) acabou de ser vinculado pelo agente (fc_vincular_lancamento_manual conferiu o marcador). A recusa fica superada:
+--   · o auto.definitivo da MESMA versão recusado com DUPLICIDADE_SUSPEITA → DESCARTADO ("superado: débito lançado à mão e vinculado") —
+--     sai do painel de problemas; nada é reenviado (o débito existe e está vinculado);
+--   · a pendência DUPLICIDADE_SUSPEITA dessa recusa → RESOLVIDA (automática).
+-- Só quando o débito que o pacote achou é o numpre vinculado (ou o pacote não o informou). Continuam abertas: recusa que achou OUTRO
+-- numpre, pendência de "dois débitos para a mesma versão" (numpre_recebido) e a de numpre já vinculado a outro auto.
+create or replace function app.ecidade_vinculo_manual_superar_recusa(p_c public.dfp_conectores, p_doc public.dfp_documentos, p_versao smallint,
+  p_numpre integer, p_por text) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare r record; v_ids bigint[] := '{}'; n integer := 0;
+begin
+  for r in select e.id, x.payload->'dados'->'detalhe'->>'numpre' as numpre_achado
+             from public.dfp_eventos_saida e
+             left join lateral (select y.payload from public.dfp_eventos_entrada y
+                                 where y.conector_id = e.conector_id and y.em_resposta_a = e.evento_uuid and y.evento_tipo = 'ecidade.lancamento_rejeitado'
+                                 order by y.id desc limit 1) x on true
+            where e.conector_id = p_c.id and e.entidade_id = p_doc.id and e.evento_tipo = 'auto.definitivo' and e.status = 'REJEITADO'
+              and e.resposta->>'codigo' = 'DUPLICIDADE_SUSPEITA'
+              and coalesce(case when (e.payload->>'versao_constituicao') ~ '^[0-9]{1,3}$' then (e.payload->>'versao_constituicao')::smallint end,
+                           case when substring(e.chave_idempotencia from ':auto[.]definitivo:v([0-9]{1,3})$') is not null
+                                then substring(e.chave_idempotencia from ':auto[.]definitivo:v([0-9]{1,3})$')::smallint end,
+                           p_versao) = p_versao
+            for update of e loop
+    if r.numpre_achado is not null and r.numpre_achado <> p_numpre::text then continue; end if;   -- o pacote achou OUTRO débito
+    update public.dfp_eventos_saida set status = 'DESCARTADO', concluido_em = now(), atualizado_em = now(),
+           ultimo_erro = left('superado: débito lançado à mão e vinculado (numpre ' || p_numpre || ')', 500),
+           resposta = coalesce(resposta, '{}'::jsonb) || jsonb_build_object('superado_por', 'VINCULO_MANUAL', 'numpre', p_numpre)
+     where id = r.id;
+    v_ids := v_ids || r.id;
+  end loop;
+  if cardinality(v_ids) = 0 then return 0; end if;
+  update public.dfp_integracao_pendencias p set status = 'RESOLVIDA', resolvida_em = now(), resolvida_por = left(coalesce(p_por, 'integracao'), 80),
+         atualizado_em = now(),
+         resolucao = jsonb_build_object('automatica', true, 'motivo', 'débito lançado à mão e vinculado pelo agente', 'numpre', p_numpre)
+   where p.tenant_id = p_c.tenant_id and p.conector_id = p_c.id and p.documento_id = p_doc.id and p.tipo = 'DUPLICIDADE_SUSPEITA'
+     and p.status = 'ABERTA' and not (p.detalhe ? 'numpre_recebido') and not (p.detalhe ? 'numpre_vinculado')
+     and (p.evento_saida_id = any (v_ids) or exists (select 1 from unnest(v_ids) i where p.detalhe->'eventos' @> to_jsonb(i)))
+     and (p.detalhe->>'numpre' is null or p.detalhe->>'numpre' = p_numpre::text);
+  get diagnostics n = row_count;
+  perform app.auditar('INTEGRACAO_RECUSA_SUPERADA', 'documento', p_doc.id, jsonb_build_object('conector', p_c.id, 'eventos', to_jsonb(v_ids),
+    'numpre', p_numpre, 'pendencias_resolvidas', n, 'por', p_por), p_doc.tenant_id);
+  return cardinality(v_ids);
+end $$;
+
 create or replace function app.integracao_aplicar_ecidade(p_conector text, p_tipo text, p_entidade text, p_payload jsonb) returns text
 language plpgsql security definer set search_path = ''
 as $$
@@ -1724,6 +1776,7 @@ begin
             'conector_id', c.id), 'INTEGRACAO', v_por);
           select * into b from public.dfp_auto_cobranca x where x.documento_id = v_doc.id for update;
         end if;
+        perform app.ecidade_vinculo_manual_superar_recusa(c, v_doc, v_versao, v_numpre, v_por);
       else
         raise exception 'DFP: débito % sem vínculo com o auto no DFP (use a reconciliação ou o vínculo manual)', v_numpre;
       end if;
@@ -1807,7 +1860,9 @@ begin
         v_r := app.cobranca_enviar(v_doc, v_por, false);
       exception when others then
         perform app.integracao_pendencia_abrir(c.tenant_id, coalesce(app.integracao_pendencia_do_codigo(app.cobranca_codigo_erro(sqlerrm), 'ECIDADE'), 'LANCAMENTO_REJEITADO'),
-          'Nova versão (valor reduzido) não enviada: ' || regexp_replace(sqlerrm, '^DFP: ([A-Z0-9_]+: )?', ''), c.id, v_doc.id, null, app.cobranca_codigo_erro(sqlerrm), '{}'::jsonb);
+          'O valor reduzido (nova versão do débito) não foi enviado ao e-Cidade: '
+            || coalesce(app.integracao_texto_usuario(sqlerrm), 'erro interno do DFP — o suporte vê o detalhe técnico desta pendência'),
+          c.id, v_doc.id, null, app.cobranca_codigo_erro(sqlerrm), jsonb_build_object('tecnico', left(sqlerrm, 500)));
       end;
       return 'APLICADO';
     end if;
@@ -2521,6 +2576,7 @@ create or replace function public.dfp_auto_sujeito_confirmar(p_documento_id text
 language plpgsql security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); v public.dfp_documentos; v_docn text; v_nome text; d jsonb; v_og text; v_nat text; r jsonb;
+        v_mun_nome text;
 begin
   perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
   if v_me.role not in ('coordenador', 'diretor', 'admin') then raise exception 'DFP: o sujeito passivo é confirmado pela chefia' using errcode = '42501'; end if;
@@ -2547,13 +2603,18 @@ begin
      or upper(coalesce(d->>'uf', '')) !~ '^[A-Z]{2}$' or (coalesce(d->>'cep', '') <> '' and regexp_replace(d->>'cep', '[^0-9]', '', 'g') !~ '^[0-9]{8}$') then
     raise exception 'DFP: domicílio incompleto (logradouro, município IBGE com 7 dígitos, UF e CEP com 8 dígitos)' using errcode = '22023';
   end if;
+  -- nome do município (opcional, só exibição): o informado agora; senão o que já estava anotado, se o município (IBGE) não mudou
+  v_mun_nome := coalesce(nullif(left(btrim(regexp_replace(coalesce(d->>'municipio_nome', ''), '[[:cntrl:][:space:]]+', ' ', 'g')), 80), ''),
+    (select x.domicilio->>'municipio_nome' from public.dfp_auto_sujeito x where x.documento_id = v.id
+      and x.domicilio->>'municipio_ibge' = regexp_replace(d->>'municipio_ibge', '[^0-9]', '', 'g')));
   insert into public.dfp_auto_sujeito as x (documento_id, tenant_id, natureza, nome, cpf_cnpj, inscricao_municipal, matricula_imovel, domicilio, origem, confirmado_por, atualizado_em)
   values (v.id, v.tenant_id, v_nat, v_nome, v_docn, nullif(left(btrim(coalesce(p->>'inscricao_municipal', v.inscricao, '')), 30), ''),
           nullif(left(btrim(coalesce(p->>'matricula_imovel', '')), 30), ''),
           jsonb_build_object('logradouro', left(btrim(d->>'logradouro'), 100), 'numero', left(coalesce(d->>'numero', ''), 20),
             'complemento', left(coalesce(d->>'complemento', ''), 100), 'bairro', left(coalesce(d->>'bairro', ''), 60),
             'municipio_ibge', regexp_replace(d->>'municipio_ibge', '[^0-9]', '', 'g'), 'uf', upper(d->>'uf'),
-            'cep', regexp_replace(coalesce(d->>'cep', ''), '[^0-9]', '', 'g'), 'origem', v_og), 'CHEFIA', v_me.id, now())
+            'cep', regexp_replace(coalesce(d->>'cep', ''), '[^0-9]', '', 'g'), 'origem', v_og)
+            || jsonb_strip_nulls(jsonb_build_object('municipio_nome', v_mun_nome)), 'CHEFIA', v_me.id, now())
   on conflict (documento_id) do update set natureza = excluded.natureza, nome = excluded.nome, inscricao_municipal = excluded.inscricao_municipal,
      matricula_imovel = excluded.matricula_imovel, domicilio = excluded.domicilio, origem = 'CHEFIA', confirmado_por = excluded.confirmado_por, atualizado_em = now();
   perform app.integracao_pendencia_resolver(v.tenant_id, t.x, null, v.id, v_me.id, jsonb_build_object('acao', 'CONFIRMAR_SUJEITO'))
@@ -2696,6 +2757,70 @@ begin
         from public.dfp_auto_revisoes r where r.documento_id = v.id), '[]'::jsonb),
     'revelia', (select jsonb_build_object('data', r.data, 'referencia', r.referencia) from public.dfp_auto_revelia r where r.documento_id = v.id));
 end $$;
+
+-- detalhe do documento (2.13, controle de documentos) com o que o app da 2.14 precisava ler numa chamada a mais (pedido do app):
+--   · fiscal_id (o app sabe se é o autor sem outra consulta; o nome e a matrícula do fiscal já vinham);
+--   · resumo da cobrança v3: inscrição em dívida (número e data — B-09), data da CDA, numpre, valores lançado/atualizado, motivo da
+--     extinção e a origem da última atualização (MANUAL/INTEGRACAO).
+-- Mesma visibilidade de antes (app.doc_visivel: chefia, ou o fiscal autor) — a mesma de dfp_auto_situacao, que já devolve a cobrança
+-- inteira a quem vê o documento. Só acréscimos: nada saiu nem mudou de nome; sem cobrança, "cobranca" continua null.
+create or replace function public.dfp_documento_detalhe(p_id text) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare v_me public.dfp_servidores := app.exigir_servidor(); v public.dfp_documentos; v_fuso text; v_hoje date;
+        v_chefia boolean;
+begin
+  perform app.exigir_modulo(v_me.tenant_id, 'campo_core', 'Campo (núcleo)');
+  v := app.doc_visivel(v_me, p_id);
+  v_fuso := app.fuso(v_me.tenant_id); v_hoje := app.hoje(v_me.tenant_id);
+  v_chefia := v_me.role in ('coordenador', 'diretor', 'admin');
+  return jsonb_build_object(
+    'id', v.id, 'numero', v.numero_doc, 'tipo', v.tipo, 'status_doc', v.status_doc, 'cancelado', v.status_doc in ('CANCELADO', 'RETIFICADO'),
+    'motivo_cancelamento', v.motivo_cancelamento, 'razao', v.razao_social, 'endereco', v.endereco, 'inscricao', v.inscricao,
+    'documento', case when length(regexp_replace(coalesce(v.cnpj, ''), '\D', '', 'g')) = 11 and coalesce(v.cnpj, '') !~ '[A-Za-z]'
+                      then '***.' || substr(regexp_replace(v.cnpj, '\D', '', 'g'), 4, 3) || '.' || substr(regexp_replace(v.cnpj, '\D', '', 'g'), 7, 3) || '-**'
+                      else v.cnpj end,
+    'natureza', coalesce(v.sujeito_natureza, app.natureza_documento(v.cnpj)),
+    'fiscal_id', v.fiscal_id,
+    'fiscal_nome', v.fiscal_nome, 'fiscal_matricula', v.fiscal_matricula, 'codigo', v.codigo_verificacao,
+    'emitido_em', v.emitido_em, 'data_fato', v.data_fato, 'prazo_dias', v.prazo_dias,
+    'assinatura_meio', v.assinatura_meio, 'assinatura_assinante', v.assinatura_assinante, 'assinatura_data', v.assinatura_data,
+    'entrega_situacao', v.entrega_situacao, 'ciencia_em', v.ciencia_em, 'ciencia_meio', v.ciencia_meio, 'ciencia_nivel', v.ciencia_nivel,
+    'prazo_inicio', v.prazo_inicio, 'prazo_vencimento', v.prazo_vencimento,
+    'prazo_vencido', v.prazo_vencimento is not null and v.prazo_vencimento < v_hoje and v.status_doc not in ('CANCELADO', 'RETIFICADO')
+                     and v.entrega_situacao = 'CIENTE' and v.ciencia_em is not null
+                     and not exists (select 1 from public.dfp_revistorias r where r.documento_id = v.id and r.status = 'CUMPRIDA'),
+    'multa', case when v.tipo = 'AUTO DE INFRAÇÃO' then v.payload->>'multa' end,
+    'multa_valor', case when v.tipo = 'AUTO DE INFRAÇÃO' then app.valor_multa(v.payload->>'multa') end,
+    'pdf_path', coalesce(v.pdf_assinado_path, v.pdf_path), 'pdf_assinado', v.pdf_assinado_path is not null,
+    'pode_registrar', v_chefia,
+    'entregas', coalesce((select jsonb_agg(jsonb_build_object('evento', e.evento, 'meio', e.meio, 'em', e.registrado_em) order by e.registrado_em)
+                            from public.dfp_entregas e where e.documento_id = v.id), '[]'::jsonb),
+    'recursos', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'instancia', c.instancia, 'tipo', c.tipo, 'protocolo', c.protocolo,
+                            'protocolado_em', c.protocolado_em, 'status', c.status, 'decisao', c.decisao, 'decidido_em', c.decidido_em,
+                            'suspende', c.suspende_exigibilidade) order by c.instancia)
+                            from public.dfp_contencioso c where c.documento_id = v.id), '[]'::jsonb),
+    'cobranca', (select jsonb_build_object('situacao', b.situacao, 'processo', b.processo, 'numero_cda', b.numero_cda, 'valor', b.valor,
+                         'data_referencia', b.data_referencia, 'observacao', b.observacao, 'atualizado_em', b.atualizado_em,
+                         'numero_inscricao', b.divida->>'coddiv', 'data_inscricao', b.divida->>'dtinsc', 'data_cda', b.data_cda,
+                         'numpre', b.numpre, 'valor_lancado', b.valor_lancado, 'valor_atualizado', b.valor_atualizado,
+                         'valor_atualizado_em', b.valor_atualizado_em, 'extinto_motivo', b.extinto_motivo, 'origem_atualizacao', b.origem_atualizacao)
+                   from public.dfp_auto_cobranca b where b.documento_id = v.id),
+    'vinculos', coalesce((select jsonb_agg(x) from (
+        select jsonb_build_object('relacao', 'Intimação descumprida (hipótese A)', 'numero', i.numero_doc, 'tipo', i.tipo) as x
+          from public.dfp_documentos i where i.id = v.intimacao_vinculada_id
+        union all
+        select jsonb_build_object('relacao', 'Auto de infração por descumprimento', 'numero', a.numero_doc, 'tipo', a.tipo)
+          from public.dfp_documentos a where a.intimacao_vinculada_id = v.id and a.tenant_id = v.tenant_id
+        union all
+        select jsonb_build_object('relacao', 'Retifica o documento', 'numero', r.numero_doc, 'tipo', r.tipo)
+          from public.dfp_documentos r where r.id = v.retifica_documento_id
+        union all
+        select jsonb_build_object('relacao', 'Retificado por', 'numero', r.numero_doc, 'tipo', r.tipo)
+          from public.dfp_documentos r where r.id = v.retificado_por_documento_id) q), '[]'::jsonb));
+end $$;
+revoke all on function public.dfp_documento_detalhe(text) from public, anon;
+grant execute on function public.dfp_documento_detalhe(text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------- 17. cobrança (app)
 -- registro manual v3 (A5): só auto constituído (o legado da 2.13 já registrado continua editável), pela máquina de estados; dívida
@@ -3176,6 +3301,7 @@ begin
       'app.cobranca_cancelar(public.dfp_documentos, text, numeric, text, text, text)', 'app.cobranca_rotina(text)',
       'app.ecidade_conferir_mapa(public.dfp_conectores, jsonb)', 'app.ecidade_pendencias_situacao(public.dfp_conectores, text, jsonb)',
       'app.integracao_aplicar_ecidade(text, text, text, jsonb)', 'app.integracao_regerar_payload_ecidade(public.dfp_eventos_saida)',
+      'app.ecidade_vinculo_manual_superar_recusa(public.dfp_conectores, public.dfp_documentos, smallint, integer, text)',
       'app.integracao_evento_descartado_ecidade(public.dfp_eventos_saida, text)',
       'app.integracao_resolver_pendencia_ecidade(public.dfp_integracao_pendencias, text, jsonb)',
       'app.integracao_reenviar_pendencia_ecidade(public.dfp_integracao_pendencias)', 'app.validar_config_ecidade_extra(jsonb)',

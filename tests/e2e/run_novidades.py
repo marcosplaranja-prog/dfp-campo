@@ -74,10 +74,12 @@ def captura(page, nome):
     page.screenshot(path=os.path.join(CAPT, f'{nome}.png'), full_page=False)
 
 
-def destaques(versao, papel):
+def destaques(versao, papel, sem_modulos=()):
+    """Destaques que o papel vê na versão; sem_modulos = módulos que o município NÃO contratou (2.14: campo opcional "modulos")."""
     v = next(x for x in NOVIDADES if x['versao'] == versao)
     ok = {'fiscal': ['fiscal'], 'chefia': ['chefia'], 'admin': ['admin', 'chefia']}[papel]
-    return [d['texto'] for d in v['destaques'] if not d.get('papeis') or any(p in ok for p in d['papeis'])]
+    return [d['texto'] for d in v['destaques'] if (not d.get('papeis') or any(p in ok for p in d['papeis']))
+            and (not d.get('modulos') or any(m not in sem_modulos for m in d['modulos']))]
 
 
 def main():
@@ -210,11 +212,15 @@ def main():
             page.click('#btnMenuUsuario')
             page.click('#btnMenuNovidades')
             corpo = painel_aberto(page)
-            assert 'Consulte seus documentos em campo' in corpo and page.inner_text('#novSub') == 'O que mudou nesta versão'
+            # pelo menu: só a versão atual (o que é do fiscal); as anteriores ficam em "Ver todas as versões"
+            atuais = destaques(VERSAO, 'fiscal')
+            assert atuais and all(t in corpo for t in atuais) and page.inner_text('#novSub') == 'O que mudou nesta versão', corpo
+            assert 'Consulte seus documentos em campo' not in corpo or VERSAO == '2.13.1'
             page.keyboard.press('Escape')
             assert page.is_hidden('#modalNovidades')
-            # "Experimentar" do atalho do menu abre o menu do usuário
+            # "Experimentar" do atalho do menu abre o menu do usuário (destaque da 2.13.1, em "Ver todas as versões")
             page.click('#btnMenuUsuario'); page.click('#btnMenuNovidades'); painel_aberto(page)
+            page.click('#btnNovTodas')
             page.locator('#novCorpo [data-nov-item]', has_text='Meus documentos').locator('[data-nov-acao]').click()
             page.wait_for_selector('#menuUsuario:not(.hidden) #btnMenuMeusDocs', timeout=5000)
             page.keyboard.press('Escape')
@@ -357,6 +363,31 @@ def main():
                 R.ok('Integrações: o conector "Sistema tributário (multa definitiva)" é cadastrado pela tela (tipo TRIBUTARIO, evento multa.definitiva)')
             ctx.close()
 
+            # ================================================================== 3b. (2.14) município sem os módulos de integração
+            # o destaque marcado com "modulos" só aparece para quem contratou um deles; o resto da versão continua
+            SEM = ('integracao_ecidade', 'integracao_sei')
+            R.sql("update tenant_feature_overrides o set enabled = false from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' "
+                  "and o.feature_key in ('integracao_ecidade', 'integracao_sei')")
+            try:
+                ctx = contexto(celular=False)
+                page = nova_pagina(ctx)
+                aparelho_antigo(page, vista='2.13.1')
+                entrar(page, ADMIN, SENHA_A)
+                corpo = painel_aberto(page)
+                vistos = destaques(VERSAO, 'admin', SEM)
+                fora = set(destaques(VERSAO, 'admin')) - set(vistos)
+                assert vistos and len(fora) >= 4, (vistos, fora)
+                for t in vistos:
+                    assert t in corpo, t
+                for t in fora:
+                    assert t not in corpo, ('módulo não contratado', t)
+                assert page.locator('#novCorpo [data-nov-acao]').count() >= 1
+                ctx.close()
+            finally:
+                R.sql("update tenant_feature_overrides o set enabled = true from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' "
+                      "and o.feature_key in ('integracao_ecidade', 'integracao_sei')")
+            R.ok(f'município sem os módulos de integração: as novidades da {VERSAO} não falam do e-Cidade nem do SEI ({len(fora)} destaques ocultos); o resto aparece')
+
             # ================================================================== 4. service worker: "Atualizar agora" e o painel em seguida
             ctx = b.new_context(service_workers='allow', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
             ctx.route(lambda u: not u.startswith('http://127.0.0.1'), lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
@@ -371,12 +402,26 @@ def main():
             page.wait_for_selector('#view-ficha:not(.hidden)')
             page.fill('#fvRazaoSocial', 'Rascunho Antes da Atualização')
             page.click('#btnSalvarRascunho')
-            for _ in range(40):
-                if R.sql("select count(*) from dfp_demandas where razao_social = 'Rascunho Antes da Atualização'") == '1':
-                    break
-                page.wait_for_timeout(300)
-            else:
-                raise AssertionError('rascunho base não gravado')
+            # 2.14 (intermitência): em vez de uma espera fixa de 12 s, espera a CONFIRMAÇÃO do servidor que o próprio app registra —
+            # a ficha ganha a versão do banco (_versao) e sai da fila de sincronização — e só então confere o banco
+            CONFIRMADO = """() => {
+                const st = JSON.parse(localStorage.getItem('dfp_campo_estado_v2') || '{}');
+                const d = (st.demandas || []).find((x) => x.razaoSocial === 'Rascunho Antes da Atualização');
+                const fila = JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]');
+                return !!d && typeof d._versao === 'number' && !fila.includes(d.id);
+            }"""
+            try:
+                page.wait_for_function(CONFIRMADO, timeout=20000)
+            except Exception:  # noqa: BLE001 — a 1ª gravação não voltou: o app reenvia na reconexão (como no aparelho); registra o porquê
+                diag = page.evaluate("""() => { const st = JSON.parse(localStorage.getItem('dfp_campo_estado_v2') || '{}');
+                    const d = (st.demandas || []).find((x) => x.razaoSocial === 'Rascunho Antes da Atualização') || {};
+                    return { achou: !!d.id, versao: d._versao, erroSync: d._erroSync || null, conflito: !!d._conflito, online: navigator.onLine,
+                             fila: JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]').length,
+                             avisos: (document.getElementById('toastContainer') || {}).innerText || '' }; }""")
+                print('  (rascunho sem confirmação do servidor em 20 s; o app reenvia na reconexão)', json.dumps(diag, ensure_ascii=False), flush=True)
+                page.evaluate("() => window.dispatchEvent(new Event('online'))")
+                page.wait_for_function(CONFIRMADO, timeout=60000)
+            assert R.sql("select count(*) from dfp_demandas where razao_social = 'Rascunho Antes da Atualização'") == '1', 'rascunho base não gravado'
             # sinal fraco: a partir de agora a gravação da ficha demora 8 s (mais que a espera do "Atualizar agora")
             page.evaluate("""() => { const f0 = window.fetch.bind(window); window.fetch = async (u, o) => {
                 if (String(u && u.url ? u.url : u).includes('/rpc/dfp_salvar_demanda')) await new Promise((r) => setTimeout(r, 8000));

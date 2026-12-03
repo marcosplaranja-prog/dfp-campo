@@ -75,9 +75,17 @@ export interface RespostaPull {
 }
 
 export interface RespostaAck {
-  itens: { evento_uuid: string; resultado: string; status?: string }[];
+  /** codigo: por que um ack foi ignorado (ENTREGA_VENCIDA, TENTATIVA_AUSENTE, TENTATIVA_INVALIDA) */
+  itens: { evento_uuid: string; resultado: string; codigo?: string; status?: string }[];
   aplicados: number;
 }
+
+/**
+ * Item de ack do agente 2.14: a `tentativa` do envelope é OBRIGATÓRIA (o DFP a aceita opcional só por compatibilidade). Amarra o
+ * ack à entrega: o ack atrasado de uma reserva vencida (outro agente já recebeu o evento de novo) volta IGNORADO e não muda nada
+ * (DEFEITO-J-3 do teste ponta a ponta).
+ */
+export type ItemAckAgente = ItemAck & { tentativa: number };
 
 export interface RespostaRetorno {
   ok: boolean;
@@ -245,7 +253,7 @@ export class ClienteDfp {
     };
   }
 
-  async ack(itens: ItemAck[]): Promise<RespostaAck> {
+  async ack(itens: ItemAckAgente[]): Promise<RespostaAck> {
     const r = await this.pedir<Record<string, unknown>>(ROTAS.ack, { itens });
     return { itens: Array.isArray(r.itens) ? r.itens as RespostaAck["itens"] : [], aplicados: Number(r.aplicados ?? 0) };
   }

@@ -3,7 +3,9 @@
 // Recusa (sai com erro) se a versão do app — service worker (app/sw.js), código (VERSAO_APP em app/index.html) e padrão do
 // config (DFP_CONFIG.versao) — não for a mesma ou não tiver entrada em novidades.json; ou se o arquivo estiver mal formado:
 // mais recente primeiro, data AAAA-MM-DD, título, destaques com ícone existente no Lucide, texto de até 160 caracteres (linguagem
-// do usuário), papéis válidos (fiscal, chefia, admin) e ação válida ("aba" com alvo conhecido ou "menu"). Também exige que o
+// do usuário), papéis válidos (fiscal, chefia, admin) e ação válida ("aba" com alvo conhecido — na Administração, opcionalmente o
+// assunto em "grupo" (v2.14) — ou "menu") e, opcionalmente (v2.14), "modulos": o destaque só aparece no município que
+// contratou pelo menos um deles (chaves de public.features). Também exige que o
 // service worker guarde novidades.json (o painel abre sem sinal). Revisão da 2.13.1: confere também a versão gravada nos
 // arquivos de configuração que scripts/nova-versao.sh atualiza (app/config.js, app/config.exemplo.js, deploy/app/gerar-config.sh
 // e a imagem em deploy/docker-compose.dfp.yml) — o config.js sobrescreve o padrão do código e a instalação em servidor próprio
@@ -41,6 +43,14 @@ for (const f of ['app/config.js', 'app/config.exemplo.js', 'deploy/app/gerar-con
   if (!v) erros.push(`${f}: não achei "versao: 'X.Y.Z'"`);
   else if (vSw && v !== vSw) erros.push(`${f}: versão ${v} diferente da do service worker (${vSw})${novaVersao}`);
 }
+// v2.14: módulos do app carregados sob demanda (o app recusa módulo de outra versão — ver loadLib em app/index.html)
+for (const f of ['app/importador.js', 'app/integracoes.js']) {
+  const t = lerRepo(f); if (t === null) continue;
+  const v = (t.match(/^  const VERSAO = '([0-9]+\.[0-9]+\.[0-9]+)';/m) || [])[1];
+  if (!v) erros.push(`${f}: não achei "const VERSAO = 'X.Y.Z';"`);
+  else if (vSw && v !== vSw) erros.push(`${f}: versão ${v} diferente da do service worker (${vSw})${novaVersao}`);
+}
+if (!/\.\/importador\.js\?v=' \+ V_APP/.test(sw)) erros.push('app/sw.js: "./importador.js?v=" + V_APP precisa estar no app shell (importação 1 clique sem sinal)');
 {
   const t = lerRepo('deploy/docker-compose.dfp.yml');
   const v = t === null ? null : (t.match(/dfp-campo-app:([0-9]+\.[0-9]+\.[0-9]+)/) || [])[1];
@@ -57,7 +67,13 @@ const pascal = (n) => n.replace(/(\w)(\w*)(_|-|\s*)/g, (d, c, p) => c.toUpperCas
 const ABAS = ['distribuicao', 'repositorio', 'estatisticas', 'contribuintes', 'legislacao', 'equipe', 'minhas-demandas', 'ficha', 'ferias',
   'documentos', 'pos-campo'];
 const PAINEIS = ['pendencias', 'consultar', 'estatisticas'];
+// v2.14: assunto da Administração (aba "equipe") que a ação abre
+const GRUPOS = ['equipe', 'municipio', 'leis', 'seguranca', 'integracoes'];
 const PAPEIS = ['fiscal', 'chefia', 'admin'];
+// v2.14: módulos contratáveis (chaves de public.features); o app esconde o destaque do município sem nenhum deles
+const MODULOS = ['campo_core', 'painel_gestor', 'dossie_reincidencia', 'ciencia_revistoria', 'ia_enquadramento', 'portal_autorregularizacao',
+  'contencioso', 'roteirizacao_campanhas', 'multi_fiscalizacoes', 'api_webhooks', 'apreensao_deposito', 'escalas_ferias',
+  'integracao_ecidade', 'integracao_sei'];
 const semver = (v) => String(v).split('.').map((x) => parseInt(x, 10));
 const cmp = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
 
@@ -88,11 +104,14 @@ if (lista !== null) {
         else if ([...t].length > 160) erros.push(`${o}: texto com ${[...t].length} caracteres (máximo 160, linguagem do usuário)`);
         if (/<[a-z/]/i.test(t)) erros.push(`${o}: texto simples, sem HTML`);
         if (x.papeis !== undefined && (!Array.isArray(x.papeis) || !x.papeis.length || x.papeis.some((p) => !PAPEIS.includes(p)))) erros.push(`${o}: "papeis" só com ${PAPEIS.join(', ')}`);
+        if (x.modulos !== undefined && (!Array.isArray(x.modulos) || !x.modulos.length || x.modulos.some((m) => !MODULOS.includes(m)))) erros.push(`${o}: "modulos" só com ${MODULOS.join(', ')}`);
         if (x.acao !== undefined) {
           const a = x.acao || {};
           if (a.tipo === 'aba') {
             if (!ABAS.includes(a.alvo)) erros.push(`${o}: ação "aba" com alvo desconhecido "${a.alvo}" (use ${ABAS.join(', ')})`);
             if (a.painel !== undefined && (a.alvo !== 'documentos' || !PAINEIS.includes(a.painel))) erros.push(`${o}: "painel" só na aba documentos (${PAINEIS.join(', ')})`);
+            if (a.grupo !== undefined && (a.alvo !== 'equipe' || !GRUPOS.includes(a.grupo))) erros.push(`${o}: "grupo" só na aba equipe (${GRUPOS.join(', ')})`);
+            if (a.grupo !== undefined && !new RegExp(`data-admin-ir="${String(a.grupo).replace(/[^\w-]/g, '')}"`).test(html)) erros.push(`${o}: "grupo" sem botão na Administração (${a.grupo})`);
             if (a.foco !== undefined && !new RegExp(`id="${String(a.foco).replace(/[^\w-]/g, '')}"`).test(html)) erros.push(`${o}: "foco" aponta para um elemento que não existe (${a.foco})`);
           } else if (a.tipo !== 'menu') erros.push(`${o}: ação com "tipo" "aba" ou "menu"`);
         }

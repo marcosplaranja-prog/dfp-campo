@@ -2,7 +2,7 @@
 // recebe → grava → confirma → processa → responde; recusas; retornos até 2xx; e-Cidade fora; funções alteradas;
 // novas tentativas locais; varredura idempotente; parada do laço.
 import { assert, assertEquals, assertFalse } from "@std/assert";
-import { QuedaSimulada } from "../src/ciclo.ts";
+import { ackAutorizaExecucao, QuedaSimulada, tentativaDe } from "../src/ciclo.ts";
 import { ambienteUnidade, CONECTOR, ConexaoFalsa, envelopeExemplo, type J } from "./_dubles.test.ts";
 
 const pgErro = (code: string) => Object.assign(new Error("erro programado"), { code });
@@ -287,4 +287,65 @@ Deno.test("laço: DFP fora → recuo (sem martelar); parar() termina o laço com
   } finally {
     await a.fechar().catch(() => {});
   }
+});
+
+// ================================================================================================ DEFEITO-J-3 (ponta a ponta)
+Deno.test("DEFEITO-J-3: todo ack leva a tentativa do envelope (número da entrega); na reentrega do mesmo evento o diário guarda a tentativa nova e o ack sai com ela", async () => {
+  const a = await ambienteUnidade();
+  try {
+    const env = envelopeExemplo("auto.definitivo", { doc: "tj1", mudar: (e) => (e.tentativa = 3) });
+    const fora = envelopeExemplo("auto.definitivo", { doc: "tj2", mudar: (e) => ((e.tentativa = 5), (e.dados.sujeito_passivo.email = "x@exemplo.test")) });
+    a.dfp.fila.push(env, fora);
+    a.ec.programado.push({ funcao: "fc_implantar_documento", erro: pgErro("40P01") }); // erro transitório: fica no diário (AGUARDANDO)
+    await a.agente.cicloEcidade();
+    const acks1 = a.dfp.acks.filter((x) => x.evento_uuid === env.evento_uuid);
+    assertEquals(acks1.map((x) => `${x.status}:${x.tentativa}`), ["ENTREGUE:3"]);
+    assertEquals(a.dfp.acks.find((x) => x.evento_uuid === fora.evento_uuid)?.tentativa, 5, "a recusa (fora do contrato) também leva a tentativa");
+    assertEquals([a.diario.obter(env.evento_uuid)?.fase, a.diario.obter(env.evento_uuid)?.tentativa_dfp], ["AGUARDANDO", 3]);
+    // 27 h depois o DFP reentrega o MESMO evento (E11): nova reserva, tentativa 4 — o ack precisa ser desta entrega
+    env.tentativa = 4;
+    a.dfp.status.set(env.evento_uuid, "PENDENTE");
+    await a.agente.cicloEcidade();
+    const acks2 = a.dfp.acks.filter((x) => x.evento_uuid === env.evento_uuid);
+    assertEquals(acks2.map((x) => `${x.status}:${x.tentativa}`), ["ENTREGUE:3", "ENTREGUE:4"]);
+    assertEquals(a.diario.obter(env.evento_uuid)?.tentativa_dfp, 4);
+    assertEquals(a.dfp.status.get(env.evento_uuid), "ENTREGUE", "o DFP aceitou o ack da entrega atual");
+  } finally {
+    await a.fechar();
+  }
+});
+
+Deno.test("DEFEITO-J-3: ack de entrega vencida (a reserva venceu e outro agente recebeu o evento) volta IGNORADO/ENTREGA_VENCIDA e este agente NÃO executa", async () => {
+  const a = await ambienteUnidade();
+  try {
+    const env = envelopeExemplo("auto.definitivo", { doc: "tj3", mudar: (e) => (e.tentativa = 1) });
+    a.dfp.fila.push(env);
+    // este agente demorou (VM pausada): quando o ack chega, o DFP já entregou o evento de novo a outro agente (tentativa 2)
+    a.dfp.aoReceberAck = (itens) => {
+      if (itens.some((i: J) => i.evento_uuid === env.evento_uuid)) a.dfp.tentativas.set(env.evento_uuid, 2);
+    };
+    const r = await a.agente.cicloEcidade();
+    assertEquals([r.puxados, r.executados], [1, 0]);
+    assertFalse(a.ec.chamadas.some((c) => c.funcao === "fc_implantar_documento"), "o e-Cidade não é chamado");
+    const e = a.diario.obter(env.evento_uuid)!;
+    assertEquals([e.fase, e.codigo], ["DESCARTADO", "ACK_IGNORADO"]);
+    assert(a.linhas.some((l) => l.includes('"codigo":"ENTREGA_VENCIDA"') && l.includes(env.evento_uuid)), "log diz por quê");
+  } finally {
+    await a.fechar();
+  }
+});
+
+Deno.test("DEFEITO-J-3: só ENTREGUE autoriza executar; JA_REGISTRADO serve ao e-Cidade (idempotente) e à leitura do SEI, NUNCA à escrita no SEI", () => {
+  const ec = { sistema: "ECIDADE", evento: "auto.definitivo" };
+  for (const ev of ["sei.documento_registrar", "sei.andamento_lancar", "sei.processo_enviar", "sei.processo_concluir"]) {
+    assert(ackAutorizaExecucao("ENTREGUE", { sistema: "SEI", evento: ev }), ev);
+    assertFalse(ackAutorizaExecucao("JA_REGISTRADO", { sistema: "SEI", evento: ev }), `${ev}: escrita no SEI não executa com JA_REGISTRADO`);
+  }
+  assert(ackAutorizaExecucao("JA_REGISTRADO", ec));
+  assert(ackAutorizaExecucao("JA_REGISTRADO", { sistema: "SEI", evento: "sei.processo_verificar" }));
+  for (const r of ["IGNORADO", "NAO_ENCONTRADO", "INVALIDO", undefined]) {
+    assertFalse(ackAutorizaExecucao(r, ec), String(r));
+    assertFalse(ackAutorizaExecucao(r, { sistema: "SEI", evento: "sei.documento_registrar" }), String(r));
+  }
+  assertEquals([tentativaDe({ tentativa: 7 }), tentativaDe({ tentativa: "7" }), tentativaDe({}), tentativaDe(null)], [7, 0, 0, 0]);
 });
