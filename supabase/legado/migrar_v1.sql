@@ -9,6 +9,7 @@
 -- FAÇA BACKUP ANTES. Banco novo (sem v1) NÃO precisa deste arquivo.
 -- 2.14 (integração e-Cidade/SEI): as migrações 20261213000100/0200/0300 entram se estiverem no pacote (aviso se faltarem).
 -- 2.15 (produtividade fiscal e escalas): a migração 20261214000100 entra do mesmo jeito (se estiver no pacote).
+-- 2.14.1 (correções urgentes da Fase 0.5): a migração 20261215000100 entra do mesmo jeito (se estiver no pacote).
 --   Para conferir a presença delas o psql procura a pasta supabase/migrations a partir da pasta atual; rodando de outro
 --   lugar, informe-a: -v dfp_migracoes=/caminho/para/supabase/migrations
 -- =====================================================================
@@ -33,6 +34,7 @@
 \set dfp_tem_0200 `[ -f :'dfp_migracoes'/20261213000200_integracao_cobranca.sql ] && echo 1 || echo 0`
 \set dfp_tem_0300 `[ -f :'dfp_migracoes'/20261213000300_integracao_sei.sql ] && echo 1 || echo 0`
 \set dfp_tem_0400 `[ -f :'dfp_migracoes'/20261214000100_produtividade_escalas.sql ] && echo 1 || echo 0`
+\set dfp_tem_0500 `[ -f :'dfp_migracoes'/20261215000100_correcoes_urgentes.sql ] && echo 1 || echo 0`
 select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261128000100_dfp_base.sql
 \ir ../migrations/20261129000100_dfp_monitor_leis.sql
@@ -73,5 +75,10 @@ select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261214000100_produtividade_escalas.sql
 \else
 \echo 'AVISO: migração da 2.15 ausente (não aplicada): 20261214000100_produtividade_escalas.sql'
+\endif
+\if :dfp_tem_0500
+\ir ../migrations/20261215000100_correcoes_urgentes.sql
+\else
+\echo 'AVISO: migração da 2.14.1 ausente (não aplicada): 20261215000100_correcoes_urgentes.sql'
 \endif
 \ir ../municipios/:municipio.sql
