@@ -94,7 +94,7 @@ A da Fase 0, em `docs/fases/FASE_0_LINHA_DE_BASE.md`: SQL 1.242; Deno 176; impor
 | Trava da auditoria | Teste de concorrência antes e depois, e conferência da cadeia de hash. |
 
 **Reversão:**
-- App: voltar ao pacote 2.14.0 (tag `v2.14.0`).
+- App: voltar ao pacote 2.14.0 (commit `088a645` em `master`, marcado com a tag local `v2.14.0`; o envio de tags ao GitHub está bloqueado nesta sessão).
 - Banco: a migração é idempotente e traz o script de reversão comentado (índices, função anterior, tabela de telemetria).
 
 **Publicação:**
