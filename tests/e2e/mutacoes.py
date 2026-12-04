@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""QA-2 (auditoria da retaguarda, Fase 0) adaptado à 2.14.1: oito mutações pontuais em fluxos centrais do app. Para cada uma, aplica a
+"""QA-2 (auditoria da retaguarda, Fase 0) adaptado à 2.14.1 e ampliado na 2.14.2: doze mutações pontuais em fluxos centrais do app
+(M9–M12: assinatura do relatório — toque duplo, ficha travada, fila sem laço, rascunho marcado). Para cada uma, aplica a
 mutação numa CÓPIA de app/ (o repositório não é tocado), roda só as suítes de tela que devem acusá-la e registra se alguma acusou
 (saída ≠ 0). Uma mutação "sobrevive" se todas as suítes passarem com ela — sinal de buraco na rede de proteção.
 Na Fase 0, 7 das 8 sobreviveram; os testes novos (run_correcoes_urgentes, run_fase6 e run_entrega_ciencia) existem para matá-las.
-Uso: PGHOST=… python3 tests/e2e/mutacoes.py [M1 M2 …]      (sem argumento = as 8; um processo por vez)
+Uso: PGHOST=… python3 tests/e2e/mutacoes.py [M1 M2 …]      (sem argumento = as 12; um processo por vez)
 Banco e portas: DFP_E2E_DB (padrão dfp_f05_app_mut) e DFP_E2E_PORTA_* (padrão 8861/8862/8863/8864/8865) — não colide com a rodada normal.
 Controle: antes das mutações, os mesmos cenários rodam com o app SEM mutação e têm de passar (senão uma "morte" não provaria nada);
 DFP_MUT_SEM_CONTROLE=1 pula o controle.
-Saída: uma linha por mutação e o resumo "N/8 mortas"; JSON em build/ci-logs/mutacoes.json; logs em build/ci-logs/mut_<M>_<suíte>.log."""
+Saída: uma linha por mutação e o resumo "N/12 mortas"; JSON em build/ci-logs/mutacoes.json; logs em build/ci-logs/mut_<M>_<suíte>.log."""
 import json
 import os
 import shutil
@@ -49,6 +50,20 @@ MUT = {
            "d.validacaoStatus = 'Não Validada';\n            d.validacaoParecer = document.getElementById('modalChefiaParecer').value.trim();",
            "d.validacaoStatus = 'Validada';\n            d.validacaoParecer = document.getElementById('modalChefiaParecer').value.trim();",
            [('run_correcoes_urgentes', 'validada_somente_leitura')]),
+    # v2.14.2 (Fase 0.6): assinatura do relatório
+    'M9': ('assinatura: sem a trava do toque duplo, dois envios da tela de assinatura (duas chamadas ao servidor)',
+           'if (!c || c.assinando) return;   // toque duplo', 'if (!c) return;   // toque duplo',
+           [('run_assinatura_relatorio', 'fluxo_completo')]),
+    'M10': ('ficha assinada: o app deixa editar (sem o "só leitura" da ficha travada; o servidor recusa depois)',
+            "return !!d && !d.isTest && ((me.role === 'fiscal' && d.validacaoStatus === 'Validada') || fichaTravada(d));",
+            "return !!d && !d.isTest && ((me.role === 'fiscal' && d.validacaoStatus === 'Validada'));",
+            [('run_assinatura_relatorio', 'fluxo_completo')]),
+    'M11': ('fila: a recusa definitiva DFP_FICHA_ASSINADA volta a ser reenviada a cada sincronização (laço)',
+            '          if (d._erroSync) continue;', "          if (d._erroSync && d._erroSyncCodigo !== 'DFP_FICHA_ASSINADA') continue;",
+            [('run_assinatura_relatorio', 'fila_sem_laco')]),
+    'M12': ('rascunho sem sinal: o PDF NÃO assinado sai sem a faixa e a marca-d\'água "NÃO ASSINADO — rascunho"',
+            'if (opcoes.rascunho) marcarNaoAssinado(doc);', 'if (opcoes.rascunho && false) marcarNaoAssinado(doc);',
+            [('run_assinatura_relatorio', 'sem_rede')]),
 }
 
 

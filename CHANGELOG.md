@@ -1,5 +1,61 @@
 # Changelog
 
+## 2.14.2 — 2026-12-04 · Assinar e gerar relatório (Fase 0.6): assinatura eletrônica interna, ficha travada e pedido de alteração
+
+> Recurso do roteiro (`docs/fases/FASE_0_6.md`, contrato `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos:** aplique a
+> migração `20261216000100_assinatura_relatorio.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.2). É a assinatura
+> **interna** do DFP (quem, quando, resumo do conteúdo e do PDF); a assinatura oficial do processo continua sendo a do SEI.
+
+### Banco (migração `20261216000100_assinatura_relatorio.sql`, equipe do banco)
+- Senha de assinatura de 6 dígitos por servidor (`app.assinatura_senhas`: resumo bcrypt com sal e pimenta em `app.segredos`; nunca a
+  senha), criada/trocada com a senha de login conferida no servidor; senhas triviais recusadas; limites por minuto/dia, bloqueio em 5
+  erros seguidos, desbloqueio pela chefia e "zerar" pela administração, sempre com motivo e auditoria.
+- Assinaturas do relatório (`dfp_relatorio_assinaturas`, com versão, código verificador, resumo canônico do conteúdo e do PDF), pedidos
+  de alteração (`dfp_relatorio_pedidos`) e as funções `dfp_assinatura_*` e `dfp_relatorio_*` do contrato.
+- **Trava no servidor:** ficha com assinatura válida recusa mudança de conteúdo por qualquer caminho (`42501` / `DFP_FICHA_ASSINADA`);
+  devolução da chefia destrava.
+- **Assinar → validar garantido no banco** (`app.relatorio_exige_assinatura`, trava também no INSERT): ficha concluída a partir da
+  vigência não fica "Validada" sem o relatório assinado — validação, ficha nova gravada já validada ou conclusão de ficha já validada
+  (`22023` / `DFP_AGUARDANDO_ASSINATURA`), também pelo app 2.14.1 ou por chamada direta. Fichas concluídas antes da vigência e
+  validação de ficha ainda não concluída continuam como antes; `eu.pode_validar` espelha a regra.
+
+### App
+- **"Gerar Despacho" virou "Assinar e gerar relatório"** (`app/index.html`, módulo `AssinaturaRelatorio`): a ficha é enviada antes; a
+  tela de assinatura mostra o resumo do conteúdo **do servidor**, a declaração exata e pede a senha; chave de idempotência por abertura e
+  botão travado durante o envio (toque duplo = uma assinatura); ficha mudada no servidor (`DFP_FICHA_ALTERADA` ou resumo local diferente)
+  é recarregada e mostrada de novo. O PDF leva o bloco `bloco_pdf` **exatamente** como veio, o código no rodapé de todas as páginas e nas
+  páginas de anexos; o SHA-256 do PDF é registrado (`dfp_relatorio_registrar_pdf`) e só então o `pdfPath` é gravado na ficha. O despacho
+  e o WhatsApp saem do relatório assinado (mensagem com o código).
+- **Menu do usuário › "Senha de assinatura"** (criar/trocar com a senha de login; situação; mensagens do contrato para senha fácil,
+  login errado, conta sem senha de login, bloqueio e espera). As senhas nunca vão para o armazenamento do aparelho, a telemetria, o
+  console ou a fila; campos `one-time-code`/`current-password`, limpos depois de cada envio. A senha de login também deixa de ficar no
+  campo escondido da tela de entrada depois de entrar.
+- **Sem internet:** nada é assinado e nada que permita assinar fica no aparelho; o PDF sai com faixa e marca-d'água **"NÃO ASSINADO —
+  rascunho"** em todas as páginas (e nas páginas de anexos); a ficha fica em **"Precisa de você" → assinatura do relatório** (aba
+  Demandas), com **Assinar agora** (um toque) quando o sinal voltar. Rascunhos não vão para o armazenamento.
+- **Ficha assinada travada:** só leitura no app para qualquer papel (a validação da chefia continua livre), com o código; painel na ficha
+  com **Baixar relatório assinado**, **Pedir para alterar** (justificativa ≥ 15; um pedido pendente; situação e cancelamento),
+  **Histórico de versões** (PDF de cada versão). Autorizado ou devolvido, a ficha destrava e é assinada de novo (v2…).
+- **Fila:** `DFP_FICHA_ASSINADA` e `DFP_AGUARDANDO_ASSINATURA` são recusas definitivas (sem reenvio automático, sem laço — nem pelo
+  autossalvamento da ficha aberta), com o motivo e as ações: **Pedir para alterar** / **Descartar minha alteração (usar a assinada)** /
+  **Desfazer a validação (usar a do servidor)**.
+- **Chefia:** "Validar" só depois da assinatura (`eu.pode_validar`; fichas concluídas antes da 2.14.2 como antes; o banco não deixa
+  ficha concluída na vigência ficar "Validada" sem o relatório assinado — também pelo app 2.14.1 ou por chamada direta; validar
+  ficha ainda não concluída continua como antes), com a situação da
+  assinatura na ficha e no detalhe; **"Precisa de você — assinaturas da equipe"** na Distribuição; **Menu › Assinaturas da equipe**:
+  autorizar/recusar pedidos com motivo, desbloquear senha (zerar: só administração), conferir relatório pelo código (e o PDF recebido).
+- "Não, só gerar o despacho" virou "Não, só assinar e gerar o relatório".
+
+### Testes
+- Nova suíte `tests/e2e/run_assinatura_relatorio.py` (celular 390x844 e 360x740, banco real): fluxo completo, fila sem laço, sem rede,
+  bloqueio/desbloqueio/zerar, devolução, verificação por código, PDF assinado real, nada de senha guardada, layout. No `ci-local.sh` e no CI
+  (16 suítes). Mutações M9–M12 em `tests/e2e/mutacoes.py` (toque duplo, ficha travada, laço da fila, rascunho sem marca).
+- Suítes antigas que geravam o despacho agora assinam pela tela (`correcoes_comum.criar_senha_assinatura` / `assinar_relatorio`); a
+  semente "Validada" de `run_correcoes_campo` é uma ficha antiga (concluída antes da vigência), como manda a regra assinar → validar.
+- Teste SQL 22 (banco da assinatura, com mutações M1–M38, concorrência real de três toques simultâneos e migração reaplicada 2x). As
+  suítes 02–21 rodam no regime de antes da assinatura (o `rodar_testes.sh` põe a vigência no futuro; o 22 a traz para agora). A suíte
+  SQL tem 1.690 verificações.
+
 ## 2.14.1 — 2026-12-03 · Correções urgentes (Fase 0.5): nada se perde no aparelho, nada vaza para outro usuário, nenhum documento errado
 
 > Versão de correção do roteiro (`docs/fases/FASE_0_5.md`), sem funcionalidade nova. As reproduções das auditorias da Fase 0 viraram

@@ -481,6 +481,10 @@ def teto_carga(b, s):
 def validada_somente_leitura(b, s):
     demanda_sql('d_val_ok', 'u_fiscal', 'Ficha Validada Teste Ltda', ficha='F-VAL-1')
     demanda_sql('d_val_ajuste', 'u_fiscal', 'Ficha Ajuste Teste Ltda', ficha='F-VAL-2')
+    # v2.14.2: fichas concluídas antes da assinatura do relatório (as concluídas depois só são validadas depois de assinadas —
+    # run_assinatura_relatorio); aqui o que se testa é a validação/devolução de sempre
+    C.ficha_anterior_a_assinatura('d_val_ok')
+    C.ficha_anterior_a_assinatura('d_val_ajuste')
     ctx = C.contexto(b, 1280, 800)
     page = C.pagina(ctx, s.erros)
     C.entrar(page, 'u_coord')

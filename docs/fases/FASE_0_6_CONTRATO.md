@@ -114,7 +114,7 @@ Chame ao abrir a ficha e antes de mostrar "Assinar e gerar relatório". Quem nã
     "pode_assinar": false, "impedimento": "JA_ASSINADA", "impedimento_mensagem": "O relatório já está assinado.",
     "declaracao": "Confirmo que sou ..., matrícula ..., e assino este relatório.",   // só para o fiscal responsável
     "pode_pedir_alteracao": true, "pode_decidir_pedido": false, "pode_cancelar_pedido": false,
-    "pode_validar": true,      // chefia; false se a ficha aguarda a NOVA assinatura (ver §7)
+    "pode_validar": true,      // chefia; false se a ficha está no regime de assinatura sem a versão válida (ver §7)
     "senha": { "criada": true, "bloqueada": false, "tentativas_restantes": 5 }
   }
 }
@@ -316,9 +316,13 @@ A **chefia imediata do solicitante**. Na ausência dela, decide o nível seguint
   - Mantenha a alteração local como rascunho visível ao fiscal e ofereça "Pedir para alterar".
 - `fichaSomenteLeitura` (hoje só para `Validada`) precisa considerar também `situacao.travada`.
 - **Validação:**
-  - Ficha **destravada aguardando a nova assinatura** (`aguardando_nova_assinatura`) **não pode ser validada**: dá 22023 `DFP_AGUARDANDO_ASSINATURA`. Use `eu.pode_validar`.
-  - Ficha **nunca assinada** continua podendo ser validada, como hoje. Isso cobre as fichas antigas e o app 2.14.1 ainda em uso.
-  - O app 2.14.2 deve mostrar à chefia "relatório não assinado" e oferecer "Validar" só depois da assinatura.
+  - **Uma ficha não fica "Validada" e concluída na vigência sem o relatório assinado** (versão válida). O banco garante isso para toda sessão (app 2.14.2, app 2.14.1 ainda instalado, chamada direta à API, rotina), com 22023 `DFP_AGUARDANDO_ASSINATURA`. São recusadas:
+    - a validação de ficha que já teve assinatura e foi destravada (`aguardando_nova_assinatura`);
+    - a validação de ficha concluída a partir da vigência e ainda não assinada (`aguardando_assinatura`);
+    - a ficha **nova** gravada já concluída e "Validada" (recusada no INSERT);
+    - a conclusão de uma ficha que já está "Validada" sem assinatura.
+  - Continuam como sempre: ficha concluída **antes** da vigência (antiga, nunca assinada); validação de ficha ainda **não concluída** (não há relatório a assinar); "Não Validada" (devolver).
+  - Use `eu.pode_validar`, que espelha a regra. O app 2.14.2 mostra à chefia "relatório não assinado" e oferece "Validar" só depois da assinatura.
 - **Devolução** ("Não Validada") de ficha assinada:
   - destrava sem pedido;
   - a assinatura vira `substituida` (`devolucao_chefia`);

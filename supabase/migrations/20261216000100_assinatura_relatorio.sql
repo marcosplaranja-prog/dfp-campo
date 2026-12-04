@@ -73,11 +73,13 @@
 --     pode cancelar o próprio pedido pendente.
 --  6. DEVOLUÇÃO DA CHEFIA ("Não Validada") de ficha assinada destrava sem pedido (gatilho depois da gravação): a assinatura vira
 --     "substituida" (motivo devolução) e o pedido pendente é encerrado; exige nova assinatura.
---  7. VALIDAÇÃO DA CHEFIA continua depois da assinatura (ordem: assinar → chefia valida ou devolve). Ficha que JÁ entrou no
---     regime de assinatura e está destravada (assinatura substituída, sem a nova) NÃO pode ser validada: "aguardando nova
---     assinatura do fiscal" (dica DFP_AGUARDANDO_ASSINATURA). Ficha NUNCA assinada continua podendo ser validada como hoje
---     (fichas antigas, fichas do app 2.14.1 ainda em uso, testes e fluxos existentes — regra "nada de regressão"); o app 2.14.2
---     mostra à chefia que o relatório não foi assinado (dfp_relatorio_situacao) e só oferece "Validar" depois da assinatura.
+--  7. VALIDAÇÃO DA CHEFIA continua depois da assinatura (ordem: assinar → chefia valida ou devolve), garantida NO BANCO para
+--     toda sessão (app 2.14.2, app 2.14.1 ainda instalado, chamada direta à API, rotina): uma ficha não fica "Validada" e
+--     concluída na vigência sem o relatório assinado (versão válida) — recusa a validação de ficha que já teve assinatura
+--     (destravada, aguardando a nova) ou que foi concluída a partir da vigência, a ficha NOVA gravada já concluída e "Validada",
+--     e a conclusão de ficha já "Validada" sem assinatura. Dica DFP_AGUARDANDO_ASSINATURA. Continuam como sempre: fichas
+--     concluídas ANTES da vigência (antigas, nunca assinadas), validação de ficha ainda não concluída (não há relatório a
+--     assinar) e "Não Validada" (devolver). app.relatorio_exige_assinatura.
 --  8. Consulta e auditoria: dfp_relatorio_situacao, dfp_relatorio_pedidos_pendentes, dfp_relatorio_pendencias,
 --     dfp_relatorio_verificar (interna, por código, só para quem vê a ficha — sem oráculo), dfp_assinatura_minha_senha,
 --     dfp_assinatura_senhas_equipe. Tudo vai para a trilha (app.auditar), nunca a senha. Isolamento por município em todas as
@@ -580,9 +582,17 @@ as $$ select case when r.id is null then null else jsonb_build_object(
   'decidido_papel', r.decidido_papel, 'decidido_em', r.decidido_em, 'motivo_decisao', r.motivo_decisao) end $$;
 
 -- ---------------------------------------------------------------------------------------------- 4. Trava da ficha assinada
--- BEFORE UPDATE OR DELETE, o ÚLTIMO dos gatilhos BEFORE da ficha (ordem alfabética: ...formato, municipio_ref, zalvo, zz_...):
--- compara o NEW já ajustado pelos outros gatilhos. Vale para toda sessão (app, REST, RPC SECURITY DEFINER, papel de serviço,
--- rotina sem sessão). Também guarda a regra 7 (validação de ficha que aguarda nova assinatura).
+-- BEFORE INSERT OR UPDATE OR DELETE, o ÚLTIMO dos gatilhos BEFORE da ficha (ordem alfabética: ...formato, municipio_ref, zalvo,
+-- zz_...): compara o NEW já ajustado pelos outros gatilhos (concluida_em inclusive). Vale para toda sessão (app, REST, RPC
+-- SECURITY DEFINER, papel de serviço, rotina sem sessão). Também guarda a regra 7 (validação só depois da assinatura).
+-- regra 7: a ficha está no regime de assinatura (a validação exige o relatório assinado)? Sim se já teve assinatura (inclusive
+-- substituída) ou se, com a vigência já iniciada, foi concluída a partir dela. Ficha sem conclusão (concluida_em nulo) ou
+-- concluída antes da vigência: não (como sempre).
+create or replace function app.relatorio_exige_assinatura(p_demanda_id text, p_concluida_em timestamptz) returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = p_demanda_id)
+          or (app.assinatura_vigencia() <= now() and coalesce(p_concluida_em >= app.assinatura_vigencia(), false)) $$;
+
 create or replace function app.relatorio_trava() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -595,6 +605,14 @@ begin
     end if;
     return old;
   end if;
+  if tg_op = 'INSERT' then
+    -- ficha nova gravada já como "Validada" (não há assinatura possível antes de a ficha existir)
+    if new.validacao_status = 'Validada' and app.relatorio_exige_assinatura(new.id, new.concluida_em) then
+      raise exception 'DFP: o relatório desta ficha ainda não foi assinado pelo fiscal — a validação vem depois da assinatura ("Assinar e gerar relatório"). Nada foi gravado.'
+        using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
+    end if;
+    return new;
+  end if;
   select * into a from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id and x.situacao = 'valida';
   if a.id is not null then
     if app.relatorio_conteudo(new) is distinct from app.relatorio_conteudo(old)
@@ -602,9 +620,14 @@ begin
       raise exception 'DFP: esta ficha tem o relatório assinado (versão %, código %) e não pode ser alterada. Para corrigir, toque em "Pedir para alterar" — a chefia imediata autoriza. Nada foi gravado.',
         a.versao, a.codigo using errcode = '42501', hint = 'DFP_FICHA_ASSINADA';
     end if;
-  elsif new.validacao_status = 'Validada' and old.validacao_status is distinct from 'Validada'
-        and exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id) then
-    raise exception 'DFP: o relatório desta ficha foi destravado para correção e aguarda a nova assinatura do fiscal — valide depois que ele assinar de novo.'
+  elsif new.validacao_status = 'Validada'
+        and (old.validacao_status is distinct from 'Validada' or new.concluida_em is distinct from old.concluida_em)
+        and app.relatorio_exige_assinatura(old.id, new.concluida_em) then
+    if exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id) then
+      raise exception 'DFP: o relatório desta ficha foi destravado para correção e aguarda a nova assinatura do fiscal — valide depois que ele assinar de novo.'
+        using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
+    end if;
+    raise exception 'DFP: o relatório desta ficha ainda não foi assinado pelo fiscal — valide depois que ele assinar ("Assinar e gerar relatório").'
       using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
   end if;
   return new;
@@ -631,8 +654,10 @@ begin
 end $$;
 
 do $$ begin
-  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_trava_assinatura') then
-    create trigger dfp_demandas_zz_trava_assinatura before update or delete on public.dfp_demandas
+  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_trava_assinatura'
+                    and t.tgtype & 4 = 4) then
+    drop trigger if exists dfp_demandas_zz_trava_assinatura on public.dfp_demandas;
+    create trigger dfp_demandas_zz_trava_assinatura before insert or update or delete on public.dfp_demandas
       for each row execute function app.relatorio_trava();
   end if;
   if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_assinatura_devolucao') then
@@ -1051,7 +1076,7 @@ begin
       'pode_pedir_alteracao', a.id is not null and r.id is null and d.fiscal_id = v_me.id,
       'pode_decidir_pedido', r.id is not null and r.solicitante_id <> v_me.id and v_me.id = any (coalesce(v_dec, '{}'::text[])),
       'pode_cancelar_pedido', r.id is not null and r.solicitante_id = v_me.id,
-      'pode_validar', v_me.role in ('coordenador', 'diretor', 'admin') and not (a.id is null and v_hist),
+      'pode_validar', v_me.role in ('coordenador', 'diretor', 'admin') and (a.id is not null or not app.relatorio_exige_assinatura(d.id, d.concluida_em)),
       'senha', jsonb_build_object('criada', s.resumo is not null, 'bloqueada', s.bloqueada_em is not null,
                                   'tentativas_restantes', case when s.bloqueada_em is not null then 0 else 5 - coalesce(s.erros_seguidos, 0) end)));
 end $$;
@@ -1139,7 +1164,8 @@ begin
       'app.assinatura_conferir_login(public.dfp_servidores, text)', 'app.relatorio_contexto(jsonb)', 'app.relatorio_declaracao(public.dfp_servidores)',
       'app.relatorio_novo_codigo()', 'app.relatorio_impedimento(public.dfp_servidores, public.dfp_demandas)', 'app.relatorio_mensagem(text)',
       'app.relatorio_bloco_pdf(public.dfp_relatorio_assinaturas)', 'app.relatorio_assinatura_json(public.dfp_relatorio_assinaturas)',
-      'app.relatorio_pedido_json(public.dfp_relatorio_pedidos)', 'app.relatorio_trava()', 'app.relatorio_apos_devolucao()'] loop
+      'app.relatorio_pedido_json(public.dfp_relatorio_pedidos)', 'app.relatorio_trava()', 'app.relatorio_apos_devolucao()',
+      'app.relatorio_exige_assinatura(text, timestamptz)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute format('revoke all on function %s from anon, authenticated, service_role', f);
@@ -1187,6 +1213,7 @@ select app.instalar_trava_sandbox();
 --   drop function if exists public.dfp_relatorio_pendencias();
 --   drop function if exists public.dfp_relatorio_verificar(text, text);
 --   drop function if exists app.relatorio_trava();
+--   drop function if exists app.relatorio_exige_assinatura(text, timestamptz);
 --   drop function if exists app.relatorio_apos_devolucao();
 --   drop function if exists app.relatorio_assinatura_json(public.dfp_relatorio_assinaturas);   -- (antes das tabelas: usam o tipo delas)
 --   drop function if exists app.relatorio_bloco_pdf(public.dfp_relatorio_assinaturas);

@@ -67,6 +67,10 @@ echo "== C) Banco v1 de Niterói: legado/migrar_v1.sql (2x)"
 novo_banco "$DB"
 rodar "$DB" -f 00_stub_supabase.sql -f 01_schema_v1_legado.sql
 for i in 1 2; do rodar "$DB" -v municipio=niteroi-rj -f ../legado/migrar_v1.sql; done
+# 2.14.2: as suítes anteriores (02–21) testam a validação da chefia do jeito de sempre — o regime de ANTES da assinatura do
+# relatório. Para isso a vigência da assinatura vai para o futuro enquanto elas rodam; o teste 22 a traz de volta para "agora"
+# no início e cobre o regime novo (validação só depois da assinatura; ficha concluída antes da vigência continua validável).
+psql -q -v ON_ERROR_STOP=1 -d "$DB" -c "do \$\$ begin if to_regclass('app.assinatura_parametros') is not null then update app.assinatura_parametros set valor = to_jsonb('infinity'::text) where chave = 'vigencia_desde'; end if; end \$\$;" >/dev/null
 echo "== Testes de segurança (02), v2.1 (03), monitor de leis (04), assinaturas/e-mail (05) SaaS Fase 1 (06) e sandbox Fase 2 (07), documentos Fase 3 (08) painel Fase 4 (09) módulos Fase 5 (10) férias Fase 6 (11) e entrega/ciência v2.10 (12) e nível mínimo de ciência v2.11 (13) e consulta de documentos v2.12 (14) e controle de documentos v2.13 (15) e departamento do fiscal + correção do definitivo v2.13.1 (16)${OPC_TES[*]:+ e integração v2.14 / produtividade e escalas v2.15 / correções urgentes v2.14.1 / assinatura do relatório v2.14.2 (${OPC_TES[*]})}"
 for f in 02_testes_seguranca.sql 03_testes_v2_1.sql 04_testes_monitor_leis.sql 05_testes_assinatura_email.sql 06_testes_saas_fase1.sql ../nuvem/usuario-sandbox.sql 07_testes_sandbox.sql 08_testes_fase3.sql 09_testes_fase4.sql 10_testes_fase5.sql 11_testes_fase6.sql 12_testes_entrega.sql 13_testes_nivel_ciencia.sql 14_testes_consulta_documentos.sql 15_testes_controle_documentos.sql 16_testes_departamento_definitivo.sql "${OPC_TES[@]}"; do
   out=$(psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1) || { echo "$out" | grep -E 'ERROR|FALHOU' | head -5; exit 1; }

@@ -35,7 +35,13 @@ def run_sql(sql, sub=None, role='authenticated'):
     p = subprocess.run(PG, input=script, capture_output=True, text=True)
     if p.returncode != 0:
         m = re.search(r'ERROR:\s+([0-9A-Z]{5}):\s+(.*)', p.stderr)
-        return None, {'code': m.group(1) if m else 'XX000', 'message': (m.group(2) if m else p.stderr.strip())[:500]}
+        err = {'code': m.group(1) if m else 'XX000', 'message': (m.group(2) if m else p.stderr.strip())[:500]}
+        # como o PostgREST: o HINT (código estável DFP_…) e o DETAIL da exceção vão em "hint" e "details" (v2.14.2)
+        h = re.search(r'^HINT:\s+(.*)$', p.stderr, re.M)
+        dt = re.search(r'^DETAIL:\s+(.*)$', p.stderr, re.M)
+        err['hint'] = h.group(1).strip() if h else None
+        err['details'] = dt.group(1).strip() if dt else None
+        return None, err
     out = p.stdout.strip().splitlines()
     return (out[-1] if out else ''), None
 
@@ -469,6 +475,13 @@ def edge_email_doc(body, tok):
                                       'link_confirmacao_teste': f"http://127.0.0.1:{os.environ.get('DFP_E2E_PORTA_APP', '8765')}/index.html?confirmar={token}"}}
 
 
+def gravar_resumo_senha(email, senha):
+    """como o GoTrue: guarda o resumo bcrypt da senha de login em auth.users.encrypted_password (a Fase 0.6 confere a senha de login
+    no banco para criar/trocar a senha de assinatura — sem o resumo bcrypt a conta é "sem senha de login")"""
+    run_sql(f"update auth.users set encrypted_password = extensions.crypt({q(senha)}, extensions.gen_salt('bf', 4)) where lower(email) = lower({q(email)})",
+            role=None)
+
+
 def auth_user_id(email):
     out, _ = run_sql(f"select coalesce((select id::text from auth.users where lower(email) = lower({q(email)})), '')", role=None)
     return out or None
@@ -571,11 +584,13 @@ class H(BaseHTTPRequestHandler):
                 out, _ = run_sql(f"select email from auth.users where id = {q(sub)}::uuid", role=None)
                 if body.get('password'):
                     SENHAS[out.lower()] = body['password']
+                    gravar_resumo_senha(out, body['password'])
                 if isinstance(body.get('data'), dict):
                     run_sql(f"update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{{}}'::jsonb) || {q(json.dumps(body['data']))}::jsonb where id = {q(sub)}::uuid", role=None)
                 return self._json(200, {})
             if p == '/__senha':
                 SENHAS[body['email'].lower()] = body['password']
+                gravar_resumo_senha(body['email'], body['password'])
                 return self._json(200, {})
             if p == '/functions/v1/confirmar-recebimento':
                 # página pública (sem login): como a Edge Function real, só fala com o banco pelas RPCs de serviço

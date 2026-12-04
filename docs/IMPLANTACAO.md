@@ -287,6 +287,19 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.14.2 — Assinar e gerar relatório (Fase 0.6)
+
+Assinatura eletrônica **interna** do relatório da ficha, trava da ficha assinada e pedido de alteração (`docs/fases/FASE_0_6.md` e `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos, nesta ordem:**
+
+1. **Banco primeiro:** aplique `supabase/migrations/20261216000100_assinatura_relatorio.sql` **antes** de publicar o app. O app 2.14.2 com o banco antigo continua gerando o PDF, mas só como rascunho NÃO ASSINADO; o app 2.14.1 com o banco novo esbarra na trava das fichas assinadas.
+   - A migração cria a **pimenta** das senhas de assinatura em `app.segredos` (`dfp_assinatura_pepper`). **Inclua `app.segredos` no backup.** Restaurar um backup sem ela invalida todas as senhas de assinatura: cada servidor cria outra (com a senha de login) e as assinaturas já feitas continuam válidas.
+   - A vigência começa na aplicação da migração (`app.assinatura_vigencia()`): fichas concluídas antes dela continuam validáveis sem assinatura; as concluídas depois seguem **assinar → validar**, garantido pelo banco para qualquer acesso (app 2.14.1 ainda instalado, chamada direta à API). A chefia que tentar validar uma ficha concluída na vigência e ainda não assinada recebe "o relatório desta ficha ainda não foi assinado pelo fiscal"; a devolução ("Não Validada") e a validação de ficha ainda não concluída continuam como antes.
+2. **Contas sem senha de login:** a senha de assinatura é criada com a senha de login conferida no servidor (resumo bcrypt do Auth). Conta que só entra por código de e-mail recebe "sua conta ainda não tem senha de login": peça para definir a senha em **Alterar senha** antes. Contas importadas com outro algoritmo de senha também falham fechado até a senha de login ser redefinida.
+3. **Só HTTPS, sem registrar corpo de requisição:** a senha de login (ao criar/trocar a senha de assinatura) e a senha de assinatura (ao assinar) trafegam no corpo da chamada RPC. Não ligue `log_statement = 'all'` nem registro de parâmetros no Postgres, e não registre corpos de requisição no proxy, no balanceador ou no Kong do servidor próprio.
+4. **App:** publique o pacote 2.14.2 (`config.js`, `novidades.json` e o cache do `sw.js` já na versão). Nada a migrar no aparelho: a situação da assinatura vem sempre do servidor.
+5. **Edge Functions:** sem mudança.
+6. **Conferência depois de publicar:** com um usuário de teste, crie a senha de assinatura (menu do usuário), conclua uma ficha fictícia e toque em **Assinar e gerar relatório**; o PDF tem de trazer "Assinado eletronicamente por…" e o código; a ficha tem de abrir só para leitura; `select codigo, versao, situacao, pdf_sha256 is not null from dfp_relatorio_assinaturas order by assinado_em desc limit 1;` mostra a assinatura com o PDF registrado. Avise os fiscais de que cada um precisa criar a sua senha de assinatura antes de assinar.
+
 ## v2.14.1 — Correções urgentes (Fase 0.5)
 
 Versão de correção, sem funcionalidade nova (`docs/fases/FASE_0_5.md`). **Banco e app vão juntos:** aplique a migração antes de publicar o app.

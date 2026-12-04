@@ -12,7 +12,9 @@
 --   S3 trava: nenhuma mudança de conteúdo por dfp_salvar_demanda, REST do fiscal, da chefia e do administrador, papel de
 --      serviço e rotina sem sessão (inclusive exclusão); regravação idêntica (sincronização), PDF, validação, coordenação,
 --      departamento e marcas do aparelho continuam livres; ficha antiga (nunca assinada) continua editável
---   S4 validação de ficha nunca assinada continua (compatibilidade)
+--   S4 validação só depois da assinatura (regra 7, no banco): ficha concluída a partir da vigência e nunca assinada é
+--      recusada (gravação e REST da chefia, ficha nova gravada já concluída e "Validada", conclusão de ficha já "Validada");
+--      ficha concluída ANTES da vigência e ficha ainda não concluída continuam validáveis; eu.pode_validar espelha a regra
 --   S5 pedido para alterar: só o fiscal, justificativa 15+, um pendente por ficha, chefia imediata decide (direção só na
 --      ausência — indisponível ou férias), ninguém decide o próprio, motivo, reabertura da ficha validada, destrava UMA vez
 --      (v2), recusa, cancelamento, ficha destravada não é validada antes da nova assinatura
@@ -142,6 +144,10 @@ grant execute on function teste.v22(boolean, text), teste.como22(text), teste.fa
   teste.senha22(text), teste.aud22(text, text), teste.aud_contem22(text), teste.esfriar22(), teste.tentativas22(text),
   teste.decisores22(text), teste.ficha22(text, jsonb)
   to authenticated, service_role, anon;
+
+-- vigência da assinatura = agora (o rodar_testes.sh a põe no futuro para as suítes 02–21, que testam o regime de antes):
+-- as fichas das suítes anteriores ficam "concluídas antes da vigência" (como as antigas de uma instalação real)
+update app.assinatura_parametros set valor = to_jsonb(now()) where chave = 'vigencia_desde';
 
 -- =====================================================================================================================
 -- PARTE 1 — transação desfeita
@@ -433,11 +439,30 @@ select teste.v22((select count(*) from u) = 1, 'S3: ficha ANTIGA (nunca assinada
 with u as (update public.dfp_demandas set payload = payload || '{"relatorio":"Ajuste antes de assinar."}'::jsonb where id = 't22_m' returning 1)
 select teste.v22((select count(*) from u) = 1, 'S3: ficha nova ainda não assinada continua editável');
 
--- ------------------------------------------------------------------ S4. validação de ficha nunca assinada (compatibilidade)
+-- ------------------------------------------------------------------ S4. validação só depois da assinatura (regra 7)
 select teste.como22('u_coord');
-select public.dfp_salvar_demanda(teste.payload22('t22_b') || '{"validacaoStatus":"Validada"}'::jsonb) is not null;
-select teste.v22(teste.ficha22c('t22_b')->>'validacao_status' = 'Validada',
-  'S4: ficha NUNCA assinada continua podendo ser validada (fichas antigas, app 2.14.1, testes existentes); o app 2.14.2 avisa');
+select teste.v22(not (public.dfp_relatorio_situacao('t22_b')->'eu'->>'pode_validar')::boolean
+  and (public.dfp_relatorio_situacao('d_leg1')->'eu'->>'pode_validar')::boolean,
+  'S4: eu.pode_validar = falso na ficha nova não assinada e verdadeiro na ficha concluída antes da vigência');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_b') || '{"validacaoStatus":"Validada"}'::jsonb)$q$,
+  '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S4: ficha concluída depois da vigência e NUNCA assinada não é validada (app 2.14.1 ou chamada direta)');
+select teste.falha22($q$update public.dfp_demandas set validacao_status = 'Validada', payload = payload || '{"validacaoStatus":"Validada"}'::jsonb where id = 't22_b'$q$,
+  '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S4: nem pelo REST da chefia');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.ficha22('t22_nv', '{"fiscalId":"u_fa","validacaoStatus":"Validada"}'))$q$,
+  '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S4: nem ficha NOVA gravada já como "Validada"');
+select teste.v22(teste.ficha22c('t22_b')->>'validacao_status' is distinct from 'Validada' and teste.ficha22c('t22_nv') is null,
+  'S4: nada foi gravado nas recusas');
+select public.dfp_salvar_demanda(teste.payload22('d_leg1') || '{"validacaoStatus":"Validada","validacaoParecer":"Ficha antiga (t22)."}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('d_leg1')->>'validacao_status' = 'Validada',
+  'S4: ficha concluída ANTES da vigência (antiga, nunca assinada) continua podendo ser validada');
+select public.dfp_salvar_demanda(teste.payload22('t22_e') || '{"validacaoStatus":"Validada","validacaoParecer":"Validada em atendimento (t22)."}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_e')->>'validacao_status' = 'Validada' and teste.ficha22c('t22_e')->>'status' = 'Em atendimento',
+  'S4: ficha ainda NÃO concluída continua podendo ser validada, como sempre (não há relatório a assinar)');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_e') || '{"status":"Concluída"}'::jsonb)$q$,
+  '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S4: mas concluir a ficha já "Validada" sem assinatura é recusado (não fica validada e concluída sem relatório assinado)');
+select teste.falha22($q$update public.dfp_demandas set status = 'Concluída', payload = payload || '{"status":"Concluída"}'::jsonb where id = 't22_e'$q$,
+  '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S4: nem pelo REST da chefia');
+select teste.v22(teste.ficha22c('t22_e')->>'status' = 'Em atendimento', 'S4: nada foi gravado');
 
 -- ------------------------------------------------------------------ S5. pedido para alterar
 select teste.falha22($q$select public.dfp_relatorio_pedir_alteracao('{"demanda_id":"t22_a","justificativa":"A chefia quer mudar o texto."}'::jsonb)$q$,
@@ -1014,6 +1039,15 @@ select teste.mutante22('M34 marca "Confirmo" obrigatória',
 select teste.mutante22('M35 assinatura só de ficha concluída',
   $m$select teste.mutar22('app.relatorio_impedimento(public.dfp_servidores, public.dfp_demandas)', $$when coalesce(d.status, '') <> 'Concluída' then$$, $$when false then$$)$m$,
   $p$select teste.esfriar22(); select teste.como22('u_fa'); select teste.falha22($q$select public.dfp_relatorio_assinar(teste.dados22('t22_r', '619374'))$q$, '22023', 'DFP_NAO_CONCLUIDA', 'prova')$p$);
+select teste.mutante22('M36 validação de ficha nunca assinada concluída depois da vigência (regra 7)',
+  $m$select teste.mutar22('app.relatorio_exige_assinatura(text, timestamptz)', $$or (app.assinatura_vigencia() <= now()$$, $$or (false$$)$m$,
+  $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_b') || '{"validacaoStatus":"Validada"}'::jsonb)$q$, '22023', 'DFP_AGUARDANDO_ASSINATURA', 'prova')$p$);
+select teste.mutante22('M38 ficha já "Validada" não é concluída sem assinatura',
+  $m$select teste.mutar22('app.relatorio_trava()', $$or new.concluida_em is distinct from old.concluida_em$$, $$$$)$m$,
+  $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_e') || '{"status":"Concluída"}'::jsonb)$q$, '22023', 'DFP_AGUARDANDO_ASSINATURA', 'prova')$p$);
+select teste.mutante22('M37 ficha nova não entra já "Validada" (trava também no INSERT)',
+  $m$select teste.mutar22('app.relatorio_trava()', $$if new.validacao_status = 'Validada' and app.relatorio_exige_assinatura(new.id, new.concluida_em) then$$, $$if false then$$)$m$,
+  $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.ficha22('t22_nv2', '{"fiscalId":"u_fa","validacaoStatus":"Validada"}'))$q$, '22023', 'DFP_AGUARDANDO_ASSINATURA', 'prova')$p$);
 
 rollback;
 

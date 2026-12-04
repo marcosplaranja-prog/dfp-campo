@@ -1,5 +1,82 @@
 [
   {
+    "versao": "2.14.2",
+    "data": "2026-12-04",
+    "titulo": "Relatório assinado no app: assinatura eletrônica interna, ficha travada depois de assinar e pedido de alteração à chefia",
+    "destaques": [
+      {
+        "icone": "file-signature",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "minhas-demandas"
+        },
+        "texto": "Ficha: \"Gerar Despacho\" virou \"Assinar e gerar relatório\". Confira o resumo, marque a declaração e assine com a sua senha de 6 dígitos."
+      },
+      {
+        "icone": "key-round",
+        "acao": {
+          "tipo": "menu"
+        },
+        "texto": "Menu do usuário › \"Senha de assinatura\": crie a sua com a senha de login. É a assinatura interna do DFP; a oficial continua sendo a do SEI."
+      },
+      {
+        "icone": "shield-check",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Relatório assinado trava a ficha. Para corrigir, toque em \"Pedir para alterar\" e explique: a chefia autoriza e você assina de novo."
+      },
+      {
+        "icone": "wifi-off",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Sem internet não há assinatura: sai o rascunho marcado \"NÃO ASSINADO\" e a ficha fica em \"Precisa de você\". Com sinal, assine com um toque."
+      },
+      {
+        "icone": "badge-check",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "distribuicao"
+        },
+        "texto": "Chefia: \"Validar\" aparece depois da assinatura. Pedidos de alteração e senhas bloqueadas ficam em \"Precisa de você\", na Distribuição."
+      },
+      {
+        "icone": "history",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "menu"
+        },
+        "texto": "Menu › \"Assinaturas da equipe\": autorize ou recuse pedidos com motivo, desbloqueie senhas e confira um relatório pelo código verificador."
+      },
+      {
+        "icone": "file-check",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "A ficha mostra a situação da assinatura e o histórico de versões. O PDF assinado traz o código verificador no rodapé de todas as páginas."
+      }
+    ]
+  },
+  {
     "versao": "2.14.1",
     "data": "2026-12-03",
     "titulo": "Mais segurança e mais fácil no celular: nada se perde, nada vaza para outro usuário e emitir o documento fica à vista",

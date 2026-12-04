@@ -326,6 +326,9 @@
                 <button id="btnMenuMeusDocs" type="button" class="hidden w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="file-search" class="w-4 h-4"></i> Meus documentos</button>
                 <button id="btnMenuNovidades" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="sparkles" class="w-4 h-4"></i> Novidades da versão</button>
                 <button id="btnMenuTrocarSenha" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="key-round" class="w-4 h-4"></i> Alterar senha</button>
+                <!-- v2.14.2 (Fase 0.6): senha de assinatura (6 dígitos) e, para a chefia, as assinaturas da equipe -->
+                <button id="btnMenuSenhaAssinatura" type="button" class="hidden w-full min-h-[44px] px-3 py-1.5 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="key-round" class="w-4 h-4 shrink-0"></i><span>Senha de assinatura<span id="menuSenhaAssinaturaSit" class="block text-[10px] font-semibold text-slate-500">Para assinar o relatório da ficha</span></span></button>
+                <button id="btnMenuAssinaturasEquipe" type="button" class="hidden w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100"><i data-lucide="shield-check" class="w-4 h-4"></i> Assinaturas da equipe</button>
                 <button id="btnAbrirLogin" type="button" class="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-slate-100 text-rose-700 hover:bg-rose-50" title="Sair da conta neste aparelho"><i data-lucide="log-out" class="w-4 h-4"></i> Encerrar sessão</button>
                 <!-- reconferência (aval 3.1): sair só deste aparelho é o padrão; aparelho perdido → sair de TODOS (precisa de internet) -->
                 <button id="btnSairTodosAparelhos" type="button" class="w-full min-h-[44px] px-3 py-1.5 rounded-xl text-left text-sm font-bold flex items-center gap-2.5 hover:bg-rose-50 text-rose-800" title="Encerra a sua sessão em todos os aparelhos (precisa de internet)"><i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i><span>Sair de todos os aparelhos<span class="block text-[10px] font-semibold text-slate-500">Celular perdido? Encerra a sessão em todos (precisa de internet)</span></span></button>
@@ -572,6 +575,8 @@
         </div>
       </div>
 
+      <!-- v2.14.2 (Fase 0.6): PRECISA DE VOCÊ (chefia) — pedidos para alterar ficha assinada e senhas de assinatura bloqueadas -->
+      <div id="distAssinaturas" class="hidden" aria-live="polite"></div>
       <div id="distClassico" class="space-y-5">
       <button id="distVerPorFiscal" type="button" class="hidden min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">← Ver Demandas por Fiscal</button>
       <!-- Quick Status Summary Cards -->
@@ -970,6 +975,8 @@
         </div>
       </div>
 
+      <!-- v2.14.2 (Fase 0.6): PRECISA DE VOCÊ — relatórios aguardando assinatura (um toque para assinar) e os meus pedidos de alteração -->
+      <div id="mdAssinaturas" class="hidden" aria-live="polite"></div>
       <!-- v2.13: PRÓXIMA AÇÃO — o que destrava os documentos do fiscal (prazo vencido, assinar, entregar), com um toque -->
       <div id="mdProximaAcao" class="hidden" aria-live="polite"></div>
       <!-- v2.13.1: CONSULTA RÁPIDA dos documentos que o fiscal lavrou (em campo, com um toque; sem sinal, busca no que está guardado no aparelho) -->
@@ -1049,6 +1056,9 @@
 
       <!-- Validation Alert -->
       <div id="fichaValidacaoBanner" class="hidden rounded-xl p-3 text-xs flex items-start gap-2 border"></div>
+      <!-- v2.14.2 (Fase 0.6): situação da assinatura do relatório — código, versão, pedido de alteração e histórico (fora do formulário:
+           continua tocável com a ficha travada) -->
+      <div id="fichaAssinaturaPainel" class="hidden rounded-xl p-3 text-xs border-2 space-y-2" aria-live="polite"></div>
 
       <!-- Barra Interativa de Atalhos da Ficha (ótimo no celular) -->
       <div id="fichaPilulas" class="sticky top-0 z-20 bg-slate-100/95 backdrop-blur-xs py-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
@@ -1515,7 +1525,7 @@
         <!-- BOTÕES FINAIS -->
         <div id="sec-finalizar" class="pt-4 border-t border-slate-200 space-y-3 scroll-mt-24">
           <div class="section-bar">Finalizar</div>
-          <p class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">O despacho sai sem assinatura desenhada: a assinatura válida é a eletrônica, no SEI ou com gov.br/ICP-Brasil (Lei 14.063/2020).</p>
+          <p class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">"Assinar e gerar relatório" registra a sua <b>assinatura eletrônica interna do DFP</b> (senha de assinatura de 6 dígitos, conferida no servidor) e gera o PDF com o código verificador. Ela não tem validade pública: a assinatura oficial continua sendo a do SEI. Depois de assinada, a ficha só muda com autorização da chefia ("Pedir para alterar"). Sem internet sai um rascunho marcado "NÃO ASSINADO".</p>
           <div id="fichaFinalResultado" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 p-3 text-xs"></div>
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <button id="btnSalvarRascunho" type="button" class="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2 transition">
@@ -1525,8 +1535,8 @@
 
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button id="btnGerarDespacho" type="submit" class="dfp-navy hover:bg-[#2d3034] text-white px-6 py-3 rounded-xl text-sm font-extrabold shadow-md flex items-center justify-center gap-2 transition">
-              <i data-lucide="file-down" class="w-4 h-4"></i>
-              Gerar Despacho (PDF Completo)
+              <i data-lucide="file-signature" class="w-4 h-4"></i>
+              <span id="btnGerarDespachoRotulo">Assinar e gerar relatório</span>
             </button>
           </div>
           </div>
@@ -2568,7 +2578,7 @@
   </div>
 
   <!-- v2.14.1 (uso em campo): "Gerar Despacho" numa ficha com irregularidade e SEM documento (nem emitido nem de papel) pergunta antes.
-       Não bloqueia: "Não, só gerar o despacho" segue com o despacho. -->
+       Não bloqueia: "Não, só assinar e gerar o relatório" segue para a assinatura (v2.14.2). -->
   <dialog id="dlgEmitirAntesDespacho" aria-labelledby="dlgEmitirAntesDespachoTitulo" aria-describedby="dlgEmitirAntesDespachoTexto" class="rounded-2xl p-0 w-[min(94vw,420px)] backdrop:bg-slate-900/60">
     <div class="p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
@@ -2580,7 +2590,7 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <p id="dlgEmitirAntesDespachoTexto" class="text-xs text-slate-600">Esta ficha ainda não tem documento emitido nem registrado em papel. Escolha o documento (sai com número do talão) ou siga só com o despacho.</p>
+      <p id="dlgEmitirAntesDespachoTexto" class="text-xs text-slate-600">Esta ficha ainda não tem documento emitido nem registrado em papel. Escolha o documento (sai com número do talão) ou siga só com o relatório.</p>
       <div class="grid grid-cols-2 gap-2">
         <button type="button" data-emitir-tipo="TERMO DE ORIENTAÇÃO" class="w-full min-h-[48px] px-2 py-2 rounded-xl bg-white hover:bg-emerald-50 border-2 border-emerald-400 text-emerald-900 text-sm font-extrabold leading-tight flex items-center justify-center gap-1.5 text-center transition">
           <i data-lucide="info" class="w-4 h-4 shrink-0"></i><span>Termo de Orientação</span>
@@ -2595,7 +2605,7 @@
           <i data-lucide="gavel" class="w-4 h-4 shrink-0"></i><span>Auto de Infração</span>
         </button>
       </div>
-      <button type="button" id="btnSoGerarDespacho" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold text-slate-800 transition">Não, só gerar o despacho</button>
+      <button type="button" id="btnSoGerarDespacho" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold text-slate-800 transition">Não, só assinar e gerar o relatório</button>
     </div>
   </dialog>
 
@@ -3047,6 +3057,103 @@
     </form>
   </dialog>
 
+  <!-- v2.14.2 (Fase 0.6): SENHA DE ASSINATURA — 6 dígitos, separada da senha de login; criar/trocar exige a senha de login (conferida
+       no servidor). Nenhuma das duas fica no aparelho: os campos são limpos ao fechar e depois de cada envio. -->
+  <dialog id="dlgSenhaAssinatura" aria-labelledby="dlgSenhaAssinaturaTitulo" class="rounded-2xl p-0 w-[min(94vw,420px)] max-h-[94vh] backdrop:bg-slate-900/60">
+    <form id="formSenhaAssinatura" class="p-5 space-y-3 text-xs font-bold text-slate-700" autocomplete="off" novalidate>
+      <h3 id="dlgSenhaAssinaturaTitulo" class="text-base font-extrabold text-[#3d4146] flex items-center gap-2"><i data-lucide="key-round" class="w-5 h-5"></i> Senha de assinatura</h3>
+      <p class="font-normal text-slate-600">É a sua <b>assinatura eletrônica interna do DFP</b>: 6 dígitos, só seus, para assinar o relatório da ficha. O servidor guarda só um resumo — ninguém vê a sua senha, nem a administração. Ela não tem validade pública: a assinatura oficial continua sendo a do SEI.</p>
+      <p id="saSituacao" class="rounded-lg bg-slate-50 border border-slate-200 p-2 font-semibold text-slate-700" role="status"></p>
+      <input type="text" name="username" autocomplete="username" class="hidden" id="saUsuario" tabindex="-1" aria-hidden="true" />
+      <label class="block">Sua senha de login (a de entrar no app)<input id="saSenhaLogin" type="password" autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <label class="block">Nova senha de assinatura (6 dígitos)<input id="saNova" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono font-normal" /></label>
+      <label class="block">Repita a senha de assinatura<input id="saConfirma" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono font-normal" /></label>
+      <p class="font-normal text-slate-500">Evite sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula: o servidor recusa senhas fáceis. Cinco erros seguidos ao assinar bloqueiam a assinatura; o desbloqueio é com a chefia.</p>
+      <p id="saErro" role="alert" class="hidden rounded-lg bg-rose-50 border border-rose-300 p-2 text-rose-900"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" id="saCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+        <button type="submit" id="saSalvar" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold">Criar senha</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v2.14.2: ASSINAR O RELATÓRIO — resumo do que será assinado (o conteúdo gravado no servidor), a declaração e a senha de 6 dígitos -->
+  <dialog id="dlgAssinarRelatorio" aria-labelledby="dlgAssinarTitulo" class="rounded-2xl p-0 w-[min(96vw,480px)] max-h-[94vh] backdrop:bg-slate-900/60">
+    <form id="formAssinarRelatorio" class="p-4 sm:p-5 space-y-3 text-xs text-slate-700" autocomplete="off" novalidate>
+      <h3 id="dlgAssinarTitulo" class="text-base font-extrabold text-[#3d4146] flex items-center gap-2"><i data-lucide="file-signature" class="w-5 h-5"></i> Assinar o relatório</h3>
+      <p id="arFicha" class="font-bold text-slate-900 break-words"></p>
+      <div id="arResumo" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5 max-h-[36vh] overflow-y-auto break-words"></div>
+      <p class="text-[11px] text-slate-500">É exatamente isto que será assinado: a ficha como está gravada no servidor. Assinatura eletrônica interna do DFP, sem validade pública — a oficial é a do SEI. Depois de assinada, a ficha só muda com autorização da chefia.</p>
+      <label class="flex items-start gap-2.5 min-h-[44px] rounded-xl border-2 border-amber-300 bg-amber-50 p-2.5 font-bold text-slate-900 cursor-pointer"><input id="arConfirmo" type="checkbox" class="w-5 h-5 mt-0.5 shrink-0 accent-[#3d4146]" /><span id="arDeclaracao"></span></label>
+      <label class="block font-bold">Senha de assinatura (6 dígitos)<input id="arSenha" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono" /></label>
+      <p id="arErro" role="alert" class="hidden rounded-lg bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900"></p>
+      <div id="arAcoesErro" class="hidden flex flex-wrap gap-2"></div>
+      <button type="submit" id="arAssinar" class="w-full min-h-[48px] rounded-xl dfp-navy text-white text-sm font-extrabold flex items-center justify-center gap-2"><i data-lucide="file-signature" class="w-4 h-4"></i> <span id="arAssinarRotulo">Assinar e gerar relatório</span></button>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="arCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+        <button type="button" id="arRascunho" class="min-h-[44px] rounded-xl border border-slate-300 font-bold text-[11px] leading-tight">Só o rascunho (NÃO assinado)</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v2.14.2: PEDIR PARA ALTERAR a ficha assinada — justificativa (mínimo 15 caracteres); a chefia imediata decide -->
+  <dialog id="dlgPedirAlteracao" aria-labelledby="dlgPedirAlteracaoTitulo" class="rounded-2xl p-0 w-[min(94vw,440px)] max-h-[94vh] backdrop:bg-slate-900/60">
+    <form id="formPedirAlteracao" class="p-5 space-y-3 text-xs text-slate-700" novalidate>
+      <h3 id="dlgPedirAlteracaoTitulo" class="text-base font-extrabold text-[#3d4146]">Pedir para alterar a ficha assinada</h3>
+      <p id="paFicha" class="font-bold text-slate-900 break-words"></p>
+      <p>A ficha assinada só muda com autorização da <b>chefia imediata</b> (o coordenador; na ausência dele, a direção). Autorizado, a ficha destrava <b>uma vez</b>: você corrige e assina de novo (nova versão). A assinatura atual fica no histórico, com o PDF.</p>
+      <label class="block font-bold">Justificativa (o que precisa ser corrigido e por quê)<textarea id="paJustificativa" rows="4" maxlength="1000" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-normal"></textarea></label>
+      <p id="paContador" class="text-[11px] text-slate-500">Mínimo de 15 caracteres.</p>
+      <p id="paErro" role="alert" class="hidden rounded-lg bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" id="paCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+        <button type="submit" id="paEnviar" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold">Enviar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v2.14.2: motivo de uma decisão da chefia (autorizar/recusar pedido, desbloquear ou zerar senha) — mínimo 10 caracteres -->
+  <dialog id="dlgMotivoAssinatura" aria-labelledby="maTitulo" class="rounded-2xl p-0 w-[min(94vw,420px)] backdrop:bg-slate-900/60">
+    <form id="formMotivoAssinatura" class="p-5 space-y-3 text-xs text-slate-700" novalidate>
+      <h3 id="maTitulo" class="text-base font-extrabold text-[#3d4146]"></h3>
+      <p id="maTexto"></p>
+      <label class="block font-bold">Motivo (mínimo 10 caracteres; fica registrado)<textarea id="maMotivo" rows="3" maxlength="500" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-normal"></textarea></label>
+      <p id="maErro" role="alert" class="hidden rounded-lg bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" id="maCancelar" class="min-h-[44px] rounded-xl border border-slate-300 font-bold">Cancelar</button>
+        <button type="submit" id="maConfirmar" class="min-h-[44px] rounded-xl dfp-navy text-white font-extrabold">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v2.14.2: ASSINATURAS DA EQUIPE (chefia) — pedidos para alterar ficha assinada, senhas de assinatura e conferência por código -->
+  <dialog id="dlgAssinaturasEquipe" aria-labelledby="aeqTitulo" class="rounded-2xl p-0 w-[min(96vw,560px)] max-h-[94vh] backdrop:bg-slate-900/60">
+    <div class="p-4 sm:p-5 space-y-4 text-xs text-slate-700">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="aeqTitulo" class="text-base font-extrabold text-[#3d4146] flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5"></i> Assinaturas da equipe</h3>
+        <button type="button" id="aeqFechar" class="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 font-bold flex items-center justify-center" aria-label="Fechar"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <section class="space-y-2" aria-labelledby="aeqPedidosTit">
+        <h4 id="aeqPedidosTit" class="text-sm font-extrabold text-slate-900">Pedidos para alterar ficha assinada</h4>
+        <div id="aeqPedidos" class="space-y-2"></div>
+      </section>
+      <section class="space-y-2" aria-labelledby="aeqSenhasTit">
+        <h4 id="aeqSenhasTit" class="text-sm font-extrabold text-slate-900">Senhas de assinatura da equipe</h4>
+        <p class="text-[11px] text-slate-500">Ninguém vê a senha de outro. A chefia só desbloqueia (depois de 5 erros seguidos); a administração também pode zerar — aí o próprio servidor cria outra com a senha de login.</p>
+        <div id="aeqSenhas" class="space-y-2"></div>
+      </section>
+      <section class="space-y-2" aria-labelledby="aeqVerifTit">
+        <h4 id="aeqVerifTit" class="text-sm font-extrabold text-slate-900">Conferir um relatório pelo código</h4>
+        <form id="formVerificarCodigo" class="space-y-2" novalidate>
+          <label class="block font-bold">Código verificador (XXXX-XXXX-XXXX)<input id="aeqCodigo" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-mono uppercase" /></label>
+          <label class="block font-bold">PDF recebido (opcional: confere se é o arquivo registrado)<input id="aeqPdf" type="file" accept="application/pdf,.pdf" class="mt-1 w-full min-h-[44px] text-xs" /></label>
+          <button type="submit" class="w-full min-h-[44px] rounded-xl dfp-navy text-white font-extrabold">Conferir</button>
+        </form>
+        <div id="aeqVerificacao" role="status"></div>
+      </section>
+    </div>
+  </dialog>
+
   <!-- Modal de Visualização / Validação Rápida do Repositório -->
   <div id="modalDetalhe" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
@@ -3104,7 +3211,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.1' };
+      const VERSAO_PADRAO = { versao: '2.14.2' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -5050,6 +5157,7 @@
         const strip = (arr) => (arr || []).map((x) => { const c = { ...x }; delete c.dataUrl; return c; });
         const c = { ...d, docsFiscais: strip(d.docsFiscais), fotos: strip(d.fotos) };
         delete c._conflito; delete c._versao; delete c._pendente; delete c._erroSync; delete c._dono; delete c._envioIncerto;   // marcas só do aparelho
+        delete c._erroSyncCodigo; delete c._relatorio;   // v2.14.2: código da recusa e situação da assinatura (o servidor é a fonte)
         return c;
       }
       // Revisão de segurança 2.14.1 (B7), refeita na reconferência (N2): reconhecer, numa resposta de "conflito", que a versão do servidor
@@ -5059,7 +5167,7 @@
       // servidor carimba ao gravar ESTE envio (conferidos à parte em envioReconhecido): o número definitivo da ficha (que a chefia não
       // muda), a autoria/data da validação feita por este usuário e o departamento que o servidor completa quando o envio não o trazia
       // (ele segue o fiscal designado, que está na assinatura).
-      const MARCAS_DO_APARELHO = ['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto'];
+      const MARCAS_DO_APARELHO = ['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto', '_erroSyncCodigo', '_relatorio'];
       function fichaComoGravada(p, papel) {
         const c = {};
         Object.keys(p || {}).forEach((k) => { if (!MARCAS_DO_APARELHO.includes(k) && p[k] !== undefined) c[k] = p[k]; });
@@ -5143,10 +5251,15 @@
               all.push(...data);
               if (data.length < page) break;
             }
+            // v2.14.2 (Fase 0.6): assinaturas VÁLIDAS do relatório (o que trava a ficha). Banco sem a tabela ou leitura falhou →
+            // situação desconhecida (undefined): a cópia do aparelho mantém o que sabia
+            let assin = null;
+            try { assin = await AssinaturaRelatorio.carregarValidas(); } catch (e) { assin = null; }
             return all.map((row) => {
               const p = row.payload || {};
               p.id = row.id;
               p._versao = row.versao;
+              if (assin) p._relatorio = AssinaturaRelatorio.situacaoDaLista(assin.get(row.id));
               if (row.numero_ficha) p.numeroFicha = row.numero_ficha;
               if (row.validacao_status) p.validacaoStatus = row.validacao_status;
               if (row.pdf_path) p.pdfPath = row.pdf_path;
@@ -5235,12 +5348,14 @@
             d._versao = data.versao;
             delete d._conflito;
             delete d._erroSync;
+            delete d._erroSyncCodigo;
             delete d._envioIncerto;
             if (data.numero_ficha && data.numero_ficha !== d.numeroFicha) d.numeroFicha = data.numero_ficha;
             if (data.validacao_status) d.validacaoStatus = data.validacao_status;
             if (data.demanda) {
               ['validacaoAutor', 'validacaoData', 'validacaoParecer', 'coord'].forEach((k) => { if (k in data.demanda) d[k] = data.demanda[k]; });
             }
+            if (d.status === 'Concluída') { try { AssinaturaRelatorio.invalidarPendencias(); } catch (e) {} }
             // sai da fila só se nenhum envio mais novo desta ficha estiver esperando (o mais novo é que confirma)
             guardar((enviosEmAndamento.get(d.id) || 0) <= 1);
             return { status: 'ok' };
@@ -5276,6 +5391,16 @@
               d._erroSync = /identificador (de demanda|da ficha) inv[áa]lido/i.test(msg)
                 ? msg.replace(/\.?\s*$/, '.') + ' Esta ficha tem um identificador fora do padrão (registro antigo) e o servidor não aceita alterações nela pelo app: avise a administração. A versão do servidor continua como estava.'
                 : msg;
+              // v2.14.2 (Fase 0.6): recusas DEFINITIVAS da assinatura — ficha assinada (travada) ou validação de ficha que aguarda a nova
+              // assinatura. Não há nova tentativa automática (a fila pula _erroSync); a fila mostra o motivo e a ação (pedir para alterar,
+              // voltar à versão do servidor). O código vem do "hint" estável do banco.
+              d._erroSyncCodigo = String((e && e.hint) || '').slice(0, 60);
+              if (d._erroSyncCodigo === 'DFP_FICHA_ASSINADA') {
+                d._erroSync = 'Recusado pelo servidor — ficha assinada: ' + msg.replace(/^esta ficha/i, 'esta ficha');
+                d._relatorio = Object.assign({}, d._relatorio || {}, { assinada: true });
+              } else if (d._erroSyncCodigo === 'DFP_AGUARDANDO_ASSINATURA') {
+                d._erroSync = 'Recusado pelo servidor — validação antes da nova assinatura: ' + msg;
+              }
               delete d._envioIncerto;   // recusa: o servidor não gravou
               if (daParticaoAtiva()) showToast('Não sincronizado: ' + msg, 'error');
               guardar(false);
@@ -5657,7 +5782,18 @@
           talao: () => { try { return JSON.parse(localStorage.getItem(Particao.chave(TALAO_V3)) || '{}'); } catch (e) { return {}; } },
           isolados: () => MigracaoLocal.isoladosResumo(),
           // só para os testes (QA-1): simula a ficha aberta que sumiu da memória — a gravação tem de virar erro visível
-          esquecerNaMemoria: (id) => { state.demandas = state.demandas.filter((d) => d.id !== id); return true; }
+          esquecerNaMemoria: (id) => { state.demandas = state.demandas.filter((d) => d.id !== id); return true; },
+          // só para os testes (2.14.2): simula um aparelho desatualizado que altera a ficha e a envia
+          alterarEEnviar: (id, campos) => {
+            const d = state.demandas.find((x) => x.id === id);
+            if (!d) return false;
+            Object.assign(d, campos);
+            saveState();
+            return SharePointAdapter.upsertDemanda(d).then(() => true, () => false);
+          },
+          abrirFicha: (id) => openFichaForDemanda(id),
+          abrirDetalhe: (id) => openRepoModal(id),
+          sincronizar: () => syncDemandasFromCloud()
         };
       }
       // sai da partição (logout): grava e volta ao estado vazio de "ninguém entrou"
@@ -6305,6 +6441,7 @@
       function renderDistribuicao() {
         const me = getCurrentUser();
         PainelFiscal.atualizar();
+        try { AssinaturaRelatorio.renderPaineis(); AssinaturaRelatorio.atualizarPendencias(false).catch(() => {}); } catch (e) {}   // v2.14.2
         const fCoord = document.getElementById('distFilterCoord').value;
         document.getElementById('distSubtitulo').textContent = me.role === 'coordenador'
           ? `Coordenação de ${me.coord} — sinalize processos para sua equipe e acompanhe o atendimento.`
@@ -6438,6 +6575,7 @@
       function renderMinhasDemandas() {
         const me = getCurrentUser();
         try { DocsFiscais.atualizarResumo(); } catch (e) {}   // cartão "próxima ação" e contador da aba Documentos
+        try { AssinaturaRelatorio.renderPaineis(); AssinaturaRelatorio.atualizarPendencias(false).catch(() => {}); } catch (e) {}   // v2.14.2
         const isAdminTest = modoSandbox();   // Fase 2: só o usuário do ambiente de testes trabalha com fichas simuladas
         const fiscal = me;
 
@@ -6737,6 +6875,8 @@
         Promise.all([EvidenceStore.hydrate(tempDocsFiscais), EvidenceStore.hydrate(tempFotos)]).then(() => renderAttachmentsUI()).catch(() => {});
 
         aplicarSomenteLeituraFicha(fichaSomenteLeitura(d), d);
+        { const fin = document.getElementById('fichaFinalResultado'); if (fin) { fin.classList.add('hidden'); fin.innerHTML = ''; } }
+        try { AssinaturaRelatorio.aoAbrirFicha(d); } catch (e) {}   // v2.14.2: situação da assinatura (painel, só leitura, validação)
         checkReincidenciaFicha();
         checkReincidenciaRemota();
         updateFichaProgressPills();
@@ -6751,6 +6891,7 @@
         form.classList.toggle('ficha-somente-leitura', !!ro);
         form.querySelectorAll('input, textarea, select, button').forEach((el) => {
           if (el.type === 'submit' || el.type === 'hidden') return;
+          if (el.closest('#fichaChefiaBox')) return;   // v2.14.2: a validação da chefia continua depois da assinatura (só a caixa dela)
           if (ro) { if (el.dataset.roAntes === undefined) el.dataset.roAntes = el.disabled ? '1' : '0'; el.disabled = true; }
           else if (el.dataset.roAntes !== undefined) { el.disabled = el.dataset.roAntes === '1'; delete el.dataset.roAntes; }
         });
@@ -6765,8 +6906,11 @@
           if (ref && ref.parentNode) ref.parentNode.insertBefore(aviso, ref.nextSibling);
         }
         aviso.classList.toggle('hidden', !ro);
-        aviso.textContent = ro
-          ? `Somente leitura: esta ficha já foi validada pela chefia${d && d.validacaoAutor ? ` (${d.validacaoAutor}${d.validacaoData ? ', ' + d.validacaoData : ''})` : ''}. Para corrigir algo, peça à chefia que reabra a ficha. O despacho pode ser baixado em "Finalizar".`
+        const rel = d && d._relatorio;
+        aviso.textContent = ro && fichaTravada(d)
+          ? `Somente leitura: o relatório desta ficha está assinado${rel.codigo ? ` (código ${rel.codigo}, versão ${rel.versao || 1})` : ''} e o servidor não aceita mudanças. Para corrigir, toque em "Pedir para alterar": a chefia imediata autoriza e você assina de novo. O relatório assinado pode ser baixado em "Finalizar".`
+          : ro
+          ? `Somente leitura: esta ficha já foi validada pela chefia${d && d.validacaoAutor ? ` (${d.validacaoAutor}${d.validacaoData ? ', ' + d.validacaoData : ''})` : ''}. Para corrigir algo, peça à chefia que reabra a ficha. O relatório pode ser baixado em "Finalizar".`
           : '';
         if (!ro) { try { atualizarDocsPapel(); } catch (e) {} }
       }
@@ -6982,10 +7126,13 @@
 
       // v2.14.1 (APP-ERR-2): ficha já VALIDADA pela chefia é só leitura para o fiscal (o servidor recusa a alteração — antes a tela
       // deixava editar e a ficha ficava em recusa eterna na fila). Para mudar, a chefia reabre.
+      // v2.14.2 (Fase 0.6): ficha com o relatório ASSINADO (assinatura válida = travada no servidor) também é só leitura, para
+      // QUALQUER papel — o banco recusa a mudança de conteúdo de quem quer que seja (a validação da chefia continua livre)
       function fichaSomenteLeitura(d) {
         const me = getCurrentUser();
-        return !!d && !d.isTest && me.role === 'fiscal' && d.validacaoStatus === 'Validada';
+        return !!d && !d.isTest && ((me.role === 'fiscal' && d.validacaoStatus === 'Validada') || fichaTravada(d));
       }
+      function fichaTravada(d) { return !!(d && !d.isTest && d._relatorio && d._relatorio.assinada); }
 
       function collectFichaIntoDemanda(markConcluida = false) {
         const d = state.demandas.find(x => x.id === currentEditingId);
@@ -6996,7 +7143,14 @@
         }
         if (fichaSomenteLeitura(d)) return d;   // nada muda nem é reenviado
         if (!d._dono && Particao.atual()) d._dono = Particao.rotulo();
-        delete d._erroSync;   // o fiscal alterou a ficha recusada: ela volta a ser enviada (e a recusa, se continuar, reaparece)
+        // v2.14.2: a validação recusada porque o relatório aguarda a nova assinatura (DFP_AGUARDANDO_ASSINATURA) continua recusada
+        // enquanto a ficha estiver "Validada" aqui — gravar a ficha aberta (autossalvamento) não a reenvia (recusa definitiva, sem laço);
+        // sai com "Desfazer a validação" na fila, com "Tentar de novo" depois da assinatura ou com "Não Validar"
+        const recusaDeValidacao = d._erroSyncCodigo === 'DFP_AGUARDANDO_ASSINATURA' && d.validacaoStatus === 'Validada';
+        if (!recusaDeValidacao) {
+          delete d._erroSync;   // o fiscal alterou a ficha recusada: ela volta a ser enviada (e a recusa, se continuar, reaparece)
+          delete d._erroSyncCodigo;
+        }
 
         d.data = document.getElementById('fvData').value || todayISO();
         d.horario = document.getElementById('fvHorario').value || nowTimeHM();
@@ -7074,7 +7228,7 @@
         }
         updateFichaStatusBadge(d.status);
         const gravou = saveState();
-        if (!d.isTest) SharePointAdapter.upsertDemanda(d);
+        if (!d.isTest && !d._erroSync) SharePointAdapter.upsertDemanda(d);
         ultimaGravacaoFicha = { id: d.id, ok: gravou };
         return d;
       }
@@ -7188,7 +7342,9 @@
       }
 
       // PDF GENERATION (jsPDF + pdf-lib)
-      async function buildUnifiedDispatchPdf(d) {
+      // v2.14.2 (Fase 0.6): opcoes.assinatura = assinatura do servidor (o bloco "Assinado eletronicamente por…" sai EXATAMENTE como veio,
+      // com o código em todas as páginas); opcoes.rascunho = relatório sem assinatura (faixa e marca-d'água "NÃO ASSINADO — rascunho")
+      async function buildUnifiedDispatchPdf(d, opcoes = {}) {
         // Se ainda não tiver lat/lng mas tiver endereço, tenta geocodificar rapidamente para desenhar o mapa no PDF
         // (reconferência 3, A1: coordenada que não é número vale como "sem coordenada")
         if (!coordenadasDe(d) && d.endereco) {
@@ -7452,6 +7608,46 @@
           y += 12;
         }
 
+        if (opcoes.assinatura && opcoes.assinatura.bloco_pdf) {
+          // v2.14.2: bloco da assinatura eletrônica interna — texto do servidor, sem nenhuma troca de caractere
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          const linhasBloco = pdfTextoExato(doc, 'splitTextToSize', String(opcoes.assinatura.bloco_pdf), contentW - 8);
+          const nLinhas = Array.isArray(linhasBloco) ? linhasBloco.length : 1;
+          const hBloco = 10 + nLinhas * 4;
+          ensureSpace(hBloco + 8);
+          y += 7;
+          doc.setDrawColor(16, 122, 87);
+          doc.setFillColor(236, 253, 245);
+          doc.setLineWidth(0.4);
+          doc.rect(margin, y - 4, contentW, hBloco, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(6, 78, 59);
+          doc.text('ASSINATURA ELETRÔNICA INTERNA DO DFP', margin + 4, y + 1);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(30, 41, 59);
+          pdfTextoExato(doc, 'text', linhasBloco, margin + 4, y + 6);
+          y += hBloco + 2;
+          doc.setLineWidth(0.2);
+        } else if (opcoes.rascunho) {
+          ensureSpace(24);
+          y += 7;
+          doc.setDrawColor(190, 18, 60);
+          doc.setFillColor(255, 241, 242);
+          doc.setLineWidth(0.5);
+          doc.rect(margin, y - 4, contentW, 17, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(159, 18, 57);
+          pdfTextoExato(doc, 'text', MARCA_NAO_ASSINADO.toUpperCase(), margin + 4, y + 1);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(30, 41, 59);
+          doc.text(doc.splitTextToSize('Relatório sem a assinatura eletrônica interna do DFP: não junte ao processo como relatório assinado. Assine no app ("Assinar e gerar relatório") quando houver internet.', contentW - 8), margin + 4, y + 5.5);
+          y += 17;
+          doc.setLineWidth(0.2);
+        } else {
         // Assinatura do fiscal: eletrônica, no SEI ou com gov.br/ICP-Brasil (a desenhada na tela foi abolida)
         ensureSpace(22);
         y += 10;
@@ -7466,6 +7662,7 @@
         doc.setTextColor(110, 120, 130);
         doc.text(`Assinatura / Carimbo — Sistema DFP Campo${TenantCore.getActiveConfig().sigla_orgao ? ' (' + TenantCore.getActiveConfig().sigla_orgao + ')' : ''}`, pageW / 2, y + 8.5, { align: 'center' });
         y += 14;
+        }
 
         // Relatório de Diligência contínuo (só quebra página se não houver espaço)
         if (d.relatorio && d.relatorio.trim()) {
@@ -7569,6 +7766,8 @@
           }
         }
 
+        if (opcoes.assinatura && opcoes.assinatura.codigo) rodapeRelatorioAssinado(doc, opcoes.assinatura);
+        if (opcoes.rascunho) marcarNaoAssinado(doc);
         const basePdfBytes = doc.output('arraybuffer');
         const pdfDocs = (d.docsFiscais || []).filter(f => f.type === 'application/pdf' && f.dataUrl);
 
@@ -7583,6 +7782,8 @@
               const attached = await window.PDFLib.PDFDocument.load(bytes);
               const pages = await mergedPdf.copyPages(attached, attached.getPageIndices());
               pages.forEach(p => mergedPdf.addPage(p));
+              // v2.14.2: as páginas anexadas também levam a marca do rascunho ou o código da assinatura
+              if (opcoes.rascunho || (opcoes.assinatura && opcoes.assinatura.codigo)) await marcarPaginasAnexas(mergedPdf, pages, opcoes);
             } catch (err) {}
           }
           const finalBytes = await mergedPdf.save({ useObjectStreams: true });
@@ -7590,6 +7791,49 @@
         }
 
         return new Blob([basePdfBytes], { type: 'application/pdf' });
+      }
+
+      // v2.14.2 (Fase 0.6): marcas do relatório — sem assinatura (rascunho) e assinado (código em todas as páginas)
+      const MARCA_NAO_ASSINADO = 'NÃO ASSINADO — rascunho';
+      function marcarNaoAssinado(pdf) {
+        const paginas = (typeof pdf.getNumberOfPages === 'function' && pdf.getNumberOfPages()) || 1;
+        for (let i = 1; i <= paginas; i++) {
+          try { if (typeof pdf.setPage === 'function') pdf.setPage(i); } catch (e) {}
+          pdf.setFillColor(190, 18, 60);
+          pdf.rect(0, 0, 210, 9, 'F');
+          pdf.rect(0, 288, 210, 9, 'F');
+          pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(255, 255, 255);
+          pdfTextoExato(pdf, 'text', 'RELATÓRIO ' + MARCA_NAO_ASSINADO.toUpperCase(), 105, 6.2, { align: 'center' });
+          pdf.text('Sem a assinatura eletrônica interna do DFP: não junte ao processo como relatório assinado.', 105, 294.2, { align: 'center' });
+          pdf.setTextColor(225, 29, 72); pdf.setFontSize(30);
+          pdfTextoExato(pdf, 'text', MARCA_NAO_ASSINADO.toUpperCase(), 105, 150, { align: 'center', angle: 32 });
+        }
+        pdf.setTextColor(0, 0, 0);
+      }
+      function rodapeRelatorioAssinado(pdf, a) {
+        const paginas = (typeof pdf.getNumberOfPages === 'function' && pdf.getNumberOfPages()) || 1;
+        for (let i = 1; i <= paginas; i++) {
+          try { if (typeof pdf.setPage === 'function') pdf.setPage(i); } catch (e) {}
+          pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(6, 78, 59);
+          pdfTextoExato(pdf, 'text', `Relatório assinado eletronicamente no DFP — código verificador ${a.codigo} (versão ${a.versao || 1}) — assinatura interna; a oficial é a do SEI — pág. ${i}/${paginas}`, 105, 292.5, { align: 'center' });
+        }
+        pdf.setTextColor(0, 0, 0);
+      }
+      async function marcarPaginasAnexas(pdfDoc, paginas, opcoes) {
+        try {
+          const { StandardFonts, rgb } = window.PDFLib;
+          const fonte = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+          paginas.forEach((pg) => {
+            const { width } = pg.getSize();
+            if (opcoes.rascunho) {
+              pg.drawRectangle({ x: 0, y: 0, width, height: 18, color: rgb(0.75, 0.07, 0.24) });
+              pg.drawText('ANEXO DE RELATÓRIO ' + MARCA_NAO_ASSINADO.toUpperCase(), { x: 12, y: 6, size: 9, font: fonte, color: rgb(1, 1, 1) });
+            } else {
+              pg.drawText(`Anexo do relatório assinado no DFP — código ${opcoes.assinatura.codigo} (versão ${opcoes.assinatura.versao || 1})`,
+                { x: 12, y: 6, size: 7, font: fonte, color: rgb(0.02, 0.31, 0.23) });
+            }
+          });
+        } catch (e) {}
       }
 
       function downloadBlob(blob, filename) {
@@ -7786,10 +8030,12 @@
         return { abrir, fechar, aquecer, aberto: () => !!atual, rotuloSalvar };
       })();
 
-      // v2.14.1 (APP-ERR-5): "Gerar despacho" trava durante a geração (toque duplo não gera dois) e é idempotente: a mesma ficha com
-      // o mesmo conteúdo, gerada de novo em seguida, reaproveita o PDF já guardado (não grava um segundo despacho no servidor)
+      // v2.14.1 (APP-ERR-5): o botão trava durante a geração (toque duplo não gera dois).
+      // v2.14.2 (Fase 0.6): "Gerar Despacho" virou "ASSINAR E GERAR RELATÓRIO" — o fiscal responsável assina (senha de assinatura de 6
+      // dígitos, conferida no servidor) e o PDF sai com o bloco da assinatura; sem rede (ou sem poder assinar) sai o rascunho marcado
+      // "NÃO ASSINADO — rascunho". Assinado, o PDF registrado no servidor é o que se baixa de novo (não se gera um segundo).
       let despachoEmAndamento = false;
-      const despachosRecentes = new Map();   // id da ficha → { chave, blob, filename, em }
+      const despachosRecentes = new Map();   // id da ficha → { codigo, blob, filename, em } (relatório assinado gerado nesta sessão)
       async function handleGerarDespacho(sendWppAfter = false) {
         if (despachoEmAndamento) return;
         despachoEmAndamento = true;
@@ -7801,56 +8047,1018 @@
         }
       }
       async function gerarDespachoTravado(sendWppAfter) {
+        const atual = state.demandas.find((x) => x.id === currentEditingId);
         const razao = document.getElementById('fvRazaoSocial').value.trim();
         const end = document.getElementById('fvEndereco').value.trim();
-        if (!razao || !end) {
-          showToast('Preencha pelo menos Razão Social e Endereço antes de gerar o despacho.', 'error');
+        if ((!razao || !end) && !(atual && fichaSomenteLeitura(atual))) {
+          showToast('Preencha pelo menos Razão Social e Endereço antes de gerar o relatório.', 'error');
           return;
         }
         const d = collectFichaIntoDemanda(true);
         if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }
-        const somenteLeitura = fichaSomenteLeitura(d);   // APP-ERR-2: validada — só baixa o despacho, nada é regravado
         const docFiscal = validarDocumentoFiscal(d.cnpj);
         if (!docFiscal.ok) showToast(`Atenção: ${docFiscal.msg} Confira antes de juntar ao processo.`, 'warning');
-        if (!somenteLeitura && String(d.numeroFicha || '').startsWith('PROV-') && cloudReady()) await SharePointAdapter.upsertDemanda(d);
-
-        showToast('Gerando PDF completo do Despacho...', 'info');
         try {
-          const chave = await DocumentIntegrityEngine.sha256String(JSON.stringify(lightDemandaPayload({ ...d, pdfPath: '' })));
-          const anterior = despachosRecentes.get(d.id);
-          const repetido = !!(anterior && anterior.chave === chave && Date.now() - anterior.em < 10 * 60000);
-          const pdfBlob = repetido ? anterior.blob : await buildUnifiedDispatchPdf(d);
-          const safeRef = (d.referencia || d.razaoSocial || 'Vistoria').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32);
-          const filename = repetido ? anterior.filename : `Despacho_${d.numeroFicha}_${safeRef}.pdf`;
-
-          if (IS_SHAREPOINT && !d.isTest && !repetido && !somenteLeitura) {
-            const uploaded = await SharePointAdapter.uploadPdf(pdfBlob, filename, d);
-            if (uploaded) showToast('PDF salvo na nuvem (armazenamento privado).', 'success');
-            if (uploaded) despachosRecentes.set(d.id, { chave, blob: pdfBlob, filename, em: Date.now() });
-          } else if (repetido) {
-            showToast('Despacho desta ficha já gerado e guardado (sem alterações): o mesmo PDF foi reaproveitado.', 'info');
-          }
-
-          if (sendWppAfter) {
-            await shareDispatchWhatsApp(d, pdfBlob, filename);
-          } else {
-            downloadBlob(pdfBlob, filename);
-            showToast(`Despacho ${d.numeroFicha} gerado e registrado no repositório!`, 'success');
-            const fin = document.getElementById('fichaFinalResultado');
-            if (fin) {
-              fin.classList.remove('hidden');
-              fin.innerHTML = `<div class="font-bold text-emerald-900">✓ Despacho ${escapeHtml(d.numeroFicha)} gerado (PDF baixado).</div>
-                <button type="button" id="btnCompartilharDespacho" class="mt-2 px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">Enviar pelo WhatsApp / compartilhar</button>`;
-              document.getElementById('btnCompartilharDespacho').addEventListener('click', () => shareDispatchWhatsApp(d, pdfBlob, filename));
-            }
-          }
+          await AssinaturaRelatorio.assinarEGerar(d, { sendWppAfter });
         } catch (err) {
-          try { Telemetria.registrar('DESPACHO_PDF', String((err && err.message) || err), err && err.stack); } catch (x) {}
+          try { Telemetria.registrar('RELATORIO_PDF', String((err && err.message) || err), err && err.stack); } catch (x) {}
           showToast('Erro ao montar o PDF. Verifique os arquivos anexados.', 'error');
         }
       }
 
-      async function shareDispatchWhatsApp(d, pdfBlob, filename) {
+      // =====================================================================
+      // v2.14.2 — FASE 0.6: ASSINATURA ELETRÔNICA INTERNA DO RELATÓRIO DA FICHA (contrato: docs/fases/FASE_0_6_CONTRATO.md)
+      // - senha de assinatura de 6 dígitos (criar/trocar com a senha de login); nenhuma das duas é guardada no aparelho, na telemetria,
+      //   em log ou na fila: só existem no campo da tela e na chamada, e o campo é limpo depois de cada envio e ao fechar
+      // - assinar: sincroniza a ficha, confere o conteúdo (resumo canônico §8) com o do servidor, mostra o resumo do que será assinado,
+      //   a declaração e a senha; uma chave de idempotência por abertura da tela (toque duplo / nova tentativa = a mesma assinatura)
+      // - ficha assinada = travada (só leitura); "Pedir para alterar" (justificativa ≥ 15) → a chefia imediata autoriza ou recusa
+      // - a chefia: pedidos para decidir, senhas bloqueadas da equipe (desbloquear; a administração também zera), conferência por código
+      // =====================================================================
+      const AssinaturaRelatorio = (() => {
+        const $ = (id) => document.getElementById(id);
+        // ---------- conteúdo canônico e resumo (referência do contrato, §8 — conferida contra o servidor)
+        function compararCodigo(a, b) {
+          const x = Array.from(a), y = Array.from(b);
+          for (let i = 0; i < Math.min(x.length, y.length); i++) {
+            const dd = x[i].codePointAt(0) - y[i].codePointAt(0);
+            if (dd) return dd;
+          }
+          return x.length - y.length;
+        }
+        function jsonCanonico(v) {
+          if (v === null || v === undefined) return 'null';
+          if (Array.isArray(v)) return '[' + v.map(jsonCanonico).join(',') + ']';
+          if (typeof v === 'object') {
+            return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort(compararCodigo)
+              .map((k) => JSON.stringify(k) + ':' + jsonCanonico(v[k])).join(',') + '}';
+          }
+          return JSON.stringify(v);
+        }
+        async function sha256Hex(texto) {
+          const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+          return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+        }
+        async function sha256Blob(blob) {
+          const b = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+          return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+        }
+        const CHAVES_LIVRES = ['id', 'validacaoStatus', 'validacaoParecer', 'validacaoData', 'validacaoAutor', 'pdfPath', 'coord', 'fiscalizacao', 'rebalanceamento'];
+        const vazio = (v) => v === null || v === undefined || v === '';
+        function anexos(lista) {
+          if (!Array.isArray(lista)) return [];
+          return lista.map((x) => {
+            if (x === null || typeof x !== 'object' || Array.isArray(x)) return x;
+            const o = {};
+            for (const k of 'sha256 caption name type'.split(' ')) if (k in x && !vazio(x[k])) o[k] = x[k];   // (em texto corrido: o conferidor de ícones lê nomes entre aspas)
+            return o;
+          });
+        }
+        function relatorioConteudo(ficha) {
+          const p = ficha.payload && typeof ficha.payload === 'object' && !Array.isArray(ficha.payload) ? ficha.payload : {};
+          const c = {};
+          for (const [k, v] of Object.entries(p)) {
+            if (CHAVES_LIVRES.includes(k) || k.startsWith('_') || ['fotos', 'docsFiscais', 'numeroFicha', 'status', 'fiscalId'].includes(k)) continue;
+            if (vazio(v)) continue;
+            c[k] = v;
+          }
+          c.fotos = anexos(p.fotos);
+          c.docsFiscais = anexos(p.docsFiscais);
+          const num = String(ficha.numero_ficha || '').trim() || (vazio(p.numeroFicha) ? null : p.numeroFicha);
+          if (!vazio(num)) c.numeroFicha = num;
+          const st = !vazio(ficha.status) ? ficha.status : (vazio(p.status) ? null : p.status);
+          if (!vazio(st)) c.status = st;
+          const fi = !vazio(ficha.fiscal_id) ? ficha.fiscal_id : (vazio(p.fiscalId) ? null : p.fiscalId);
+          if (!vazio(fi)) c.fiscalId = fi;
+          return { formato: 'dfp-relatorio-1', ficha_id: ficha.id, municipio: ficha.tenant_id, conteudo: c };
+        }
+        // a ficha DESTE aparelho como o servidor a guardaria (o mesmo corpo que a sincronização envia; o JSON tira o que é undefined)
+        function resumoLocal(d) {
+          const payload = JSON.parse(JSON.stringify(lightDemandaPayload(d)));
+          return sha256Hex(jsonCanonico(relatorioConteudo({ id: d.id, tenant_id: municipioDoDono(donoDe(d)), numero_ficha: d.numeroFicha,
+            status: d.status, fiscal_id: d.fiscalId, payload })));
+        }
+
+        // ---------- chamadas ao banco (o "hint" é o código estável; a mensagem vem com "DFP: ")
+        function erroDe(error) {
+          const e = new Error(String((error && error.message) || 'Erro ao comunicar com o servidor.'));
+          e.code = error && error.code; e.hint = (error && error.hint) || ''; e.details = (error && error.details) || '';
+          e.rede = !e.hint && !/^DFP:/.test(e.message) && ERRO_REDE.test(e.message);
+          return e;
+        }
+        async function chamar(fn, args) {
+          let r;
+          try { r = await sbClient.rpc(fn, args); } catch (x) { throw erroDe({ message: String((x && x.message) || x) }); }
+          if (r.error) throw erroDe(r.error);
+          return r.data;
+        }
+        const mensagem = (e) => (e && e.rede ? MSG_SEM_REDE : friendlyDbError(e));
+        const contexto = () => ({ dispositivo_id: getDeviceId(), user_agent: String(navigator.userAgent || '').slice(0, 300) });
+        function novaChave() {
+          try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+          const b = crypto.getRandomValues(new Uint8Array(16));
+          return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        }
+        const disponivel = () => IS_SHAREPOINT && !modoSandbox();
+        const minutos = (s) => { const m = Math.max(1, Math.round(Number(s || 60) / 60)); return m === 1 ? '1 minuto' : `${m} minutos`; };
+        const dataHora = (iso) => { try { return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''; } catch (e) { return ''; } };
+        const MOTIVO_AGUARDANDO = { nao_assinada: 'concluída e ainda não assinada', alteracao_autorizada: 'alteração autorizada: assine a nova versão',
+          devolucao_chefia: 'devolvida pela chefia: corrija e assine de novo' };
+
+        // ---------- situação da assinatura guardada na ficha (_relatorio: marca do aparelho; a fonte é o servidor)
+        function daAssinatura(a, extra) {
+          return Object.assign({ assinada: true, id: a.id, codigo: a.codigo, versao: a.versao, servidor_id: a.servidor_id, servidor_nome: a.servidor_nome,
+            servidor_matricula: a.servidor_matricula, assinado_em: a.assinado_em, assinado_em_local: a.assinado_em_local || '', pdf_path: a.pdf_path || null,
+            pdf_sha256: a.pdf_sha256 || null, bloco_pdf: a.bloco_pdf || '' }, extra || {});
+        }
+        function situacaoDaLista(a) { return a ? daAssinatura(a) : { assinada: false }; }
+        async function carregarValidas() {
+          if (!cloudReady() || !disponivel()) return null;
+          try {
+            const mapa = new Map();
+            for (let de = 0; de < 5000; de += 1000) {
+              const { data, error } = await sbClient.from('dfp_relatorio_assinaturas')
+                .select('id, demanda_id, versao, codigo, servidor_id, servidor_nome, servidor_matricula, assinado_em, pdf_path, pdf_sha256')
+                .eq('situacao', 'valida').range(de, de + 999);
+              if (error || !Array.isArray(data)) return null;
+              data.forEach((a) => mapa.set(a.demanda_id, a));
+              if (data.length < 1000) break;
+            }
+            return mapa;
+          } catch (e) { return null; }
+        }
+        // sincronização: a situação do servidor prevalece (também na cópia protegida); guarda o bloco já conhecido da mesma assinatura
+        function mesclar(l, r) {
+          if (r._relatorio === undefined) { if (l._relatorio !== undefined) r._relatorio = l._relatorio; return; }
+          const novo = { ...r._relatorio };
+          const ant = l._relatorio || {};
+          if (novo.assinada && ant.codigo === novo.codigo) {
+            if (!novo.bloco_pdf && ant.bloco_pdf) novo.bloco_pdf = ant.bloco_pdf;
+            if (!novo.assinado_em_local && ant.assinado_em_local) novo.assinado_em_local = ant.assinado_em_local;
+            if (ant.pedido) novo.pedido = ant.pedido;
+          }
+          if (!novo.assinada && ant.aguardando) novo.aguardando = true;
+          l._relatorio = novo; r._relatorio = novo;
+          // a recusa "ficha assinada" deixa de valer quando a ficha foi destravada (pedido autorizado ou devolução): volta a ser enviada
+          if (l._erroSync && l._erroSyncCodigo === 'DFP_FICHA_ASSINADA' && !novo.assinada) { delete l._erroSync; delete l._erroSyncCodigo; }
+        }
+        function aplicarSituacao(d, sit) {
+          if (!d || !sit) return;
+          const pedido = sit.pedido_pendente ? { id: sit.pedido_pendente.id, criado_em: sit.pedido_pendente.criado_em } : null;
+          d._relatorio = sit.assinada && sit.assinatura
+            ? daAssinatura(sit.assinatura, { pedido })
+            : { assinada: false, aguardando: !!sit.aguardando_assinatura };
+          if (!d._relatorio.aguardando) delete d._relatorio.aguardando;
+          saveState();
+        }
+        async function situacao(id) { return chamar('dfp_relatorio_situacao', { p_demanda_id: id }); }
+
+        // ---------- ficha aberta: painel da assinatura, só leitura e a caixa da chefia
+        function aoAbrirFicha(d) {
+          renderPainelFicha(d, null);
+          const consulta = !!d && !d.isTest && disponivel() && cloudReady() && typeof d._versao === 'number';
+          // ficha concluída ainda não sabida como assinada: "Validar" espera a situação do servidor (sem resposta: como antes)
+          atualizarCaixaChefia(d, null, consulta && d.status === 'Concluída' && !fichaTravada(d));
+          if (!consulta) return;
+          situacao(d.id).then((sit) => {
+            if (currentEditingId !== d.id) return;
+            const dd = state.demandas.find((x) => x.id === d.id);
+            if (!dd) return;
+            const eraTravada = fichaTravada(dd);
+            aplicarSituacao(dd, sit);
+            renderPainelFicha(dd, sit);
+            atualizarCaixaChefia(dd, sit);
+            if (eraTravada !== fichaTravada(dd)) aplicarSomenteLeituraFicha(fichaSomenteLeitura(dd), dd);
+          }).catch(() => { if (currentEditingId === d.id) atualizarCaixaChefia(d, null, false); });
+        }
+        function rotuloSituacaoPedido(p) {
+          if (!p) return '';
+          const quem = p.decidido_por_nome ? ` por ${escapeHtml(p.decidido_por_nome)}` : '';
+          if (p.situacao === 'pendente') return `Pedido de alteração enviado em ${escapeHtml(dataHora(p.criado_em))} — <b>aguardando a chefia</b>.`;
+          if (p.situacao === 'autorizado') return `Pedido de alteração <b>autorizado</b>${quem} em ${escapeHtml(dataHora(p.decidido_em))}${p.motivo_decisao ? `: “${escapeHtml(p.motivo_decisao)}”` : ''}.`;
+          if (p.situacao === 'recusado') return `Pedido de alteração <b>recusado</b>${quem} em ${escapeHtml(dataHora(p.decidido_em))}${p.motivo_decisao ? `: “${escapeHtml(p.motivo_decisao)}”` : ''}. A ficha continua travada.`;
+          if (p.situacao === 'cancelado') return p.decidido_papel === 'devolucao' ? 'Pedido de alteração encerrado pela devolução da chefia.' : 'Pedido de alteração cancelado por você.';
+          return '';
+        }
+        const BTN = 'min-h-[44px] px-3 py-1.5 rounded-lg font-bold text-[11px] flex items-center justify-center';
+        function renderPainelFicha(d, sit) {
+          const el = $('fichaAssinaturaPainel');
+          if (!el) return;
+          const rel = d && d._relatorio;
+          const me = getCurrentUser();
+          const mostrar = !!d && !d.isTest && disponivel() && (!!(rel && (rel.assinada || rel.aguardando)) || !!(sit && ((sit.historico || []).length || sit.aguardando_assinatura)));
+          el.classList.toggle('hidden', !mostrar);
+          if (!mostrar) { el.innerHTML = ''; return; }
+          const eu = (sit && sit.eu) || {};
+          const souFiscal = !!(me.id && d.fiscalId === me.id);
+          const ped = sit ? sit.pedido_pendente : null;
+          const ultimoPedido = sit && !ped ? (sit.pedidos || []).slice().sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)))[0] : null;
+          let html = '';
+          if (rel && rel.assinada) {
+            el.className = 'rounded-xl p-3 text-xs border-2 space-y-2 border-emerald-300 bg-emerald-50 text-emerald-950';
+            html += `<div class="flex items-start gap-2"><i data-lucide="badge-check" class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"></i><div class="min-w-0">
+              <b>Relatório assinado eletronicamente</b> — versão ${Number(rel.versao) || 1}, código <b class="font-mono" data-codigo-assinatura>${escapeHtml(rel.codigo || '')}</b>.
+              ${rel.servidor_nome ? `Por ${escapeHtml(rel.servidor_nome)}${rel.servidor_matricula ? ` (mat. ${escapeHtml(rel.servidor_matricula)})` : ''}${rel.assinado_em_local || rel.assinado_em ? ` em ${escapeHtml(rel.assinado_em_local || dataHora(rel.assinado_em))}` : ''}.` : ''}
+              A ficha está <b>travada</b>: para corrigir, peça a alteração — a chefia imediata autoriza e você assina de novo.</div></div>`;
+            if (ped) html += `<p class="rounded-lg bg-white/70 border border-amber-300 p-2 text-amber-950" data-pedido-situacao="pendente">${rotuloSituacaoPedido(ped)}</p>`;
+            else if (ultimoPedido && ultimoPedido.situacao === 'recusado') html += `<p class="rounded-lg bg-white/70 border border-rose-300 p-2 text-rose-950" data-pedido-situacao="recusado">${rotuloSituacaoPedido(ultimoPedido)}</p>`;
+            html += '<div class="flex flex-wrap gap-2">';
+            html += `<button type="button" data-assin-acao="baixar" class="${BTN} bg-emerald-700 text-white">Baixar relatório assinado</button>`;
+            if (souFiscal && !ped && (!sit || eu.pode_pedir_alteracao)) html += `<button type="button" data-assin-acao="pedir" class="${BTN} bg-amber-500 text-slate-950">Pedir para alterar</button>`;
+            if (ped && (eu.pode_cancelar_pedido || (souFiscal && !sit))) html += `<button type="button" data-assin-acao="cancelar-pedido" data-pedido-id="${escapeHtml(ped.id)}" class="${BTN} bg-white border border-slate-300 text-slate-800">Cancelar o pedido</button>`;
+            html += '</div>';
+          } else {
+            el.className = 'rounded-xl p-3 text-xs border-2 space-y-2 border-amber-300 bg-amber-50 text-amber-950';
+            const motivo = sit && sit.aguardando_nova_assinatura
+              ? (ultimoPedido && ultimoPedido.situacao === 'autorizado' ? rotuloSituacaoPedido(ultimoPedido) + ' Corrija o que for preciso e assine de novo (nova versão).'
+                : 'Ficha devolvida pela chefia: a assinatura anterior foi substituída. Corrija, conclua e assine de novo (nova versão).')
+              : '';
+            html += `<div class="flex items-start gap-2"><i data-lucide="file-warning" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i><div class="min-w-0">
+              <b>Relatório NÃO assinado</b>${souFiscal ? ' — aguardando a sua assinatura.' : isChefia(me) ? ' — a validação fica para depois da assinatura do fiscal.' : '.'}
+              ${motivo ? `<span class="block mt-1">${motivo}</span>` : ''}
+              ${souFiscal ? '<span class="block mt-1">Toque em "Assinar e gerar relatório" (em Finalizar). Sem internet sai só o rascunho marcado "NÃO ASSINADO".</span>' : ''}</div></div>`;
+            if (souFiscal && d.status === 'Concluída') html += `<div class="flex flex-wrap gap-2"><button type="button" data-assin-acao="assinar" class="${BTN} dfp-navy text-white">Assinar agora</button></div>`;
+          }
+          const hist = (sit && sit.historico) || [];
+          if (hist.length) {
+            html += `<details class="rounded-lg bg-white/70 border border-slate-200 p-2" data-historico-assinaturas><summary class="min-h-[44px] flex items-center font-bold cursor-pointer">Histórico de versões (${hist.length})</summary><ul class="space-y-1.5 mt-1">`
+              + hist.map((a) => `<li class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5" data-versao-assinatura="${Number(a.versao) || 0}">
+                <span class="min-w-0">Versão ${Number(a.versao) || 0} — ${a.situacao === 'valida' ? '<b class="text-emerald-800">válida</b>' : `<b class="text-slate-600">substituída</b>${a.substituida_motivo === 'devolucao_chefia' ? ' (devolução da chefia)' : a.substituida_motivo === 'alteracao_autorizada' ? ' (alteração autorizada)' : ''}`}
+                · código <span class="font-mono">${escapeHtml(a.codigo || '')}</span> · ${escapeHtml(a.assinado_em_local || dataHora(a.assinado_em))} · ${escapeHtml(a.servidor_nome || '')}</span>
+                ${a.pdf_path ? `<button type="button" data-assin-acao="pdf-versao" data-pdf-path="${escapeHtml(a.pdf_path)}" data-versao="${Number(a.versao) || 0}" class="${BTN} bg-white border border-slate-300 text-slate-800">PDF da versão ${Number(a.versao) || 0}</button>` : '<span class="text-slate-500">sem PDF registrado</span>'}
+              </li>`).join('') + '</ul></details>';
+          }
+          el.innerHTML = html;
+          try { lucide.createIcons(); } catch (e) {}
+          el.querySelectorAll('[data-assin-acao]').forEach((b) => b.addEventListener('click', () => acaoPainel(b, d.id)));
+        }
+        async function acaoPainel(b, id) {
+          const d = state.demandas.find((x) => x.id === id);
+          if (!d) return;
+          const acao = b.getAttribute('data-assin-acao');
+          if (acao === 'pedir') return PedidoAlteracao.abrir(d);
+          if (acao === 'cancelar-pedido') return PedidoAlteracao.cancelar(d, b.getAttribute('data-pedido-id'));
+          if (acao === 'assinar' || acao === 'baixar') {
+            if (currentEditingId === id) return handleGerarDespacho(false);
+            openFichaForDemanda(id); return handleGerarDespacho(false);
+          }
+          if (acao === 'pdf-versao') {
+            const blob = await baixarDoStorage(b.getAttribute('data-pdf-path'));
+            if (!blob) { showToast('Não foi possível baixar o PDF desta versão agora (sem internet ou sem acesso).', 'warning'); return; }
+            downloadBlob(blob, `Relatorio_${String(d.numeroFicha || d.id).replace(/[^A-Za-z0-9_-]+/g, '_')}_v${b.getAttribute('data-versao')}.pdf`);
+          }
+        }
+        // caixa da chefia: "Validar" só depois da assinatura (fichas da 2.14.2); ficha antiga, nunca assinada, continua validável
+        // "assinar → validar" (FASE_0_6, decisão 5): ficha que aguarda a assinatura (concluída na vigência e nunca assinada) ou a NOVA
+        // assinatura (destravada) não mostra "Validar". O servidor recusa os dois casos (eu.pode_validar = false, DFP_AGUARDANDO_ASSINATURA,
+        // regra 7 da migração 20261216000100). Ficha concluída antes da vigência: como antes.
+        function validarEsperaAssinatura(sit) {
+          return !!(sit && !sit.assinada && ((sit.eu && sit.eu.pode_validar === false) || sit.aguardando_assinatura || sit.aguardando_nova_assinatura));
+        }
+        function atualizarCaixaChefia(d, sit, aguardandoResposta) {
+          const box = $('fichaChefiaBox');
+          if (!box) return;
+          let nota = $('chefiaAssinaturaNota');
+          if (!nota) {
+            nota = document.createElement('p');
+            nota.id = 'chefiaAssinaturaNota';
+            nota.className = 'hidden rounded-lg bg-white border border-amber-300 p-2 text-xs font-bold text-amber-950';
+            const ref = $('chefiaAiReviewBox');
+            if (ref && ref.parentNode) ref.parentNode.insertBefore(nota, ref);
+          }
+          const btn = $('btnChefiaValidar');
+          const bloquear = !!aguardandoResposta || validarEsperaAssinatura(sit);
+          if (btn) { btn.disabled = bloquear; btn.classList.toggle('hidden', bloquear); }
+          let t = '';
+          if (sit && !sit.assinada && (sit.aguardando_assinatura || sit.aguardando_nova_assinatura)) t = 'Relatório não assinado: o fiscal ainda não assinou esta versão. "Validar" aparece depois da assinatura; "Não Validar" (devolver) continua disponível.';
+          else if (sit && !sit.assinada && sit.status === 'Concluída') t = 'Relatório não assinado (ficha anterior à assinatura eletrônica): pode ser validada como antes.';
+          else if (sit && sit.assinada && sit.assinatura) t = `Relatório assinado (código ${sit.assinatura.codigo}, versão ${sit.assinatura.versao}). Devolver ("Não Validar") destrava a ficha e exige nova assinatura do fiscal.`;
+          nota.textContent = t;
+          nota.classList.toggle('hidden', !t);
+        }
+
+        // ---------- sincronizar antes de assinar (a ficha do servidor é a que é assinada)
+        async function sincronizarAntes(d) {
+          for (let i = 0; i < 3; i++) {
+            if (d._conflito) {
+              showToast('Esta ficha foi alterada em outro aparelho: resolva o conflito na fila de sincronização e assine depois.', 'warning');
+              abrirFilaSincronizacao();
+              return 'conflito';
+            }
+            let r = null;
+            try { const p = ultimoEnvio.get(d.id); if (p) r = await p; } catch (e) {}
+            const precisa = getOfflineQueue().includes(d.id) || typeof d._versao !== 'number' || String(d.numeroFicha || '').startsWith('PROV-');
+            if (!precisa) return 'ok';
+            if (d._erroSync) { mostrarFinal('erro', `A ficha não foi aceita pelo servidor e por isso não pode ser assinada: ${escapeHtml(d._erroSync)}`); return 'erro'; }
+            r = await SharePointAdapter.upsertDemanda(d);
+            if (r && r.status === 'ok') continue;
+            if (r && r.status === 'conflito') continue;
+            if (!r || r.status === 'pendente' || r.erro === MSG_SEM_REDE) return 'rede';
+            mostrarFinal('erro', `A ficha não foi aceita pelo servidor e por isso não pode ser assinada: ${escapeHtml(r.erro || '')}`);
+            return 'erro';
+          }
+          return getOfflineQueue().includes(d.id) ? 'rede' : 'ok';
+        }
+        // versão do servidor no lugar da deste aparelho (as imagens já guardadas aqui continuam)
+        async function recarregarDoServidor(id) {
+          const { data, error } = await sbClient.from('dfp_demandas')
+            .select('id, payload, versao, numero_ficha, validacao_status, pdf_path, fiscalizacao_tipo_key').eq('id', id).maybeSingle();
+          if (error || !data) return null;
+          const p = data.payload || {};
+          p.id = data.id; p._versao = data.versao;
+          if (data.numero_ficha) p.numeroFicha = data.numero_ficha;
+          if (data.validacao_status) p.validacaoStatus = data.validacao_status;
+          if (data.pdf_path) p.pdfPath = data.pdf_path;
+          if (data.fiscalizacao_tipo_key) p.fiscalizacao = data.fiscalizacao_tipo_key;
+          const idx = state.demandas.findIndex((x) => x.id === id);
+          const l = idx >= 0 ? state.demandas[idx] : null;
+          const keep = (arrR, arrL) => (arrR || []).map((x) => {
+            const m = (arrL || []).find((y) => y.sha256 && y.sha256 === x.sha256 && y.dataUrl);
+            return m ? { ...x, dataUrl: m.dataUrl, stored: true } : { ...x, stored: !!x.sha256 };
+          });
+          p.fotos = keep(p.fotos, l && l.fotos);
+          p.docsFiscais = keep(p.docsFiscais, l && l.docsFiscais);
+          p._dono = Particao.rotulo();
+          if (l && l._relatorio) p._relatorio = l._relatorio;
+          if (idx >= 0) state.demandas[idx] = p; else state.demandas.push(p);
+          removeOfflineQueueId(id);
+          saveState();
+          return p;
+        }
+
+        // ---------- o fluxo "Assinar e gerar relatório"
+        async function assinarEGerar(d, opts = {}, tentativa = 0) {
+          // sem nuvem (modo local) ou ficha de teste: o PDF de sempre, sem assinatura (não existe assinatura fora do servidor)
+          if (d.isTest || !IS_SHAREPOINT) return gerarEEntregar(d, opts, null);
+          if (modoSandbox()) return rascunho(d, opts, 'O usuário do ambiente de testes não assina relatórios: saiu o rascunho NÃO assinado.');
+          if (fichaTravada(d)) return entregarAssinado(d, null, opts);
+          if (!cloudReady()) return rascunhoSemRede(d, opts);
+          const sync = await sincronizarAntes(d);
+          if (sync === 'rede') return rascunhoSemRede(d, opts);
+          if (sync !== 'ok') return;
+          let sit;
+          try { sit = await situacao(d.id); } catch (e) {
+            if (e.rede) return rascunhoSemRede(d, opts);
+            return rascunho(d, opts, `Não foi possível consultar a assinatura (${escapeHtml(mensagem(e))}): saiu o rascunho NÃO assinado.`);
+          }
+          aplicarSituacao(d, sit);
+          if (currentEditingId === d.id) { renderPainelFicha(d, sit); atualizarCaixaChefia(d, sit); }
+          if (sit.assinada) { aplicarSomenteLeituraFicha(fichaSomenteLeitura(d), d); return entregarAssinado(d, sit, opts); }
+          const eu = sit.eu || {};
+          if (!eu.pode_assinar) {
+            const impedimento = eu.impedimento_mensagem || 'Você não pode assinar este relatório.';
+            if (eu.impedimento === 'NAO_E_O_FISCAL') return rascunho(d, opts, `${escapeHtml(impedimento)} Saiu o rascunho NÃO assinado; o relatório assinado é gerado pelo fiscal responsável.`);
+            return rascunho(d, opts, `Ainda não dá para assinar: ${escapeHtml(impedimento)} Saiu o rascunho NÃO assinado.`);
+          }
+          // confere a ficha do aparelho com a do servidor ANTES de pedir a senha (o que se assina é a do servidor)
+          const local = await resumoLocal(d);
+          if (local !== sit.conteudo_sha256) {
+            const novo = await recarregarDoServidor(d.id);
+            if (novo && currentEditingId === d.id) openFichaForDemanda(d.id);
+            mostrarFinal('aviso', 'A ficha deste aparelho estava diferente da gravada no servidor (alterada em outro aparelho ou ajustada pelo servidor). '
+              + 'Recarregamos a versão do servidor: confira a ficha e toque de novo em "Assinar e gerar relatório" — só se assina o que está gravado no servidor.');
+            showToast('A ficha foi recarregada do servidor: confira e assine de novo.', 'warning');
+            return;
+          }
+          if (!eu.senha || !eu.senha.criada) {
+            showToast('Crie a sua senha de assinatura (6 dígitos) para assinar.', 'info');
+            const criou = await SenhaAssinatura.abrir({ paraAssinar: true });
+            if (!criou) return rascunhoOferecido(d, opts, 'Sem senha de assinatura o relatório não é assinado.');
+            try { sit = await situacao(d.id); } catch (e) { return rascunhoSemRede(d, opts); }
+          }
+          if (sit.eu && sit.eu.senha && sit.eu.senha.bloqueada) {
+            return rascunho(d, opts, 'Sua senha de assinatura está BLOQUEADA (5 erros seguidos). Peça o desbloqueio à chefia imediata. Saiu o rascunho NÃO assinado.');
+          }
+          const r = await DialogoAssinar.abrir(d, sit);
+          if (!r) return;
+          if (r === 'rascunho') return rascunho(d, opts, 'Você escolheu o rascunho: o relatório NÃO foi assinado.');
+          if (r === 'rede') return rascunhoSemRede(d, opts);
+          if (r === 'alterada' || r === 'ja_assinada') {
+            if (r === 'alterada') { await recarregarDoServidor(d.id); showToast('A ficha mudou no servidor: confira o resumo de novo e assine.', 'warning'); }
+            const dd = state.demandas.find((x) => x.id === d.id) || d;
+            if (currentEditingId === d.id) openFichaForDemanda(d.id);
+            if (tentativa < 1) return assinarEGerar(dd, opts, tentativa + 1);
+            return;
+          }
+          return concluirAssinado(d, r, opts);
+        }
+        async function concluirAssinado(d, a, opts) {
+          d._relatorio = daAssinatura(a);
+          delete d._erroSync; delete d._erroSyncCodigo;
+          saveState();
+          if (currentEditingId === d.id) { aplicarSomenteLeituraFicha(fichaSomenteLeitura(d), d); renderPainelFicha(d, null); aoAbrirFicha(d); }
+          showToast(`Relatório assinado — código ${a.codigo} (versão ${a.versao}).`, 'success');
+          let blob;
+          try { blob = await gerarPdf(d, { assinatura: a }); } catch (err) {
+            try { Telemetria.registrar('RELATORIO_PDF', String((err && err.message) || err), err && err.stack); } catch (x) {}
+            mostrarFinal('aviso', `Relatório assinado (código ${escapeHtml(a.codigo)}), mas o PDF não pôde ser montado agora. Toque de novo em "Assinar e gerar relatório": a assinatura é a mesma.`);
+            return;
+          }
+          const nome = nomeAssinado(d, a);
+          await enviarERegistrar(d, a, blob, nome);
+          despachosRecentes.set(d.id, { codigo: a.codigo, blob, filename: nome, em: Date.now() });
+          atualizarPendencias(true).catch(() => {});
+          return entregar(d, blob, nome, opts, a);
+        }
+        async function entregarAssinado(d, sit, opts) {
+          if (!sit && cloudReady()) {
+            try { sit = await situacao(d.id); aplicarSituacao(d, sit); if (currentEditingId === d.id) { renderPainelFicha(d, sit); atualizarCaixaChefia(d, sit); } } catch (e) { sit = null; }
+            if (sit && !sit.assinada) { aplicarSomenteLeituraFicha(fichaSomenteLeitura(d), d); return assinarEGerar(d, opts, 1); }
+          }
+          const a = sit && sit.assinatura ? sit.assinatura : d._relatorio;
+          const cache = despachosRecentes.get(d.id);
+          if (cache && a && cache.codigo === a.codigo) return entregar(d, cache.blob, cache.filename, opts, a);
+          if (a && a.pdf_path && cloudReady()) {
+            const blob = await baixarDoStorage(a.pdf_path);
+            if (blob) {
+              const nome = nomeAssinado(d, a);
+              despachosRecentes.set(d.id, { codigo: a.codigo, blob, filename: nome, em: Date.now() });
+              return entregar(d, blob, nome, opts, a);
+            }
+          }
+          if (a && a.bloco_pdf && sit) {
+            // sem PDF registrado (falhou o envio na hora): o signatário gera, envia e registra — uma vez; os demais só baixam a cópia
+            const blob = await gerarPdf(d, { assinatura: a });
+            const nome = nomeAssinado(d, a);
+            if (a.servidor_id === getCurrentUser().id && !a.pdf_path) await enviarERegistrar(d, a, blob, nome);
+            despachosRecentes.set(d.id, { codigo: a.codigo, blob, filename: nome, em: Date.now() });
+            return entregar(d, blob, nome, opts, a);
+          }
+          mostrarFinal('aviso', 'O relatório desta ficha está assinado e guardado no servidor. Sem internet agora: baixe o PDF assinado quando o sinal voltar.');
+          showToast('Sem internet: o relatório assinado é baixado do servidor quando o sinal voltar.', 'warning');
+        }
+        async function baixarDoStorage(path) {
+          if (!cloudReady() || !path) return null;
+          try {
+            const { data, error } = await sbClient.storage.from('dfp-documentos').download(path);
+            return error || !data ? null : data;
+          } catch (e) { return null; }
+        }
+        async function enviarERegistrar(d, a, blob, nome) {
+          const dono = donoDe(d);
+          if (!cloudReady() || !sessaoDoDonoOk(dono)) return false;
+          try {
+            const safe = String(nome).replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 90);
+            const path = `${municipioDoDono(dono)}/despachos/${d.id}/${Date.now()}_${safe}`;
+            const { error } = await sbClient.storage.from('dfp-documentos').upload(path, blob, { contentType: 'application/pdf', upsert: false });
+            if (error) return false;
+            const pdf_sha256 = await sha256Blob(blob);
+            try {
+              const r = await chamar('dfp_relatorio_registrar_pdf', { p: { assinatura_id: a.id, pdf_sha256, pdf_path: path } });
+              if (r && r.assinatura && d._relatorio && d._relatorio.codigo === a.codigo) Object.assign(d._relatorio, { pdf_path: r.assinatura.pdf_path, pdf_sha256: r.assinatura.pdf_sha256 });
+            } catch (e) {
+              if (e.hint !== 'DFP_PDF_JA_REGISTRADO') return false;
+            }
+            if (!sessaoDoDonoOk(dono)) return false;
+            d.pdfPath = path;   // livre na trava (§7): o PDF é gravado depois da assinatura
+            saveState();
+            SharePointAdapter.upsertDemanda(d);
+            return true;
+          } catch (e) { return false; }
+        }
+        async function gerarPdf(d, opcoes) {
+          // cópia: o gerador completa lat/lng pelo endereço (geocodificação) — a ficha assinada não pode mudar
+          const copia = JSON.parse(JSON.stringify({ ...d, fotos: [], docsFiscais: [] }));
+          copia.fotos = (d.fotos || []).map((x) => ({ ...x }));
+          copia.docsFiscais = (d.docsFiscais || []).map((x) => ({ ...x }));
+          try { await Promise.all([EvidenceStore.hydrate(copia.fotos), EvidenceStore.hydrate(copia.docsFiscais)]); } catch (e) {}
+          return buildUnifiedDispatchPdf(copia, opcoes || {});
+        }
+        const refArquivo = (d) => String(d.referencia || d.razaoSocial || 'Vistoria').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32);
+        const numArquivo = (d) => String(d.numeroFicha || d.id).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+        const nomeAssinado = (d, a) => `Relatorio_assinado_${numArquivo(d)}_v${Number(a.versao) || 1}_${refArquivo(d)}.pdf`;
+        async function gerarEEntregar(d, opts, aviso) {
+          const blob = await gerarPdf(d, {});
+          return entregar(d, blob, `Relatorio_${numArquivo(d)}_${refArquivo(d)}.pdf`, opts, null, aviso);
+        }
+        async function rascunho(d, opts, aviso) {
+          const blob = await gerarPdf(d, { rascunho: true });
+          return entregar(d, blob, `Relatorio_${numArquivo(d)}_${refArquivo(d)}_NAO_ASSINADO.pdf`, opts, 'rascunho', aviso);
+        }
+        async function rascunhoSemRede(d, opts) {
+          const me = getCurrentUser();
+          if (me.id && d.fiscalId === me.id && d.status === 'Concluída') {
+            d._relatorio = Object.assign({}, d._relatorio || {}, { assinada: false, aguardando: true });
+            saveState();
+            renderPaineis();
+          }
+          showToast('Sem internet: o relatório NÃO foi assinado (rascunho). Assine com um toque quando o sinal voltar.', 'warning');
+          return rascunho(d, opts, 'Sem internet: a assinatura precisa do servidor, então saiu o rascunho marcado "NÃO ASSINADO". A ficha ficou em "Precisa de você" (Minhas Demandas): assine com um toque quando o sinal voltar. A senha não fica guardada no aparelho.');
+        }
+        async function rascunhoOferecido(d, opts, aviso) { return rascunho(d, opts, `${escapeHtml(aviso)} Saiu o rascunho NÃO assinado.`); }
+        function mostrarFinal(tipo, html, extra) {
+          const fin = $('fichaFinalResultado');
+          if (!fin) return;
+          fin.classList.remove('hidden');
+          fin.className = `rounded-xl p-3 text-xs border ${tipo === 'ok' ? 'bg-emerald-50 border-emerald-300' : tipo === 'erro' ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950'}`;
+          fin.innerHTML = `<div class="font-bold">${html}</div>${extra || ''}`;
+        }
+        async function entregar(d, blob, filename, opts, a, aviso) {
+          const assinado = a && a !== 'rascunho' ? a : null;
+          if (opts && opts.sendWppAfter) return shareDispatchWhatsApp(d, blob, filename, a);
+          downloadBlob(blob, filename);
+          const share = '<button type="button" id="btnCompartilharDespacho" class="mt-2 min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">Enviar pelo WhatsApp / compartilhar</button>';
+          if (assinado) {
+            showToast(`Relatório ${d.numeroFicha || ''} assinado (código ${assinado.codigo}) — PDF baixado.`, 'success');
+            mostrarFinal('ok', `<span class="text-emerald-900">✓ Relatório ${escapeHtml(d.numeroFicha || '')} assinado — código <span class="font-mono" data-codigo-final>${escapeHtml(assinado.codigo)}</span> (versão ${Number(assinado.versao) || 1}). PDF baixado.</span>`, share);
+          } else if (a === 'rascunho') {
+            mostrarFinal('aviso', `${aviso || 'Rascunho NÃO assinado baixado.'} <span class="block mt-1">PDF baixado: ${escapeHtml(filename)}</span>`,
+              share + (disponivel() && d.fiscalId === getCurrentUser().id ? ' <button type="button" id="btnAssinarDoFinal" class="mt-2 min-h-[44px] px-3 py-2 rounded-lg dfp-navy text-white font-bold">Assinar agora</button>' : ''));
+          } else {
+            showToast(`Relatório ${d.numeroFicha || ''} gerado (PDF baixado).`, 'success');
+            mostrarFinal('ok', `<span class="text-emerald-900">✓ Relatório ${escapeHtml(d.numeroFicha || '')} gerado (PDF baixado).${aviso ? ' ' + aviso : ''}</span>`, share);
+          }
+          const bt = $('btnCompartilharDespacho');
+          if (bt) bt.addEventListener('click', () => shareDispatchWhatsApp(d, blob, filename, a));
+          const ba = $('btnAssinarDoFinal');
+          if (ba) ba.addEventListener('click', () => handleGerarDespacho(false));
+        }
+
+        // ---------- tela de assinatura
+        const DialogoAssinar = (() => {
+          const dlg = $('dlgAssinarRelatorio');
+          let ctx = null;   // { d, sit, chave, resolve, assinando } — uma chave de idempotência por abertura da tela
+          const erro = (t) => { const e = $('arErro'); e.innerHTML = t || ''; e.classList.toggle('hidden', !t); };
+          const acoesErro = (html) => { const e = $('arAcoesErro'); e.innerHTML = html || ''; e.classList.toggle('hidden', !html); };
+          function linha(rotulo, valor) { return valor ? `<div><span class="font-bold text-slate-600">${rotulo}:</span> ${escapeHtml(String(valor))}</div>` : ''; }
+          function resumo(sit) {
+            const c = (sit.conteudo && sit.conteudo.conteudo) || {};
+            const medidas = [c.notificado ? `Notificação ${c.notificadoNum || 's/n'}` : '', c.intimado ? `Intimação ${c.intimadoNum || 's/n'}` : '',
+              c.autuado ? `Auto de infração ${c.autuadoNum || 's/n'}${c.autuadoValor ? ` (R$ ${c.autuadoValor})` : ''}` : ''].filter(Boolean).join(' · ');
+            const docs = (c.docsFiscais || []).map((x) => (x && (x.caption || x.name)) || 'documento').join(' · ');
+            const fotos = (c.fotos || []).length;
+            return [
+              linha('Ficha', c.numeroFicha), linha('Estabelecimento', c.razaoSocial), linha('CNPJ/CPF', c.cnpj),
+              linha('Endereço', [c.endereco, c.bairro].filter(Boolean).join(' — ')), linha('Data e hora', [c.data ? formatDateBR(c.data) : '', c.horario].filter(Boolean).join(' ')),
+              linha('Constatações', c.irregularidades || 'Sem irregularidades registradas'), linha('Medidas', medidas || 'Nenhuma medida registrada'),
+              linha('Documentos', docs || 'nenhum anexado'), linha('Fotos', fotos ? `${fotos} foto(s)` : 'nenhuma'),
+              linha('Resultado sem documento', c.desfecho), linha('Despacho', c.relatorio ? String(c.relatorio).slice(0, 600) + (String(c.relatorio).length > 600 ? '…' : '') : '')
+            ].join('');
+          }
+          function travar(sim) {
+            const b = $('arAssinar');
+            b.disabled = sim; b.setAttribute('aria-busy', sim ? 'true' : 'false');
+            $('arAssinarRotulo').textContent = sim ? 'Assinando… aguarde' : 'Assinar e gerar relatório';
+          }
+          function limpar() { $('arSenha').value = ''; }
+          function abrir(d, sit) {
+            if (ctx) fechar(null);
+            return new Promise((resolve) => {
+              ctx = { d, sit, chave: novaChave(), resolve, assinando: false };
+              const c = (sit.conteudo && sit.conteudo.conteudo) || {};
+              $('arFicha').textContent = `Ficha ${sit.numero_ficha || c.numeroFicha || ''} — ${c.razaoSocial || d.razaoSocial || ''}`;
+              $('arResumo').innerHTML = resumo(sit);
+              $('arDeclaracao').textContent = (sit.eu && sit.eu.declaracao) || '';
+              $('arConfirmo').checked = false;
+              limpar(); erro(''); acoesErro(''); travar(false);
+              const t = sit.eu && sit.eu.senha && sit.eu.senha.tentativas_restantes;
+              if (t != null && t < 5) erro(`Atenção: ${Number(t)} tentativa(s) antes do bloqueio da senha de assinatura.`);
+              try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+              try { lucide.createIcons(); } catch (e) {}
+              $('arConfirmo').focus();
+            });
+          }
+          function fechar(res) {
+            const c = ctx; ctx = null;
+            limpar();
+            try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); }
+            if (c) c.resolve(res);
+          }
+          async function assinar() {
+            const c = ctx;
+            if (!c || c.assinando) return;   // toque duplo / envio repetido: uma assinatura só
+            if (!$('arConfirmo').checked) { erro('Marque a confirmação "Confirmo que sou…" para assinar.'); return; }
+            const pin = $('arSenha');
+            if (!/^[0-9]{6}$/.test(pin.value)) { erro('Digite a sua senha de assinatura (6 dígitos).'); pin.focus(); return; }
+            c.assinando = true;
+            travar(true); erro(''); acoesErro('');
+            const p = { demanda_id: c.d.id, senha: pin.value, confirmo: true, declaracao: (c.sit.eu && c.sit.eu.declaracao) || '',
+              conteudo_sha256: c.sit.conteudo_sha256, versao_ficha: c.sit.versao_ficha, chave_idempotencia: c.chave, contexto: contexto() };
+            let res = null, err = null;
+            try { res = await chamar('dfp_relatorio_assinar', { p }); } catch (e) { err = e; } finally { p.senha = null; pin.value = ''; }
+            if (ctx !== c) return;
+            c.assinando = false;
+            travar(false);
+            if (err) {
+              if (err.rede) { erro('Sem conexão com o servidor: a assinatura não foi confirmada. Toque em "Assinar" de novo quando o sinal voltar (se ela já tiver sido registrada, a mesma é reaproveitada — nunca duas) ou gere o rascunho NÃO assinado.'); return; }
+              if (err.hint === 'DFP_FICHA_ALTERADA') { fechar('alterada'); return; }
+              if (err.hint === 'DFP_JA_ASSINADA') { fechar('ja_assinada'); return; }
+              erro(escapeHtml(mensagem(err)));
+              return;
+            }
+            if (res && res.status === 'ok' && res.assinatura) { fechar(res.assinatura); return; }
+            const cod = res && res.codigo;
+            if (cod === 'SENHA_INCORRETA') { erro(`Senha de assinatura incorreta. ${Number(res.tentativas_restantes) || 0} tentativa(s) antes do bloqueio.`); pin.focus(); return; }
+            if (cod === 'SENHA_BLOQUEADA') { erro('Senha de assinatura BLOQUEADA depois de 5 erros seguidos. Peça o desbloqueio à chefia imediata (fica registrado). Enquanto isso, gere o rascunho NÃO assinado.'); return; }
+            if (cod === 'AGUARDE') { erro(`Muitas tentativas seguidas: aguarde ${minutos(res.aguarde_segundos)} e tente de novo.`); return; }
+            if (cod === 'SENHA_NAO_CRIADA') {
+              erro(res.zerada ? 'Sua senha de assinatura foi zerada pela administração: crie outra com a sua senha de login.' : 'Você ainda não tem senha de assinatura: crie a sua.');
+              acoesErro(`<button type="button" id="arCriarSenha" class="${BTN} bg-amber-500 text-slate-950">Criar senha de assinatura</button>`);
+              $('arCriarSenha').addEventListener('click', async () => { const ok = await SenhaAssinatura.abrir({ paraAssinar: true }); if (ok && ctx === c) { acoesErro(''); erro('Senha criada: digite-a e toque em Assinar.'); } });
+              return;
+            }
+            erro(escapeHtml((res && res.mensagem) || 'Assinatura recusada pelo servidor.'));
+          }
+          $('formAssinarRelatorio').addEventListener('submit', (e) => { e.preventDefault(); assinar(); });
+          $('arCancelar').addEventListener('click', () => { if (ctx && ctx.assinando) return; fechar(null); });
+          $('arRascunho').addEventListener('click', () => { if (ctx && ctx.assinando) return; fechar('rascunho'); });
+          dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (ctx && ctx.assinando) return; fechar(null); });
+          return { abrir, aberto: () => !!ctx };
+        })();
+
+        // ---------- senha de assinatura (menu do usuário)
+        const SenhaAssinatura = (() => {
+          const dlg = $('dlgSenhaAssinatura');
+          let resolver = null, enviando = false, situacaoSenha = null;
+          const erro = (t) => { const e = $('saErro'); e.textContent = t || ''; e.classList.toggle('hidden', !t); };
+          function limpar() { ['saSenhaLogin', 'saNova', 'saConfirma'].forEach((id) => { $(id).value = ''; }); }
+          function renderSituacao(s) {
+            const el = $('saSituacao');
+            if (!s) { el.textContent = 'Não foi possível consultar a situação da sua senha agora.'; return; }
+            situacaoSenha = s;
+            let t;
+            if (!s.criada) t = s.zerada_em ? `Sua senha de assinatura foi zerada pela administração em ${dataHora(s.zerada_em)}: crie outra.` : 'Você ainda não tem senha de assinatura: crie a sua.';
+            else {
+              t = `Senha criada em ${dataHora(s.criada_em)}${s.trocada_em ? `, trocada em ${dataHora(s.trocada_em)}` : ''}${s.ultimo_uso_em ? `; último uso em ${dataHora(s.ultimo_uso_em)}` : ''}.`;
+              t += s.bloqueada ? ` BLOQUEADA desde ${dataHora(s.bloqueada_em)} (5 erros seguidos): trocar a senha NÃO desbloqueia — peça o desbloqueio à chefia.` : ` ${Number(s.tentativas_restantes)} tentativa(s) antes do bloqueio.`;
+            }
+            if (s.matricula_cadastrada === false) t += ' Seu cadastro está sem matrícula: peça à administração para completá-lo (sem ela não dá para assinar).';
+            el.textContent = t;
+            $('saSalvar').textContent = s.criada ? 'Trocar senha' : 'Criar senha';
+            $('dlgSenhaAssinaturaTitulo').lastChild.textContent = s.criada ? ' Trocar a senha de assinatura' : ' Criar a senha de assinatura';
+          }
+          function fechar(ok) {
+            limpar(); erro('');
+            try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); }
+            const r = resolver; resolver = null;
+            if (r) r(!!ok);
+          }
+          async function abrir() {
+            if (modoSandbox()) { showToast('O usuário do ambiente de testes não assina relatórios.', 'info'); return false; }
+            if (!IS_SHAREPOINT || !cloudReady()) { showToast('Para criar ou trocar a senha de assinatura é preciso estar online.', 'warning'); return false; }
+            if (resolver) fechar(false);
+            limpar(); erro('');
+            $('saUsuario').value = (getCurrentUser() || {}).email || '';
+            $('saSituacao').textContent = 'Consultando a situação da sua senha…';
+            const p = new Promise((res) => { resolver = res; });
+            try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+            try { lucide.createIcons(); } catch (e) {}
+            $('saSenhaLogin').focus();
+            chamar('dfp_assinatura_minha_senha', {}).then(renderSituacao).catch(() => renderSituacao(null));
+            return p;
+          }
+          async function salvar() {
+            if (enviando) return;
+            const login = $('saSenhaLogin').value, nova = $('saNova').value, conf = $('saConfirma').value;
+            if (!login) { erro('Digite a sua senha de login (a de entrar no app).'); $('saSenhaLogin').focus(); return; }
+            if (!/^[0-9]{6}$/.test(nova)) { erro('A senha de assinatura tem exatamente 6 dígitos (só números).'); $('saNova').focus(); return; }
+            if (conf !== nova) { erro('As duas senhas de assinatura digitadas não conferem.'); $('saConfirma').value = ''; $('saConfirma').focus(); return; }
+            enviando = true; erro('');
+            const bt = $('saSalvar'); bt.disabled = true; bt.setAttribute('aria-busy', 'true');
+            const p = { senha_login: login, nova_senha: nova, confirmacao: conf, contexto: contexto() };
+            let r = null, err = null;
+            try { r = await chamar('dfp_assinatura_definir_senha', { p }); } catch (e) { err = e; }
+            finally { p.senha_login = null; p.nova_senha = null; p.confirmacao = null; limpar(); enviando = false; bt.disabled = false; bt.removeAttribute('aria-busy'); }
+            if (err) {
+              if (err.rede) erro('Sem conexão com o servidor: a senha não foi gravada. Tente de novo com internet.');
+              else if (err.hint === 'DFP_SENHA_FRACA') erro(`${mensagem(err)} Escolha 6 dígitos sem sequência, repetição, par repetido, palíndromo nem trecho da sua matrícula.`);
+              else erro(mensagem(err));
+              $('saSenhaLogin').focus();
+              return;
+            }
+            if (r && r.status === 'recusado') {
+              if (r.codigo === 'SENHA_LOGIN_INCORRETA') erro(`Senha de login incorreta. ${Number(r.tentativas_restantes) || 0} tentativa(s) antes de ter de aguardar 15 minutos.`);
+              else if (r.codigo === 'SENHA_LOGIN_INDISPONIVEL') erro('Sua conta ainda não tem senha de login (por exemplo, entrou só com código por e-mail). Defina a senha de login em "Alterar senha" e volte aqui.');
+              else if (r.codigo === 'AGUARDE') erro(`Muitas tentativas com a senha de login: aguarde ${minutos(r.aguarde_segundos)} e tente de novo.`);
+              else erro(r.mensagem || 'Recusado pelo servidor.');
+              $('saSenhaLogin').focus();
+              return;
+            }
+            if (r && r.status === 'ok') {
+              showToast(r.acao === 'trocada' ? 'Senha de assinatura trocada.' : 'Senha de assinatura criada. Ela não fica guardada no aparelho.', 'success');
+              if (r.bloqueada) showToast('Atenção: a sua assinatura continua BLOQUEADA — o desbloqueio é com a chefia imediata.', 'warning');
+              atualizarMenu(true);
+              fechar(true);
+              return;
+            }
+            erro('Resposta inesperada do servidor. Tente de novo.');
+          }
+          $('formSenhaAssinatura').addEventListener('submit', (e) => { e.preventDefault(); salvar(); });
+          $('saCancelar').addEventListener('click', () => fechar(false));
+          dlg.addEventListener('cancel', (e) => { e.preventDefault(); fechar(false); });
+          dlg.addEventListener('close', () => limpar());
+          return { abrir, situacao: () => situacaoSenha };
+        })();
+
+        // ---------- pedido para alterar ficha assinada
+        const PedidoAlteracao = (() => {
+          const dlg = $('dlgPedirAlteracao');
+          let atual = null, enviando = false;
+          const erro = (t) => { const e = $('paErro'); e.textContent = t || ''; e.classList.toggle('hidden', !t); };
+          const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+          function contar() { const n = norm($('paJustificativa').value).length; $('paContador').textContent = n < 15 ? `Mínimo de 15 caracteres (${n}/15).` : `${n} caracteres.`; }
+          function abrir(d) {
+            if (!cloudReady()) { showToast('Para pedir a alteração é preciso estar online.', 'warning'); return; }
+            atual = d;
+            $('paFicha').textContent = `Ficha ${d.numeroFicha || ''} — ${d.razaoSocial || ''}${d._relatorio && d._relatorio.codigo ? ` (assinada: código ${d._relatorio.codigo})` : ''}`;
+            $('paJustificativa').value = ''; contar(); erro('');
+            try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+            $('paJustificativa').focus();
+          }
+          function fechar() { atual = null; try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } }
+          async function enviar() {
+            if (enviando || !atual) return;
+            const just = norm($('paJustificativa').value);
+            if (just.length < 15) { erro('Escreva a justificativa com pelo menos 15 caracteres: o que precisa ser corrigido e por quê.'); return; }
+            enviando = true; const bt = $('paEnviar'); bt.disabled = true;
+            const d = atual;
+            try {
+              const r = await chamar('dfp_relatorio_pedir_alteracao', { p: { demanda_id: d.id, justificativa: just, contexto: contexto() } });
+              const quem = (r.decisores || []).map((x) => x.nome).filter(Boolean).join(', ');
+              showToast(r.repetido ? 'Esse pedido já tinha sido enviado.' : `Pedido enviado${quem ? ` para ${quem}` : ' à chefia imediata'}. Você vê a resposta aqui na ficha.`, 'success');
+              fechar();
+              aoAbrirFicha(d);
+              atualizarPendencias(true).catch(() => {});
+            } catch (e) {
+              if (e.hint === 'DFP_PEDIDO_PENDENTE') { erro('Já existe um pedido de alteração pendente para esta ficha: aguarde a chefia ou cancele o pedido.'); aoAbrirFicha(d); }
+              else if (e.hint === 'DFP_NAO_ASSINADA') { erro('Esta ficha não está assinada (não está travada): pode alterar normalmente.'); aoAbrirFicha(d); }
+              else erro(mensagem(e));
+            } finally { enviando = false; bt.disabled = false; }
+          }
+          async function cancelar(d, pedidoId) {
+            if (!pedidoId || !cloudReady()) { showToast('Para cancelar o pedido é preciso estar online.', 'warning'); return; }
+            if (!window.confirm('Cancelar o pedido de alteração? A ficha continua travada.')) return;
+            try { await chamar('dfp_relatorio_cancelar_pedido', { p: { pedido_id: pedidoId } }); showToast('Pedido cancelado.', 'info'); }
+            catch (e) { showToast(mensagem(e), 'error'); }
+            aoAbrirFicha(d);
+            atualizarPendencias(true).catch(() => {});
+          }
+          $('paJustificativa').addEventListener('input', contar);
+          $('formPedirAlteracao').addEventListener('submit', (e) => { e.preventDefault(); enviar(); });
+          $('paCancelar').addEventListener('click', fechar);
+          return { abrir, cancelar };
+        })();
+
+        // ---------- motivo de uma decisão (≥ 10 caracteres)
+        function pedirMotivo(titulo, texto, botao) {
+          const dlg = $('dlgMotivoAssinatura');
+          return new Promise((resolve) => {
+            $('maTitulo').textContent = titulo; $('maTexto').textContent = texto; $('maConfirmar').textContent = botao || 'Confirmar';
+            $('maMotivo').value = ''; const er = $('maErro'); er.classList.add('hidden');
+            const form = $('formMotivoAssinatura');
+            const fim = (v) => { form.removeEventListener('submit', ok); $('maCancelar').removeEventListener('click', cancel); dlg.removeEventListener('cancel', cancel); try { dlg.close(); } catch (e) {} resolve(v); };
+            const ok = (e) => { e.preventDefault(); const m = String($('maMotivo').value || '').replace(/\s+/g, ' ').trim();
+              if (m.length < 10) { er.textContent = 'Escreva o motivo com pelo menos 10 caracteres (fica registrado).'; er.classList.remove('hidden'); return; } fim(m); };
+            const cancel = (e) => { if (e) e.preventDefault(); fim(null); };
+            form.addEventListener('submit', ok); $('maCancelar').addEventListener('click', cancel); dlg.addEventListener('cancel', cancel);
+            try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+            $('maMotivo').focus();
+          });
+        }
+
+        // ---------- chefia: assinaturas da equipe
+        const PainelChefia = (() => {
+          const dlg = $('dlgAssinaturasEquipe');
+          let ocupado = false;
+          async function abrir() {
+            if (!cloudReady()) { showToast('As assinaturas da equipe precisam de internet.', 'warning'); return; }
+            try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+            try { lucide.createIcons(); } catch (e) {}
+            $('aeqVerificacao').innerHTML = '';
+            await carregar();
+          }
+          async function carregar() {
+            $('aeqPedidos').innerHTML = '<p class="text-slate-500">Carregando…</p>';
+            $('aeqSenhas').innerHTML = '<p class="text-slate-500">Carregando…</p>';
+            let pedidos = [], senhas = [];
+            try { pedidos = await chamar('dfp_relatorio_pedidos_pendentes', {}) || []; } catch (e) { $('aeqPedidos').innerHTML = `<p class="text-rose-800 font-bold">${escapeHtml(mensagem(e))}</p>`; pedidos = null; }
+            try { senhas = await chamar('dfp_assinatura_senhas_equipe', {}) || []; } catch (e) { $('aeqSenhas').innerHTML = `<p class="text-rose-800 font-bold">${escapeHtml(mensagem(e))}</p>`; senhas = null; }
+            if (pedidos) renderPedidos(pedidos);
+            if (senhas) renderSenhas(senhas);
+          }
+          function renderPedidos(lista) {
+            const el = $('aeqPedidos');
+            if (!lista.length) { el.innerHTML = '<p class="text-slate-500">Nenhum pedido pendente.</p>'; return; }
+            el.innerHTML = lista.map((p) => `<div class="rounded-xl border ${p.pode_decidir ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'} p-3 space-y-1.5" data-pedido="${escapeHtml(p.id)}">
+              <div class="font-extrabold text-slate-900 break-words">Ficha ${escapeHtml(p.numero_ficha || '')} — ${escapeHtml(p.razao_social || '')}</div>
+              <div class="text-[11px] text-slate-600">${escapeHtml([p.bairro, p.coordenacao].filter(Boolean).join(' · '))}${p.assinatura ? ` · assinada: código <span class="font-mono">${escapeHtml(p.assinatura.codigo || '')}</span> (versão ${Number(p.assinatura.versao) || 1})` : ''}</div>
+              <div>Pedido de <b>${escapeHtml(p.solicitante_nome || '')}</b>${p.solicitante_matricula ? ` (mat. ${escapeHtml(p.solicitante_matricula)})` : ''} em ${escapeHtml(dataHora(p.criado_em))}:</div>
+              <p class="rounded-lg bg-white border border-slate-200 p-2 whitespace-pre-line break-words">${escapeHtml(p.justificativa || '')}</p>
+              ${p.pode_decidir ? `<div class="grid grid-cols-2 gap-2">
+                <button type="button" data-decidir="autorizar" data-pedido-id="${escapeHtml(p.id)}" class="${BTN} bg-emerald-600 text-white">Autorizar alteração</button>
+                <button type="button" data-decidir="recusar" data-pedido-id="${escapeHtml(p.id)}" class="${BTN} bg-rose-600 text-white">Recusar</button></div>`
+                : '<p class="text-[11px] font-bold text-slate-500">Acompanhamento: quem decide é a chefia imediata do solicitante.</p>'}
+            </div>`).join('');
+            el.querySelectorAll('[data-decidir]').forEach((b) => b.addEventListener('click', () => decidir(b.getAttribute('data-pedido-id'), b.getAttribute('data-decidir') === 'autorizar')));
+          }
+          async function decidir(id, autorizar) {
+            if (ocupado) return;
+            const motivo = await pedirMotivo(autorizar ? 'Autorizar a alteração da ficha assinada' : 'Recusar o pedido de alteração',
+              autorizar ? 'A assinatura atual vira "substituída" (o PDF fica no histórico), a ficha destrava uma vez e o fiscal assina de novo. Se estava validada, volta a Pendente.'
+                : 'A ficha continua travada. O fiscal vê a recusa e o motivo.', autorizar ? 'Autorizar' : 'Recusar');
+            if (!motivo) return;
+            ocupado = true;
+            try {
+              const r = await chamar('dfp_relatorio_decidir_pedido', { p: { pedido_id: id, autorizar, motivo } });
+              showToast(autorizar ? `Alteração autorizada${r && r.validacao_reaberta ? ' (a validação foi reaberta)' : ''}: o fiscal corrige e assina de novo.` : 'Pedido recusado: a ficha continua travada.', 'success');
+            } catch (e) { showToast(mensagem(e), 'error'); }
+            finally { ocupado = false; }
+            await carregar();
+            atualizarPendencias(true).catch(() => {});
+            try { if (typeof syncDemandasFromCloud === 'function') syncDemandasFromCloud().then(() => { if (state.currentTab !== 'ficha') switchTab(state.currentTab); }).catch(() => {}); } catch (e) {}
+          }
+          function renderSenhas(lista) {
+            const el = $('aeqSenhas');
+            if (!lista.length) { el.innerHTML = '<p class="text-slate-500">Nenhum servidor na sua equipe.</p>'; return; }
+            el.innerHTML = lista.map((s) => {
+              const sit = !s.senha_criada ? (s.zerada_em ? `zerada em ${escapeHtml(dataHora(s.zerada_em))}` : 'sem senha criada')
+                : s.bloqueada ? `<b class="text-rose-700">BLOQUEADA</b> desde ${escapeHtml(dataHora(s.bloqueada_em))}` : 'ativa';
+              return `<div class="rounded-xl border ${s.bloqueada ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white'} p-2.5 flex flex-wrap items-center justify-between gap-2" data-senha-servidor="${escapeHtml(s.servidor_id)}">
+                <div class="min-w-0"><div class="font-extrabold text-slate-900 break-words">${escapeHtml(s.nome || '')}</div>
+                <div class="text-[11px] text-slate-600">${escapeHtml([s.matricula ? 'mat. ' + s.matricula : '', s.coord, s.papel].filter(Boolean).join(' · '))} · ${sit}</div></div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${s.bloqueada ? `<button type="button" data-senha-acao="desbloquear" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-amber-500 text-slate-950">Desbloquear</button>` : ''}
+                  ${s.pode_zerar && s.senha_criada ? `<button type="button" data-senha-acao="zerar" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-white border border-rose-300 text-rose-800">Zerar senha</button>` : ''}
+                </div></div>`;
+            }).join('');
+            el.querySelectorAll('[data-senha-acao]').forEach((b) => b.addEventListener('click', () => acaoSenha(b.getAttribute('data-senha-acao'), b.getAttribute('data-servidor'), b.getAttribute('data-nome'))));
+          }
+          async function acaoSenha(acao, servidor, nome) {
+            if (ocupado) return;
+            const motivo = await pedirMotivo(acao === 'zerar' ? `Zerar a senha de assinatura de ${nome}` : `Desbloquear a assinatura de ${nome}`,
+              acao === 'zerar' ? 'A senha atual deixa de valer na hora; o próprio servidor cria outra com a senha de login. Zerar não desbloqueia.'
+                : 'Libera a senha de assinatura bloqueada por 5 erros seguidos. Confirme antes que foi o próprio servidor quem errou.', acao === 'zerar' ? 'Zerar' : 'Desbloquear');
+            if (!motivo) return;
+            ocupado = true;
+            try {
+              const r = await chamar(acao === 'zerar' ? 'dfp_assinatura_zerar_senha' : 'dfp_assinatura_desbloquear_senha', { p: { servidor_id: servidor, motivo } });
+              showToast(acao === 'zerar' ? (r && r.zerada ? 'Senha zerada: o servidor cria outra com a senha de login.' : (r && r.mensagem) || 'Nada a zerar.')
+                : (r && r.desbloqueada ? 'Assinatura desbloqueada.' : (r && r.mensagem) || 'A senha não estava bloqueada.'), 'success');
+            } catch (e) { showToast(mensagem(e), 'error'); }
+            finally { ocupado = false; }
+            await carregar();
+            atualizarPendencias(true).catch(() => {});
+          }
+          async function verificar() {
+            const out = $('aeqVerificacao');
+            const codigo = String($('aeqCodigo').value || '').trim();
+            if (!codigo) { out.innerHTML = '<p class="text-rose-800 font-bold">Digite o código verificador do relatório.</p>'; return; }
+            let sha = null;
+            const f = $('aeqPdf').files && $('aeqPdf').files[0];
+            if (f) { try { sha = await sha256Blob(f); } catch (e) { sha = null; } }
+            out.innerHTML = '<p class="text-slate-500">Conferindo…</p>';
+            try {
+              const r = await chamar('dfp_relatorio_verificar', { p_codigo: codigo, p_pdf_sha256: sha });
+              if (!r || !r.encontrada) { out.innerHTML = '<p class="rounded-lg bg-rose-50 border border-rose-300 p-2 font-bold text-rose-900" data-verificacao="nao">Código não encontrado entre os relatórios que você pode ver.</p>'; return; }
+              const a = r.assinatura || {};
+              out.innerHTML = `<div class="rounded-lg ${a.situacao === 'valida' ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'} border p-2 space-y-1" data-verificacao="sim">
+                <div class="font-extrabold">Ficha ${escapeHtml((r.ficha && r.ficha.numero_ficha) || '')} — ${escapeHtml((r.ficha && r.ficha.razao_social) || '')}</div>
+                <div>Assinado por ${escapeHtml(a.servidor_nome || '')} (mat. ${escapeHtml(a.servidor_matricula || '')}) em ${escapeHtml(a.assinado_em_local || dataHora(a.assinado_em))} — versão ${Number(a.versao) || 1}: <b>${a.situacao === 'valida' ? 'válida' : 'substituída por versão mais nova'}</b>.</div>
+                <div>Conteúdo atual da ficha ${r.conteudo_atual_confere ? '<b class="text-emerald-800">confere</b> com o assinado' : '<b class="text-rose-800">não confere</b> com o assinado'}.</div>
+                ${r.pdf_confere === null || r.pdf_confere === undefined ? '' : `<div>PDF enviado: ${r.pdf_confere ? '<b class="text-emerald-800">é o arquivo registrado</b>' : '<b class="text-rose-800">NÃO é o arquivo registrado</b>'}.</div>`}
+              </div>`;
+            } catch (e) { out.innerHTML = `<p class="text-rose-800 font-bold">${escapeHtml(mensagem(e))}</p>`; }
+          }
+          $('aeqFechar').addEventListener('click', () => { try { dlg.close(); } catch (e) {} });
+          $('formVerificarCodigo').addEventListener('submit', (e) => { e.preventDefault(); verificar(); });
+          return { abrir, carregar };
+        })();
+
+        // ---------- "Precisa de você": aguardando assinatura (fiscal) e pedidos/senhas (chefia)
+        let pendencias = null, pendenciasEm = 0, pendenciasDe = '';
+        async function atualizarPendencias(forcar) {
+          if (!disponivel() || !cloudReady()) { renderPaineis(); return; }
+          const eu = Particao.rotulo();
+          if (!forcar && pendencias && pendenciasDe === eu && Date.now() - pendenciasEm < 30000) { renderPaineis(); return; }
+          try {
+            const r = await chamar('dfp_relatorio_pendencias', {});
+            if (Particao.rotulo() !== eu) return;
+            pendencias = r || {}; pendenciasEm = Date.now(); pendenciasDe = eu;
+            const ids = new Set((pendencias.aguardando_assinatura || []).map((x) => x.demanda_id));
+            const me = getCurrentUser();
+            let mudou = false;
+            state.demandas.forEach((d) => {
+              if (!me.id || d.fiscalId !== me.id || d.isTest) return;
+              const rel = d._relatorio || {};
+              const quer = ids.has(d.id) && !rel.assinada;
+              const naFila = getOfflineQueue().includes(d.id);
+              if (quer && !rel.aguardando) { d._relatorio = { ...rel, assinada: false, aguardando: true }; mudou = true; }
+              else if (!quer && rel.aguardando && !naFila) { const n = { ...rel }; delete n.aguardando; d._relatorio = n; mudou = true; }
+            });
+            if (mudou) saveState();
+          } catch (e) { /* sem rede ou banco sem a Fase 0.6: o painel usa o que o aparelho sabe */ }
+          renderPaineis();
+        }
+        // a ficha concluída (ou mudada) e aceita pelo servidor pode ter entrado em "aguardando assinatura": a próxima consulta não espera
+        function invalidarPendencias() {
+          pendenciasEm = 0;
+          if (state.currentTab === 'minhas-demandas' || state.currentTab === 'distribuicao') atualizarPendencias(false).catch(() => {});
+        }
+        function aguardandoLocais() {
+          const me = getCurrentUser();
+          return state.demandas.filter((d) => me.id && d.fiscalId === me.id && !d.isTest && d._relatorio && d._relatorio.aguardando && !d._relatorio.assinada);
+        }
+        function renderPaineis() {
+          try { renderPainelFiscal(); } catch (e) {}
+          try { renderPainelChefia(); } catch (e) {}
+        }
+        function renderPainelFiscal() {
+          const el = $('mdAssinaturas');
+          if (!el) return;
+          if (!disponivel()) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+          const doServidor = new Map(((pendencias && pendenciasDe === Particao.rotulo() && pendencias.aguardando_assinatura) || []).map((x) => [x.demanda_id, x]));
+          const itens = aguardandoLocais().map((d) => ({ d, p: doServidor.get(d.id) }));
+          const meusPedidos = (pendencias && pendenciasDe === Particao.rotulo() && pendencias.meus_pedidos) || [];
+          if (!itens.length && !meusPedidos.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+          el.className = 'rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950';
+          el.innerHTML = `<h3 class="text-sm font-extrabold flex items-center gap-1.5"><i data-lucide="file-signature" class="w-4 h-4"></i> Precisa de você — assinatura do relatório</h3>`
+            + itens.map(({ d, p }) => `<div class="rounded-xl bg-white border border-amber-200 p-2.5 flex flex-wrap items-center justify-between gap-2" data-aguardando-assinatura="${escapeHtml(d.id)}">
+                <div class="min-w-0"><div class="font-extrabold text-slate-900 break-words">Ficha ${escapeHtml(d.numeroFicha || '')} — ${escapeHtml(d.razaoSocial || '')}</div>
+                <div class="text-[11px] font-bold text-amber-800">Aguardando assinatura${p && MOTIVO_AGUARDANDO[p.motivo] ? ` — ${MOTIVO_AGUARDANDO[p.motivo]}` : ''}${!cloudReady() ? ' · sem sinal: assine quando a internet voltar' : ''}</div></div>
+                <button type="button" data-assinar-ficha="${escapeHtml(d.id)}" class="${BTN} dfp-navy text-white shrink-0">Assinar agora</button></div>`).join('')
+            + (meusPedidos.length ? `<div class="space-y-1">${meusPedidos.map((p) => `<p class="rounded-lg bg-white/80 border border-slate-200 p-2" data-meu-pedido="${escapeHtml(p.situacao)}">Ficha ${rotuloFichaPedido(p)}: ${rotuloSituacaoPedido(p)}</p>`).join('')}</div>` : '');
+          try { lucide.createIcons(); } catch (e) {}
+          el.querySelectorAll('[data-assinar-ficha]').forEach((b) => b.addEventListener('click', () => {
+            const id = b.getAttribute('data-assinar-ficha');
+            if (!state.demandas.some((x) => x.id === id)) { showToast('Esta ficha não está neste aparelho: sincronize e tente de novo.', 'warning'); return; }
+            openFichaForDemanda(id);
+            if (!cloudReady()) { showToast('Sem internet: a assinatura precisa do servidor. Assine quando o sinal voltar.', 'warning'); return; }
+            handleGerarDespacho(false);
+          }));
+        }
+        // o pedido de dfp_relatorio_pendencias traz só demanda_id (contrato §6.5): número e estabelecimento vêm da cópia local, se houver
+        function rotuloFichaPedido(p) {
+          const d = (state.demandas || []).find((x) => x && x.id === p.demanda_id);
+          const num = p.numero_ficha || (d && d.numeroFicha) || '';
+          const razao = p.razao_social || (d && d.razaoSocial) || '';
+          return escapeHtml(num || 'sem número') + (razao ? ' — ' + escapeHtml(razao) : '');
+        }
+        function renderPainelChefia() {
+          const el = $('distAssinaturas');
+          if (!el) return;
+          const me = getCurrentUser();
+          const pp = pendencias && pendenciasDe === Particao.rotulo() ? pendencias : null;
+          const pedidos = (pp && pp.pedidos_para_decidir) || [];
+          const senhas = (pp && pp.senhas_bloqueadas) || [];
+          if (!disponivel() || !isChefia(me) || (!pedidos.length && !senhas.length)) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+          el.className = 'rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950';
+          el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4"></i> Precisa de você — assinaturas da equipe</h3>
+              <button type="button" id="btnAbrirAssinaturasEquipe" class="${BTN} dfp-navy text-white">Abrir e decidir</button></div>`
+            + pedidos.map((p) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-pedido-decidir="${escapeHtml(p.id)}"><b>Pedido para alterar</b> a ficha ${rotuloFichaPedido(p)}, de ${escapeHtml(p.solicitante_nome || '')} (${escapeHtml(dataHora(p.criado_em))}).</p>`).join('')
+            + senhas.map((s) => `<p class="rounded-lg bg-white border border-rose-200 p-2 break-words" data-senha-bloqueada="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura bloqueada:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''} desde ${escapeHtml(dataHora(s.bloqueada_em))}.</p>`).join('');
+          try { lucide.createIcons(); } catch (e) {}
+          $('btnAbrirAssinaturasEquipe').addEventListener('click', () => PainelChefia.abrir());
+        }
+        // menu do usuário: "Senha de assinatura" (quem pode assinar: qualquer servidor com conta) e "Assinaturas da equipe" (chefia)
+        function atualizarMenu() {
+          const me = getCurrentUser();
+          const pode = disponivel() && !!(me && me.id);
+          $('btnMenuSenhaAssinatura')?.classList.toggle('hidden', !pode);
+          $('btnMenuAssinaturasEquipe')?.classList.toggle('hidden', !(pode && isChefia(me)));
+        }
+        $('btnMenuSenhaAssinatura')?.addEventListener('click', () => { try { document.getElementById('menuUsuario').classList.add('hidden'); } catch (e) {} SenhaAssinatura.abrir(); });
+        $('btnMenuAssinaturasEquipe')?.addEventListener('click', () => { try { document.getElementById('menuUsuario').classList.add('hidden'); } catch (e) {} PainelChefia.abrir(); });
+
+        // PDF pedido de fora da ficha (repositório / detalhe): assinado → o registrado; sem assinatura → como antes, com a marca se a
+        // ficha aguarda assinatura
+        async function baixarPdfDaLista(d) {
+          if (fichaTravada(d) && IS_SHAREPOINT && !d.isTest) {
+            const a = d._relatorio;
+            const cache = despachosRecentes.get(d.id);
+            if (cache && cache.codigo === a.codigo) { downloadBlob(cache.blob, cache.filename); return; }
+            let blob = a.pdf_path ? await baixarDoStorage(a.pdf_path) : null;
+            if (!blob && cloudReady()) {
+              try { const sit = await situacao(d.id); aplicarSituacao(d, sit); if (sit.assinatura && sit.assinatura.pdf_path) blob = await baixarDoStorage(sit.assinatura.pdf_path);
+                if (!blob && sit.assinatura) blob = await gerarPdf(d, { assinatura: sit.assinatura }); } catch (e) {}
+            }
+            if (blob) { downloadBlob(blob, nomeAssinado(d, a)); showToast('Relatório assinado baixado.', 'success'); return; }
+            showToast('Sem internet: o relatório assinado é baixado do servidor quando o sinal voltar.', 'warning');
+            return;
+          }
+          const aguardando = !!(d._relatorio && d._relatorio.aguardando) && IS_SHAREPOINT && !d.isTest;
+          const blob = await gerarPdf(d, aguardando ? { rascunho: true } : {});
+          downloadBlob(blob, `Relatorio_${numArquivo(d)}${aguardando ? '_NAO_ASSINADO' : ''}.pdf`);
+          showToast(aguardando ? 'PDF baixado — rascunho NÃO assinado (a ficha aguarda a assinatura do fiscal).' : 'PDF baixado!', 'success');
+        }
+
+        // fila de sincronização: ações das recusas definitivas da assinatura
+        async function usarVersaoDoServidor(id) {
+          if (!cloudReady()) { showToast('Sem internet: tente quando o sinal voltar.', 'warning'); return false; }
+          const p = await recarregarDoServidor(id);
+          if (!p) { showToast('Não foi possível ler a versão do servidor agora.', 'error'); return false; }
+          try { const sit = await situacao(id); aplicarSituacao(p, sit); } catch (e) {}
+          showToast('A versão do servidor voltou para este aparelho (a sua alteração local foi descartada).', 'info');
+          return true;
+        }
+
+        return { validarEsperaAssinatura, invalidarPendencias, assinarEGerar, aoAbrirFicha, carregarValidas, situacaoDaLista, mesclar, atualizarPendencias, renderPaineis, atualizarMenu,
+          baixarPdfDaLista, usarVersaoDoServidor, abrirPedido: (d) => PedidoAlteracao.abrir(d), abrirSenha: () => SenhaAssinatura.abrir(),
+          abrirPainelChefia: () => PainelChefia.abrir(), situacao: (id) => situacao(id), aplicarSituacao
+        };
+      })();
+
+      // v2.14.2: o resumo para o WhatsApp sai do relatório gerado — com o código da assinatura (assinado) ou o aviso de rascunho
+      async function shareDispatchWhatsApp(d, pdfBlob, filename, assinatura) {
         const fiscal = getUserById(d.fiscalId);
         const medidas = [
           d.notificado ? `Notificado (${d.notificadoNum || 's/n'})` : '',
@@ -7860,13 +9068,16 @@
 
         const geoDesp = coordenadasDe(d);   // reconferência 3 (A1): só número vai para a mensagem do despacho
         const geoLink = geoDesp ? `\nLocalização: https://maps.google.com/?q=${geoDesp.lat},${geoDesp.lng}` : '';
-        const text = `*DESPACHO DE VISTORIA - DFP*\nFicha Nº: *${d.numeroFicha}*\nProcesso/Ref.: ${d.referencia || '—'} (${d.canal})\nEstabelecimento: ${d.razaoSocial}\nEndereço: ${d.endereco} - ${d.bairro}\nData/Hora: ${formatDateBR(d.data)} ${d.horario}\nMedidas: ${medidas}\nFiscal: ${fiscal.nome} (Mat. ${fiscal.matricula})${geoLink}`;
+        const linhaAssin = assinatura && assinatura !== 'rascunho' && assinatura.codigo
+          ? `\nAssinado eletronicamente no DFP — código ${assinatura.codigo} (versão ${assinatura.versao || 1}); assinatura interna, a oficial é a do SEI`
+          : assinatura === 'rascunho' ? '\n*RASCUNHO NÃO ASSINADO*' : '';
+        const text = `*RELATÓRIO DE VISTORIA - DFP*\nFicha Nº: *${d.numeroFicha}*\nProcesso/Ref.: ${d.referencia || '—'} (${d.canal})\nEstabelecimento: ${d.razaoSocial}\nEndereço: ${d.endereco} - ${d.bairro}\nData/Hora: ${formatDateBR(d.data)} ${d.horario}\nMedidas: ${medidas}\nFiscal: ${fiscal.nome} (Mat. ${fiscal.matricula})${linhaAssin}${geoLink}`;
 
         const file = new File([pdfBlob], filename, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
-            await navigator.share({ title: `Despacho ${d.numeroFicha}`, text, files: [file] });
-            showToast('Despacho compartilhado!', 'success');
+            await navigator.share({ title: `Relatório ${d.numeroFicha}`, text, files: [file] });
+            showToast('Relatório compartilhado!', 'success');
             return;
           } catch (err) {}
         }
@@ -7935,9 +9146,7 @@
             const d = state.demandas.find(x => x.id === btn.getAttribute('data-repo-pdf'));
             if (!d) return;
             showToast('Gerando PDF da ficha...', 'info');
-            const blob = await buildUnifiedDispatchPdf(d);
-            downloadBlob(blob, `Despacho_${d.numeroFicha || d.id}.pdf`);
-            showToast('PDF baixado!', 'success');
+            await AssinaturaRelatorio.baixarPdfDaLista(d);   // v2.14.2: assinado → o PDF registrado
           });
         });
       }
@@ -8052,12 +9261,31 @@
           openFichaForDemanda(d.id);
         });
         document.getElementById('btnModalPdf').addEventListener('click', async () => {
-          await EvidenceStore.hydrate(d.fotos);
-          await EvidenceStore.hydrate(d.docsFiscais);
-          const blob = await buildUnifiedDispatchPdf(d);
-          downloadBlob(blob, `Despacho_${d.numeroFicha || d.id}.pdf`);
-          showToast('PDF baixado!', 'success');
+          await AssinaturaRelatorio.baixarPdfDaLista(d);   // v2.14.2: assinado → o PDF registrado; sem assinatura → como antes
         });
+        // v2.14.2 (Fase 0.6): "Validar" só depois da assinatura (fichas concluídas a partir da 2.14.2); a antiga, nunca assinada, como antes
+        if (isChefia(me) && IS_SHAREPOINT && !d.isTest && cloudReady() && typeof d._versao === 'number') {
+          // ficha concluída ainda não sabida como assinada: "Validar" espera a resposta (não dá para validar no intervalo)
+          const bv0 = document.getElementById('btnModalValidar');
+          const esperar = bv0 && d.status === 'Concluída' && !(d._relatorio && d._relatorio.assinada);
+          if (esperar) { bv0.classList.add('hidden'); bv0.disabled = true; }
+          const reexibir = () => { const b = document.getElementById('btnModalValidar'); if (esperar && b) { b.classList.remove('hidden'); b.disabled = false; } };
+          AssinaturaRelatorio.situacao(d.id).then((sit) => {
+            const bv = document.getElementById('btnModalValidar');
+            if (!bv || document.getElementById('modalDetalhe').classList.contains('hidden')) return;
+            if (!AssinaturaRelatorio.validarEsperaAssinatura(sit)) reexibir();
+            AssinaturaRelatorio.aplicarSituacao(d, sit);
+            const nota = document.createElement('p');
+            nota.className = 'rounded-lg bg-white border border-amber-300 p-2 text-xs font-bold text-amber-950';
+            const espera = AssinaturaRelatorio.validarEsperaAssinatura(sit);
+            nota.setAttribute('data-nota-assinatura', sit.assinada ? 'assinada' : espera ? 'bloqueia' : 'antiga');
+            if (sit.assinada && sit.assinatura) nota.textContent = `Relatório assinado (código ${sit.assinatura.codigo}, versão ${sit.assinatura.versao}).`;
+            else if (espera) { nota.textContent = 'Relatório não assinado: "Validar" aparece depois que o fiscal assinar. "Não Validar" (devolver) continua disponível.'; bv.classList.add('hidden'); bv.disabled = true; }
+            else if (sit.status === 'Concluída') nota.textContent = 'Relatório não assinado (ficha anterior à assinatura eletrônica): pode ser validada como antes.';
+            else return;
+            bv.parentNode.parentNode.insertBefore(nota, bv.parentNode);
+          }).catch(() => reexibir());   // sem resposta (banco sem a Fase 0.6, rede): como antes
+        }
       }
 
       // VIEW 5: ESTATÍSTICAS
@@ -9197,6 +10425,7 @@
           if (!(await tryStartOfflineSession(email, senha))) {
             showLoginError('loginErrorMsg', 'Sem internet. O acesso offline só funciona neste aparelho, com a mesma senha, até 12 h após o último acesso online.');
           }
+          limparSenhaDoLogin();
           return;
         }
         const btn = e.submitter || e.target.querySelector('button[type="submit"]');
@@ -9216,8 +10445,13 @@
           await startAuthenticatedSession(data.session, senha);
         } finally {
           if (btn) btn.disabled = false;
+          limparSenhaDoLogin();
         }
       });
+      // v2.14.2: a senha de login não fica no campo (escondido) da tela de entrada depois de entrar
+      function limparSenhaDoLogin() {
+        try { if (document.getElementById('loginScreen').classList.contains('hidden')) document.getElementById('loginSenhaInput').value = ''; } catch (e) {}
+      }
 
       document.getElementById('btnPrimeiroAcesso').addEventListener('click', () => {
         document.getElementById('otpEmailInput').value = normalizeEmail(document.getElementById('loginEmailInput').value);
@@ -9556,6 +10790,9 @@
         const protegida = (l) => pend.has(l.id) || !!l._conflito || envioEmAndamento(l.id);
         const merged = remote.map((r) => {
           const l = localById.get(r.id);
+          // v2.14.2: a situação da assinatura é sempre a do servidor (também na cópia protegida); a recusa definitiva "ficha assinada"
+          // deixa de valer quando a ficha foi destravada (pedido autorizado ou devolução) e a "aguardando assinatura" quando foi assinada
+          if (l) { try { AssinaturaRelatorio.mesclar(l, r); } catch (e) {} }
           if (l && protegida(l)) return l; // alteração local ainda não enviada prevalece
           r._dono = eu;
           if (l) {
@@ -9585,6 +10822,7 @@
         });
         state.demandas = merged;
         saveState();
+        try { AssinaturaRelatorio.atualizarPendencias(false).catch(() => {}); } catch (e) {}
         return remote.length;
       }
 
@@ -10319,7 +11557,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       async function anexarFotos(files, fichaOrigem) {
         if (!fichaOrigem) return;
         const dOrigem = state.demandas.find((x) => x.id === fichaOrigem);
-        if (dOrigem && fichaSomenteLeitura(dOrigem)) { showToast('Ficha validada pela chefia: só leitura.', 'info'); return; }
+        if (dOrigem && fichaSomenteLeitura(dOrigem)) { showToast(fichaTravada(dOrigem) ? 'Relatório assinado: a ficha é só leitura. Use "Pedir para alterar".' : 'Ficha validada pela chefia: só leitura.', 'info'); return; }
         showToast('Otimizando foto(s) para o PDF...', 'info');
         const novas = [];
         let falhaLocal = 0;
@@ -10358,7 +11596,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         clearTimeout(autoSaveTimer);
         trabalhoNaFicha = true;
         const atual = state.demandas.find((x) => x.id === currentEditingId);
-        if (atual && fichaSomenteLeitura(atual)) { showToast('Ficha validada pela chefia: só leitura. Peça a reabertura para alterar.', 'info'); return; }
+        if (atual && fichaSomenteLeitura(atual)) { showToast(fichaTravada(atual) ? 'Relatório assinado: a ficha é só leitura. Use "Pedir para alterar".' : 'Ficha validada pela chefia: só leitura. Peça a reabertura para alterar.', 'info'); return; }
         const d = collectFichaIntoDemanda(false);
         // QA-1: "Rascunho salvo!" só com a ficha realmente guardada no aparelho (a fila de envio já a tem: registro prévio)
         if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }
@@ -10419,7 +11657,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         d.validacaoData = nowDateTimeBR();
         d.validacaoAutor = me.nome;
         saveState();
-        SharePointAdapter.upsertDemanda(d);
+        // v2.14.2: devolver a ficha assinada destrava (a assinatura vira "substituída") — a situação é relida depois do envio
+        SharePointAdapter.upsertDemanda(d).then(() => { try { if (currentEditingId === d.id) AssinaturaRelatorio.aoAbrirFicha(d); } catch (e) {} });
         document.getElementById('chefiaStatusAtual').textContent = 'Não Validada';
         showToast('Ajuste solicitado ao fiscal.', 'warning');
       });
@@ -10960,6 +12199,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           let docs = false; try { docs = !!(me && me.id) && !isChefia(me) && DocsFiscais.disponivel(); } catch (e) {}
           document.getElementById('btnMenuMeusDocs')?.classList.toggle('hidden', !docs);
           document.getElementById('btnMenuNovidades')?.classList.toggle('hidden', !(me && me.id));
+          try { AssinaturaRelatorio.atualizarMenu(); } catch (e) {}   // v2.14.2: senha de assinatura e assinaturas da equipe
         }
         btn.addEventListener('click', (ev) => { ev.stopPropagation(); menu.classList.contains('hidden') ? abrir() : fechar(false); });
         menu.addEventListener('click', (ev) => ev.stopPropagation());
@@ -13370,16 +14610,28 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       }
       window.DFP_VALIDADORES = Object.assign(window.DFP_VALIDADORES || {}, { textoParaPdf });
       // qualquer jsPDF do app passa o texto pela normalização (despacho, ato, relatórios); o original fica no registro
+      // v2.14.2: as funções originais ficam guardadas (fora do documento) para o texto que tem de sair EXATAMENTE como veio do servidor —
+      // o bloco da assinatura do relatório (travessão "—" e acentos do Latin-1/WinAnsi, que a fonte padrão do jsPDF escreve certo)
+      const PDF_TEXTO_ORIGINAL = new WeakMap();
       function pdfSemCaracteresInvalidos(doc) {
         try {
           const n = (t) => (Array.isArray(t) ? t.map(n) : (typeof t === 'string' ? textoParaPdf(t) : t));
+          const originais = {};
           ['text', 'splitTextToSize', 'getTextWidth', 'getStringUnitWidth'].forEach((m) => {
             const orig = doc[m];
             if (typeof orig !== 'function') return;
+            originais[m] = orig;
             doc[m] = function (t, ...resto) { return orig.call(this, n(t), ...resto); };
           });
+          PDF_TEXTO_ORIGINAL.set(doc, originais);
         } catch (e) {}
         return doc;
+      }
+      // escreve o texto SEM a normalização (só para texto do próprio sistema, já no conjunto de caracteres da fonte padrão)
+      function pdfTextoExato(doc, metodo, ...args) {
+        const o = PDF_TEXTO_ORIGINAL.get(doc);
+        const f = (o && o[metodo]) || doc[metodo];
+        return f.apply(doc, args);
       }
       // campos de texto do ato (modal de emissão): normaliza e devolve o que mudou (para mostrar ao fiscal antes de emitir)
       function normalizarCamposDoAto() {
@@ -15820,7 +17072,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       const EmissaoNaFicha = (() => {
         const $e = (id) => document.getElementById(id);
         const emitidos = new Map();     // id da ficha → tipos emitidos pelo app nesta sessão (o Termo de Orientação não marca as caixas da seção 6)
-        const dispensadas = new Set();  // fichas em que o fiscal já respondeu "Não, só gerar o despacho" (não pergunta de novo)
+        const dispensadas = new Set();  // fichas em que o fiscal já respondeu "Não, só assinar e gerar o relatório" (não pergunta de novo)
         let perguntaAbertaEm = 0;
         function abrirNoTipo(tipo) {
           if (emissaoBloqueadaNaFicha()) return;
@@ -17168,8 +18420,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 <button type="button" data-use-server="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Usar a do servidor</button>
               </div>` : `<div class="flex flex-wrap gap-1.5">
                 ${erroDeCoordenacao(d) ? `<button type="button" data-gravar-coord="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Gravar com esta coordenação</button>` : ''}
-                <button type="button" data-abrir-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Abrir e corrigir</button>
-                <button type="button" data-tentar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Tentar de novo</button>
+                ${d._erroSyncCodigo === 'DFP_FICHA_ASSINADA' ? `<div class="w-full text-[11px] text-slate-700">Recusa definitiva: não é reenviada sozinha. A sua alteração continua guardada aqui como rascunho. Peça a alteração (a chefia imediata autoriza) — autorizada, ela sobe sozinha na próxima sincronização — ou volte à versão assinada.</div>
+                <button type="button" data-pedir-alteracao="${escapeHtml(d.id)}" class="min-h-[44px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Pedir para alterar</button>
+                <button type="button" data-usar-versao-servidor="${escapeHtml(d.id)}" class="min-h-[44px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Descartar minha alteração (usar a assinada)</button>`
+                : d._erroSyncCodigo === 'DFP_AGUARDANDO_ASSINATURA' ? `<div class="w-full text-[11px] text-slate-700">Recusa definitiva: não é reenviada sozinha. O relatório foi destravado e aguarda a nova assinatura do fiscal — valide depois que ele assinar.</div>
+                <button type="button" data-usar-versao-servidor="${escapeHtml(d.id)}" class="min-h-[44px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Desfazer a validação (usar a do servidor)</button>`
+                : `<button type="button" data-abrir-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Abrir e corrigir</button>`}
+                <button type="button" data-tentar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">${d._erroSyncCodigo === 'DFP_FICHA_ASSINADA' ? 'Enviar de novo (já autorizado)' : 'Tentar de novo'}</button>
                 ${typeof d._versao !== 'number' ? `<button type="button" data-descartar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (nunca foi aceita)</button>` : ''}
               </div>`}
             </div>`).join('');
@@ -17213,6 +18470,17 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
             showToast('Ficha descartada (registrado na auditoria).', 'info');
             refreshStatusUI();
             try { switchTab(state.currentTab); } catch (e) {}
+          }));
+          // v2.14.2 (Fase 0.6): recusas definitivas da assinatura
+          list.querySelectorAll('[data-pedir-alteracao]').forEach((bt) => bt.addEventListener('click', () => {
+            const d = state.demandas.find((x) => x.id === bt.getAttribute('data-pedir-alteracao'));
+            if (d) AssinaturaRelatorio.abrirPedido(d);
+          }));
+          list.querySelectorAll('[data-usar-versao-servidor]').forEach((bt) => bt.addEventListener('click', async () => {
+            const id = bt.getAttribute('data-usar-versao-servidor');
+            if (!window.confirm('Descartar a alteração feita neste aparelho e usar a versão do servidor?')) return;
+            AuditTrailEngine.log('DESCARTAR_FILA', 'demanda', id, { motivo: 'recusa_assinatura' });
+            if (await AssinaturaRelatorio.usarVersaoDoServidor(id)) { refreshStatusUI(); try { switchTab(state.currentTab); } catch (e) {} }
           }));
           list.querySelectorAll('[data-abrir-ficha]').forEach((bt) => bt.addEventListener('click', () => {
             document.getElementById('modalSyncQueue').classList.add('hidden');

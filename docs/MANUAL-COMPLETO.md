@@ -1,6 +1,6 @@
 # DFP Campo — Manual completo do usuário
 
-Versão 2.14 · para fiscais, coordenadores, diretores e administradores. Integrações com o e-Cidade e o SEI: capítulo 12.
+Versão 2.14.2 · para fiscais, coordenadores, diretores e administradores. Integrações com o e-Cidade e o SEI: capítulo 12.
 Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de suporte** (`python3 scripts/gerar-base-chatbot.py`). Ao mudar o app, atualize este arquivo e gere a base de novo.
 
 ---
@@ -55,6 +55,13 @@ Na tela de login, toque em **Primeiro acesso ou esqueci minha senha**, informe o
 4. Deixe marcado **Encerrar a sessão nos outros aparelhos** (recomendado) e toque em **Salvar nova senha**.
 A troca fica na auditoria com o meio de confirmação usado (senha atual ou código por e-mail). O acesso sem internet neste aparelho passa a usar a nova senha. O usuário do ambiente de testes não altera senha. Sem acesso ao app, use **Primeiro acesso ou esqueci minha senha** na tela de login.
 
+### Senha de assinatura (menu do usuário, 2.14.2)
+É a senha de **6 dígitos** com que você assina o relatório da ficha no app — a **assinatura eletrônica interna do DFP**. Ela não tem validade pública: a assinatura oficial continua sendo a do **SEI**. É diferente da senha de login.
+1. Toque no círculo com as suas iniciais → **Senha de assinatura** (precisa de internet). A tela mostra a situação: sem senha, ativa, bloqueada ou zerada pela administração.
+2. Digite a sua **senha de login** (a de entrar no app) e a **nova senha de assinatura** duas vezes. O servidor recusa senhas fáceis: sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula.
+3. Toque em **Criar senha** (ou **Trocar senha**).
+Ninguém vê a sua senha — nem a administração: o servidor guarda só um resumo. Ela **não fica guardada no aparelho**. Cinco erros seguidos ao assinar **bloqueiam** a assinatura; quem desbloqueia é a chefia imediata (com motivo). A administração pode **zerar** a senha (por exemplo, se alguém a viu): aí você cria outra com a senha de login. Cinco erros de senha de login nesta tela, em 15 minutos, pedem para aguardar 15 minutos. Conta que entra só por código de e-mail, sem senha de login, cria a senha de login antes (**Alterar senha**).
+
 ### Como instalar no celular
 - **Android (Chrome):** abra o endereço, toque no menu ⋮ e em **Instalar app** (ou *Adicionar à tela inicial*).
 - **iPhone (Safari):** abra o endereço, toque em Compartilhar e em **Adicionar à Tela de Início**.
@@ -103,16 +110,32 @@ No topo da seção fica **Emitir documento oficial pelo app (sai com número do 
 
 O que foi lavrado **em papel** (talão manual) fica abaixo, no quadro recolhível **Lavrei o documento em papel (só registrar o número)** — o título mostra o resumo (ex.: *1 foto/PDF de papel · Intimação nº 123*). Dentro do quadro, marque **Notificado**, **Intimado** ou **Autuado (A.I.)** e informe os números; para anexar a foto ou o PDF do papel, use **Anexar Notificação / Intimação / Auto (Ler Auto)**: o app lê e preenche número, data, prazo e valor (confira sempre). Com foto ou PDF de papel anexado, a emissão pelo app **some desta ficha** (para não duplicar o ato); removendo as fotos, ela volta. Defina o **Prazo para Retorno**; a **Data Limite** é calculada sozinha.
 
-Ao tocar em **Gerar Despacho** numa ficha com irregularidade (seção 4) e sem nenhum documento — nem emitido nem de papel —, o app pergunta **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **Não, só gerar o despacho**. A pergunta não impede o despacho e não aparece de novo naquela ficha depois do "não".
+Ao tocar em **Assinar e gerar relatório** numa ficha com irregularidade (seção 4) e sem nenhum documento — nem emitido nem de papel —, o app pergunta **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **Não, só assinar e gerar o relatório**. A pergunta não impede o relatório e não aparece de novo naquela ficha depois do "não".
 
 ### Seção 7 — Relatório / despacho do fiscal
 Toque em **Gerar Despacho Automático** para montar o texto formal com os dados da ficha (com IA quando há internet; sem ela, um modelo padrão). Revise, complete e toque em **Copiar p/ SEI** para colar no processo. O botão **Falar** também funciona aqui.
 
 ### Finalizar a ficha
-1. O despacho sai **sem assinatura desenhada** (ela não tem validade jurídica): a assinatura válida é a eletrônica, no SEI ou com gov.br/ICP-Brasil.
-2. Toque em **Gerar Despacho (PDF Completo)**: a ficha recebe número sequencial, vai para o repositório e o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado.
-3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF.
-**Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois.
+1. Toque em **Assinar e gerar relatório** (a partir da 2.14.2; antes, "Gerar Despacho"). A ficha é concluída, recebe número sequencial e é enviada ao servidor; em seguida abre a **tela de assinatura** (veja abaixo).
+2. Assinado, o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado com o bloco **Assinado eletronicamente por…** e o **código verificador**, e fica guardado no servidor.
+3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF. O despacho e o WhatsApp saem **do relatório assinado** (a mensagem leva o código verificador); sem assinatura, saem do rascunho marcado **NÃO ASSINADO**.
+**Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois. A assinatura do relatório é **interna do DFP**: a assinatura oficial do processo continua sendo a do SEI (ou gov.br/ICP-Brasil nos documentos fiscais).
+
+### Assinar o relatório da ficha (2.14.2)
+A tela de assinatura mostra o **resumo do que será assinado**, tirado da ficha como está gravada no servidor: estabelecimento, CNPJ/CPF, endereço, data e hora, constatações, medidas, documentos, fotos e despacho. Confira, marque **"Confirmo que sou … e assino este relatório"**, digite a **senha de assinatura** e toque em **Assinar e gerar relatório**.
+- Precisa de internet: antes de assinar, o app envia o que falta da ficha. Se a ficha mudou no servidor depois que a tela abriu, o app avisa, recarrega a versão do servidor e pede para conferir de novo — nunca assina um conteúdo que você não viu.
+- Toque duplo ou sinal fraco não geram duas assinaturas: o botão trava durante o envio e o servidor reconhece a repetição.
+- Sem senha de assinatura, o app abre a criação da senha antes. Senha errada mostra quantas tentativas restam; na 5ª seguida, a assinatura é **bloqueada** até a chefia desbloquear.
+- Quem assina é o **fiscal da ficha**. A chefia que abre a ficha de um fiscal não assina por ele; a ficha sem fiscal designado não é assinada.
+- **Só o rascunho (NÃO assinado)**, na própria tela, baixa o PDF marcado, sem assinar.
+- Fichas antigas, concluídas antes da 2.14.2, continuam como estavam e também podem ser assinadas.
+
+### Ficha assinada: só leitura e "Pedir para alterar"
+Assinado o relatório, a ficha fica **travada**: no app ela abre só para leitura, com o aviso e o código, e o servidor recusa qualquer mudança de conteúdo (de qualquer aparelho, também da chefia). Na ficha aparecem **Baixar relatório assinado**, **Pedir para alterar** e o **Histórico de versões** (cada versão com o seu PDF).
+Para corrigir: toque em **Pedir para alterar**, explique o que precisa mudar (pelo menos 15 caracteres) e envie. O pedido vai para a chefia imediata e a situação aparece na ficha (*aguardando a chefia*, *autorizado*, *recusado* com o motivo). Só há um pedido pendente por vez; enquanto pendente, você pode **Cancelar o pedido**. Autorizado, a ficha destrava uma vez: corrija e toque em **Assinar e gerar relatório** de novo — sai a **versão 2** (a anterior fica no histórico como substituída).
+
+### Sem internet: rascunho NÃO ASSINADO
+Sem sinal, **nada é assinado** e nada que permita assinar fica no aparelho. O app gera o PDF com a faixa e a marca-d'água **NÃO ASSINADO — rascunho** em todas as páginas (não junte ao processo) e a ficha fica em **Precisa de você → assinatura do relatório**, na aba Demandas, como *Aguardando assinatura*. Quando o sinal voltar, toque em **Assinar agora** (um toque abre a tela de assinatura).
 
 ---
 
@@ -269,6 +292,9 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 
 ## 6. Assinatura digital e validação
 
+### Assinatura interna do relatório (DFP) e assinatura oficial
+Desde a 2.14.2 o **relatório da ficha de vistoria** é assinado no próprio app com a **senha de assinatura** (capítulo 2): é a assinatura eletrônica **interna** do DFP, que registra quem assinou, quando e o resumo (SHA-256) do conteúdo e do PDF. Ela não tem validade pública: os **documentos fiscais** (intimação, auto, notificação, termo) e o processo continuam assinados por gov.br/ICP-Brasil ou pelo **SEI**, como abaixo. A chefia confere um relatório pelo código em **Menu → Assinaturas da equipe → Conferir um relatório pelo código** (e, se quiser, escolhe o PDF recebido para saber se é o arquivo registrado).
+
 ### Assinatura eletrônica do fiscal
 A assinatura desenhada na tela foi **abolida**: não tem validade jurídica. Todo documento é assinado por meio juridicamente válido (Lei 14.063/2020): **gov.br** (assinatura avançada), **certificado ICP-Brasil** (qualificada) ou **SEI**, quando o município integra o sistema. O PDF traz nome e matrícula do agente, código verificador e SHA-256; o validador mostra quem assinou e por qual meio. Sem assinatura válida, o documento não pode ser entregue.
 **Decreto do nível mínimo:** o gov.br e o SEI dependem do decreto municipal que fixa o nível mínimo de assinatura. Se o município ainda não o cadastrou, eles são aceitos só durante a transição de 30 dias; depois, o servidor recusa (*gov.br sem decreto do nível mínimo*) e você assina com certificado **ICP-Brasil**. Em produção, a cadeia do certificado precisa ser conferida até uma raiz confiável.
@@ -387,11 +413,14 @@ Ficha, fotos, talão digital, emissão e PDF funcionam sem internet. Tudo fica g
 ### Ficha "alterada em outro aparelho" (conflito)
 Se a ficha mudou no servidor (por exemplo, a chefia redistribuiu ou mudou a coordenação) enquanto a sua edição esperava envio, ela aparece na fila como **alterada em outro aparelho**, com quem mudou e quando. Escolha **Manter a minha** (a sua edição é gravada sobre a versão do servidor) ou **Usar a do servidor**. A **coordenação** da ficha é decisão da chefia: para o fiscal, a fila mostra só a coordenação atual do servidor ("definida pela chefia") e a sua edição é gravada com ela. O app só deixa de mostrar o conflito quando tem certeza de que a versão do servidor é exatamente a que o próprio aparelho enviou (gravação cuja resposta se perdeu).
 
+### Ficha assinada recusada na fila
+Se um aparelho desatualizado tentar enviar uma mudança numa ficha cujo relatório já foi assinado, o servidor recusa e a fila mostra **Recusado pelo servidor — ficha assinada**, com **Recusa definitiva: não é reenviada sozinha**. A sua alteração continua guardada como rascunho. Escolha **Pedir para alterar** (autorizado, toque em **Enviar de novo**) ou **Descartar minha alteração (usar a assinada)**. Na chefia, uma validação feita antes da nova assinatura do fiscal aparece como **validação antes da nova assinatura**, com **Desfazer a validação (usar a do servidor)**: valide depois que o fiscal assinar.
+
 ### Mensagem "Entre online p/ sincronizar"
 A sessão expirou enquanto você estava sem internet. Conecte-se, saia e entre de novo com e-mail e senha; as pendências sobem em seguida. Nada se perde.
 
 ### O que precisa de internet
-Primeiro acesso, alterar senha, **Sair de todos os aparelhos**, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
+Primeiro acesso, alterar senha, **criar ou trocar a senha de assinatura**, **assinar o relatório** (sem sinal sai o rascunho NÃO ASSINADO), **pedir alteração** de ficha assinada, **Sair de todos os aparelhos**, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
 
 ---
 
@@ -435,6 +464,15 @@ Só a **chefia** e a **administração** importam. Se um fiscal tentar (por exem
 
 ### Validar vistorias
 Aba **Validar** (Repositório & Validação): filtre por coordenação, situação, fiscal e validação. Toque em **Validar / Ver** para abrir a ficha, use **Pré-revisar com IA** (aponta lacunas e contradições) e decida: **Validar Ação Fiscal** ou **Não Validar (Solicitar Ajuste)**, com parecer. A autoria da validação é gravada pelo banco.
+**Assinar → validar (2.14.2):** a ficha concluída a partir da 2.14.2 é validada **depois** que o fiscal assina o relatório — antes disso, **Validar** não aparece e a ficha mostra *relatório ainda não assinado*. A ficha assinada fica travada também para a chefia, mas a validação continua livre. **Não Validar** devolve a ficha ao fiscal e destrava o relatório (a assinatura vira *substituída por devolução*): o fiscal corrige e assina de novo, e só então a chefia valida. Fichas concluídas antes da 2.14.2 são validadas como antes.
+
+### Pedidos de alteração e senhas de assinatura (chefia)
+Pedidos para alterar ficha assinada e senhas de assinatura bloqueadas aparecem em **Precisa de você — assinaturas da equipe**, no alto da **Distribuição**, e em **Menu → Assinaturas da equipe**:
+- **Autorizar alteração** ou **Recusar**, sempre com motivo (pelo menos 10 caracteres). Autorizado, a assinatura vigente vira *substituída* e o fiscal corrige e assina de novo; recusado, o fiscal vê o motivo.
+- **Desbloquear** a senha de assinatura de um servidor da equipe (depois de 5 erros seguidos), com motivo. Ninguém vê a senha de outro.
+- **Zerar** a senha (só a administração), com motivo: o servidor cria outra com a senha de login.
+- **Conferir um relatório pelo código** verificador e, opcionalmente, o PDF recebido.
+Cada decisão fica registrada com quem decidiu, quando e o motivo.
 
 ### Estatísticas e análise gerencial
 Aba **Dados**: concluídos x validados por fiscal, bairros mais atendidos, origem das demandas, medidas aplicadas, carga por agente e mapa das diligências. **Análise Gerencial (IA)** sugere ações de ofício por território e gargalos (sem metas por número de autos). Exporte em **CSV (BOM)** ou **XLSX Gestão**; dados pessoais saem mascarados.

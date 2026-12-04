@@ -198,6 +198,10 @@ def main():
                 if not page.evaluate("() => { const a = document.activeElement; return !a || a === document.body || !!a.closest('#modalNovidades'); }"):
                     fora.append(page.evaluate("() => document.activeElement.tagName + ' ' + (document.activeElement.textContent || '').trim().slice(0, 20)"))
             page.keyboard.press('Shift+Tab')
+            # (2.14.2: se o foco estava no PRIMEIRO botão do painel — depende de quantos destaques a versão tem —, o Shift+Tab sai da
+            # página; o seguinte tem de voltar ao painel, nunca ao app atrás dele)
+            if page.evaluate("() => { const a = document.activeElement; return !a || a === document.body; }"):
+                page.keyboard.press('Shift+Tab')
             assert not fora and page.evaluate("() => !!document.activeElement.closest('#modalNovidades')"), fora
             captura(page, '01-novidades-fiscal')
             page.click('#btnNovTodas')

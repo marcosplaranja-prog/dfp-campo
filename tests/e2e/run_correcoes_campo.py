@@ -282,8 +282,10 @@ def tempo_limite_servicos(b, s):
     ok(f'CONF-8: consulta de CNPJ pendurada — em {dt:.1f} s o fiscal é avisado ("não respondeu… preencha à mão") e a tela fica livre')
     page.wait_for_timeout(1500)
     antes = int(sql("select count(*) from storage.objects where name like '%/despachos/%'"))
+    C.criar_senha_assinatura('u_fiscal')
     t0 = time.time()
     page.evaluate("() => document.getElementById('formFichaVistoria').requestSubmit()")
+    C.assinar_relatorio(page, 'u_fiscal', 30000)   # v2.14.2: o relatório assinado é o que vai para o armazenamento
     assert C.esperar(lambda: int(sql("select count(*) from storage.objects where name like '%/despachos/%'")) > antes, 30), \
         'CONF-8: o despacho ficou preso esperando o serviço de mapas'
     dt = time.time() - t0
@@ -619,14 +621,17 @@ def despacho_duplo_e_secao(b, s):
     C.nova_ficha(page, 'Duplo Toque Ltda', C.CNPJ_OK, irreg=SEM_IRREG)   # sem irregularidade: o despacho não pergunta pela emissão
     page.wait_for_timeout(1500)
     antes = int(sql("select count(*) from storage.objects where name like '%/despachos/%'"))
+    C.criar_senha_assinatura('u_fiscal')
     # toque duplo de verdade: o 2º toque chega ~120 ms depois do 1º (dois envios no MESMO milissegundo cairiam no mesmo caminho do
-    # arquivo e o 2º seria recusado pelo armazenamento — o teste não provaria nada)
+    # arquivo e o 2º seria recusado pelo armazenamento — o teste não provaria nada). v2.14.2: abre UMA tela de assinatura
     page.evaluate("() => { const f = document.getElementById('formFichaVistoria'); f.requestSubmit(); setTimeout(() => f.requestSubmit(), 120); }")
-    page.wait_for_timeout(8000)
+    C.assinar_relatorio(page, 'u_fiscal')
+    page.wait_for_timeout(6000)
     depois = int(sql("select count(*) from storage.objects where name like '%/despachos/%'"))
     assert depois - antes == 1, ('ERR-5: toque duplo em "Gerar despacho" gravou mais de um despacho', antes, depois)
     page.evaluate("() => document.getElementById('formFichaVistoria').requestSubmit()")
     page.wait_for_timeout(5000)
+    assert not page.is_visible('#dlgAssinarRelatorio'), 'assinada: gerar de novo só baixa o relatório registrado'
     assert int(sql("select count(*) from storage.objects where name like '%/despachos/%'")) == depois, 'mesma ficha, mesmo conteúdo: o despacho é reaproveitado'
     ok('ERR-5: toque duplo grava UM despacho; gerar de novo sem mudar nada reaproveita o mesmo PDF')
     C.nova_ficha(page, 'Validacao Escondida Ltda', C.CNPJ_OK)
@@ -687,9 +692,17 @@ def semear_demanda(id_, fiscal, razao, status='Cadastrada', validacao='Pendente'
                'endereco': 'Rua Fictícia da Semente, 1', 'bairro': 'Centro', 'cnpj': '', 'irregularidades': 'Mesas no passeio', 'relatorio': '',
                'fotos': [], 'docsFiscais': [], 'validacaoStatus': validacao, 'numeroFicha': ficha}
     payload.update(extra)
-    sql(f"""insert into dfp_demandas (id, tenant_id, numero_ficha, status, fiscal_id, coordenacao, razao_social, bairro, cnpj, validacao_status, payload, criado_por)
-            values ('{id_}', 'niteroi-rj', '{ficha}', '{status}', '{fiscal}', '{coord}', $r${razao}$r$, $b${payload['bairro']}$b$, '', '{validacao}',
-                    $j${json.dumps(payload, ensure_ascii=False)}$j$::jsonb, 'u_coord') on conflict (id) do nothing""")
+    # v2.14.2: o banco só aceita "Validada" com o relatório assinado nas fichas da vigência da assinatura (regra 7 da migração
+    # 20261216000100, também no INSERT). A semente "Validada" é uma ficha ANTIGA: entra pendente, passa a ter sido concluída antes
+    # da vigência (sem os gatilhos, que mantêm a data de conclusão numa atualização) e só então é validada
+    validada_antiga = validacao == 'Validada'
+    inicial = 'Pendente' if validada_antiga else validacao
+    novo = sql(f"""insert into dfp_demandas (id, tenant_id, numero_ficha, status, fiscal_id, coordenacao, razao_social, bairro, cnpj, validacao_status, payload, criado_por)
+            values ('{id_}', 'niteroi-rj', '{ficha}', '{status}', '{fiscal}', '{coord}', $r${razao}$r$, $b${payload['bairro']}$b$, '', '{inicial}',
+                    $j${json.dumps({**payload, 'validacaoStatus': inicial}, ensure_ascii=False)}$j$::jsonb, 'u_coord') on conflict (id) do nothing returning id""")
+    if validada_antiga and novo:
+        sql(f"set session_replication_role = replica; update dfp_demandas set concluida_em = now() - interval '30 days' where id = '{id_}'")
+        sql(f"""update dfp_demandas set validacao_status = 'Validada', payload = payload || '{{"validacaoStatus": "Validada"}}'::jsonb where id = '{id_}'""")
 
 
 def liberar_talao(uid):
@@ -796,6 +809,7 @@ def pergunta_no_despacho(b, s):
     icones(ctx)
     page = C.pagina(ctx, s.erros)
     C.entrar(page, 'u_fiscal')
+    C.criar_senha_assinatura('u_fiscal')
 
     def gerar(perguntou):
         """toca em Gerar Despacho; perguntou=True: a pergunta tem de aparecer (e nada é gerado ainda)"""
@@ -807,6 +821,7 @@ def pergunta_no_despacho(b, s):
             page.wait_for_timeout(600)   # o 2º toque de um toque duplo é ignorado nos primeiros instantes
             assert _despachos() == n0, 'a pergunta vem ANTES: nenhum despacho gerado ainda'
             return n0
+        C.assinar_relatorio(page, 'u_fiscal')   # v2.14.2: sem pergunta, vai direto para a tela de assinatura
         assert C.esperar(lambda: _despachos() == n0 + 1, 25), 'sem pergunta, o despacho tem de sair direto'
         assert not page.is_visible('#dlgEmitirAntesDespacho')
         return n0
@@ -814,7 +829,7 @@ def pergunta_no_despacho(b, s):
     C.nova_ficha(page, 'Lanchonete Fictícia Sem Documento Ltda', C.CNPJ_OK)   # irregularidade: mesas no passeio
     gerar(True)
     txt = page.inner_text('#dlgEmitirAntesDespacho')
-    assert 'Foi constatada irregularidade. Emitir documento agora?' in txt and 'Não, só gerar o despacho' in txt, txt
+    assert 'Foi constatada irregularidade. Emitir documento agora?' in txt and 'Não, só assinar e gerar o relatório' in txt, txt
     assert all(t in txt for t in ('Termo de Orientação', 'Notificação', 'Intimação', 'Auto de Infração')), txt
     alturas = page.eval_on_selector_all('#dlgEmitirAntesDespacho button', 'els => els.map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))')
     assert min(alturas) >= 44, alturas
@@ -828,7 +843,8 @@ def pergunta_no_despacho(b, s):
        'o tipo escolhido abre a emissão nele')
     n0 = gerar(True)
     page.click('#btnSoGerarDespacho')
-    assert C.esperar(lambda: _despachos() == n0 + 1, 25), 'não bloqueia: "Não, só gerar o despacho" gera o despacho'
+    C.assinar_relatorio(page, 'u_fiscal')
+    assert C.esperar(lambda: _despachos() == n0 + 1, 25), 'não bloqueia: "Não, só assinar e gerar o relatório" gera o relatório'
     page.wait_for_timeout(800)
     n1 = _despachos()
     page.click('#btnGerarDespacho')
@@ -868,11 +884,12 @@ def pergunta_no_despacho(b, s):
     page.click('[data-start-ficha="d_ro_pergunta"]')
     page.wait_for_selector('#view-ficha:not(.hidden)')
     assert page.is_visible('#fichaSomenteLeituraBanner') and not page.is_visible('#fvEmitirBox')
-    with page.expect_download(timeout=20000) as dl:
+    with page.expect_download(timeout=30000) as dl:
         page.evaluate("() => document.getElementById('btnGerarDespacho').scrollIntoView({ block: 'center' })")
         page.click('#btnGerarDespacho')
-    assert dl.value.suggested_filename.startswith('Despacho_') and not page.is_visible('#dlgEmitirAntesDespacho')
-    ok('ficha só para leitura (validada): não pergunta — o despacho é baixado direto')
+        C.assinar_relatorio(page, 'u_fiscal')   # v2.14.2: a ficha antiga validada e nunca assinada pode ser assinada
+    assert dl.value.suggested_filename.startswith('Relatorio_assinado_') and not page.is_visible('#dlgEmitirAntesDespacho')
+    ok('ficha só para leitura (validada): não pergunta — vai direto para a assinatura e o relatório assinado é baixado')
     ctx.close()
 
 

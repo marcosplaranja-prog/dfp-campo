@@ -13,7 +13,7 @@
  */
 (function () {
   'use strict';
-  const VERSAO = '2.14.1';
+  const VERSAO = '2.14.2';
   let C = null;
   const esc = (s) => (C ? C.escapeHtml(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   // revisão de segurança 2 (N1): link que vem do servidor (SEI) vai para href só se for http(s) — nunca javascript:/data:

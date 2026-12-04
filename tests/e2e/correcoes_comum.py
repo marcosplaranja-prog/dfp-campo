@@ -78,6 +78,36 @@ def rpc_como(uid, fn, args):
     return json.loads(r.read())
 
 
+# v2.14.2 (Fase 0.6): "Assinar e gerar relatório" — senhas de assinatura (6 dígitos, fictícias e não triviais) e a assinatura pela tela
+PIN_ASSINATURA = {'u_fiscal': '482915', 'u_fiscal2': '730518', 'u_coord': '615384', 'u_admin': '927364'}
+
+
+def criar_senha_assinatura(uid):
+    """cria a senha de assinatura do servidor (como no menu "Senha de assinatura"), se ele ainda não tem"""
+    if sql(f"select count(*) from app.assinatura_senhas where servidor_id = '{uid}' and resumo is not null") == '1':
+        return
+    r = rpc_como(uid, 'dfp_assinatura_definir_senha', {'p': {'senha_login': SENHA[uid], 'nova_senha': PIN_ASSINATURA[uid],
+                                                              'confirmacao': PIN_ASSINATURA[uid]}})
+    assert r.get('data') and r['data'].get('status') == 'ok', r
+
+
+def assinar_relatorio(page, uid, timeout=25000):
+    """a tela de assinatura abriu ("Assinar e gerar relatório"): marca a declaração, digita a senha e assina. As tentativas CERTAS
+    anteriores saem da conta do limite por minuto do servidor (5/min) — as suítes assinam muitas fichas em sequência"""
+    page.wait_for_selector('#dlgAssinarRelatorio[open]', timeout=timeout)
+    sql(f"delete from app.assinatura_tentativas where servidor_id = '{uid}' and tipo = 'assinatura' and ok")
+    page.check('#arConfirmo')
+    page.fill('#arSenha', PIN_ASSINATURA[uid])
+    page.click('#arAssinar')
+    page.wait_for_selector('#dlgAssinarRelatorio', state='hidden', timeout=30000)
+
+
+def ficha_anterior_a_assinatura(did, dias=30):
+    """v2.14.2: a ficha passa a ter sido concluída ANTES da vigência da assinatura (como as fichas antigas): é validada como antes,
+    sem assinatura. Sem os gatilhos (o de concluida_em mantém a data antiga numa atualização)"""
+    sql(f"set session_replication_role = replica; update dfp_demandas set concluida_em = now() - interval '{int(dias)} days' where id = '{did}'")
+
+
 def navegador(p):
     return p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
 
