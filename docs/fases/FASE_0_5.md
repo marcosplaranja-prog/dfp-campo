@@ -2,7 +2,7 @@
 
 > Origem: diagnóstico da Fase 0 (`docs/DIAGNOSTICO.md` §6.6 e as auditorias em `docs/diagnostico/`). Branch: `fase-0-5-correcoes-urgentes`.
 > Versão resultante: **2.14.1** (correção; nenhuma funcionalidade nova).
-> **Situação: implementada e revisada — aguardando a aprovação do cliente para publicar na demonstração (homologação).** Plano aprovado em 03/12/2026; ajustes de uso em campo pedidos pelo cliente incluídos.
+> **Situação: CONCLUÍDA.** Plano aprovado em 03/12/2026; ajustes de uso em campo pedidos pelo cliente incluídos; **publicada na demonstração (homologação) em 04/12/2026** com a aprovação do cliente (registro em `docs/IMPLANTACAO.md`, seção v2.14.1).
 
 ## Modelo e esforço
 

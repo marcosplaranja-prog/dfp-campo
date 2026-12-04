@@ -320,6 +320,12 @@ Versão de correção, sem funcionalidade nova (`docs/fases/FASE_0_5.md`). **Ban
 - **Teto de linhas do PostgREST (I6).** `max_rows = 1000` (`supabase/config.toml`): consultas com `.limit()` maior voltam com até 1.000 linhas. Só importa acima de 1.000 registros pendentes num painel.
 - **Migração `20261215000100` reaplicada (I15).** Ela foi alterada no lugar durante a revisão. Quem aplicou uma versão anterior dela (por nome de arquivo, no `atualizar.sh`, ou por versão, no `supabase db push`) não recebe o gatilho de lat/lng, o `registros_fora_do_padrao` nem a mensagem da coordenação: **reaplique o arquivo à mão** (é idempotente). Conferência: `select to_regprocedure('app.coordenada_ok(jsonb,numeric)') is not null;` deve dar `t`.
 
+### Registro — projeto de demonstração (04/12/2026)
+- 2.14.1 publicada com a aprovação do cliente. Aplicada **só** a `20261215000100_correcoes_urgentes.sql` (versão final, commit `42ba538`); a `20261214000100` (produtividade, 2.15) **não** foi aplicada.
+- Antes: 42 fichas, nenhum id, número ou referência fora das regras novas; trilha de auditoria íntegra (demo 83, niteroi-rj 548, sao-paulo-sp 122 eventos, 0 quebras).
+- Depois: funções, gatilhos e índice novos presentes; `dfp-erros-cliente-expurgo` agendado (03:17) pela própria migração; telemetria com RLS e sem acesso anônimo; trilha íntegra com os mesmos números e 0 eventos pendentes; nenhuma função temporária de publicação restante; esquema `alvara` intacto.
+- App: `config.js`, `novidades.json` e o cache do `sw.js` na versão 2.14.1 em https://dfp-demo.pages.dev.
+
 ## v2.14.0 — Integração com o e-Cidade (cobrança do auto) e com o SEI LESTE
 
 Guias completos: `docs/INTEGRACAO-ECIDADE.md` (TI e DBA) e `docs/INTEGRACAO-SEI.md`. Roteiros de homologação em `docs/integracao/`. Decisões jurídicas pendentes: `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.
