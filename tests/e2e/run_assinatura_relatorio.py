@@ -22,6 +22,7 @@ DFP_CU_CENARIOS=fluxo_completo,… roda só alguns cenários)"""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -36,6 +37,12 @@ SEM_IRREG = 'Não foram constatadas irregularidades no ato da diligência.'
 PIN = {'u_fiscal': '482915', 'u_fiscal2': '730518', 'u_coord': '615384'}   # fictícias e não triviais
 TELAS = os.environ.get('DFP_F06_TELAS') or os.path.join(C.R.RAIZ, 'build', 'capturas-assinatura')
 CONSOLE = []   # todas as mensagens de console das páginas (a senha nunca pode aparecer)
+
+
+def imagem_pdf(arq, nome):
+    """imagem da 1ª página do PDF para as capturas (só se o pdftoppm estiver instalado — o conteúdo já foi conferido pelo texto)"""
+    if shutil.which('pdftoppm'):
+        subprocess.run(['pdftoppm', '-png', '-r', '110', '-f', '1', '-l', '1', arq, os.path.join(TELAS, nome)], check=False)
 
 
 def contexto(b, w=390, h=844, **kw):
@@ -451,7 +458,7 @@ def sem_rede(b, s):
     dados = open(arq, 'rb').read()
     t = texto_pdf_real(dados)
     assert 'NÃO ASSINADO — RASCUNHO' in t and 'RELATÓRIO NÃO ASSINADO — RASCUNHO' in t, t[:500]
-    subprocess.run(['pdftoppm', '-png', '-r', '110', '-f', '1', '-l', '1', arq, os.path.join(TELAS, '07_pdf_rascunho_nao_assinado')], check=False)
+    imagem_pdf(arq, '07_pdf_rascunho_nao_assinado')
     ctxr.close()
     ok('rascunho de verdade (gerador real): faixa e marca-d\'água "NÃO ASSINADO — rascunho" com o travessão e os acentos certos')
     # sinal de volta: um toque para assinar
@@ -685,7 +692,7 @@ def pdf_assinado_real(b, s):
     import hashlib
     reg = assinatura_bd(did)[0]
     assert hashlib.sha256(dados).hexdigest() == reg['pdf_sha256'], 'o arquivo baixado é o registrado'
-    subprocess.run(['pdftoppm', '-png', '-r', '110', '-f', '1', '-l', '1', arq, os.path.join(TELAS, '08_pdf_assinado_pagina_com_bloco')], check=False)
+    imagem_pdf(arq, '08_pdf_assinado_pagina_com_bloco')
     ctx.close()
     ok('PDF assinado (gerador real): bloco com o travessão e os acentos certos, código no rodapé e o SHA-256 do arquivo baixado = o registrado')
 
