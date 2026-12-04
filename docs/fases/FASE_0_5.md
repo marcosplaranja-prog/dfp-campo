@@ -2,7 +2,7 @@
 
 > Origem: diagnóstico da Fase 0 (`docs/DIAGNOSTICO.md` §6.6 e as auditorias em `docs/diagnostico/`). Branch: `fase-0-5-correcoes-urgentes`.
 > Versão resultante: **2.14.1** (correção; nenhuma funcionalidade nova).
-> **Situação: aguardando aprovação.** Nada foi alterado além deste plano.
+> **Situação: implementada e revisada — aguardando a aprovação do cliente para publicar na demonstração (homologação).** Plano aprovado em 03/12/2026; ajustes de uso em campo pedidos pelo cliente incluídos.
 
 ## Modelo e esforço
 
@@ -106,3 +106,15 @@ A da Fase 0, em `docs/fases/FASE_0_LINHA_DE_BASE.md`: SQL 1.242; Deno 176; impor
 
 - **Aprovar este plano.**
 - Responder, quando puder: a produção de Niterói (`dfp-campo-fipo`) roda este código? Se rodar, recomendo publicar a 2.14.1 lá logo depois da homologação. Essa publicação seria feita por você ou pela TI.
+
+## Resultado (04/12/2026)
+
+- **Revisão de segurança independente 🔒 (regra 3 do roteiro):** cinco rodadas, sem o histórico desta sessão; cada achado foi corrigido
+  com teste que falha antes e passa depois. A última rodada declarou a versão **apta para homologação**, sem achado alto ou médio aberto.
+  - 1ª rodada: 13 achados (1 alto). 2ª: 8 (1 alto, XSS pelo id da ficha). 3ª: 1 alto (XSS por latitude/longitude, existente desde a
+    v2.0), 1 médio (CI em checkout limpo), 2 baixos. 4ª: 1 baixo. 5ª: 1 baixo (pasta terminada em espaço), corrigido.
+  - Itens conhecidos que ficam para as fases seguintes: `docs/IMPLANTACAO.md`, seção v2.14.1.
+- **Testes (CI do GitHub verde):** suíte SQL com 1.461 verificações (1.208 sem a migração da 2.15); 15 suítes de tela com 312
+  verificações; 8/8 mutações mortas; Deno, importador, agente, lint e novidades.
+- **Publicação:** só a migração `20261215000100_correcoes_urgentes.sql` (a `20261214000100`, de produtividade, é da 2.15) e o app 2.14.1.
+  Conferido na demonstração (somente leitura): nenhum dado existente fora das regras novas.
