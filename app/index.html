@@ -5031,6 +5031,15 @@
       // (a mensagem do banco ficou precisa na 3ª reconferência, I4: "o fiscal não muda a coordenação de uma ficha … é com a direção ou a
       // administração"; a anterior, "só a chefia … muda a coordenação", continua reconhecida)
       const ERRO_SO_CHEFIA_COORDENACAO = /s[óo] a chefia .{0,80}muda a coordena[çc][ãa]o|o fiscal n[ãa]o muda a coordena[çc][ãa]o/i;
+      // Reconferência 4 (I16): o COORDENADOR que tenta levar para OUTRA coordenação uma ficha da coordenação dele (que ele não criou) é
+      // recusado pela RLS do banco — a regra está certa (mudar a ficha de coordenação é com a direção ou a administração), mas chegava a
+      // mensagem crua ("new row violates row-level security policy"). O app explica e a fila oferece gravar com a coordenação atual.
+      const ERRO_RLS = /row[- ]level security/i;
+      const ERRO_COORD_OUTRA = /levar a ficha para outra coordena[çc][ãa]o/i;
+      function msgCoordOutra(destino, atual) {
+        return `Levar a ficha para outra coordenação é com a direção ou a administração: a sua versão não foi gravada com a coordenação “${destino}”. `
+          + `Escolha a coordenação atual da ficha${atual ? ` (“${atual}”)` : ''} e grave de novo, ou peça a mudança à direção.`;
+      }
       function friendlyDbError(err) {
         const m = String((err && (err.message || err.error_description || err.msg)) || err || '');
         if (!/^DFP:/.test(m) && ERRO_REDE.test(m)) return MSG_SEM_REDE;
@@ -5252,7 +5261,15 @@
                 return SharePointAdapter._upsertDemanda(d, { ...opts, _coordDoServidor: true });
               }
             }
-            const msg = friendlyDbError(e);
+            let msg = friendlyDbError(e);
+            // reconferência 4 (I16): coordenador + recusa da RLS = levar a ficha para outra coordenação (a única gravação dele que a RLS
+            // recusa: a ficha que ele vê é da coordenação dele ou criada por ele) — explica em vez do erro cru; a atual é a do servidor
+            // (no conflito) ou a dele
+            if (e && e.code === '42501' && ERRO_RLS.test(String(e.message || '')) && getCurrentUser().role === 'coordenador') {
+              const destino = String((payload && payload.coord) || d.coord || '').trim();
+              const atual = String((d._conflito && d._conflito.servidor && d._conflito.servidor.coord) || getCurrentUser().coord || '').trim();
+              if (destino && normCoordenacao(destino) !== normCoordenacao(atual)) msg = msgCoordOutra(destino, atual);
+            }
             const rede = ERRO_REDE.test(String((e && e.message) || e || ''));
             if (e && ['42501', '22023', '54000', '23505'].includes(e.code)) {
               // reconferência (N1): ficha ANTIGA com identificador fora do padrão — editar não resolve; diz o que fazer
@@ -5877,9 +5894,12 @@
       // Reconferência 3 (A1): latitude e longitude da ficha vêm do payload (que o fiscal grava) — só NÚMERO dentro da faixa (-90..90 e
       // -180..180) chega à tela, ao PDF, ao despacho, ao mapa, aos links e à planilha; qualquer outra coisa (dado antigo, texto gravado
       // direto pela API antes da regra do banco) vale como "sem coordenada". Devolve { lat, lng } numéricos ou null.
+      // Reconferência 4 (I9): dado antigo com VÍRGULA decimal ("-22,9035", de planilha) vale como o número (-22.9035), como no
+      // importador — ao salvar a ficha, a coordenada vai como número (o banco aceita); o resto continua "sem coordenada"
       function coordenadasDe(o) {
         if (!o) return null;
-        const num = (v) => (typeof v === 'number' || (typeof v === 'string' && /^\s*-?\d{1,3}(\.\d+)?\s*$/.test(v)) ? Number(v) : NaN);
+        const num = (v) => (typeof v === 'number' ? v
+          : typeof v === 'string' && /^\s*-?\d{1,3}([.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : NaN);
         const lat = num(o.lat), lng = num(o.lng);
         return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
       }
@@ -9008,6 +9028,7 @@
         return { agendar, tentar, pendentes: () => tokens.length };
       })();
       async function encerrarSessaoLocal() {
+        saidaGlobalNoAr = null;   // reconferência 4 (I14): a sessão sai deste aparelho — o pedido de saída global pendente não vale mais
         const s = SessaoDono.sessaoGuardada();
         const token = (s && s.access_token) || '', uid = (s && s.user && s.user.id) || '';
         let resultado = { pendente: true };
@@ -9309,7 +9330,9 @@
       // reconferência 3 (I5.3): sem resposta em 10 s não dá para dizer "nada mudou" — o pedido já foi e o servidor pode confirmá-lo depois
       const MSG_SAIR_TODOS_SEM_RESPOSTA = 'O servidor ainda não confirmou a saída de todos os aparelhos (sem resposta em 10 segundos). Por enquanto você continua conectado. Se a confirmação chegar daqui a pouco, a sessão será encerrada em todos os aparelhos, inclusive neste, e você será avisado. Para sair só deste aparelho, use "Encerrar sessão".';
       // pedido de saída global ainda sem resposta do servidor (I5.3): o SIGNED_OUT que a biblioteca emite quando a confirmação chega é
-      // DESTA aba (não é "sessão encerrada em outra aba") e é tratado por saidaGlobalTardia
+      // DESTA aba (não é "sessão encerrada em outra aba") e é tratado por saidaGlobalTardia. Reconferência 4 (I14): toda saída que
+      // encerra a sessão neste aparelho (encerrarSessaoLocal, concluirSaida, troca de sessão por outra aba) zera o pedido — depois
+      // dela, um SIGNED_OUT (de outra aba, ou o da confirmação que chega tarde e apaga a sessão de quem entrou depois) não é ignorado
       let saidaGlobalNoAr = null;
       // 'ok' (o servidor confirmou), 'falhou' (recusou, sem rede) ou 'pendente' (sem resposta em 10 s; "tardia" diz depois se confirmou)
       async function encerrarTodasAsSessoes() {
@@ -9399,6 +9422,7 @@
       }
       // fim da saída (normal, global ou global confirmada depois do aviso): trilha, sessão e dados deste usuário saem do aparelho
       async function concluirSaida() {
+        saidaGlobalNoAr = null;   // reconferência 4 (I14): a saída (normal ou global) terminou — nenhum SIGNED_OUT fica ignorado depois
         try { await AuditTrailEngine.log('LOGOUT', 'sessao', state.currentUserId || '', {}); } catch (e) {}
         // revisão de segurança (B6): a partir daqui nada deste usuário é enviado — envios ainda no ar param no próximo passo
         SessaoDono.limpar();
@@ -17075,6 +17099,13 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           (state.users || []).forEach((u) => add(u && u.coord));
           return lista;
         }
+        // a ficha recusada por causa da coordenação (não cadastrada — renomeada — ou, I16, outra coordenação que o coordenador não pode
+        // dar a ela): a fila mostra a escolha e "Gravar com esta coordenação"; a sugerida é a do fiscal designado ou, no I16, a atual
+        // da ficha (a do coordenador: é por ela que ele a vê)
+        function erroDeCoordenacao(d) { return ERRO_COORDENACAO.test(d._erroSync || '') || ERRO_COORD_OUTRA.test(d._erroSync || ''); }
+        function coordSugerida(d) {
+          return (ERRO_COORD_OUTRA.test(d._erroSync || '') ? getCurrentUser().coord : getUserById(d.fiscalId).coord) || '';
+        }
         function seletorCoordenacao(d, sugerida) {
           const opcoes = coordenacoesParaEscolha(sugerida, d.coord);
           if (!opcoes.length) return '';
@@ -17125,16 +17156,18 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
                 <div class="text-[11px] font-bold text-rose-700">${d._conflito
                   ? `Alterada em outro aparelho por ${escapeHtml(getUserById(d._conflito.atualizadoPor).nome)} em ${escapeHtml(new Date(d._conflito.em).toLocaleString('pt-BR'))}.${d._erroSync ? ' ' + escapeHtml(d._erroSync) : ''}`
                   : escapeHtml(d._erroSync || '')}</div>
-                ${d._conflito && (normCoordenacao((d._conflito.servidor || {}).coord) !== normCoordenacao(d.coord) || ERRO_COORDENACAO.test(d._erroSync || ''))
+                ${d._conflito && ERRO_COORD_OUTRA.test(d._erroSync || '')
+                  ? `<div class="text-[11px] text-slate-700 mt-1">“Manter a minha” grava a sua versão com a coordenação escolhida abaixo (a atual da ficha vem primeiro) — nada mais da sua edição se perde.</div>${seletorCoordenacao(d, (d._conflito.servidor || {}).coord)}`
+                  : d._conflito && (normCoordenacao((d._conflito.servidor || {}).coord) !== normCoordenacao(d.coord) || ERRO_COORDENACAO.test(d._erroSync || ''))
                   ? `<div class="text-[11px] text-slate-700 mt-1">A coordenação mudou no servidor (de “${escapeHtml(d.coord || '—')}” para “${escapeHtml((d._conflito.servidor || {}).coord || '—')}”, renomeada ou trocada pela chefia). “Manter a minha” grava a sua versão com a coordenação escolhida abaixo — nada mais da sua edição se perde.</div>${seletorCoordenacao(d, (d._conflito.servidor || {}).coord)}`
                   : ''}
-                ${!d._conflito && ERRO_COORDENACAO.test(d._erroSync || '') ? seletorCoordenacao(d, getUserById(d.fiscalId).coord || '') : ''}
+                ${!d._conflito && erroDeCoordenacao(d) ? seletorCoordenacao(d, coordSugerida(d)) : ''}
               </div>
               ${d._conflito ? `<div class="flex flex-wrap gap-1.5">
                 <button type="button" data-keep-local="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Manter a minha</button>
                 <button type="button" data-use-server="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Usar a do servidor</button>
               </div>` : `<div class="flex flex-wrap gap-1.5">
-                ${ERRO_COORDENACAO.test(d._erroSync || '') ? `<button type="button" data-gravar-coord="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Gravar com esta coordenação</button>` : ''}
+                ${erroDeCoordenacao(d) ? `<button type="button" data-gravar-coord="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Gravar com esta coordenação</button>` : ''}
                 <button type="button" data-abrir-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[11px]">Abrir e corrigir</button>
                 <button type="button" data-tentar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px]">Tentar de novo</button>
                 ${typeof d._versao !== 'number' ? `<button type="button" data-descartar-ficha="${escapeHtml(d.id)}" class="min-h-[40px] px-3 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Descartar (nunca foi aceita)</button>` : ''}
@@ -17205,7 +17238,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           };
           list.querySelectorAll('[data-gravar-coord]').forEach((bt) => bt.addEventListener('click', async () => {
             const d = state.demandas.find((x) => x.id === bt.getAttribute('data-gravar-coord'));
-            const c = d && coordEscolhida(d.id, getUserById(d.fiscalId).coord || '', d.coord);
+            const c = d && coordEscolhida(d.id, coordSugerida(d), d.coord);
             if (!d || !c) return;
             d.coord = c; delete d._erroSync; saveState();
             const r = await SharePointAdapter.upsertDemanda(d);
@@ -18905,6 +18938,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         function encerrar(motivo) {
           if (encerrando || !Particao.atual()) return;
           encerrando = true;
+          saidaGlobalNoAr = null;   // reconferência 4 (I14)
           SessaoDono.limpar();   // nada mais sai desta aba
           cloudSessionOk = false;
           try { if (currentEditingId && state.currentTab === 'ficha') { clearTimeout(autoSaveTimer); collectFichaIntoDemanda(false); } } catch (e) {}

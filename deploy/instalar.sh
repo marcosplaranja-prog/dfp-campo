@@ -152,9 +152,11 @@ docker compose restart app >/dev/null
 # script (o mesmo usuário que roda o Docker). Idempotente: só mexe na linha do DFP (marcador "# dfp:expurgo-erros" no fim, ou a
 # linha que a versão anterior instalava), guarda antes uma cópia do crontab em deploy/backups/ (600) e não instala se o banco já
 # tem o job no pg_cron; se não conseguir ler o crontab, não mexe nele e avisa (abaixo). Os demais agendamentos (webhooks, leis,
-# integração) continuam opcionais (§9).
+# integração) continuam opcionais (§9). Se ele falhar, a instalação CONTINUA (não fica pela metade) e o AVISO é repetido no fim do
+# resumo, a última coisa impressa (reconferência 4, I10 — no meio da saída ele se perdia).
 msg "Agendamento básico (expurgo diário da telemetria de erros)"
-bash "$AQUI/agendar-webhooks.sh" basico || echo "  AVISO: agende à mão — bash deploy/agendar-webhooks.sh (mostra a linha \"expurgo-erros\" para o crontab -e)"
+AVISO_BASICO=""
+bash "$AQUI/agendar-webhooks.sh" basico || { AVISO_BASICO="AVISO: o expurgo diário da telemetria de erros (LGPD, 90 dias) NÃO foi agendado — veja o motivo acima e agende à mão: bash deploy/agendar-webhooks.sh (mostra a linha \"expurgo-erros\" para o crontab -e)"; echo "  $AVISO_BASICO"; }
 
 # ---------------------------------------------------------------- 6. resumo
 admins=$(docker compose exec -T db psql -U postgres -d postgres -tAc "select count(*) from public.dfp_servidores where tenant_id = '$DFP_MUNICIPIO' and role = 'admin' and ativo")
@@ -174,3 +176,5 @@ if [ "${admins:-0}" = "0" ]; then
   echo "  e, no app, use \"Primeiro acesso\" com esse e-mail."
 fi
 echo "  Backup diário: bash deploy/backup.sh  (agende no cron — veja docs/INSTALACAO-SERVIDOR-PROPRIO.md §6)"
+# o agendamento básico falhou (acima): o aviso é a ÚLTIMA coisa impressa
+if [ -n "$AVISO_BASICO" ]; then printf '\n  %s\n' "$AVISO_BASICO"; fi

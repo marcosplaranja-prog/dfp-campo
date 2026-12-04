@@ -791,6 +791,74 @@ def coordenacao_renomeada(b, s):
     ctx.close()
 
 
+def coordenador_outra_coordenacao(b, s):
+    """reconferência 4 (I16): o COORDENADOR tem uma edição pendente de uma ficha da coordenação dele (criada pelo fiscal) e, no conflito
+    da renomeação, escolhe OUTRA coordenação em "Manter a minha". O banco recusa (RLS: levar a ficha para outra coordenação é com a
+    direção ou a administração) — a regra está certa, mas a fila mostrava o erro cru ("new row violates row-level security policy").
+    Agora a fila explica, oferece a coordenação atual da ficha primeiro, e gravar com ela salva a edição (nada fica preso sem explicação)"""
+    RAZAO, FID = 'Coordenador Outra Coordenacao Ficticia Ltda', 'd_i16_outra_coord_1'
+    p = {'id': FID, 'status': 'Em atendimento', 'razaoSocial': RAZAO, 'endereco': 'Rua Fictícia da Coordenação, 16', 'bairro': 'Centro',
+         'irregularidades': 'Mesas no passeio', 'coord': 'Licenciamento', 'fiscalId': 'u_fiscal2', 'dataCriacao': HOJE, 'data': HOJE,
+         'canal': 'Fisc. de Ofício', 'tipoAcao': '1ª Diligência', 'prioridade': 'Normal', 'validacaoStatus': 'Pendente', 'fotos': [], 'docsFiscais': []}
+    r = C.rpc_como('u_fiscal2', 'dfp_salvar_demanda', {'p_demanda': p})
+    assert (r.get('data') or {}).get('status') == 'ok', r
+    assert sql(f"select criado_por || '|' || coordenacao from dfp_demandas where id = '{FID}'") == 'u_fiscal2|Licenciamento'
+    ctx = C.contexto(b, 1280, 860)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_coord')
+    C.ir_aba(page, 'distribuicao')
+    if page.is_visible('#pgVerLista'):
+        page.click('#pgVerLista')
+    page.wait_for_selector(f'#distLista [data-open-ficha="{FID}"]', timeout=15000)
+    page.click(f'#distLista [data-open-ficha="{FID}"]')
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    try:
+        ctx.set_offline(True)
+        page.fill('#fvIrregularidades', 'Edição do coordenador feita sem sinal')
+        page.click('#btnSalvarRascunho')
+        page.wait_for_timeout(800)
+        assert FID in C.fila(page), C.fila(page)
+        r = C.rpc_como('u_admin', 'dfp_admin_salvar_coordenacao', {'p_nome': 'Licenciamento Urbano', 'p_nome_antigo': 'Licenciamento'})
+        assert (r.get('data') or {}).get('status') == 'ok', r
+        ctx.set_offline(False)
+        C.disparar_sync(page)
+        assert C.esperar(lambda: (C.ficha_local(page, RAZAO) or {}).get('_conflito'), 20), 'a renomeação muda a versão da ficha no servidor'
+        page.click('#syncStatusPill')
+        page.wait_for_selector('#modalSyncQueue:not(.hidden)')
+        page.wait_for_selector(f'[data-keep-local="{FID}"]', timeout=10000)
+        sel = f'[data-coord-ficha="{FID}"]'
+        opcoes = page.eval_on_selector(sel, '(s) => [...s.options].map((o) => o.value)')
+        assert opcoes[0] == 'Licenciamento Urbano' and 'Inteligência e Atendimento' in opcoes, opcoes
+        page.select_option(sel, 'Inteligência e Atendimento')   # a chefia escolhe outra coordenação
+        page.click(f'[data-keep-local="{FID}"]')
+        assert C.esperar(lambda: (C.ficha_local(page, RAZAO) or {}).get('_erroSync'), 15), C.ficha_local(page, RAZAO)
+        page.wait_for_timeout(600)
+        erro = C.ficha_local(page, RAZAO).get('_erroSync')
+        txt = page.inner_text('#modalSyncQueue')
+        avisos = ' | '.join(C.toasts(page))
+        assert 'row-level security' not in txt and 'row-level security' not in avisos and 'row-level security' not in erro, \
+            ('I16: o erro cru da RLS chegou à tela do coordenador', erro, avisos)
+        assert ('Levar a ficha para outra coordenação é com a direção ou a administração' in erro
+                and '“Inteligência e Atendimento”' in erro and '“Licenciamento Urbano”' in erro and erro in txt), (erro, txt[:800])
+        assert sql(f"select coordenacao || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{FID}'") == 'Licenciamento Urbano|Mesas no passeio'
+        # não fica preso: a escolha volta com a coordenação atual da ficha primeiro; gravar com ela salva a edição
+        page.wait_for_selector(f'[data-keep-local="{FID}"]', timeout=5000)
+        assert page.eval_on_selector(sel, '(s) => s.value') == 'Licenciamento Urbano'
+        page.click(f'[data-keep-local="{FID}"]')
+        r = C.esperar(lambda: sql(f"select coordenacao || '|' || (payload->>'irregularidades') from dfp_demandas where id = '{FID}' "
+                                  "and payload->>'irregularidades' like 'Edição do coordenador%'"), 15)
+        assert r == 'Licenciamento Urbano|Edição do coordenador feita sem sinal', (r, C.ficha_local(page, RAZAO).get('_erroSync'))
+        assert C.esperar(lambda: FID not in C.fila(page), 10), C.fila(page)
+        d = C.ficha_local(page, RAZAO)
+        assert not d.get('_conflito') and not d.get('_erroSync'), d
+        ok('I16 (4ª revisão): o coordenador que tenta levar a ficha para outra coordenação vê "levar a ficha para outra coordenação é com a '
+           'direção ou a administração" (não o erro cru da RLS); a fila oferece a coordenação atual primeiro e gravar com ela salva a edição')
+    finally:
+        ctx.set_offline(False)
+        C.rpc_como('u_admin', 'dfp_admin_salvar_coordenacao', {'p_nome': 'Licenciamento', 'p_nome_antigo': 'Licenciamento Urbano'})
+    ctx.close()
+
+
 # ------------------------------------------------------------------------------------------------------------------- planilha
 def importacao_planilha_setor(b, s):
     """o servidor (2.14.1) recusa coordenação que não é do município: a importação por planilha confere ANTES, com o nome cadastrado
@@ -919,7 +987,7 @@ def _semear_lat_maliciosa():
     return 'o banco já recusa a coordenada pela RPC: semeada como dado antigo'
 
 
-def _abrir_validar_ver(page, id_, tela, erros_console):
+def _abrir_validar_ver(page, id_, tela, erros_console, razao=XSS_LAT_RAZAO):
     """Repositório › "Validar / Ver" da ficha (openRepoModal): nada executa, a coordenada inválida aparece como «Não informado»"""
     C.ir_aba(page, 'repositorio')
     page.wait_for_function("(id) => [...document.querySelectorAll('[data-repo-view]')].some((b) => b.getAttribute('data-repo-view') === id)",
@@ -929,7 +997,7 @@ def _abrir_validar_ver(page, id_, tela, erros_console):
     page.wait_for_selector('#modalDetalhe:not(.hidden)', timeout=8000)
     page.wait_for_timeout(800)
     txt = page.inner_text('#modalDetalhe')
-    assert XSS_LAT_RAZAO in txt, txt[:400]
+    assert razao in txt, txt[:400]
     n_img = page.evaluate("() => document.querySelectorAll('#modalBody img[onerror], #modalBody img[src=\"x\"]').length")
     assert n_img == 0, (f'A1: <img onerror> da latitude/longitude no "Validar / Ver" ({tela})', n_img, page.evaluate(XSS_JS))
     _sem_xss(page, f'"Validar / Ver" ({tela})', erros_console)
@@ -1111,6 +1179,61 @@ X$n$, 'u_fiscal2', 'Licenciamento', 'Concluída', '{RAZAO}', 'Validada', $r${ref
     assert not [e for e in erros_console if 'onerror' in e or 'SyntaxError' in e], erros_console
     ok('B2 (3ª revisão): "Criar Retorno" de ficha ANTIGA com referência de várias linhas, número com quebra e coordenada que não é número — '
        'o retorno é gravado no servidor com a referência numa linha só e sem coordenada; nada fica na fila')
+    ctx.close()
+
+
+def coordenada_virgula_ficha_antiga(b, s):
+    """reconferência 4 (I9): ficha ANTIGA (planilha de antes da 2.14.1) com a coordenada em TEXTO com vírgula decimal ("-22,9035").
+    A tela mostrava "Não informado" e, pior, o fiscal que abria e salvava a ficha apagava a coordenada (ia null). Agora a vírgula vale
+    como o número (como no importador): a chefia vê a coordenada, o formulário a traz e a gravação a manda como NÚMERO. Texto que não é
+    número (a latitude com marcação do A1) continua «Não informado»"""
+    base = {'endereco': 'Rua Fictícia da Vírgula, 9', 'bairro': 'Centro', 'irregularidades': 'Mesas no passeio', 'lat': '-22,9035',
+            'lng': ' -43,1234 ', 'geoInfo': 'Planilha', 'coord': 'Licenciamento', 'fiscalId': 'u_fiscal2', 'dataCriacao': HOJE, 'data': HOJE,
+            'canal': 'Fisc. de Ofício', 'tipoAcao': '1ª Diligência', 'prioridade': 'Normal', 'validacaoStatus': 'Pendente', 'fotos': [], 'docsFiscais': []}
+    fichas = {'d_leg_virg_campo': dict(base, id='d_leg_virg_campo', status='Em atendimento', razaoSocial='Virgula Campo Ficticia Ltda'),
+              'd_leg_virg_repo': dict(base, id='d_leg_virg_repo', status='Concluída', razaoSocial='Virgula Repositorio Ficticia Ltda')}
+    # dado ANTIGO: gravado antes da regra de formato do banco (gatilhos suspensos só nestas linhas)
+    for fid, p in fichas.items():
+        sql(f"""set session_replication_role = replica;
+                insert into public.dfp_demandas (id, tenant_id, fiscal_id, coordenacao, status, razao_social, validacao_status, payload, criado_por)
+                values ('{fid}', 'niteroi-rj', 'u_fiscal2', 'Licenciamento', '{p['status']}', '{p['razaoSocial']}', 'Pendente',
+                        $j${json.dumps(p, ensure_ascii=False)}$j$::jsonb, 'u_fiscal2');
+                set session_replication_role = origin""")
+    assert sql("select string_agg(jsonb_typeof(payload->'lat'), ',') from dfp_demandas where id like 'd_leg_virg_%'") == 'string,string'
+    if sql(f"select count(*) from dfp_demandas where id = '{XSS_LAT_ID}'") == '0':
+        _semear_lat_maliciosa()
+    erros_console = []
+    ctx = C.contexto(b, 1280, 860)
+    page = C.pagina(ctx, s.erros)
+    page.on('console', lambda m: erros_console.append(m.text) if m.type == 'error' else None)
+    # 1) coordenador: o "Validar / Ver" mostra a coordenada da ficha antiga com vírgula; a de texto com marcação continua "Não informado"
+    C.entrar(page, 'u_coord')
+    txt = _abrir_validar_ver(page, 'd_leg_virg_repo', 'coordenador (I9)', erros_console, razao='Virgula Repositorio Ficticia Ltda')
+    assert 'Georreferenciamento: -22.9035, -43.1234' in txt, ('I9: a coordenada com vírgula decimal (dado antigo) virou "Não informado"', txt[:900])
+    txt = _abrir_validar_ver(page, XSS_LAT_ID, 'coordenador (I9, texto com marcação)', erros_console)
+    assert 'Não informado' in txt and '-22.9' not in txt, txt[:800]
+    ok('I9 (4ª revisão): a chefia vê a coordenada da ficha antiga com vírgula decimal ("-22,9035" → -22.9035); texto que não é número '
+       'continua "Não informado"')
+    C.sair(page)
+    # 2) fiscal: abre a ficha antiga, o formulário traz a coordenada; salvar a manda como NÚMERO (antes: ia null — a coordenada se perdia)
+    C.entrar(page, 'u_fiscal2', goto=False)
+    C.ir_aba(page, 'minhas-demandas')
+    page.wait_for_selector('#minhasDemandasLista [data-cartao-ficha="d_leg_virg_campo"] h4', timeout=15000)
+    page.click('#minhasDemandasLista [data-cartao-ficha="d_leg_virg_campo"] h4')
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert page.input_value('#fichaDemandaId') == 'd_leg_virg_campo'
+    assert (page.input_value('#fvLat'), page.input_value('#fvLng')) == ('-22.9035', '-43.1234'), \
+        ('I9: o formulário da ficha antiga veio sem a coordenada com vírgula', page.input_value('#fvLat'), page.input_value('#fvLng'))
+    page.fill('#fvIrregularidades', 'Ficha antiga com coordenada de planilha, editada')
+    page.click('#btnSalvarRascunho')
+    r = C.esperar(lambda: sql("select jsonb_typeof(payload->'lat') || '|' || jsonb_typeof(payload->'lng') || '|' || (payload->>'lat') || '|' || (payload->>'lng') "
+                              "from dfp_demandas where id = 'd_leg_virg_campo' and payload->>'irregularidades' like 'Ficha antiga com coordenada%'"), 20)
+    assert r == 'number|number|-22.9035|-43.1234', ('I9: salvar a ficha antiga tem de gravar a coordenada como número', r,
+                                                     (C.ficha_local(page, 'Virgula Campo Ficticia Ltda') or {}).get('_erroSync'))
+    assert C.esperar(lambda: not C.fila(page), 15), C.fila(page)
+    assert not [e for e in erros_console if 'onerror' in e or 'SyntaxError' in e], erros_console
+    ok('I9 (4ª revisão): o fiscal abre a ficha antiga, o formulário traz a coordenada com vírgula como número e salvar a grava como NÚMERO '
+       '(-22.9035, -43.1234) — antes ia null e a coordenada se perdia')
     ctx.close()
 
 
@@ -1333,6 +1456,37 @@ def sair_de_todos_os_aparelhos(b, s):
     assert _pendentes_trilha(page, 'SAIR_TODOS_APARELHOS') == ['u_fiscal2']
     ok('aval 3.1: com rede, a saída GLOBAL vai ao servidor com o token do fiscal (todas as sessões) e este aparelho volta à tela de entrada; '
        'a trilha registra a saída só depois da confirmação')
+
+    # I14 (4ª revisão) — saída global sem resposta em 10 s; logo depois, a pessoa sai do jeito NORMAL ("Encerrar sessão") e OUTRA entra
+    # no mesmo aparelho. Quando a confirmação tardia chega, a biblioteca apaga a sessão guardada (a de quem entrou depois) e emite
+    # SIGNED_OUT: esse SIGNED_OUT não pode ser ignorado — antes, o pedido global seguia "no ar" depois da saída normal e a tela do
+    # coordenador ficava aberta SEM sessão (nem tela de entrada, nem aviso). A resposta do /logout global só sai quando o teste libera.
+    C.entrar(page, 'u_fiscal2', goto=False)
+    dialogos.clear()
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; window.fetch = async (u, o) => {
+        if (String(u && u.url ? u.url : u).includes('/auth/logout') && String((o && o.body) || '').includes('"scope":"global"'))
+          await new Promise((r) => { window.__liberar_logout_global = r; });
+        return f0(u, o); }; }""")
+    page.click('#btnMenuUsuario')
+    page.click('#btnSairTodosAparelhos')
+    assert C.esperar(lambda: any('ainda não confirmou a saída de todos os aparelhos' in d for d in dialogos), 14), dialogos
+    C.sair(page)   # saída normal, com o pedido global ainda no ar
+    C.entrar(page, 'u_coord', goto=False)
+    assert C.chaves_de_sessao(page) and page.evaluate("() => typeof window.__liberar_logout_global") == 'function'
+    page.evaluate("() => window.__liberar_logout_global()")   # a confirmação da saída global chega agora (tarde)
+    try:
+        page.wait_for_selector('#loginScreen:not(.hidden)', timeout=10000)
+        voltou_a_entrada = True
+    except Exception:
+        voltou_a_entrada = False
+    assert voltou_a_entrada, ('I14: a confirmação tardia apagou a sessão de quem entrou depois (u_coord), mas o SIGNED_OUT foi IGNORADO '
+                              f'— a tela seguiu aberta sem sessão (chaves: {C.chaves_de_sessao(page)})')
+    page.wait_for_timeout(800)
+    assert not C.chaves_de_sessao(page), C.chaves_de_sessao(page)
+    assert not any('O servidor confirmou agora' in d for d in dialogos), dialogos
+    ok('I14 (4ª revisão): saída normal logo depois de uma saída global ainda sem resposta — o pedido global deixa de valer; quando a '
+       'confirmação tardia apaga a sessão de quem entrou depois, o SIGNED_OUT é tratado (volta à tela de entrada, sem chave de sessão, '
+       'sem o aviso de "confirmou agora" dirigido a outra pessoa)')
     ctx.close()
 
 
@@ -1347,8 +1501,8 @@ def main():
     # cenários que só entram com u_fiscal (sem emitir) ficam DEPOIS de fila_no_celular, que emite sem sinal com o talão do aparelho
     cenarios = [qa1, vazamento_outro_municipio, vazamento_mesmo_municipio, vazamento_documento, migracao_formato_antigo,
                 fila_no_celular, validada_somente_leitura, importacao_planilha_setor, telemetria, telemetria_dono, sair_sem_sinal,
-                migracao_pendencia_da_chefia, sessao_outra_aba, sessao_trocada_no_meio_do_envio, coordenacao_renomeada, xss_id_ficha,
-                retorno_ficha_antiga, custodia_vinculo_pendente, pendencia_sem_dono_outra_coordenacao, telemetria_erro_tardio, sair_de_todos_os_aparelhos, teto_carga]
+                migracao_pendencia_da_chefia, sessao_outra_aba, sessao_trocada_no_meio_do_envio, coordenacao_renomeada, coordenador_outra_coordenacao, xss_id_ficha,
+                retorno_ficha_antiga, coordenada_virgula_ficha_antiga, custodia_vinculo_pendente, pendencia_sem_dono_outra_coordenacao, telemetria_erro_tardio, sair_de_todos_os_aparelhos, teto_carga]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)

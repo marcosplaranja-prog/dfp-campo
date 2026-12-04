@@ -158,13 +158,14 @@ O servidor próprio não tem `pg_cron`: as tarefas periódicas rodam pelo **cron
 
 **Agendamento básico (toda instalação, desde a 2.14.1).** O `deploy/instalar.sh` e o `deploy/atualizar.sh` instalam sozinhos, no crontab de quem os roda, o **expurgo diário da telemetria de erros do app** (todo dia às 03:17; apaga o que passou de 90 dias, por LGPD). É o mesmo que `bash deploy/agendar-webhooks.sh basico`, que pode ser rodado de novo sem duplicar a linha. Cuidados com o crontab que já existe:
 
-- **Só a linha do DFP é tocada.** Ela termina com o marcador `# dfp:expurgo-erros`. A linha que a versão anterior instalava (sem o marcador, com `agendar-webhooks.sh expurgo-erros` ou `agendar-integracao.sh expurgo-erros`) é reconhecida e trocada. Linhas de outros sistemas, mesmo que citem "expurgo-erros", e linhas comentadas ficam como estão.
+- **Só a linha desta instalação é tocada.** Ela termina com o marcador e a pasta da instalação: `# dfp:expurgo-erros /opt/dfp`. A linha que uma versão anterior instalava (marcador sem pasta, ou sem marcador, com `agendar-webhooks.sh expurgo-erros` ou `agendar-integracao.sh expurgo-erros`) só é trocada se o comando aponta para esta pasta. Linhas de outros sistemas, mesmo que citem "expurgo-erros", e linhas comentadas ficam como estão.
+- **Várias instalações no mesmo servidor** (por exemplo, homologação em `/opt/dfp-homolog` e produção em `/opt/dfp`, com o mesmo usuário): cada uma cuida só da própria linha. A linha de outra instalação fica no crontab, e o script avisa: `há outra instalação do DFP neste crontab: /opt/dfp-homolog — mantida`. Cada linha tem a sua trava (`flock -n /tmp/dfp-erros-expurgo-<número>.lock`, o número vem da pasta): as duas rodam às 03:17 sem uma pular a outra. Ao desativar uma instalação, apague a linha dela à mão (`crontab -e`).
 - **Cópia antes de alterar.** Antes de gravar, o script guarda o crontab anterior em `deploy/backups/crontab-<data>-<hora>.txt`, com permissão 600 (outra pasta: `DFP_BACKUP_DIR`, a mesma do `backup.sh`). Sem conseguir guardar a cópia, não altera nada. Para voltar: `crontab deploy/backups/crontab-<data>-<hora>.txt`.
-- **Para em erro de leitura.** Se `crontab -l` falhar por outro motivo que não "no crontab for <usuário>" (ainda não há crontab), o script **não mexe** no crontab, mostra o erro e sai com código 3. O `instalar.sh` e o `atualizar.sh` avisam para agendar à mão. Resolva o problema do cron e rode `bash deploy/agendar-webhooks.sh basico` de novo.
-- **Caminho da instalação.** O caminho vai entre aspas na linha, então pasta com espaço funciona. Caminho com `%`, aspas, `$`, crase ou barra invertida é recusado (código 4), com a linha para agendar à mão.
+- **Para em erro de leitura.** Se `crontab -l` falhar por outro motivo que não "no crontab for <usuário>" (ainda não há crontab), o script **não mexe** no crontab, mostra o erro e sai com código 3. O `instalar.sh` e o `atualizar.sh` continuam, e repetem o AVISO para agendar à mão no fim da saída. Resolva o problema do cron e rode `bash deploy/agendar-webhooks.sh basico` de novo.
+- **Caminho da instalação.** O caminho vai entre aspas na linha, então pasta com espaço funciona. Caminho com `%`, aspas, `$`, crase ou barra invertida é recusado (código 4), com a linha para agendar à mão. Nessa linha o `%` já vem escrito `\%` (o cron troca `%` sem barra por quebra de linha): cole como está.
 - **Sem `crontab` no servidor:** o script avisa e mostra a linha para agendar à mão. Com o job já no `pg_cron` do banco, nada vai para o crontab.
 
-Conferência: `crontab -l | grep 'dfp:expurgo-erros'` (uma linha).
+Conferência: `crontab -l | grep 'dfp:expurgo-erros'` (uma linha por instalação, cada uma com a sua pasta no fim).
 
 Os demais agendamentos são **opcionais**: os scripts só **imprimem** as linhas; cole-as com `crontab -e` (a linha com `# dfp:expurgo-erros` impressa já está instalada: não repita).
 
@@ -184,6 +185,7 @@ crontab -e                             # cole as linhas impressas
 - **O segredo do agendador** (`DFP_CRON_SECRET`) é lido do `.env` na hora de cada execução e vai ao `curl` pela entrada padrão: não fica escrito no crontab nem aparece na lista de processos (`ps`). Exige curl 7.55 ou mais novo.
 - **Quem instalou com as linhas antigas do `agendar-webhooks.sh`** (antes da 2.14, com o `curl` e o segredo escritos no próprio crontab) deve trocá-las pelas impressas agora. Como o segredo ficou exposto, considere trocar o `DFP_CRON_SECRET` em `deploy/.env` e rodar `bash deploy/instalar.sh` de novo.
 - Teste na hora: `bash deploy/agendar-integracao.sh rotina` (sem saída = ok) e `journalctl -t dfp-integracao` / `journalctl -t dfp-webhooks` para os registros.
+- **Duas instalações com integração no mesmo servidor:** as linhas do `agendar-integracao.sh` usam travas de nome fixo (`/tmp/dfp-integracao-rotina.lock`, `/tmp/dfp-sei-direto.lock`). Ao colar as linhas da segunda instalação, troque o nome da trava (ex.: `/tmp/dfp-integracao-rotina-homolog.lock`); senão, quando as duas coincidem no mesmo minuto, uma delas pula aquela rodada.
 
 **Variáveis da integração** (em `deploy/.env`; depois rode `bash deploy/instalar.sh` de novo, que copia para `deploy/supabase/.env`):
 

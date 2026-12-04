@@ -828,12 +828,14 @@ end $$;
 \set t21_uns `cat :'t21_raiz'/supabase/sql/agendar_webhooks.sql :'t21_raiz'/supabase/nuvem/agendar-eletronico-sem-confirmacao.sql | grep -c "cron.unschedule(jobid) from cron.job where jobname = 'dfp-erros-cliente-expurgo'"`
 select teste.v21(:'t21_cron_int'::int = 1 and :'t21_cron_wh'::int = 1 and :'t21_cron_v211'::int = 1 and :'t21_uns'::int = 2,
   'N8: nuvem — o expurgo diário é agendado no agendamento obrigatório (supabase/nuvem/agendar-eletronico-sem-confirmacao.sql), em supabase/sql/agendar_webhooks.sql e em agendar_integracao.sql, com o mesmo nome e removendo o anterior (nunca duplica)');
-\set t21_sh_wh `bash :'t21_raiz'/deploy/agendar-webhooks.sh 2>/dev/null | grep -c '^17 3 \* \* \* flock -n /tmp/dfp-erros-expurgo.lock bash ".*/agendar-webhooks.sh" expurgo-erros 2>&1 | logger -t dfp-webhooks # dfp[:]expurgo-erros$'`
+\set t21_sh_wh `bash :'t21_raiz'/deploy/agendar-webhooks.sh 2>/dev/null | grep -c '^17 3 \* \* \* flock -n /tmp/dfp-erros-expurgo-[0-9]*[.]lock bash ".*/agendar-webhooks.sh" expurgo-erros 2>&1 | logger -t dfp-webhooks # dfp[:]expurgo-erros /.*$'`
 \set t21_sh_int `bash :'t21_raiz'/deploy/agendar-integracao.sh 2>/dev/null | grep -v '^#' | grep -c "expurgo-erros"`
 \set t21_sh_fn `grep -c 'sql_db "select public.dfp_srv_erros_cliente_expurgar()"' :'t21_raiz'/deploy/agendar-webhooks.sh`
 \set t21_inst `grep -c '^bash "\$AQUI/agendar-webhooks.sh" basico' :'t21_raiz'/deploy/instalar.sh`
 select teste.v21(:'t21_sh_wh'::int = 1 and :'t21_sh_int'::int = 0 and :'t21_sh_fn'::int = 1 and :'t21_inst'::int = 1,
   'N8: servidor próprio — deploy/agendar-webhooks.sh imprime e executa o expurgo; deploy/instalar.sh instala o agendamento básico; a integração não repete a linha');
+-- [B3/I10 da 4ª reconferência] o marcador leva a pasta da instalação (duas instalações no mesmo crontab mantêm cada uma a sua linha,
+-- com trava própria); o instalar.sh/atualizar.sh repetem o AVISO do basico no fim; a linha para colar à mão leva \% (casos M, N, O)
 -- "basico" com crontab e docker SIMULADOS, numa CÓPIA do script num diretório temporário com deploy/supabase/ criado ali (o
 -- diretório real é ignorado pelo git e só existe em produção — o teste roda igual num clone limpo ou num "git archive") [M1 da
 -- 3ª revisão]. Casos A–I da revisão + marcador, cópia do crontab anterior (600) e erro de leitura do crontab [B1 da 3ª revisão]:
@@ -841,8 +843,14 @@ select teste.v21(:'t21_sh_wh'::int = 1 and :'t21_sh_int'::int = 0 and :'t21_sh_f
 -- (aborta sem escrever), 2x com as linhas antigas (troca; a 2ª não escreve), pg_cron com o job (nada no crontab), última linha
 -- sem quebra e com %, pasta com espaço (a linha executa) — supabase/tests/21_agendar_basico.sh
 \set t21_basico `bash :'t21_raiz'/supabase/tests/21_agendar_basico.sh :'t21_raiz' 2>&1 | tail -1`
-select teste.v21(coalesce(substring(:'t21_basico' from '^ok ([0-9]+)/\1$')::int, 0) >= 15,
-  'N8/B1/M1: "agendar-webhooks.sh basico" (crontab e docker simulados, cópia do script em diretório temporário): só a linha do DFP (marcador # dfp:expurgo-erros; linha antiga reconhecida; terceiros e comentários intactos), cópia 600 do crontab anterior, aborta em erro de leitura, idempotente, pg_cron, caminho com espaço (' || :'t21_basico' || ')');
+select teste.v21(coalesce(substring(:'t21_basico' from '^ok ([0-9]+)/\1$')::int, 0) >= 22,
+  'N8/B1/M1/B3/I10: "agendar-webhooks.sh basico" (crontab e docker simulados, cópia do script em diretório temporário): só a linha DESTA instalação (marcador # dfp:expurgo-erros <pasta>; linha antiga desta pasta reconhecida; a de outra instalação do DFP, terceiros e comentários intactos), cópia 600 do crontab anterior, aborta em erro de leitura, idempotente, pg_cron, caminho com espaço; instalar/atualizar repetem o AVISO no fim; linha para colar à mão com \% (' || :'t21_basico' || ')');
+-- [I12 da 4ª reconferência] .dockerignore da raiz: o contexto do "docker compose build app" (a raiz do pacote) leva tudo o que o
+-- deploy/app/Dockerfile copia e nunca os segredos (.env, deploy/supabase/, *.CONFIDENCIAL.*), as cópias (deploy/backups/) nem build/,
+-- node_modules/ e .git/ — conferido sem Docker, com a regra de casamento do Docker (supabase/tests/21_dockerignore.py; só nomes)
+\set t21_dockerignore `python3 -I :'t21_raiz'/supabase/tests/21_dockerignore.py :'t21_raiz' 2>&1 | tail -1`
+select teste.v21(coalesce(substring(:'t21_dockerignore' from '^ok ([0-9]+)/\1$')::int, 0) >= 5,
+  'I12: .dockerignore — o build do app leva só o que o Dockerfile copia; segredos, cópias, build/, node_modules/ e .git/ ficam fora (' || :'t21_dockerignore' || ')');
 set role authenticated;
 select teste.ent21('u_fa');
 -- limites

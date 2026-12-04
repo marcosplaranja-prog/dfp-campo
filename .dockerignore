@@ -1,0 +1,26 @@
+# Contexto do "docker compose build app" (deploy/docker-compose.dfp.yml: context ../.. = a raiz do pacote) — reconferência 4, I12.
+# O deploy/app/Dockerfile só copia deploy/app/nginx.conf, deploy/app/gerar-config.sh, app/ e supabase/templates/; o resto não precisa
+# ir ao daemon do Docker, e segredos e cópias (.env, deploy/supabase/, deploy/backups/ do backup.sh e do crontab) NUNCA vão.
+# Conferido por supabase/tests/21_dockerignore.py (chamado pelo teste SQL 21): nada que o Dockerfile copia fica de fora.
+
+# segredos e dados locais
+.env
+**/.env
+**/.env.local
+deploy/.env
+deploy/supabase
+deploy/backups
+supabase/functions/.env
+supabase/functions/.env.local
+*.CONFIDENCIAL.*
+**/*.CONFIDENCIAL.*
+
+# o que não é do app
+.git
+.github
+build
+node_modules
+**/node_modules
+**/__pycache__
+supabase/.temp
+supabase/.branches

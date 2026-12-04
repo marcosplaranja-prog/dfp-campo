@@ -4,11 +4,13 @@
 #   bash deploy/agendar-webhooks.sh basico           → instala (ou atualiza) no crontab deste usuário o agendamento BÁSICO, que
 #                                                      TODA instalação precisa (o deploy/instalar.sh e o atualizar.sh já chamam):
 #                                                      hoje, o expurgo diário da telemetria de erros do app (2.14.1, retenção LGPD
-#                                                      de 90 dias). Só mexe na linha do DFP (marcada com "# dfp:expurgo-erros" no
-#                                                      fim; também reconhece a linha que a versão anterior instalava); guarda antes
-#                                                      uma cópia do crontab em deploy/backups/crontab-<data>.txt (permissão 600);
-#                                                      se não conseguir LER o crontab (erro que não seja "no crontab for"), para
-#                                                      sem mexer nele (código 3)
+#                                                      de 90 dias). Só mexe na linha DESTA instalação (marcada no fim com
+#                                                      "# dfp:expurgo-erros <pasta da instalação>"; também reconhece a linha que a
+#                                                      versão anterior instalava, se o comando aponta para esta pasta); a linha de
+#                                                      OUTRA instalação do DFP no mesmo crontab (ex.: homologação e produção no mesmo
+#                                                      servidor) fica, com aviso; guarda antes uma cópia do crontab em
+#                                                      deploy/backups/crontab-<data>.txt (permissão 600); se não conseguir LER o
+#                                                      crontab (erro que não seja "no crontab for"), para sem mexer nele (código 3)
 #   bash deploy/agendar-webhooks.sh despachar        → chama agora a função despachar-webhooks
 #   bash deploy/agendar-webhooks.sh monitorar-leis   → chama agora a função monitorar-leis
 #   bash deploy/agendar-webhooks.sh expurgo-erros    → apaga agora a telemetria de erros do app com mais de 90 dias
@@ -19,14 +21,33 @@
 # (curl com o segredo no próprio crontab) deve trocá-las pelas impressas aqui.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"
+INSTALACAO="$(dirname "$AQUI")"   # a pasta da instalação (a do pacote): vai no marcador da linha do expurgo
 ENV_FILE="$AQUI/supabase/.env"
-# a MESMA linha em todo lugar, com o caminho entre aspas (instalação em pasta com espaço) e o MARCADOR do DFP no fim: o "basico" só
-# troca/remove linha com o marcador ou linha que este script (ou o agendar-integracao.sh) instalava antes do marcador — reconhecida
-# pelo comando "agendar-webhooks.sh expurgo-erros" / "agendar-integracao.sh expurgo-erros"; nunca linha de terceiros que só cite
-# "expurgo-erros" (ex.: /home/ops/limpar-expurgo-erros-nginx.sh). Linha comentada (#) nunca é tocada.
+# o caminho como ARGUMENTO numa linha do cron (que roda em sh): entre aspas duplas (pasta com espaço funciona); com " $ ` \ (que as
+# aspas duplas interpretariam), entre aspas simples. O cron troca % por quebra de linha (o resto vira entrada padrão do comando):
+# na linha vai \% (reconferência 4, I10 — a linha impressa funciona colada no crontab; nas aspas simples, o \% fica FORA delas,
+# para a barra nunca encostar numa barra do próprio caminho)
+arg_cron() {
+  local s="$1" pct='%' q="'\\''" p="'\\%'"
+  case "$s" in
+    *'"'* | *'$'* | *'`'* | *'\'*) s="${s//\'/"$q"}"; printf "'%s'" "${s//"$pct"/"$p"}" ;;
+    *) printf '"%s"' "${s//"$pct"/\\%}" ;;
+  esac
+}
+pct_cron() { local s="$1" pct='%'; printf '%s' "${s//"$pct"/\\%}"; }   # texto (comentário) numa linha do cron: % → \%
+# a MESMA linha em todo lugar: o caminho como argumento (acima), uma trava SÓ desta instalação (duas instalações no mesmo servidor
+# rodam o expurgo no mesmo minuto — com a mesma trava e "flock -n", uma delas ficaria sem expurgo) e o MARCADOR do DFP com a pasta
+# da instalação no fim (reconferência 4, B3): o "basico" só troca/remove a linha DESTA instalação — a que tem o marcador com esta
+# pasta, ou a que a versão anterior instalava (marcador sem pasta, ou sem marcador: "agendar-webhooks.sh expurgo-erros" /
+# "agendar-integracao.sh expurgo-erros") cujo comando aponta para esta pasta. A linha do DFP de OUTRA pasta fica (com aviso); linha de
+# terceiros que só cite "expurgo-erros" (ex.: /home/ops/limpar-expurgo-erros-nginx.sh) e linha comentada (#) nunca são tocadas.
 MARCA_EXPURGO='# dfp:expurgo-erros'
-RE_LINHA_DFP='(# dfp:expurgo-erros[[:space:]]*$)|(agendar-(webhooks|integracao)[.]sh"?[[:space:]]+expurgo-erros([[:space:]]|$))'
-LINHA_EXPURGO="17 3 * * * flock -n /tmp/dfp-erros-expurgo.lock bash \"$AQUI/agendar-webhooks.sh\" expurgo-erros 2>&1 | logger -t dfp-webhooks $MARCA_EXPURGO"
+TRAVA_EXPURGO="/tmp/dfp-erros-expurgo-$(printf '%s' "$INSTALACAO" | cksum | cut -d' ' -f1).lock"
+LINHA_EXPURGO="17 3 * * * flock -n $TRAVA_EXPURGO bash $(arg_cron "$AQUI/agendar-webhooks.sh") expurgo-erros 2>&1 | logger -t dfp-webhooks $MARCA_EXPURGO $(pct_cron "$INSTALACAO")"
+RE_MARCA='(^|[[:space:]])# dfp:expurgo-erros([[:space:]]+(.*[^[:space:]]))?[[:space:]]*$'
+RE_CMD_DFP="agendar-(webhooks|integracao)[.]sh[\"']?[[:space:]]+expurgo-erros([[:space:]]|\$)"
+RE_CMD_ASPAS='"([^"]*)/agendar-(webhooks|integracao)[.]sh"[[:space:]]+expurgo-erros([[:space:]]|$)'
+RE_CMD_NU="(^|[[:space:]])([^[:space:]\"']+)/agendar-(webhooks|integracao)[.]sh[[:space:]]+expurgo-erros([[:space:]]|\$)"
 chamar() {
   local seg
   seg="$(grep -E '^DFP_CRON_SECRET=' "$ENV_FILE" | cut -d= -f2-)"
@@ -34,18 +55,40 @@ chamar() {
   printf 'x-dfp-cron-secret: %s\n' "$seg" | curl -fsS -m "$2" -X POST -H @- "http://localhost:8000/functions/v1/$1" >/dev/null
 }
 sql_db() { (cd "$AQUI/supabase" && docker compose exec -T db psql -v ON_ERROR_STOP=1 -q -tA -U postgres -d postgres -c "$1"); }
-# linhas do crontab ($1) que são do DFP (dfp) ou não (resto); comentário nunca é do DFP
-linhas_crontab() {
-  local l
-  [ -n "$1" ] || return 0
-  while IFS= read -r l || [ -n "$l" ]; do
-    if [[ ! "$l" =~ ^[[:space:]]*# ]] && [[ "$l" =~ $RE_LINHA_DFP ]]; then
-      if [ "$2" = dfp ]; then printf '%s\n' "$l"; fi
-    elif [ "$2" = resto ]; then
-      printf '%s\n' "$l"
-    fi
-  done <<< "$1"
+# $1 e $2 são a mesma pasta? (o mesmo texto ou, se as duas existem, o mesmo lugar no disco — ex.: um link simbólico)
+mesmo_lugar() {
+  local a="${1%/}" b="${2%/}" fa fb
+  [ "$a" = "$b" ] && return 0
+  case "$a" in /*) ;; *) return 1 ;; esac   # caminho relativo na linha: não dá para dizer que é esta instalação
+  fa="$(cd "$a" 2>/dev/null && pwd -P)" || return 1
+  fb="$(cd "$b" 2>/dev/null && pwd -P)" || return 1
+  [ -n "$fa" ] && [ "$fa" = "$fb" ]
 }
+# de quem é a linha do crontab ($1)? DONO = "desta" (desta instalação), "outra" (de outra instalação do DFP — pasta em DONO_CAMINHO)
+# ou "" (não é do DFP: de terceiros ou comentada). A linha é desta instalação só se TODO caminho que ela traz (o do marcador e o do
+# comando) é esta pasta; linha do DFP sem caminho que se possa conferir fica como "outra" (nunca é apagada por engano)
+classificar() {
+  local l="${1%$'\r'}" marca="" dir="" eh=0
+  DONO=""; DONO_CAMINHO=""
+  if [[ "$l" =~ ^[[:space:]]*# ]]; then return 0; fi
+  if [[ "$l" =~ $RE_MARCA ]]; then eh=1; marca="${BASH_REMATCH[3]}"; elif [[ "$l" =~ $RE_CMD_DFP ]]; then eh=1; fi
+  if [ "$eh" = 0 ]; then return 0; fi
+  if [[ "$l" =~ $RE_CMD_ASPAS ]]; then dir="${BASH_REMATCH[1]}"; elif [[ "$l" =~ $RE_CMD_NU ]]; then dir="${BASH_REMATCH[2]}"; fi
+  DONO=desta
+  if [ -n "$marca" ]; then
+    marca="${marca//\\%/%}"
+    if ! mesmo_lugar "$marca" "$INSTALACAO"; then DONO=outra; DONO_CAMINHO="$marca"; fi
+  fi
+  if [ -n "$dir" ] && ! mesmo_lugar "$dir" "$AQUI"; then
+    DONO=outra
+    if [ -z "$DONO_CAMINHO" ]; then
+      case "$dir" in */deploy) DONO_CAMINHO="${dir%/deploy}" ;; *) DONO_CAMINHO="$dir" ;; esac
+      DONO_CAMINHO="${DONO_CAMINHO:-/}"
+    fi
+  fi
+  if [ -z "$marca" ] && [ -z "$dir" ]; then DONO=outra; DONO_CAMINHO="(pasta não identificada na linha: $(printf '%s' "$l" | cut -c1-120))"; fi
+}
+sem_quebras_no_fim() { local s="$1"; while [ "${s%$'\n'}" != "$s" ]; do s="${s%$'\n'}"; done; printf '%s' "$s"; }
 # cópia do crontab anterior (permissão 600) — sem ela, nada é alterado
 guardar_crontab() {
   local dir="${DFP_BACKUP_DIR:-$AQUI/backups}" arq n=1
@@ -62,10 +105,13 @@ gravar_crontab() {   # $1 = crontab atual (para a cópia), $2 = 1 se havia cront
   if [ -n "$3" ]; then printf '%s\n' "$3" | crontab -; else printf '' | crontab -; fi
 }
 basico() {
-  local n_pgcron atual resto dfp erro tinha=1 novo
+  local n_pgcron atual resto="" dfp="" outras="" l c erro tinha=1 novo
   case "$AQUI" in
-    *'"'* | *'$'* | *'`'* | *'\'* | *'%'* | *$'\n'*)
-      echo "ERRO: o caminho da instalação ($AQUI) tem caractere que o cron não aceita na linha (\" \$ \` \\ % ou quebra de linha) — mova a instalação ou agende à mão (crontab -e) a linha:" >&2
+    *$'\n'*)
+      echo "ERRO: o caminho da instalação ($AQUI) tem quebra de linha, que uma linha do cron não comporta — mova a instalação para uma pasta sem quebra de linha no nome e rode de novo: bash deploy/agendar-webhooks.sh basico" >&2
+      return 4 ;;
+    *'"'* | *'$'* | *'`'* | *'\'* | *'%'*)
+      echo "ERRO: o caminho da instalação ($AQUI) tem caractere que o cron não aceita na linha (\" \$ \` \\ ou %) — mova a instalação ou agende à mão (crontab -e) a linha abaixo, já preparada para o cron (o % vai como \\%):" >&2
       echo "  $LINHA_EXPURGO" >&2
       return 4 ;;
   esac
@@ -90,8 +136,26 @@ basico() {
     fi
   fi
   rm -f "$erro"
-  dfp="$(linhas_crontab "$atual" dfp)"
-  resto="$(linhas_crontab "$atual" resto)"
+  # separa a linha DESTA instalação (dfp) do resto; a de outra instalação do DFP fica no resto (cada uma cuida da sua) e é avisada
+  if [ -n "$atual" ]; then
+    while IFS= read -r l || [ -n "$l" ]; do
+      classificar "$l"
+      case "$DONO" in
+        desta) dfp+="$l"$'\n' ;;
+        outra)
+          resto+="$l"$'\n'
+          case $'\n'"$outras" in *$'\n'"$DONO_CAMINHO"$'\n'*) ;; *) outras+="$DONO_CAMINHO"$'\n' ;; esac ;;
+        *) resto+="$l"$'\n' ;;
+      esac
+    done <<< "$atual"
+  fi
+  dfp="$(sem_quebras_no_fim "$dfp")"
+  resto="$(sem_quebras_no_fim "$resto")"
+  if [ -n "$outras" ]; then
+    while IFS= read -r c; do
+      if [ -n "$c" ]; then echo "aviso: há outra instalação do DFP neste crontab: $c — mantida (cada instalação cuida só da própria linha)"; fi
+    done <<< "$outras"
+  fi
   if [ "${n_pgcron:-0}" != "0" ]; then
     if [ -n "$dfp" ]; then gravar_crontab "$atual" "$tinha" "$resto" || return 1; fi
     echo "ok: expurgo diário já agendado no pg_cron do banco (dfp-erros-cliente-expurgo) — nada no crontab"
@@ -111,9 +175,10 @@ case "${1:-}" in
   expurgo-erros) sql_db "select public.dfp_srv_erros_cliente_expurgar()" >/dev/null ;;
   basico) basico ;;
   "")
-    echo "* * * * * bash \"$AQUI/agendar-webhooks.sh\" despachar 2>&1 | logger -t dfp-webhooks"
+    # (caminho entre aspas e % como \% — reconferência 4, I10: as linhas funcionam coladas no crontab, qualquer que seja a pasta)
+    echo "* * * * * bash $(arg_cron "$AQUI/agendar-webhooks.sh") despachar 2>&1 | logger -t dfp-webhooks"
     # Conferência diária das fontes oficiais de legislação (avisa o admin quando a página muda):
-    echo "17 6 * * * bash \"$AQUI/agendar-webhooks.sh\" monitorar-leis 2>&1 | logger -t dfp-webhooks"
+    echo "17 6 * * * bash $(arg_cron "$AQUI/agendar-webhooks.sh") monitorar-leis 2>&1 | logger -t dfp-webhooks"
     # Telemetria de erros do app (2.14.1): expurgo diário do que passou de 90 dias (LGPD) — o deploy/instalar.sh já instala esta
     # linha (bash deploy/agendar-webhooks.sh basico); se colar à mão, não repita a linha:
     echo "$LINHA_EXPURGO"

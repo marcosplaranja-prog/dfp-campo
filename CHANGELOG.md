@@ -246,6 +246,33 @@
   `basico` com 15 verificações (casos A–I do revisor, cópia 600, falha da cópia, caminho com espaço e com `%`). A suíte SQL tem
   1.460 verificações, e 1.207 sem a migração da 2.15 (as duas numa cópia limpa do repositório).
 
+### Ajustes da 4ª conferência
+> Itens B3, I9, I10, I12, I14 e I16 da 4ª revisão independente. Cada ajuste tem teste que **falha no código anterior e passa agora**; os
+> casos M, N e O do revisor (`bordas_basico4.sh`) rodaram numa cópia.
+
+- **Duas instalações no mesmo crontab (B3).** O marcador da linha do expurgo leva a pasta da instalação (`# dfp:expurgo-erros /opt/dfp`), e
+  o `basico` só troca ou remove a linha **desta** instalação. A linha do formato anterior (marcador sem pasta, ou sem marcador) só conta
+  como desta se o comando aponta para esta pasta. A linha de **outra** instalação do DFP fica, com o aviso "há outra instalação do DFP neste
+  crontab: <pasta> — mantida". Cada instalação tem a sua trava (`/tmp/dfp-erros-expurgo-<número>.lock`): antes, com a mesma trava e
+  `flock -n`, uma das duas ficaria sem o expurgo.
+- **Aviso do agendamento (I10).** A linha "agende à mão" do código 4 e as linhas impressas pelo `agendar-webhooks.sh` sem argumento escapam
+  o `%` (`\%`, que o cron lê como `%`): coladas no crontab, funcionam. Se o `basico` falha dentro do `instalar.sh` ou do `atualizar.sh`, o
+  AVISO é repetido no fim da saída (a instalação continua).
+- **`.dockerignore` na raiz (I12).** O contexto do `docker compose build app` não leva mais `.env`, `deploy/supabase/`, `deploy/backups/`,
+  `*.CONFIDENCIAL.*`, `build/`, `node_modules/` nem `.git/`. Tudo o que o `deploy/app/Dockerfile` copia continua no contexto (conferido
+  sem Docker por `supabase/tests/21_dockerignore.py`, chamado pelo teste SQL 21, e com o Docker numa cópia).
+- **Coordenada antiga com vírgula (I9).** `"-22,9035"` (planilha de antes da 2.14.1) vale como o número −22,9035, como no importador: a
+  tela mostra a coordenada e salvar a ficha antiga a grava como **número** (antes ia null e a coordenada se perdia). Texto que não é número
+  continua "Não informado".
+- **Saída normal depois de "Sair de todos os aparelhos" sem resposta (I14).** Toda saída deste aparelho zera o pedido global pendente. Se
+  a confirmação tardia apaga a sessão de quem entrou depois, o app trata o `SIGNED_OUT` (volta à tela de entrada) em vez de ignorá-lo.
+- **Coordenador levando a ficha para outra coordenação (I16).** Em vez do erro cru da RLS ("new row violates row-level security policy"),
+  a fila diz que "levar a ficha para outra coordenação é com a direção ou a administração", mostra a coordenação atual da ficha primeiro e
+  grava com ela.
+- **Testes:** `21_agendar_basico.sh` com 22 verificações (casos M, N e O, com e sem `pg_cron`, link simbólico, formatos anteriores);
+  `21_dockerignore.py` (5); `run_correcoes_urgentes` — `coordenador_outra_coordenacao` e `coordenada_virgula_ficha_antiga` (novos) e a
+  fase I14 em `sair_de_todos_os_aparelhos`. A suíte SQL tem 1.461 verificações, e 1.208 sem a migração da 2.15 (numa cópia limpa do repositório).
+
 ### Rede de proteção
 - **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
   gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado
