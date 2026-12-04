@@ -14,9 +14,10 @@ No topo ficam: seu nome, o selo de conexão (**Online** / **Pendente**), o selo 
 - **Aparência:** texto A / A+ / A++, alto contraste para sol forte e reduzir animações (fica guardado no aparelho);
 - **Alterar senha:** confirme que é você **com a senha atual** ou **com um código enviado ao seu e-mail institucional** (toque em *Enviar código por e-mail*, abra o e-mail e digite o código; a senha só muda depois do código certo). A nova senha tem pelo menos 10 caracteres, com letras e números. Deixe marcado *Encerrar a sessão nos outros aparelhos*. Precisa de internet;
 - **Encerrar sessão.**
+- **Sair de todos os aparelhos:** encerra a sua sessão em todos os aparelhos, inclusive num celular perdido ou roubado (precisa de internet; sem internet, o app explica e nada muda). Veja o passo a passo em **8. Privacidade**.
 
 ## 3. Fiscal em campo
-**Demandas →** toque no cartão da demanda (em qualquer parte dele) ou em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**).
+**Demandas →** toque no cartão da demanda (em qualquer parte dele) ou em **Iniciar Vistoria** (ou **Nova Fiscalização de Ofício**). Tocar no cartão só **abre** a ficha: ela passa a *Em atendimento* quando você começa a preencher, salva ou anexa algo (ou com **Iniciar Vistoria**).
 
 **Ficha (na ordem do trabalho em campo)** — a barra numerada no topo leva a cada seção:
 1. **Origem** e processo · 2. **Local** (estabelecimento, contatos, quem acompanhou, mapa/GPS) · 3. **Licenças** · 4. **Irregularidades** (frases prontas com um toque, botão Falar) · 5. **Fotos** (provas, logo depois das irregularidades; **Legendar fotos**) · 6. **Medidas** (botões **Termo de Orientação**, **Notificação**, **Intimação** e **Auto de Infração** para emitir pelo app; registro do que foi lavrado em papel; prazo de retorno) · 7. **Despacho** (**Gerar Despacho Automático** → **Copiar p/ SEI**).
@@ -92,11 +93,13 @@ O controle dos atos lavrados fica na aba **Documentos fiscais**, separada das fi
 - **Eletrônico sem confirmação:** o prazo de 5 dias úteis passou; entregue pessoalmente ou por AR.
 
 ## 5. Sem internet
-Tudo do campo funciona offline. O talão digital garante número oficial sem conexão. Ao voltar a internet, o app **sincroniza sozinho, em segundo plano** (ao abrir, ao voltar para o app, ao reconectar e a cada 2 minutos) — não existe mais botão de sincronizar. A confirmação no celular do recebedor, o gov.br/ICP e o e-mail precisam de internet; a via assinada à mão pode ser registrada depois (até 72 h).
+Tudo do campo funciona offline. O talão digital garante número oficial sem conexão. **Emissão com o servidor sem resposta:** a tela fica livre aos 8 s ("Aguardando o servidor") e, se nada chegar, o documento abre como **Emitido (fila)** quando a chamada desiste — cerca de 15 s se só o registro não responde, cerca de 60 s se o envio do PDF trava e, no pior caso, mais de 90 s. Até o servidor confirmar, a tela avisa e o PDF baixado ou compartilhado sai com a faixa **AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR**: não entregue essa via; confirmado, **Ver PDF** traz a via oficial, sem a faixa. Ao voltar a internet, o app **sincroniza sozinho, em segundo plano** (ao abrir, ao voltar para o app, ao reconectar e a cada 2 minutos) — não existe mais botão de sincronizar. A confirmação no celular do recebedor, o gov.br/ICP e o e-mail precisam de internet; a via assinada à mão pode ser registrada depois (até 72 h).
 
 ## 6. Coordenação e direção
 - **Distribuição:** Nova Demanda (com **Colar e preencher** para trazer os dados do SEI ou do Colab, desde a 2.14), Importar XLSX.
 - **Validar:** abrir, validar ou pedir ajuste com parecer (a pré-revisão por IA só aponta lacunas).
+- **Apreensões e lacres** (Pós-Campo, módulo de apreensão): **Vínculo pendente** = o registro cita uma ficha ou documento que ainda não existe no servidor do município (em geral, ainda não sincronizou). O vínculo é feito sozinho quando ela chegar; se continuar pendente, confira o número com o fiscal. Nunca é ligado a ficha de outro município.
+- **Coordenação da ficha:** só a chefia muda. No conflito de sincronização, o fiscal vê só a coordenação atual do servidor ("definida pela chefia").
 - **Dados:** produção por fiscal, bairros, origem, medidas e mapa; Análise com IA.
 - **Empresas:** histórico por estabelecimento, exportação XLSX.
 - **Leis:** consulta com IA e busca de multas, com um toque nas sugestões (cada município cadastra as suas).
@@ -119,6 +122,8 @@ Cinco assuntos, um por vez:
 
 ## 8. Privacidade (LGPD)
 A proteção fica sempre ligada: dados pessoais aparecem borrados nas listas e mascarados nos relatórios; toque para ver por 8 segundos (acesso registrado). Cada município só vê os próprios dados; fiscais só veem as próprias fichas. O CPF de quem recebe um documento fica **cifrado** no servidor: telas, comprovante e validador mostram só o CPF mascarado (o validador, só as iniciais). Ao terminar num aparelho compartilhado, use **Encerrar sessão** no menu do usuário.
+
+**Celular perdido ou roubado:** 1. de outro aparelho ou computador, entre e use **Sair de todos os aparelhos** no menu do usuário (precisa de internet); 2. avise a chefia e peça à administração para **desativar** o seu acesso (Administração › Equipe) — isso bloqueia na hora o acesso ao servidor com a sua conta, em qualquer aparelho (o "Sair de todos" sozinho deixa o acesso que o celular já tinha valer por até 1 hora); 3. reativado o acesso, troque a senha. **Atenção:** nada disso apaga o que está guardado no celular perdido — quem estiver com ele, **sem internet**, ainda abre o **modo campo** por até **12 horas** depois do seu último acesso online (sem pedir a senha, se a sessão estava aberta) e vê as fichas e documentos guardados nele; o que fizer ali não chega ao servidor. O bloqueio de tela do celular é a primeira proteção.
 
 ## 9. IA
 A IA (Claude, configurada pela TI) lê documentos fotografados, sugere legendas, despachos, enquadramentos e análises — **sempre como sugestão**, usando somente os artigos e tabelas cadastrados. Ditado: use o microfone do teclado do celular.

@@ -74,10 +74,13 @@ def captura(page, nome):
     page.screenshot(path=os.path.join(CAPT, f'{nome}.png'), full_page=False)
 
 
-# versão mais recente (até a do app) com destaque restrito a módulo contratado (2.14.0 hoje) — o teste do filtro por módulo usa ela,
-# porque uma versão de correção (ex.: 2.14.1) pode não ter destaque de módulo nenhum
+# versão mais recente (até a do app) com destaque restrito aos módulos de INTEGRAÇÃO (2.14.0 hoje) — o teste do filtro por módulo usa
+# ela, porque uma versão de correção (ex.: 2.14.1) pode não ter destaque de módulo nenhum (ou só de outro módulo, como a custódia)
+INTEGRACAO = {'integracao_ecidade', 'integracao_sei'}
+
+
 def versao_com_modulos():
-    return next(x['versao'] for x in NOVIDADES if any(d.get('modulos') for d in x['destaques']))
+    return next(x['versao'] for x in NOVIDADES if any(set(d.get('modulos') or []) & INTEGRACAO for d in x['destaques']))
 
 
 def destaques(versao, papel, sem_modulos=()):

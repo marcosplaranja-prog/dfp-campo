@@ -20,7 +20,7 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
-- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha** e **Encerrar sessão**.
+- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha**, **Encerrar sessão** e **Sair de todos os aparelhos** (encerra a sua sessão em todos os aparelhos, inclusive num celular perdido; precisa de internet — veja *Boas práticas*, no capítulo 13).
 - **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
 - **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
 - A faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo e a faixa amarela **AMBIENTE DE TESTES** quando o login for o usuário de testes.
@@ -68,7 +68,7 @@ Não precisa fazer nada: quando há versão nova, o app baixa sozinho e avisa *N
 ## 3. Fiscal: demandas
 
 ### Aba Demandas
-Mostra as demandas que a chefia distribuiu para você, filtradas por situação (Cadastrada, Em atendimento, Concluída). Cada cartão traz endereço, bairro, origem e prazo. Toque em **qualquer parte do cartão** para abrir a ficha (o mesmo que o botão dele, que muda conforme a situação: **Iniciar Vistoria**, **Continuar Ficha** ou **Ver / Editar Ficha**); no teclado, o cartão abre com Enter ou Espaço. Botões de dentro do cartão (como **Criar Retorno**, na Distribuição da chefia) fazem só o que dizem. No celular, a barra de baixo mostra todas as abas com o nome inteiro; quando são muitas (chefia), ela rola de lado.
+Mostra as demandas que a chefia distribuiu para você, filtradas por situação (Cadastrada, Em atendimento, Concluída). Cada cartão traz endereço, bairro, origem e prazo. Toque em **qualquer parte do cartão** para abrir a ficha; no teclado, o cartão abre com Enter ou Espaço. Tocar no cartão só **abre** — conferir uma demanda não muda a situação dela: a ficha passa a *Em atendimento* no primeiro trabalho de verdade (digitar, salvar, anexar) ou com o botão do cartão **Iniciar Vistoria** (que muda conforme a situação: **Iniciar Vistoria**, **Continuar Ficha** ou **Ver / Editar Ficha**). Botões de dentro do cartão (como **Criar Retorno**, na Distribuição da chefia) fazem só o que dizem. No celular, a barra de baixo mostra todas as abas com o nome inteiro; quando são muitas (chefia), ela rola de lado.
 
 ### Fiscalização de ofício (sem demanda)
 Para algo encontrado na rua, sem processo ou chamado, toque em **Nova Fisc. de Ofício**. A ficha abre em branco com a origem "Fisc. de Ofício".
@@ -204,7 +204,9 @@ Registrada a ciência, o documento mostra, por exemplo: *ciente em 14/03 (sábad
 O **Comprovante de Ciência e Entrega** (número do ato + **/CC**) é gerado no servidor uma única vez, com SHA-256. Traz: o ato e a assinatura do agente; o sujeito passivo; o meio, o **nível alcançado × mínimo exigido** (*atende*); a data e a regra da data (ex.: AR: vale a data mais tardia); o início e o vencimento do prazo; o recebedor (nome, **CPF mascarado**, qualidade, função) e as provas (QSA, procuração, ato constitutivo); as evidências técnicas (IP truncado, navegador, localização arredondada); a cronologia completa da entrega e a âncora do dia. Baixe pelo botão **Comprovante de ciência** (fiscal), na página de confirmação (recebedor) ou no validador público (qualquer pessoa com o número e o código). Chama-se *comprovante*, e não certidão, porque ainda não leva assinatura do órgão.
 
 ### Talão digital e numeração oficial
-Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta. Faixas antigas sem uso são inutilizadas pela administração, com registro.
+Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta.
+
+**Emissão com o servidor sem resposta (sinal fraco).** Com internet, o ato só abre com a decisão do servidor; aos 8 s a tela fica livre com *Aguardando o servidor* (pode fechar e continuar). Se não chegar resposta nenhuma, o ato segue como emissão sem sinal (**Emitido (fila)**, mesmo número) quando a chamada desiste: cerca de **15 s** se só o registro do ato não responde, cerca de **60 s** se o envio do PDF trava e, no pior caso (envio do PDF + registro + nova conferência do número), **mais de 90 s**. Enquanto o servidor não confirmar o registro, a tela da emissão avisa **"Aguardando a confirmação do servidor — não entregue ainda"** e o PDF que sai do visualizador (baixar, compartilhar, abrir no navegador) leva faixas e marca d'água **AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR** e o nome *…-AGUARDANDO-CONFIRMACAO.pdf*: **não entregue essa via**. O app registra o ato sozinho quando a internet voltar (ou em **Sincronizar agora**, na fila); confirmado, o aviso some e **Ver PDF** (ou Documentos fiscais → Consultar) traz a via oficial, sem marca. Assinatura e registro da entrega só ficam disponíveis depois da confirmação. Se o servidor recusar, o documento não vale e o app mostra o motivo. Faixas antigas sem uso são inutilizadas pela administração, com registro.
 
 ### Corrigir ou cancelar documento emitido
 Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato Retificador**: o novo documento fica ligado ao original, que passa a constar como *Retificado*. Para anular, a chefia faz o **cancelamento** com motivo fundamentado (mínimo de 10 caracteres). As duas ações ficam na trilha de auditoria e aparecem no validador público.
@@ -246,7 +248,7 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 - **Pós-Campo** (nova aba):
   - **Vistoria remota:** o que o contribuinte enviou pelo QR do documento (fotos/comprovante ou pedido de prorrogação). **Deferir** um comprovante encerra a revistoria como cumprida; deferir a prorrogação move a revistoria.
   - **Entregas pendentes** (todos os planos): documentos que faltam assinar ou entregar, aguardando AR, confirmação ou edital, ciências a renovar e vias físicas a arquivar. Veja **Pós-Campo: entregas pendentes** (seção 7).
-  - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior.
+  - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior. **Vínculo pendente:** o registro feito com o número de uma ficha ou documento que ainda não existe no servidor do município (em geral, o fiscal registrou antes de a ficha sincronizar) aparece no alto do painel, com o número citado; o vínculo é feito sozinho quando a ficha chegar. Se continuar pendente depois de o fiscal sincronizar, confira com ele o número certo. O sistema nunca liga o registro a uma ficha de outro município.
   - **Contencioso (chefia):** protocolo de defesa (1ª instância) e recurso (2ª), que suspendem a cobrança; decisão fundamentada; alerta de prescrição intercorrente; **Lançar multa no sistema tributário** quando o auto fica definitivo.
 - **Portal do contribuinte:** a notificação, a intimação e o auto saem com um segundo QR (**Regularize pelo celular**). O contribuinte vê o ato, envia fotos ou pede prazo, sem login.
 - **Perto de mim / Rota do dia:** em Minhas Demandas, ordena pelo GPS e monta a rota otimizada (Google Maps com paradas e Waze).
@@ -382,11 +384,14 @@ A aba **Pós-Campo → Entregas pendentes** lista o que falta: entregar, aguarda
 ### Como funciona o modo offline
 Ficha, fotos, talão digital, emissão e PDF funcionam sem internet. Tudo fica guardado com criptografia no aparelho e sobe sozinho, em segundo plano: ao abrir o app, ao voltar para ele, quando a internet retorna e a cada 2 minutos. Não existe botão de sincronizar. O selo *Pendente (n)* mostra quanto falta subir.
 
+### Ficha "alterada em outro aparelho" (conflito)
+Se a ficha mudou no servidor (por exemplo, a chefia redistribuiu ou mudou a coordenação) enquanto a sua edição esperava envio, ela aparece na fila como **alterada em outro aparelho**, com quem mudou e quando. Escolha **Manter a minha** (a sua edição é gravada sobre a versão do servidor) ou **Usar a do servidor**. A **coordenação** da ficha é decisão da chefia: para o fiscal, a fila mostra só a coordenação atual do servidor ("definida pela chefia") e a sua edição é gravada com ela. O app só deixa de mostrar o conflito quando tem certeza de que a versão do servidor é exatamente a que o próprio aparelho enviou (gravação cuja resposta se perdeu).
+
 ### Mensagem "Entre online p/ sincronizar"
 A sessão expirou enquanto você estava sem internet. Conecte-se, saia e entre de novo com e-mail e senha; as pendências sobem em seguida. Nada se perde.
 
 ### O que precisa de internet
-Primeiro acesso, alterar senha, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
+Primeiro acesso, alterar senha, **Sair de todos os aparelhos**, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
 
 ---
 
@@ -673,7 +678,14 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 O CPF, o telefone, o e-mail, o IP e a localização do recebedor ficam **cifrados** no servidor; as telas, o comprovante e a trilha mostram só o CPF mascarado, o IP truncado e a localização arredondada, e o validador público mostra só as **iniciais** e a qualidade. Só a chefia lê o dado completo, com motivo registrado. Nenhuma foto do documento do titular é guardada (o fiscal só marca que conferiu). Os dados pessoais são apagados (anonimizados) depois do prazo de retenção do município (padrão 8 anos), salvo se houver processo em andamento. A página de confirmação e o recibo trazem o aviso de privacidade.
 
 ### Boas práticas
-Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. Perdeu o celular? Avise a administração para desativar o acesso e entre de novo em outro aparelho: os dados guardados no celular estão criptografados.
+Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. O bloqueio de tela do celular é a primeira proteção.
+
+**Celular perdido ou roubado — o que fazer:**
+1. De outro aparelho ou computador, entre no app e use o menu do usuário → **Sair de todos os aparelhos** (precisa de internet; sem internet o app explica e nada muda). As suas sessões são encerradas em todos os aparelhos, inclusive no perdido.
+2. Avise a chefia e peça à administração para **desativar** o seu acesso (Administração › Equipe › **Desativar**). Isso **bloqueia na hora o acesso ao servidor** com a sua conta, em qualquer aparelho, até a reativação. (O "Sair de todos" sozinho deixa o acesso que o celular já tinha valer por até 1 hora.)
+3. Reativado o acesso, troque a senha (**Alterar senha**).
+
+**O que continua possível no aparelho perdido:** nada disso apaga o que está guardado nele. Quem estiver com o celular, **sem internet**, ainda consegue abrir o **modo campo** por até **12 horas** depois do seu último acesso online — sem pedir a senha, se a sessão estava aberta — e ver as fichas e documentos guardados no aparelho. O que for feito ali não chega ao servidor (a conta está desativada e a sessão, encerrada); o que ainda não tinha subido do celular perdido também não chega.
 
 ---
 

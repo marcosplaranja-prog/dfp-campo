@@ -15,7 +15,7 @@
       },
       {
         "icone": "mouse-pointer-click",
-        "texto": "Lista de demandas: toque em qualquer parte do cartão para abrir a ficha."
+        "texto": "Lista de demandas: toque em qualquer parte do cartão para abrir a ficha. Abrir não muda a situação: ela fica \"Em atendimento\" quando você começa."
       },
       {
         "icone": "grid",
@@ -24,6 +24,10 @@
       {
         "icone": "shield-check",
         "texto": "Aparelho compartilhado: cada servidor vê só o que é dele. Ao sair com algo pendente, escolha \"Enviar agora\" ou \"Manter para quando eu voltar\"."
+      },
+      {
+        "icone": "log-out",
+        "texto": "Celular perdido? No menu do usuário, \"Sair de todos os aparelhos\" encerra a sua sessão em todos (precisa de internet). Avise a chefia."
       },
       {
         "icone": "save",
@@ -61,6 +65,15 @@
         "texto": "Antes de numerar o documento, o app confere CPF/CNPJ, data do fato e prazo como o servidor. Documento recusado nunca abre como válido."
       },
       {
+        "icone": "file-warning",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ],
+        "texto": "Documento emitido sem resposta do servidor: o PDF sai marcado \"Aguardando confirmação — não entregar\" até o servidor registrar o ato."
+      },
+      {
         "icone": "file-text",
         "papeis": [
           "fiscal",
@@ -75,6 +88,21 @@
           "fiscal"
         ],
         "texto": "Ficha já validada pela chefia abre só para leitura, com o motivo. Para corrigir, peça a reabertura."
+      },
+      {
+        "icone": "alert-triangle",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "modulos": [
+          "apreensao_deposito"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "pos-campo"
+        },
+        "texto": "Pós-Campo › Apreensões e lacres: registro com a ficha ainda não sincronizada aparece como \"vínculo pendente\", com o que fazer."
       },
       {
         "icone": "shield-alert",

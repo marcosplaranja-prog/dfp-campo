@@ -36,10 +36,12 @@
   acesso válido (também pelo formulário de entrada, com a senha conferida no aparelho); só a recusa do servidor (acesso negado, contrato,
   token inválido) encerra a sessão. O perfil tem 8 s para chegar ao abrir o app. O tempo esgotado do cliente real do Supabase (que chega com
   `code` "23") não é mais confundido com sessão inválida. O envio retoma sozinho quando o servidor volta.
-- **Tempo-limite (APP-CONF-8):** toda chamada ao servidor tem tempo-limite (15 s; arquivos 60 s; funções 45 s), inclusive as feitas fora do
-  cliente do Supabase (validador público, confirmação de recebimento, funções com a sessão, base jurídica, brasão, FAQ e novidades) e os
-  serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); na emissão online a tela
-  é liberada em 8 s, mas o ato só abre com a decisão do servidor (ver "Correções da revisão de segurança").
+- **Tempo-limite (APP-CONF-8):** toda chamada ao servidor tem tempo-limite (15 s; envio de arquivos 60 s; funções 45 s), inclusive as feitas
+  fora do cliente do Supabase (validador público, confirmação de recebimento, funções com a sessão, base jurídica, brasão, FAQ e novidades) e
+  os serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); na emissão online a
+  tela é liberada em 8 s, mas o ato só abre com a decisão do servidor (ver "Correções da revisão de segurança"). **Downloads** (PDF, fotos,
+  base jurídica, brasão) não têm limite total: falham só depois de **30 s sem chegar nenhum dado** — um PDF grande em 3G que continua
+  chegando não é mais cortado (ver "Reconferência de segurança").
 - **Barra de abas do celular:** as abas encolhem com fonte mais larga ou texto maior (antes as últimas ficavam fora da tela, sem como tocar).
 
 ### Documento certo
@@ -66,8 +68,9 @@
   antes: **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **"Não, só gerar o despacho"**. Não bloqueia;
   respondido "não", a ficha não pergunta de novo. Não pergunta em ficha só para leitura, com papel fotografado, com "Resultado sem documento"
   escolhido nem quando a seção 4 diz que não houve irregularidade.
-- **"Ao clicar em qualquer parte da ficha da demanda ela deveria abrir":** o **cartão inteiro** abre a ficha em **Minhas Demandas** (o mesmo
-  que "Iniciar Vistoria / Continuar Ficha") e na **Distribuição** da chefia (o mesmo que "Abrir Ficha"); botões, links e campos de dentro do
+- **"Ao clicar em qualquer parte da ficha da demanda ela deveria abrir":** o **cartão inteiro** abre a ficha em **Minhas Demandas** (só
+  abre: a situação passa a "Em atendimento" no primeiro trabalho de verdade na ficha ou com o botão **Iniciar Vistoria** — ver
+  "Reconferência de segurança") e na **Distribuição** da chefia (o mesmo que "Abrir Ficha"); botões, links e campos de dentro do
   cartão (ex.: **Criar Retorno**) mantêm o próprio comportamento. O cartão é focável e abre com **Enter/Espaço** (`role="link"`,
   `aria-label` "Abrir ficha: …", cursor de clique); arrasto/rolagem não abre. O painel "Demandas por fiscal" (linhas com caixa de seleção
   para transferir), a fila do aparelho e as listas de documentos ficaram como estavam: lá o toque na linha seleciona ou age sobre o
@@ -104,7 +107,10 @@
   servidor, que é idempotente pelo id: se for o **mesmo** ato (mesmo id, número e código verificador → `ja_emitido`), é sucesso — nunca
   "recusado", nunca fora da consulta; se for outro ato, a recusa vale. E o ato **não abre como emitido antes da decisão do servidor**: aos 8 s
   a tela avisa "Aguardando o servidor" e fica livre (pode fechar e continuar); o PDF abre com a confirmação; recusa que chega depois nunca
-  abre como válido; sem resposta nenhuma (tempo-limite da chamada) o ato segue como emissão sem sinal ("Emitido (fila)", mesmo número).
+  abre como válido; sem resposta nenhuma o ato segue como emissão sem sinal ("Emitido (fila)", mesmo número) quando a chamada desiste —
+  **não "até 15 s"**, como dizia o texto anterior: cerca de **15 s** se só o registro do ato não responde, cerca de **60 s** se o envio do
+  PDF trava e, no pior caso (envio do PDF + registro + nova pergunta depois de "número já utilizado"), **mais de 90 s**. Enquanto o servidor
+  não confirmar, a tela avisa para **não entregar** e o PDF baixado ou compartilhado sai marcado (ver "Reconferência de segurança").
 - **Dono das pendências antigas (M4, médio, e B1).** Na migração do formato até a 2.14.0 o dono era o fiscal designado: a ficha que a
   coordenadora criou para o fiscal X sumia do aparelho dela e, se X entrasse ali, era gravada **com a autoria de X**. Agora o dono é quem
   fez a pendência no aparelho (autor local registrado, ou o último usuário do formato antigo quando ele pode ser o autor: é o fiscal da
@@ -134,12 +140,78 @@
   `recusa_lenta_nao_abre`, `resposta_pela_metade` e `gravado_mas_abortado`, e `emissao_pendurada` foi refeito. A ponte de teste registra o
   `/logout` do Auth; `correcoes_comum.contexto(tempo_limite=…)` encurta os tempos-limite de um cenário.
 
+### Reconferência de segurança (2ª revisão independente) — parte do app
+> Achados novos ou parciais da reconferência (N1–N7 e as condições de aprovação 3.1–3.3). Cada correção tem cenário de tela que **falha
+> no app anterior e passa agora**. O banco desta rodada (formato do id, coordenação só pela chefia) é da equipe do banco; o app se
+> protege também com **dado antigo** gravado antes dessas regras.
+
+- **Nada vindo do servidor vira código na tela (N1, alto).** Um fiscal conseguia gravar pela API uma ficha com id do tipo
+  `d_1"><img src=x onerror=…>` e o script rodava na Distribuição do administrador. Todo identificador e dado do servidor ou do aparelho que
+  vai para atributo ou HTML (`data-*`, `value`, `href`, `aria-label`, `id`, textos de listas e painéis) passa pelo escape — varredura
+  completa de `app/index.html`, `app/integracoes.js` e `app/importador.js`; links externos vindos do servidor só com `http(s)`; datas e
+  números do servidor convertidos antes de entrar na tela. A ficha antiga com id fora do padrão que o servidor recusa fica na fila com o
+  motivo e o que fazer ("avise a administração"). Número da ficha e referência vão sempre numa linha só, sem caracteres de controle nem de
+  direção do texto e no tamanho que o banco aceita (formulário, Nova Demanda e importação por planilha); os ids que o app gera já estão no
+  formato.
+- **A decisão da chefia não é mais regravada em silêncio (N2, médio).** A conferência da gravação sem resposta (B7) tratava como "minha" a
+  versão do servidor que só diferia em campos da chefia. Agora só é "minha" a versão **exatamente** igual à enviada (a ficha inteira:
+  coordenação, fiscal, situação, validação); qualquer diferença vira conflito visível. Vale também para a ficha **nova** cuja inclusão ficou
+  sem resposta: o envio seguinte vai com a versão da inclusão (antes ia sem versão e passava por cima de tudo).
+- **Coordenação: só a chefia escolhe (N3).** No conflito (e na recusa por coordenação não cadastrada), o fiscal vê só a coordenação atual do
+  servidor ("definida pela chefia"); a lista completa é da chefia; nem manipulando a tela o app grava outra. Se a recusa do banco ("só a
+  chefia muda a coordenação") chegar mesmo assim (cópia antiga da ficha), a edição é reenviada uma vez com a coordenação do servidor, com
+  aviso — nunca fica parada na fila sem explicação.
+- **Tocar no cartão só abre a ficha (N4).** A situação passa a "Em atendimento" no primeiro trabalho na ficha (digitar, salvar, anexar) ou
+  com **Iniciar Vistoria** — conferir uma demanda não muda mais o painel da chefia.
+- **Telemetria (N5):** o dono do erro é fixado na hora da captura; ao enviar, o erro de outro usuário (que não o conectado) é descartado —
+  nunca vai com a sessão de quem entrou depois. Erro da gravação que termina depois do logout é do dono da ficha.
+- **Pendência antiga sem dono (N6):** aparece só para a chefia da coordenação do fiscal designado (ou para direção/administração), não para
+  o coordenador de outra coordenação.
+- **Downloads por inatividade (N7):** PDF, fotos, base jurídica e brasão falham só com 30 s sem chegar dado; as chamadas da API (JSON)
+  mantêm o limite total.
+- **Sair de todos os aparelhos (aval 3.1).** Novo item no menu do usuário: encerra a sessão em todos os aparelhos (precisa de internet;
+  sem rede, explica e nada muda). O manual e a Ajuda trazem o procedimento para **celular perdido ou roubado**: sair de todos de outro
+  aparelho, a administração desativa o servidor (bloqueia o acesso ao servidor) e troca de senha — e dizem claramente que o **modo campo sem
+  internet** do aparelho perdido ainda abre por até 12 h depois do último acesso online, com o que estava guardado nele.
+- **Emissão sem resposta: não entregar (aval 3.2).** Tempos corrigidos acima (15 s / 60 s / mais de 90 s). Enquanto o servidor não confirma
+  o ato, a tela da emissão mostra **"Aguardando a confirmação do servidor — não entregue ainda"** e o PDF que sai do visualizador (baixar,
+  compartilhar, abrir no navegador) leva faixas e marca d'água **"AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR"** e o nome
+  `…-AGUARDANDO-CONFIRMACAO.pdf`; com a confirmação o aviso some e a via oficial (a registrada) sai sem marca.
+- **Vínculo pendente na custódia (aval 3.3).** No Pós-Campo › Apreensões e lacres, a chefia vê os registros cuja ficha/documento ainda não
+  existe no município ("Vínculo pendente: ficha …"), com a orientação: o vínculo é feito sozinho quando a ficha chega; se continuar,
+  conferir o número com o fiscal; nunca liga a ficha de outro município.
+- **Testes:** `run_correcoes_urgentes` ganhou `xss_id_ficha` (ficha e lacre com texto malicioso gravados como dado antigo; admin, fiscal e
+  coordenador, console sem erro), `pendencia_sem_dono_outra_coordenacao`, `telemetria_erro_tardio` e `sair_de_todos_os_aparelhos`, e
+  `telemetria_dono` foi refeito (descarte); `run_correcoes_campo` ganhou `chefia_muda_coordenacao`, `seletor_coordenacao_fiscal`,
+  `inclusao_sem_resposta_e_chefia`, `coordenacao_recusada_reenvia`, `emissao_sem_resposta_marcada` e `download_por_inatividade`, e
+  `cartao_abre_ficha` foi refeito (tocar só abre).
+
+### Reconferência de segurança (2ª revisão independente) — parte do banco e da instalação
+- **Formato dos identificadores (N1, segunda barreira).** Gatilhos `dfp_demandas_formato` e `dfp_documentos_formato` (`app.registros_formato`):
+  - **Formato:** toda gravação **nova**, inclusive a direta pela API, exige id de ficha e de documento em `^[A-Za-z0-9_.:-]{1,120}$`.
+  - **Número da ficha e referência:** até 60 e 200 caracteres, sem caracteres de controle nem de direção do texto.
+  - **Recusa:** mensagem do DFP (22023).
+  - **Por que gatilho e não `CHECK … NOT VALID`:** o registro antigo fora do padrão continua editável, porque o CHECK seria conferido em todo UPDATE da linha.
+  - **Conferência de dados antigos:** a migração avisa quantos há; a consulta está na seção 1a.
+  - **Lacre e apreensão:** referência pendente fora do formato também é recusada.
+- **Coordenação só pela chefia (N3).** No gatilho `dfp_demandas_municipio_ref`, que vale para a RPC e para a API direta:
+  - o fiscal que tenta outra coordenação numa ficha existente recebe a recusa 42501, com a coordenação a manter;
+  - coordenação vazia ou ausente mantém a do servidor;
+  - a ficha nova do fiscal recebe a coordenação dele;
+  - continuam valendo: redistribuição pela chefia, rotinas sem sessão, migração da v1 e departamento do fiscal (2.13.1).
+- **Expurgo diário da telemetria em toda instalação.** O job `dfp-erros-cliente-expurgo` roda às 03:17 e cada lugar que o agenda troca o de mesmo nome, então nunca duplica:
+  - **pela migração**, onde há `pg_cron`;
+  - **na nuvem**, também em `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`, `supabase/sql/agendar_webhooks.sql` e `agendar_integracao.sql`;
+  - **no servidor próprio**, por `deploy/instalar.sh` e `deploy/atualizar.sh`, com o novo `bash deploy/agendar-webhooks.sh basico`. Ele instala a linha no crontab, troca a anterior e não instala se o `pg_cron` já tem o job.
+  - **Guia:** `docs/IMPLANTACAO.md` (seção v2.14.1) e `docs/INSTALACAO-SERVIDOR-PROPRIO.md` §9.
+- **Testes:** o teste SQL 21 ganhou 42 verificações (formato, coordenação, expurgo com `pg_cron` simulado e migração aplicada 2 vezes, e o `basico` com crontab simulado), que falham no banco anterior. A suíte SQL tem 1.436 verificações, e 1.183 sem a migração da 2.15.
+
 ### Rede de proteção
 - **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
   gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado
   entre aspas mascarados, nunca conteúdo de ficha nem argumentos de chamada; fila local de 30 itens e no máximo 20 envios por hora. O erro
-  de um usuário só é enviado com a sessão dele (outro usuário do aparelho não o envia); erro sem dono identificável não é enviado por
-  ninguém (ver "Correções da revisão de segurança").
+  de um usuário só é enviado com a sessão dele; erro sem dono identificável, ou de outro usuário que não o conectado no aparelho, é
+  descartado (ver "Correções da revisão de segurança" e "Reconferência de segurança").
   Painel **Administração › Segurança › Saúde do app**.
 - **Suítes novas:** `tests/e2e/run_correcoes_urgentes.py` e `run_correcoes_campo.py` (QA-1, CONF-1 em 3 cenários + migração, CONF-3, -5, -6,
   -7, -8, ERR-1, -2, -5, -6, -10, telemetria, planilha); `run_fase6` (Indeferir) e `run_entrega_ciencia` (data do AR) reforçadas;

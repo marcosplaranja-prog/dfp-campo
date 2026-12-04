@@ -90,7 +90,7 @@
     "todos"
    ],
    "p": "Como saio do app?",
-   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Encerrar sessão</strong>. Se ainda houver registros seus não enviados, o app pergunta: <strong>Enviar agora</strong> ou <strong>Sair e manter para quando EU voltar</strong>. O que fica guardado é só seu: quem entrar depois no aparelho não vê nem envia. Em aparelho compartilhado, sempre encerre a sessão (LGPD)."
+   "r": "Menu do usuário (círculo com as suas iniciais) → <strong>Encerrar sessão</strong>. Se ainda houver registros seus não enviados, o app pergunta: <strong>Enviar agora</strong> ou <strong>Sair e manter para quando EU voltar</strong>. O que fica guardado é só seu: quem entrar depois no aparelho não vê nem envia. Em aparelho compartilhado, sempre encerre a sessão (LGPD). Para encerrar a sessão em <strong>todos</strong> os aparelhos (ex.: celular perdido), use <strong>Sair de todos os aparelhos</strong>, no mesmo menu (precisa de internet)."
   },
   {
    "cat": "inicio",
@@ -115,7 +115,7 @@
     "admin"
    ],
    "p": "Como começo uma vistoria?",
-   "r": "Na aba <strong>Demandas</strong>, toque no cartão da demanda (em qualquer parte dele) ou em <strong>Iniciar Vistoria</strong>. Para algo que você encontrou na rua, toque em <strong>Nova Fisc. de Ofício</strong>. A ficha já abre com os dados da demanda."
+   "r": "Na aba <strong>Demandas</strong>, toque no cartão da demanda (em qualquer parte dele) ou em <strong>Iniciar Vistoria</strong>. Para algo que você encontrou na rua, toque em <strong>Nova Fisc. de Ofício</strong>. A ficha já abre com os dados da demanda. Tocar no cartão só abre a ficha: ela passa a <strong>Em atendimento</strong> quando você começa a preencher (ou toca em <strong>Iniciar Vistoria</strong>)."
   },
   {
    "cat": "campo",
@@ -444,6 +444,15 @@
    "r": "Aba <strong>Empresas</strong>: busque por nome, CNPJ ou inscrição e filtre por bairro, medida e período. Aparecem todas as notificações, intimações e autos, com número e data; dá para exportar em XLSX."
   },
   {
+   "cat": "chefia",
+   "perfis": [
+    "chefia",
+    "admin"
+   ],
+   "p": "O que é \"vínculo pendente\" em Apreensões e lacres?",
+   "r": "Em <strong>Pós-Campo › Apreensões e lacres</strong>, é o registro (apreensão ou lacre) feito com o número de uma ficha ou de um documento que ainda não existe no servidor deste município — em geral porque o fiscal registrou em campo antes de a ficha sincronizar. O registro vale e está guardado; o vínculo é feito sozinho quando a ficha (ou o documento) chegar ao servidor. Se continuar pendente depois de o fiscal sincronizar, confira com ele o número certo (pode ter sido digitado errado). O sistema nunca liga o registro a uma ficha de outro município."
+  },
+  {
    "cat": "admin",
    "perfis": [
     "admin"
@@ -512,8 +521,8 @@
    "perfis": [
     "todos"
    ],
-   "p": "Perdi o celular. O que faço?",
-   "r": "Avise a administração para desativar seu acesso e entre de novo em outro aparelho. Os dados guardados no celular estão criptografados e não abrem sem o seu login."
+   "p": "Perdi o celular (ou foi roubado). O que faço?",
+   "r": "<strong>1.</strong> De outro aparelho ou computador, entre no app e use o menu do usuário → <strong>Sair de todos os aparelhos</strong> (precisa de internet): as suas sessões são encerradas em todos os aparelhos, inclusive no celular perdido. <strong>2.</strong> Avise a chefia e peça à administração para <strong>desativar</strong> o seu acesso (Administração › Equipe): isso bloqueia na hora o acesso ao servidor com a sua conta, em qualquer aparelho, até a reativação — o \"Sair de todos\" sozinho deixa o acesso que o celular já tinha valer por até 1 hora. <strong>3.</strong> Depois de reativado, troque a senha (menu do usuário → <strong>Alterar senha</strong>). <strong>Atenção:</strong> nada disso apaga o que está guardado no celular perdido. Quem estiver com ele, <strong>sem internet</strong>, ainda consegue abrir o <strong>modo campo</strong> por até <strong>12 horas</strong> depois do seu último acesso online (sem pedir a senha, se a sessão estava aberta) e ver as fichas e documentos guardados nele; o que fizer ali não chega ao servidor. O que ainda não tinha subido do celular perdido também não chega. O bloqueio de tela do celular é a primeira proteção."
   },
   {
    "cat": "documentos",
@@ -523,6 +532,16 @@
    ],
    "p": "Onde emito a intimação ou o auto durante a vistoria?",
    "r": "Na seção <strong>6. Medidas</strong>, em <strong>Emitir documento oficial pelo app</strong>, toque no tipo: <strong>Termo de Orientação</strong>, <strong>Notificação</strong>, <strong>Intimação</strong> ou <strong>Auto de Infração</strong> (de qualquer ponto da ficha, a pílula <strong>Emitir Auto / Intimação / Notificação</strong>, no alto, leva até eles). Os dados da ficha já vêm preenchidos e, depois de emitir, o número oficial volta sozinho para a ficha (e o prazo de retorno, no caso da intimação). Se você tocar em <strong>Gerar Despacho</strong> com irregularidade e sem documento, o app pergunta se quer emitir agora."
+  },
+  {
+   "cat": "documentos",
+   "perfis": [
+    "fiscal",
+    "chefia",
+    "admin"
+   ],
+   "p": "O PDF saiu com a faixa \"AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR\". E agora?",
+   "r": "O ato foi numerado, mas o servidor ainda não confirmou o registro (sinal fraco ou servidor sem resposta). A tela fica livre aos 8 s com \"Aguardando o servidor\"; sem resposta nenhuma, o documento abre como <strong>Emitido (fila)</strong> quando a chamada desiste — cerca de 15 s se só o registro não responde, cerca de 60 s se o envio do PDF trava e, no pior caso, mais de 90 s. Até a confirmação, a tela avisa e o PDF baixado ou compartilhado sai com a faixa e o nome <em>…-AGUARDANDO-CONFIRMACAO.pdf</em>: <strong>não entregue essa via</strong>. O app registra o ato sozinho quando a internet voltar (ou em <strong>Sincronizar agora</strong>, na fila); confirmado, o aviso some e <strong>Ver PDF</strong> (ou Documentos fiscais → Consultar) traz a via oficial, sem a faixa. Se o servidor recusar, o documento não vale e o app mostra o motivo."
   },
   {
    "cat": "documentos",

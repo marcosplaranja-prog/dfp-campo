@@ -623,14 +623,17 @@ def telemetria_dono(b, s):
     page.wait_for_timeout(2500)
     vazou = sql("select coalesce(string_agg(tenant_id || '|' || servidor_id || '|' || mensagem, '; '), '') from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%' or mensagem like 'erro de teste depois da saida%'")
     assert vazou == '', ('APP-CONF-1/B5: erro do fiscal de Niterói enviado com a sessão do coordenador de outro município', vazou)
-    assert {'so_do_fiscal', 'depois_da_saida'} <= {x.get('codigo') for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()")}
+    # reconferência (N5): o dono do erro é fixado na captura e, no envio, o de outro dono (o usuário anterior) é DESCARTADO
+    assert not ({'so_do_fiscal', 'depois_da_saida'} & {x.get('codigo') for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()")})
     C.sair(page)
     C.entrar(page, 'u_fiscal2', goto=False)
+    page.evaluate("() => window.__DFP_TELEMETRIA__.registrar('com_o_fiscal', 'erro de teste com o fiscal conectado')")
     page.evaluate("() => window.__DFP_TELEMETRIA__.enviar()")
-    assert C.esperar(lambda: sql("select string_agg(distinct tenant_id || '|' || servidor_id, ';') from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%' or mensagem like 'erro de teste depois da saida%'") == 'niteroi-rj|u_fiscal2', 20)
-    assert sql("select count(*) from dfp_erros_cliente where mensagem like 'erro de teste depois da saida%'") == '1'
+    assert C.esperar(lambda: sql("select string_agg(distinct tenant_id || '|' || servidor_id, ';') from dfp_erros_cliente where mensagem like 'erro de teste com o fiscal%'") == 'niteroi-rj|u_fiscal2', 20)
+    assert sql("select count(*) from dfp_erros_cliente where mensagem like 'erro de teste so do fiscal%' or mensagem like 'erro de teste depois da saida%'") == '0'
     assert '_dono' not in sql("select coalesce(string_agg(mensagem, ' '), '') from dfp_erros_cliente")
-    ok('telemetria (B5): o erro de um usuário — inclusive o registrado depois que ele saiu — só vai com a sessão DELE (outro usuário do aparelho não o envia)')
+    ok('telemetria (B5/N5): o erro de um usuário — inclusive o registrado depois que ele saiu — nunca vai com a sessão de OUTRO (no envio '
+       'com outra sessão é descartado); o erro do usuário conectado vai com a sessão dele')
     ctx.close()
 
 
@@ -846,6 +849,309 @@ def importacao_planilha_setor(b, s):
             sql(f"insert into dfp_coordenacoes (tenant_id, nome, ordem) values ('cidade-teste-sp', $n${nome}$n$, {ordem}) on conflict do nothing")
 
 
+# ------------------------------------------------------------------------------------------------------------------- reconferência (2ª revisão)
+# id de ficha com aspas gravado DIRETO pela API (REST) — reconferência N1 (exp2/e16_xss_id.py, e16b_xss_id_fiscal.py)
+XSS_ID = 'd_1"><img src=x onerror="window.__xss=(window.__xss||0)+1">'
+XSS_RAZAO = 'Loja Teste XSS Ficticia Ltda'
+XSS_JS = "() => ({ xss: window.__xss || 0, img: document.querySelectorAll('img[onerror]').length })"
+
+
+def _sub(uid):
+    return sql(f"select auth_user_id from dfp_servidores where id = '{uid}'") or C.auth_uid(uid)
+
+
+def _como_rest(uid, comando):
+    """o mesmo que um POST/PATCH em /rest/v1 com o token de uid: papel authenticated + RLS + gatilhos (não passa pela RPC)"""
+    import subprocess
+    script = (f"begin; set local role authenticated; select set_config('request.jwt.claim.sub', '{_sub(uid)}', true);\n{comando};\ncommit;\n")
+    p = subprocess.run(C.R.PSQL + ['-d', C.R.DB], input=script, capture_output=True, text=True)
+    return p.returncode == 0, p.stderr.strip()[-300:]
+
+
+def _semear_ficha_maliciosa(fiscal='u_fiscal2', autor='u_fiscal2'):
+    """grava a ficha com id malicioso pela API, como o fiscal (a política de inserção deixa: a ficha é dele). Se o banco já recusa o
+    formato do id (correção da equipe do banco, em paralelo), a ficha entra como DADO ANTIGO — gravado antes da restrição (que fica
+    valendo para o resto): o app tem de se proteger mesmo assim"""
+    payload = json.dumps({'id': XSS_ID, 'fiscalId': fiscal, 'coord': 'Licenciamento', 'status': 'Cadastrada', 'razaoSocial': XSS_RAZAO,
+                          'endereco': 'Rua Fictícia do Teste, 1', 'bairro': 'Centro', 'dataCriacao': HOJE, 'data': HOJE, 'canal': 'Fisc. de Ofício',
+                          'tipoAcao': '1ª Diligência', 'prioridade': 'Normal', 'validacaoStatus': 'Pendente', 'fotos': [], 'docsFiscais': []}, ensure_ascii=False)
+    ins = (f"insert into public.dfp_demandas (id, tenant_id, fiscal_id, coordenacao, status, razao_social, payload) values ($i${XSS_ID}$i$, "
+           f"'niteroi-rj', '{fiscal}', 'Licenciamento', 'Cadastrada', '{XSS_RAZAO}', $j${payload}$j$::jsonb)")
+    ok_rest, erro = _como_rest(autor, ins)
+    if ok_rest:
+        return 'gravada pela API (REST) como o fiscal'
+    # dado antigo: restrições de formato do id (CHECK) suspensas só para esta linha; gatilhos não rodam (session_replication_role)
+    defs = sql("select coalesce(string_agg(conname || '§' || pg_get_constraintdef(oid), '¶'), '') from pg_constraint "
+               "where conrelid = 'public.dfp_demandas'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ '\\mid\\M'")
+    for par in [x for x in defs.split('¶') if x]:
+        nome, _ = par.split('§', 1)
+        sql(f'alter table public.dfp_demandas drop constraint {nome}')
+    sql(f"set session_replication_role = replica; {ins}; set session_replication_role = origin")
+    for par in [x for x in defs.split('¶') if x]:
+        nome, d = par.split('§', 1)
+        sql(f'alter table public.dfp_demandas add constraint {nome} {d} not valid')
+    return f'o banco já recusa o id pela API ({erro[:90]}…): semeada como dado antigo'
+
+
+def _ficha_maliciosa_no_aparelho(page):
+    return page.evaluate("(id) => (window.__DFP_ARMAZ__.estado().demandas || []).find((d) => d.id === id) || null", XSS_ID)
+
+
+def _sem_xss(page, tela, erros_console):
+    r = page.evaluate(XSS_JS)
+    assert r == {'xss': 0, 'img': 0}, (f'N1: XSS armazenado pelo id da ficha em {tela}', r)
+    ruins = [e for e in erros_console if 'onerror' in e or 'xss' in e.lower() or 'SyntaxError' in e or 'not a valid selector' in e]
+    assert not ruins, (f'N1: erro no console em {tela}', ruins)
+
+
+def xss_id_ficha(b, s):
+    """reconferência N1 (ALTO): o id da ficha (dado do servidor) ia sem escape para atributos HTML (data-start-ficha, data-open-ficha,
+    data-criar-retorno, data-repo-view/pdf…) — um fiscal grava pela API uma ficha com id malicioso e o script roda na tela do
+    administrador. Agora nada executa em nenhuma tela (Distribuição/painel, Minhas Demandas, a ficha aberta, Repositório, fila do
+    aparelho, Pós-Campo/custódia com "vínculo pendente") e o console fica sem erro"""
+    como = _semear_ficha_maliciosa()
+    assert sql(f"select count(*) from dfp_demandas where razao_social = '{XSS_RAZAO}'") == '1'
+    # custódia (aval do B3): apreensão com o número de uma ficha que NÃO existe no município e lacre com uma referência estranha (o
+    # mesmo tipo de texto do id malicioso) — os dois ficam sem vínculo, com a referência pendente
+    r2 = C.rpc_como('u_fiscal2', 'dfp_apreensao_registrar', {'p': {'demanda_id': 'd_9999999999999', 'deposito': 'Depósito Fictício Central',
+                                                                 'itens': [{'descricao': 'Mesa plástica', 'quantidade': 2}]}})
+    ref_estranha = 'd_nao_sincronizada' + XSS_ID[3:40]
+    r1 = C.rpc_como('u_fiscal2', 'dfp_lacre_registrar', {'p': {'numero': 'LCR-XSS-01', 'tipo': 'INTERDICAO', 'demanda_id': ref_estranha,
+                                                             'endereco': 'Rua Fictícia do Teste, 1'}})
+    custodia = not r2.get('error')
+    pendentes = 1
+    if not custodia:
+        print('  (custódia indisponível neste banco:', r2.get('error'), ')')
+    elif not r1.get('error'):
+        pendentes = 2
+    else:
+        # o banco já recusa referência pendente fora do formato (correção da equipe do banco): o lacre entra com uma referência
+        # válida de ficha que não existe e a referência estranha vira DADO ANTIGO (gravado antes da restrição; gatilhos suspensos só
+        # nesta linha) — o painel de custódia tem de mostrá-la como texto
+        print('  (o banco recusa o lacre com referência estranha:', str(r1.get('error'))[:90], '— semeada como dado antigo)')
+        r1 = C.rpc_como('u_fiscal2', 'dfp_lacre_registrar', {'p': {'numero': 'LCR-XSS-01', 'tipo': 'INTERDICAO', 'demanda_id': 'd_nao_sincronizada_1',
+                                                                 'endereco': 'Rua Fictícia do Teste, 1'}})
+        assert not r1.get('error'), r1
+        sql(f"set session_replication_role = replica; update public.dfp_lacres set demanda_ref_pendente = $r${ref_estranha}$r$ "
+            f"where numero = 'LCR-XSS-01'; set session_replication_role = origin")
+        assert sql("select demanda_ref_pendente from dfp_lacres where numero = 'LCR-XSS-01'") == ref_estranha
+        pendentes = 2
+    erros_console = []
+    ctx = C.contexto(b, 1280, 860)
+    page = C.pagina(ctx, s.erros)
+    page.on('console', lambda m: erros_console.append(m.text) if m.type == 'error' else None)
+    # 1) administrador: Distribuição (lista e painel), a ficha aberta pelo botão "Abrir Ficha", Repositório
+    C.entrar(page, 'u_admin')
+    C.ir_aba(page, 'distribuicao')
+    if page.is_visible('#pgVerLista'):
+        _sem_xss(page, 'Distribuição/painel (admin)', erros_console)
+        page.click('#pgVerLista')
+    page.wait_for_function("(id) => [...document.querySelectorAll('#distLista [data-open-ficha]')].some((b) => b.getAttribute('data-open-ficha') === id)",
+                           arg=XSS_ID, timeout=15000)
+    _sem_xss(page, 'Distribuição (admin)', erros_console)
+    page.evaluate("(id) => [...document.querySelectorAll('#distLista [data-open-ficha]')].find((b) => b.getAttribute('data-open-ficha') === id).click()", XSS_ID)
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert page.input_value('#fvRazaoSocial') == XSS_RAZAO and page.input_value('#fichaDemandaId') == XSS_ID
+    _sem_xss(page, 'ficha aberta (admin)', erros_console)
+    C.ir_aba(page, 'repositorio')
+    page.wait_for_timeout(800)
+    _sem_xss(page, 'Repositório (admin)', erros_console)
+    ok(f'N1: ficha com id malicioso ({como}) — Distribuição, painel, "Abrir Ficha" e Repositório do ADMINISTRADOR sem script executado nem erro')
+    C.sair(page)
+    # 2) fiscal designado: Minhas Demandas, a ficha (toque no cartão), a fila do aparelho com a ficha aguardando envio
+    C.entrar(page, 'u_fiscal2', goto=False)
+    C.ir_aba(page, 'minhas-demandas')
+    page.wait_for_function("(id) => [...document.querySelectorAll('#minhasDemandasLista [data-start-ficha]')].some((b) => b.getAttribute('data-start-ficha') === id)",
+                           arg=XSS_ID, timeout=15000)
+    _sem_xss(page, 'Minhas Demandas (fiscal)', erros_console)
+    page.evaluate("(id) => [...document.querySelectorAll('#minhasDemandasLista [data-cartao-ficha]')].find((c) => c.getAttribute('data-cartao-ficha') === id).querySelector('h4').click()", XSS_ID)
+    page.wait_for_selector('#view-ficha:not(.hidden)', timeout=8000)
+    assert page.input_value('#fichaDemandaId') == XSS_ID
+    ctx.set_offline(True)
+    page.fill('#fvIrregularidades', 'Edição sem sinal da ficha com id estranho')
+    page.click('#btnSalvarRascunho')
+    page.wait_for_timeout(800)
+    assert XSS_ID in C.fila(page), C.fila(page)
+    txt = _fila_modal(page)
+    assert XSS_RAZAO in txt, txt[:400]
+    _sem_xss(page, 'fila do aparelho (fiscal)', erros_console)
+    page.click('#btnFecharSyncModal')
+    ctx.set_offline(False)
+    C.disparar_sync(page)
+    # a RPC de gravação recusa o id fora do formato: a ficha fica na fila com o motivo (e os botões dela levam o id)
+    assert C.esperar(lambda: (_ficha_maliciosa_no_aparelho(page) or {}).get('_erroSync'), 20), _ficha_maliciosa_no_aparelho(page)
+    txt = _fila_modal(page)
+    assert XSS_RAZAO in txt and 'identificador' in txt and 'avise a administração' in txt, txt[:600]
+    _sem_xss(page, 'fila do aparelho com a recusa (fiscal)', erros_console)
+    page.click('#btnFecharSyncModal')
+    ok('N1: o FISCAL designado abre Minhas Demandas, a ficha e a fila do aparelho (aguardando envio e recusada pelo servidor) sem script nem erro')
+    C.sair(page)
+    # 3) coordenador: painel, Pós-Campo (custódia com "vínculo pendente" de referência estranha e de ficha que não existe)
+    C.entrar(page, 'u_coord', goto=False)
+    C.ir_aba(page, 'distribuicao')
+    page.wait_for_timeout(1500)
+    for b_ in page.query_selector_all('#pgFiscais [data-expandir]'):
+        try:
+            b_.click()
+        except Exception:  # noqa: BLE001
+            pass
+    page.wait_for_timeout(500)
+    _sem_xss(page, 'painel de gestão (coordenador)', erros_console)
+    if custodia:
+        C.ir_aba(page, 'pos-campo')
+        page.wait_for_selector('#pcCustodia [data-vinculos-pendentes]', timeout=15000)
+        pend = page.inner_text('#pcCustodia')
+        assert f'{pendentes} registro(s) de custódia com vínculo pendente' in pend, pend[:600]
+        assert 'd_9999999999999' in pend and 'Vínculo pendente' in pend and 'vínculo é feito sozinho' in pend, pend[:600]
+        assert pendentes == 1 or '<img' in pend, ('a referência estranha aparece como TEXTO (escapada)', pend[:600])
+        _sem_xss(page, 'Pós-Campo/custódia (coordenador)', erros_console)
+        ok('aval B3: a chefia vê "vínculo pendente" no painel de custódia (lacre e apreensão com ficha que não é do município), com a orientação; '
+           'a referência aparece como texto')
+    _sem_xss(page, 'fim', erros_console)
+    assert not erros_console, ('N1: o console teve erro durante as telas com a ficha de id malicioso', erros_console[:8])
+    ok('N1: console sem nenhum erro em todas as telas (admin, fiscal, coordenador)')
+    ctx.close()
+
+
+def custodia_vinculo_pendente(b, s):
+    """reconferência, aval 3.3 (B3): apreensão e lacre registrados com o número de uma ficha que ainda não existe no município ficam sem
+    vínculo, com a referência pendente (banco). A chefia vê isso no painel de custódia (Pós-Campo), com a orientação; o fiscal não"""
+    r = C.rpc_como('u_fiscal2', 'dfp_apreensao_registrar', {'p': {'demanda_id': 'd_8888888888888', 'deposito': 'Depósito Fictício Norte',
+                                                                'itens': [{'descricao': 'Cadeira plástica', 'quantidade': 4}]}})
+    if r.get('error'):
+        print('  (custódia indisponível neste banco:', r.get('error'), ') — cenário não se aplica')
+        return
+    assert sql("select count(*) from dfp_apreensoes where demanda_ref_pendente = 'd_8888888888888' and demanda_id is null") == '1'
+    ctx = C.contexto(b, 1280, 860)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_coord')
+    C.ir_aba(page, 'pos-campo')
+    page.wait_for_selector('#pcCustodia [data-vinculos-pendentes]', timeout=15000)
+    txt = page.inner_text('#pcCustodia')
+    assert 'vínculo pendente' in txt and 'd_8888888888888' in txt and 'vínculo é feito sozinho' in txt and 'confira com o fiscal' in txt, txt[:700]
+    assert page.locator('#pcCustodia [data-vinculo-pendente]').count() >= 1
+    ok('aval B3: a chefia vê "vínculo pendente" no painel de custódia (apreensão com ficha que ainda não existe no município), com o número '
+       'citado e o que fazer')
+    ctx.close()
+
+
+def pendencia_sem_dono_outra_coordenacao(b, s):
+    """reconferência N6: pendência antiga sem dono (formato anterior à 2.14.1) de um fiscal de Licenciamento — o coordenador de OUTRA
+    coordenação do mesmo município não vê nem decide; o coordenador do fiscal (e a direção/administração) sim"""
+    if not sql("select 1 from dfp_servidores where id = 'u_coord_pub'"):
+        sql("insert into dfp_servidores (id, tenant_id, nome, matricula, coord, role, email) values "
+            "('u_coord_pub', 'niteroi-rj', 'COORD PUBLICIDADE E2E', '1.555.555-5', 'Publicidade', 'coordenador', 'coordpub.e2e@fazenda.niteroi.rj.gov.br')")
+        sql("insert into auth.users (email) values ('coordpub.e2e@fazenda.niteroi.rj.gov.br')")
+        C.EMAIL['u_coord_pub'] = 'coordpub.e2e@fazenda.niteroi.rj.gov.br'
+        C.SENHA['u_coord_pub'] = 'CoordPub2026'
+        import urllib.request
+        urllib.request.urlopen(urllib.request.Request(C.R.PONTE_URL + '/__senha', data=json.dumps({'email': C.EMAIL['u_coord_pub'], 'password': 'CoordPub2026'}).encode(), method='POST'))
+    # último usuário do formato antigo: um fiscal que NÃO é o designado nem chefia → a ficha do u_fiscal fica sem dono identificado
+    antigo = {'currentUserId': 'u_t2_fiscal', 'currentTab': 'minhas-demandas', 'coordenacoes': ['Licenciamento'],
+              'users': [{'id': 'u_t2_fiscal', 'nome': 'FISCAL CIDADE TESTE', 'role': 'fiscal', 'coord': 'Geral', 'matricula': '9.222.222-2'}],
+              'demandas': [_dem_antiga('d_sd_lic', 'u_fiscal', 'Sem Dono Licenciamento Ltda')]}
+    ctx = C.contexto(b)
+    page = C.pagina(ctx, s.erros)
+    _semear_formato_antigo(page, antigo, ['d_sd_lic'])
+    C.entrar(page, 'u_coord_pub', goto=False)
+    page.wait_for_timeout(1500)
+    txt = _fila_modal(page)
+    assert 'Sem Dono Licenciamento' not in txt, ('N6: o coordenador de OUTRA coordenação viu a pendência sem dono do fiscal de Licenciamento', txt[:500])
+    page.click('#btnFecharSyncModal')
+    C.sair(page)
+    ok('N6: pendência antiga sem dono de um fiscal de Licenciamento — o coordenador de Publicidade (mesmo município) não vê nem decide')
+    C.entrar(page, 'u_coord', goto=False)
+    page.wait_for_timeout(1500)
+    txt = _fila_modal(page)
+    assert 'Sem Dono Licenciamento' in txt and 'Assumir e enviar como minha' in txt, txt[:500]
+    page.click('#btnFecharSyncModal')
+    C.sair(page)
+    C.entrar(page, 'u_admin', goto=False)
+    page.wait_for_timeout(1500)
+    txt = _fila_modal(page)
+    assert 'Sem Dono Licenciamento' in txt, txt[:500]
+    page.click('[data-sem-dono-acao="entregar"]')
+    page.wait_for_timeout(500)
+    assert 'Sem Dono Licenciamento' not in page.inner_text('#modalSyncQueue')
+    page.click('#btnFecharSyncModal')
+    ok('N6: o coordenador DO fiscal (Licenciamento) e a administração veem e decidem (entregue ao fiscal designado)')
+    ctx.close()
+
+
+def telemetria_erro_tardio(b, s):
+    """reconferência N5: a resposta de ERRO de um envio do fiscal chega DEPOIS que ele saiu e outro usuário entrou na mesma página — o
+    erro era registrado e enviado como do usuário que entrou (município/servidor dele). O dono é fixado na captura (o da operação):
+    não sai com a sessão de quem entrou (é descartado)"""
+    if sql("select count(*) from pg_proc where proname = 'dfp_registrar_erro_cliente'") == '0':
+        print('  (banco sem a RPC da telemetria: cenário pulado)')
+        return
+    ultimo = int(sql("select coalesce(max(id), 0) from dfp_erros_cliente"))   # (os cenários anteriores também registram erros legítimos)
+    ctx = C.contexto(b, 412, 915)
+    page = C.pagina(ctx, s.erros)
+    C.entrar(page, 'u_fiscal2')
+    C.nova_ficha(page, 'Erro Tardio Ficticio Ltda', C.CNPJ_OK)
+    assert C.esperar(lambda: sql("select 1 from dfp_demandas where razao_social = 'Erro Tardio Ficticio Ltda'"), 20)
+    assert C.esperar(lambda: not C.fila(page), 15)
+    # o próximo envio da ficha fica no ar; a resposta (recusa 22023 do servidor) só chega quando o teste liberar
+    page.evaluate("""() => { const f0 = window.fetch.bind(window); window.__f0 = f0; let liberar; window.__liberar = new Promise((ok) => { liberar = ok; });
+        window.__soltar = () => liberar(); window.fetch = async (u, o) => {
+        if (!String(u && u.url ? u.url : u).includes('/rpc/dfp_salvar_demanda')) return f0(u, o);
+        await window.__liberar;
+        return new Response(JSON.stringify({ data: null, error: { code: '22023', message: 'DFP: recusa de teste do envio atrasado (erro tardio)' } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }); }; }""")
+    page.fill('#fvIrregularidades', 'Edição cuja resposta vai chegar depois da troca de usuário')
+    page.click('#btnSalvarRascunho')
+    page.wait_for_timeout(800)
+    C.sair(page, 'manter')
+    C.entrar(page, 'u_coord', goto=False)
+    page.evaluate("() => window.__soltar()")
+    page.wait_for_timeout(1500)
+    page.evaluate("() => window.__DFP_TELEMETRIA__.enviar()")
+    page.wait_for_timeout(2500)
+    vazou = sql("select coalesce(string_agg(tenant_id || '|' || servidor_id || '|' || codigo, '; '), '') from dfp_erros_cliente "
+                f"where codigo like 'SALVAR_FICHA%' and id > {ultimo}")
+    assert vazou == '', ('N5: o erro tardio do fiscal foi registrado em nome de quem entrou depois', vazou)
+    assert not [x for x in page.evaluate("() => window.__DFP_TELEMETRIA__.fila()") if str(x.get('codigo', '')).startswith('SALVAR_FICHA')]
+    page.evaluate("() => { window.fetch = window.__f0; }")
+    ok('N5: erro de um envio do fiscal que chega depois que o coordenador entrou — dono fixado na captura (o fiscal): não vai com a '
+       'sessão do coordenador (descartado)')
+    ctx.close()
+
+
+def sair_de_todos_os_aparelhos(b, s):
+    """aval 3.1 (logout local): no menu do usuário, "Sair de todos os aparelhos" (signOut de escopo GLOBAL, precisa de rede). Sem rede,
+    explica que não é possível agora e nada muda; com rede, o servidor recebe a saída global e este aparelho também sai"""
+    ctx = C.contexto(b, 412, 915)
+    page = ctx.new_page()   # como C.pagina, guardando o texto das janelas de aviso/confirmação
+    C._PAGINAS.append(page)
+    dialogos = []
+    page.on('pageerror', lambda e: s.erros.append(f'pageerror: {e}'))
+    page.on('dialog', lambda d: (dialogos.append(d.message), d.accept()))
+    C.entrar(page, 'u_fiscal2')
+    antes = len([c for c in C.chamadas() if 'logout' in c])
+    ctx.set_offline(True)
+    page.click('#btnMenuUsuario')
+    page.wait_for_selector('#btnSairTodosAparelhos', state='visible')
+    page.click('#btnSairTodosAparelhos')
+    page.wait_for_timeout(800)
+    assert any('Sem internet não é possível sair de todos os aparelhos agora' in d for d in dialogos), dialogos
+    assert C.chaves_de_sessao(page) and not page.is_visible('#loginScreen'), 'sem rede: nada muda (continua conectado)'
+    ctx.set_offline(False)
+    page.evaluate("() => window.dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(1000)
+    ok('aval 3.1: "Sair de todos os aparelhos" sem rede explica que não é possível agora e mantém a sessão')
+    dialogos.clear()
+    page.click('#btnMenuUsuario')
+    page.click('#btnSairTodosAparelhos')
+    page.wait_for_selector('#loginScreen:not(.hidden)', timeout=15000)
+    assert any('Sair de todos os aparelhos?' in d for d in dialogos), dialogos
+    saidas = [c for c in C.chamadas() if 'logout' in c][antes:]
+    assert any(c.get('scope') == 'global' and c.get('logout') == 'teste.' + C.auth_uid('u_fiscal2') for c in saidas), saidas
+    assert not C.chaves_de_sessao(page), C.chaves_de_sessao(page)
+    ok('aval 3.1: com rede, a saída GLOBAL vai ao servidor com o token do fiscal (todas as sessões) e este aparelho volta à tela de entrada')
+    ctx.close()
+
+
 def main():
     global HOJE
     C.preparar_banco()
@@ -857,7 +1163,8 @@ def main():
     # cenários que só entram com u_fiscal (sem emitir) ficam DEPOIS de fila_no_celular, que emite sem sinal com o talão do aparelho
     cenarios = [qa1, vazamento_outro_municipio, vazamento_mesmo_municipio, vazamento_documento, migracao_formato_antigo,
                 fila_no_celular, validada_somente_leitura, importacao_planilha_setor, telemetria, telemetria_dono, sair_sem_sinal,
-                migracao_pendencia_da_chefia, sessao_outra_aba, sessao_trocada_no_meio_do_envio, coordenacao_renomeada, teto_carga]
+                migracao_pendencia_da_chefia, sessao_outra_aba, sessao_trocada_no_meio_do_envio, coordenacao_renomeada, xss_id_ficha,
+                custodia_vinculo_pendente, pendencia_sem_dono_outra_coordenacao, telemetria_erro_tardio, sair_de_todos_os_aparelhos, teto_carga]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)
