@@ -149,8 +149,10 @@ docker compose restart app >/dev/null
 
 # ---------------------------------------------------------------- 5b. agendamento BÁSICO (toda instalação)
 # 2.14.1: o expurgo diário da telemetria de erros do app (retenção LGPD de 90 dias) vai para o crontab de quem roda este
-# script (o mesmo usuário que roda o Docker). Idempotente: troca qualquer linha "expurgo-erros" anterior pela atual; não
-# instala se o banco já tem o job no pg_cron. Os demais agendamentos (webhooks, leis, integração) continuam opcionais (§9).
+# script (o mesmo usuário que roda o Docker). Idempotente: só mexe na linha do DFP (marcador "# dfp:expurgo-erros" no fim, ou a
+# linha que a versão anterior instalava), guarda antes uma cópia do crontab em deploy/backups/ (600) e não instala se o banco já
+# tem o job no pg_cron; se não conseguir ler o crontab, não mexe nele e avisa (abaixo). Os demais agendamentos (webhooks, leis,
+# integração) continuam opcionais (§9).
 msg "Agendamento básico (expurgo diário da telemetria de erros)"
 bash "$AQUI/agendar-webhooks.sh" basico || echo "  AVISO: agende à mão — bash deploy/agendar-webhooks.sh (mostra a linha \"expurgo-erros\" para o crontab -e)"
 

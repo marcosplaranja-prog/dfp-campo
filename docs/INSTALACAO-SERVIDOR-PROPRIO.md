@@ -156,9 +156,17 @@ As Edge Functions baixam dependências (`npm:`/`jsr:`) na 1ª execução. Libere
 
 O servidor próprio não tem `pg_cron`: as tarefas periódicas rodam pelo **cron do sistema**, no usuário que roda o Docker.
 
-**Agendamento básico (toda instalação, desde a 2.14.1).** O `deploy/instalar.sh` e o `deploy/atualizar.sh` instalam sozinhos, no crontab de quem os roda, o **expurgo diário da telemetria de erros do app** (todo dia às 03:17; apaga o que passou de 90 dias, por LGPD). É o mesmo que `bash deploy/agendar-webhooks.sh basico`, que pode ser rodado de novo sem duplicar a linha. Se o comando `crontab` não existir no servidor, o script avisa e mostra a linha para agendar à mão. Conferência: `crontab -l | grep expurgo-erros` (uma linha).
+**Agendamento básico (toda instalação, desde a 2.14.1).** O `deploy/instalar.sh` e o `deploy/atualizar.sh` instalam sozinhos, no crontab de quem os roda, o **expurgo diário da telemetria de erros do app** (todo dia às 03:17; apaga o que passou de 90 dias, por LGPD). É o mesmo que `bash deploy/agendar-webhooks.sh basico`, que pode ser rodado de novo sem duplicar a linha. Cuidados com o crontab que já existe:
 
-Os demais agendamentos são **opcionais**: os scripts só **imprimem** as linhas; cole-as com `crontab -e` (a linha `expurgo-erros` impressa já está instalada: não repita).
+- **Só a linha do DFP é tocada.** Ela termina com o marcador `# dfp:expurgo-erros`. A linha que a versão anterior instalava (sem o marcador, com `agendar-webhooks.sh expurgo-erros` ou `agendar-integracao.sh expurgo-erros`) é reconhecida e trocada. Linhas de outros sistemas, mesmo que citem "expurgo-erros", e linhas comentadas ficam como estão.
+- **Cópia antes de alterar.** Antes de gravar, o script guarda o crontab anterior em `deploy/backups/crontab-<data>-<hora>.txt`, com permissão 600 (outra pasta: `DFP_BACKUP_DIR`, a mesma do `backup.sh`). Sem conseguir guardar a cópia, não altera nada. Para voltar: `crontab deploy/backups/crontab-<data>-<hora>.txt`.
+- **Para em erro de leitura.** Se `crontab -l` falhar por outro motivo que não "no crontab for <usuário>" (ainda não há crontab), o script **não mexe** no crontab, mostra o erro e sai com código 3. O `instalar.sh` e o `atualizar.sh` avisam para agendar à mão. Resolva o problema do cron e rode `bash deploy/agendar-webhooks.sh basico` de novo.
+- **Caminho da instalação.** O caminho vai entre aspas na linha, então pasta com espaço funciona. Caminho com `%`, aspas, `$`, crase ou barra invertida é recusado (código 4), com a linha para agendar à mão.
+- **Sem `crontab` no servidor:** o script avisa e mostra a linha para agendar à mão. Com o job já no `pg_cron` do banco, nada vai para o crontab.
+
+Conferência: `crontab -l | grep 'dfp:expurgo-erros'` (uma linha).
+
+Os demais agendamentos são **opcionais**: os scripts só **imprimem** as linhas; cole-as com `crontab -e` (a linha com `# dfp:expurgo-erros` impressa já está instalada: não repita).
 
 ```bash
 bash deploy/agendar-webhooks.sh        # webhooks (despachar, a cada minuto) e monitor de leis (1x por dia)

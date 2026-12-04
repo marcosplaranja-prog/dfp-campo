@@ -99,7 +99,8 @@
       return { data: r.data, error: r.error };
     } catch (e) { return { data: null, error: { message: String((e && e.message) || e) } }; }
   }
-  const dataBR = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—');
+  // reconferência 3 (varredura): a data vem do servidor e vai para o HTML — a saída nunca leva caracteres de marcação (como o formatDateBR do app)
+  const dataBR = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/').replace(/[<>"'&`]/g, '') : '—');
   const dataHora = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? esc(v) : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
   const brl = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const chip = (t, cor) => `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${cor || 'bg-slate-100 text-slate-800'}">${esc(t)}</span>`;
@@ -294,7 +295,7 @@
       ${p.mensagem ? `<p class="text-slate-800">${esc(p.mensagem)}</p>` : ''}
       ${p.orientacao ? `<p class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-950"><strong>O que fazer:</strong> ${esc(p.orientacao)}</p>` : ''}
       <div data-pend-msg aria-live="polite"></div>
-      <div class="flex flex-wrap gap-1.5">${acoes.map((a) => `<button type="button" data-int="pend-acao" data-acao="${a}" class="${a === 'DESCARTAR' ? BD : a === 'MARCAR_RESOLVIDA' ? BS : BP}">${esc(ACAO_PEND[a])}</button>`).join('')}</div>
+      <div class="flex flex-wrap gap-1.5">${acoes.map((a) => `<button type="button" data-int="pend-acao" data-acao="${esc(a)}" class="${a === 'DESCARTAR' ? BD : a === 'MARCAR_RESOLVIDA' ? BS : BP}">${esc(ACAO_PEND[a])}</button>`).join('')}</div>
       <div data-pend-form></div></div>`;
   }
   function cartaoProblema(e) {
@@ -645,7 +646,7 @@
     const conhecidas = new Set(CAMPOS[sistema].map((x) => x[0].split('.')[0]));
     const resto = {}; Object.keys(cfg).forEach((k) => { if (!conhecidas.has(k) && !SISTEMA_CHAVES.includes(k)) resto[k] = cfg[k]; });
     CAMPOS[sistema].forEach(([k]) => { const top = k.split('.')[0]; if (k.includes('.') && cfg[top] && typeof cfg[top] === 'object') { const sub = { ...cfg[top] }; delete sub[k.split('.')[1]]; CAMPOS[sistema].filter((x) => x[0].startsWith(top + '.')).forEach((x) => delete sub[x[0].split('.')[1]]); if (Object.keys(sub).length) resto[top] = sub; } });
-    return `<form data-int-form="conector" data-sistema="${sistema}" ${c ? `data-id="${esc(c.id)}"` : ''} class="grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#3d4146] bg-white p-3" novalidate>
+    return `<form data-int-form="conector" data-sistema="${esc(sistema)}" ${c ? `data-id="${esc(c.id)}"` : ''} class="grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#3d4146] bg-white p-3" novalidate>
       <p class="col-span-2 text-sm font-extrabold text-[#3d4146]">${c ? 'Editar' : 'Novo'} conector — ${esc(SISTEMA[sistema])}</p>
       <label class="col-span-2 ${LBL}">Nome *<input name="nome" required maxlength="120" value="${esc(c ? c.nome : (sistema === 'SEI' ? 'SEI LESTE' : 'e-Cidade da Prefeitura'))}" class="${INP}" /></label>
       <label class="col-span-2 ${LBL}">Como o DFP fala com o ${sistema === 'SEI' ? 'SEI' : 'e-Cidade'}? *<select name="modo" data-int-change="modo" class="${INP}">${MODOS_DE[sistema].map((m) => `<option value="${m}" ${m === modo ? 'selected' : ''}>${esc(MODO[m])}${m === 'MANUAL' ? ' — recomendado para começar' : m === 'PUSH' && sistema === 'SEI' ? ' (legado)' : ''}</option>`).join('')}</select></label>

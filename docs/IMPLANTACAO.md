@@ -294,14 +294,20 @@ Versão de correção, sem funcionalidade nova (`docs/fases/FASE_0_5.md`). **Ban
 1. **Banco:** aplique `supabase/migrations/20261215000100_correcoes_urgentes.sql`. Ela é idempotente e traz no fim o bloco de reversão, comentado. As recusas novas são:
    - ficha com fiscal, autor ou coordenação de outro município, também por gravação direta na API;
    - identificador de ficha ou de documento fora do formato `^[A-Za-z0-9_.:-]{1,120}$`, só em gravação nova;
-   - número da ficha e referência com caracteres de controle ou de direção de texto;
-   - fiscal mudando a coordenação de uma ficha existente (só a chefia muda).
+   - número da ficha (até 60 caracteres) e referência (até 200) com quebra de linha, caractere de controle ou de direção de texto;
+   - latitude e longitude da ficha que não sejam número (número JSON ou texto como `-22.9034`), ou fora da faixa (-90 a 90 e -180 a 180);
+   - fiscal mudando a coordenação de uma ficha existente (levar a ficha para outra coordenação é com a direção ou a administração).
 
-   Antes de aplicar, confira se há dados antigos fora do formato. A migração avisa a contagem; a consulta está na seção 1a da própria migração. Registros antigos continuam editáveis.
+   Todas valem só para valor **novo**: registros antigos fora do formato continuam como estão e editáveis. **Aviso da migração:** se houver dados antigos fora do formato, ela emite um `WARNING` (não bloqueia) com cinco contagens:
+   - fichas e documentos com **identificador** fora do padrão;
+   - fichas com **número da ficha** e fichas com **referência** fora do padrão (quebra de linha, caractere de controle ou longo demais; confere a coluna e o payload);
+   - fichas com **latitude/longitude** que não é número.
+
+   Para ver as contagens de novo: `select app.registros_fora_do_padrao();` (como dono do banco). As consultas que listam cada registro estão na seção 1a da própria migração. O app 2.14.1 mostra esses dados antigos com segurança (coordenada que não é número aparece como "Não informado") e o "Criar Retorno" copia número e referência numa linha só.
 2. **Agendamento básico (toda instalação):** o expurgo diário da telemetria de erros do app (`dfp-erros-cliente-expurgo`, 03:17, retenção de 90 dias) é agendado:
    - **Nuvem com `pg_cron`:** pela própria migração. Também está em `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`, `supabase/sql/agendar_webhooks.sql` e `agendar_integracao.sql`. Rodar qualquer um de novo não duplica o job.
-   - **Servidor próprio:** pelo `deploy/instalar.sh` e pelo `deploy/atualizar.sh`, via `bash deploy/agendar-webhooks.sh basico` (ver `docs/INSTALACAO-SERVIDOR-PROPRIO.md`, §9).
-   - **Conferência:** `select jobname, schedule, active from cron.job where jobname = 'dfp-erros-cliente-expurgo';` na nuvem, ou `crontab -l | grep expurgo-erros` no servidor próprio.
+   - **Servidor próprio:** pelo `deploy/instalar.sh` e pelo `deploy/atualizar.sh`, via `bash deploy/agendar-webhooks.sh basico` (ver `docs/INSTALACAO-SERVIDOR-PROPRIO.md`, §9). Ele só mexe na linha do DFP (marcada com `# dfp:expurgo-erros`), guarda antes uma cópia do crontab em `deploy/backups/` e, se não conseguir ler o crontab, não mexe nele e avisa.
+   - **Conferência:** `select jobname, schedule, active from cron.job where jobname = 'dfp-erros-cliente-expurgo';` na nuvem, ou `crontab -l | grep 'dfp:expurgo-erros'` no servidor próprio.
 3. **App:** publique o pacote 2.14.1. Na primeira entrada de cada servidor, o aparelho migra sozinho os dados locais do formato antigo para a partição dele. Nada não enviado é apagado.
 4. **Edge Functions:** sem mudança.
 

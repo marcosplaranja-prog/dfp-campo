@@ -206,6 +206,46 @@
   - **Guia:** `docs/IMPLANTACAO.md` (seção v2.14.1) e `docs/INSTALACAO-SERVIDOR-PROPRIO.md` §9.
 - **Testes:** o teste SQL 21 ganhou 42 verificações (formato, coordenação, expurgo com `pg_cron` simulado e migração aplicada 2 vezes, e o `basico` com crontab simulado), que falham no banco anterior. A suíte SQL tem 1.436 verificações, e 1.183 sem a migração da 2.15.
 
+### Reconferência de segurança (3ª revisão independente)
+> Achados da 3ª revisão (A1, M1, B1, B2, I1, I2, I4, I5, I6). Cada correção tem teste que **falha no código anterior e passa agora**; os
+> scripts do revisor (varredura, fuzz da ficha, roubo de sessão, retorno de ficha antiga, campanha, bordas do `basico`) rodaram em cópias.
+
+- **Coordenada nunca vira código na tela (A1, alto).** Uma ficha gravada pela API com `lat`/`lng` em texto (`"><img src=x onerror=…>`)
+  executava script na sessão do administrador e do coordenador (Validar / Ver, mapa, relatórios). Corrigido em duas barreiras:
+  - **App:** toda coordenada passa por `coordenadasDe()`: só número finito dentro da faixa (−90…90 / −180…180) entra na tela, no mapa, no
+    link do mapa, no PDF e nas cópias da ficha; texto vira "Não informado". A varredura do revisor (`varrer.mjs`) foi refeita no app todo:
+    os pontos que restam são constantes do próprio código ou números (justificados um a um).
+  - **Banco** (`app.registros_formato`, mesma migração): `payload.lat`/`lng` só como número JSON ou texto numérico com ponto (`"-22.9"`),
+    dentro da faixa; conferido só quando o valor muda (ficha antiga continua editável); recusa 22023 com mensagem do DFP. Todos os pontos do
+    app que gravam coordenada já gravam número.
+- **Teste 21 sem depender de pasta fora do repositório (M1).** O teste do `basico` (`supabase/tests/21_agendar_basico.sh`) monta a própria
+  instalação simulada numa pasta temporária; a suíte SQL passa numa cópia limpa (`git archive`), sem `deploy/supabase`.
+- **`agendar-webhooks.sh basico` não perde o crontab (B1):**
+  - para (código 3) sem mexer quando `crontab -l` falha por outro motivo que não "no crontab for";
+  - guarda antes uma cópia do crontab em `deploy/backups/crontab-<data>.txt` (permissão 600); sem a cópia, não altera;
+  - a linha do DFP leva o marcador `# dfp:expurgo-erros`; reconhece a linha da versão anterior pelo comando, nunca linha de terceiros que só
+    cite "expurgo-erros"; linha comentada não é tocada;
+  - caminho da instalação entre aspas (pasta com espaço funciona); caminho com `" $ \` \ %` é recusado (código 4) com a linha para colar à mão.
+- **Ficha antiga e texto colado não prendem mais a ficha na fila (B2, I2).** "Criar Retorno" de ficha antiga leva a referência numa linha
+  só e só coordenada válida (o número da ficha não é copiado: o retorno recebe número novo); o nome da campanha também vai numa linha só (antes a chefia via a recusa do banco e o retorno ficava parado na fila). O
+  aviso da migração conta também **número da ficha** e **referência** antigos fora do padrão (`select app.registros_fora_do_padrao();`).
+- **Mensagem da coordenação (I4).** A recusa diz exatamente a regra: "o fiscal não muda a coordenação de uma ficha … (levar a ficha para outra
+  coordenação é com a direção ou a administração)"; o coordenador continua redistribuindo entre os fiscais. O app reconhece a mensagem nova e a
+  antiga.
+- **Sair de todos os aparelhos (I5).** A trilha `SAIR_TODOS_APARELHOS` só é gravada depois da confirmação do servidor; recusa ou falta de
+  resposta grava `SAIR_TODOS_APARELHOS_NAO_CONFIRMADO` com o motivo. Se a confirmação chega **depois** dos 10 s, o app encerra a sessão
+  neste aparelho, avisa e grava a trilha com `confirmacao_tardia`; o aviso dos 10 s não diz mais "nada mudou".
+- **Vínculo pendente na custódia (I6).** O painel pede ao servidor só os registros com vínculo pendente (antes lia os 5.000 primeiros e
+  filtrava no aparelho — o pendente além deles não aparecia).
+- **Teste 08 em qualquer dia (I1).** O prazo esperado usa `dfp_calcular_vencimento(10, <1º dia útil seguinte> − 1)`; antes falhava na
+  sexta, no sábado e na véspera de feriado (conferido com relógio simulado: quinta, sexta, sábado e 24/12).
+- **Testes:** `run_correcoes_urgentes` — `xss_id_ficha` cobre coordenada maliciosa antiga (admin e coordenador abrindo Validar / Ver),
+  `retorno_ficha_antiga` (novo), `sair_de_todos_os_aparelhos` (recusa, confirmação tardia e envio da trilha) e `custodia_vinculo_pendente`
+  (pendente depois de 5.000 registros) refeitos; `run_fase5` — campanha com TAB e caractere de direção no nome; teste SQL 21 — coordenada
+  (número, texto numérico, faixa, texto malicioso, ficha antiga editável), aviso com número e referência, mensagem da coordenação e o
+  `basico` com 15 verificações (casos A–I do revisor, cópia 600, falha da cópia, caminho com espaço e com `%`). A suíte SQL tem
+  1.460 verificações, e 1.207 sem a migração da 2.15 (as duas numa cópia limpa do repositório).
+
 ### Rede de proteção
 - **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
   gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado

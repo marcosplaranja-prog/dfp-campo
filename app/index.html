@@ -4537,12 +4537,15 @@
         // (ainda não sincronizado, digitado errado, ou de outro município) fica SEM vínculo, com a referência em
         // demanda_ref_pendente/documento_ref_pendente (migração 20261215000100). A chefia vê "vínculo pendente" e a orientação.
         // Banco ainda sem as colunas (ou sem permissão): nada muda na tela.
+        // Reconferência 3 (I6): o filtro é feito NO SERVIDOR (só os registros com referência pendente) — antes vinham os 5.000 primeiros
+        // registros de custódia do município e as pendências além deles não apareciam.
         async function referenciasPendentes() {
           const mapa = new Map();
           if (!chefia()) return mapa;
           await Promise.all(['dfp_apreensoes', 'dfp_lacres'].map(async (tabela) => {
             try {
-              const { data, error } = await sbClient.from(tabela).select('id,demanda_ref_pendente,documento_ref_pendente').limit(5000);
+              const { data, error } = await sbClient.from(tabela).select('id,demanda_ref_pendente,documento_ref_pendente')
+                .or('demanda_ref_pendente.not.is.null,documento_ref_pendente.not.is.null').limit(5000);
               if (error || !Array.isArray(data)) return;
               data.forEach((r) => { if (r && (r.demanda_ref_pendente || r.documento_ref_pendente)) mapa.set(`${tabela}:${r.id}`, r); });
             } catch (e) {}
@@ -4662,7 +4665,7 @@
       // 6. Roteirização ("perto de mim" e rota do dia otimizada) e campanhas preventivas
       const Rotas = (() => {
         let pos = null, ativo = false;
-        const coords = (d) => { const la = parseFloat(d.lat), ln = parseFloat(d.lng); return Number.isFinite(la) && Number.isFinite(ln) && (la || ln) ? { la, ln } : null; };
+        const coords = (d) => { const g = coordenadasDe(d); return g && (g.lat || g.lng) ? { la: g.lat, ln: g.lng } : null; };   // reconferência 3 (A1)
         const km = (a, b) => { const r = Math.PI / 180, dla = (b.la - a.la) * r, dln = (b.ln - a.ln) * r;
           return 12742 * Math.asin(Math.sqrt(Math.sin(dla / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dln / 2) ** 2)); };
         const localizar = () => new Promise((ok, falha) => {
@@ -4728,7 +4731,9 @@
             .map(([razao, endereco, bairro, cnpj]) => ({ razao, endereco, bairro: bairro || '', cnpj: cnpj || '' }));
           const fiscais = [...$id('cpFiscais').querySelectorAll('input:checked')].map((i) => i.value);
           $id('cpCriar').disabled = true;
-          const { data, error } = await sbClient.rpc('dfp_campanha_criar', { p: { nome: $id('cpNome').value.trim(), descricao: $id('cpDescricao').value.trim(), fiscais, alvos, fiscalizacao: MultiFisc.atual() } });
+          // Reconferência 3 (I2): o nome vira a REFERÊNCIA de cada ficha da campanha ("Campanha: <nome>"), que o banco quer numa linha só —
+          // um TAB colado no nome derrubava a campanha inteira com a mensagem de "referência inválida"
+          const { data, error } = await sbClient.rpc('dfp_campanha_criar', { p: { nome: umaLinha($id('cpNome').value, 120), descricao: $id('cpDescricao').value.trim(), fiscais, alvos, fiscalizacao: MultiFisc.atual() } });
           $id('cpCriar').disabled = false;
           if (error) { showToast(erroDfp(error), 'error'); return; }
           $id('dlgCampanha').close();
@@ -5023,7 +5028,9 @@
       }
 
       // recusa do banco (2.14.1, B8 novo): o fiscal tentou mudar a coordenação de uma ficha existente
-      const ERRO_SO_CHEFIA_COORDENACAO = /s[óo] a chefia .{0,80}muda a coordena[çc][ãa]o/i;
+      // (a mensagem do banco ficou precisa na 3ª reconferência, I4: "o fiscal não muda a coordenação de uma ficha … é com a direção ou a
+      // administração"; a anterior, "só a chefia … muda a coordenação", continua reconhecida)
+      const ERRO_SO_CHEFIA_COORDENACAO = /s[óo] a chefia .{0,80}muda a coordena[çc][ãa]o|o fiscal n[ãa]o muda a coordena[çc][ãa]o/i;
       function friendlyDbError(err) {
         const m = String((err && (err.message || err.error_description || err.msg)) || err || '');
         if (!/^DFP:/.test(m) && ERRO_REDE.test(m)) return MSG_SEM_REDE;
@@ -5867,6 +5874,15 @@
         const s = String(v == null ? '' : v).replace(CARACTERES_DE_CONTROLE, ' ').replace(/\s+/g, ' ').trim();
         return max ? s.slice(0, max) : s;
       }
+      // Reconferência 3 (A1): latitude e longitude da ficha vêm do payload (que o fiscal grava) — só NÚMERO dentro da faixa (-90..90 e
+      // -180..180) chega à tela, ao PDF, ao despacho, ao mapa, aos links e à planilha; qualquer outra coisa (dado antigo, texto gravado
+      // direto pela API antes da regra do banco) vale como "sem coordenada". Devolve { lat, lng } numéricos ou null.
+      function coordenadasDe(o) {
+        if (!o) return null;
+        const num = (v) => (typeof v === 'number' || (typeof v === 'string' && /^\s*-?\d{1,3}(\.\d+)?\s*$/.test(v)) ? Number(v) : NaN);
+        const lat = num(o.lat), lng = num(o.lng);
+        return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+      }
 
       function getCurrentUser() {
         return state.users.find(u => u.id === state.currentUserId) || GUEST_USER;
@@ -6604,8 +6620,9 @@
         if (document.getElementById('fvWhatsapp')) document.getElementById('fvWhatsapp').value = d.whatsapp || '';
         if (document.getElementById('fvEmail')) document.getElementById('fvEmail').value = d.email || '';
 
-        document.getElementById('fvLat').value = d.lat != null ? d.lat : '';
-        document.getElementById('fvLng').value = d.lng != null ? d.lng : '';
+        const geoFicha = coordenadasDe(d);   // reconferência 3 (A1): só coordenada numérica
+        document.getElementById('fvLat').value = geoFicha ? String(geoFicha.lat) : '';
+        document.getElementById('fvLng').value = geoFicha ? String(geoFicha.lng) : '';
         document.getElementById('fvGeoInfo').value = d.geoInfo || '';
 
         setRadioValue('fvAlvara', d.alvara || '');
@@ -6974,10 +6991,10 @@
         d.whatsapp = (document.getElementById('fvWhatsapp') && document.getElementById('fvWhatsapp').value.trim()) || '';
         d.email = (document.getElementById('fvEmail') && document.getElementById('fvEmail').value.trim()) || '';
 
-        const lat = parseFloat(document.getElementById('fvLat').value);
-        const lng = parseFloat(document.getElementById('fvLng').value);
-        d.lat = isNaN(lat) ? null : lat;
-        d.lng = isNaN(lng) ? null : lng;
+        // reconferência 3 (A1): grava lat/lng só como NÚMERO na faixa (o banco recusa outra coisa); sem coordenada válida, null
+        const geoForm = coordenadasDe({ lat: document.getElementById('fvLat').value, lng: document.getElementById('fvLng').value });
+        d.lat = geoForm ? geoForm.lat : null;
+        d.lng = geoForm ? geoForm.lng : null;
         d.geoInfo = document.getElementById('fvGeoInfo').value.trim();
 
         d.alvara = getRadioValue('fvAlvara');
@@ -7153,7 +7170,8 @@
       // PDF GENERATION (jsPDF + pdf-lib)
       async function buildUnifiedDispatchPdf(d) {
         // Se ainda não tiver lat/lng mas tiver endereço, tenta geocodificar rapidamente para desenhar o mapa no PDF
-        if ((d.lat == null || d.lng == null) && d.endereco) {
+        // (reconferência 3, A1: coordenada que não é número vale como "sem coordenada")
+        if (!coordenadasDe(d) && d.endereco) {
           try {
             const q = `${d.endereco}, ${d.bairro ? d.bairro + ', ' : ''}${cidadeUf()}, Brasil`;
             // v2.14.1 (APP-CONF-8): sem resposta em 8 s o despacho sai sem o mapa (antes ficava preso esperando o serviço de mapas)
@@ -7292,11 +7310,12 @@
         doc.setFont('helvetica', 'bold');
         doc.text('Localização:', margin, y);
         doc.setFont('helvetica', 'normal');
-        const mapLinkUrl = (d.lat != null && d.lng != null)
-          ? `https://maps.google.com/?q=${d.lat},${d.lng}`
+        const geoPdf = coordenadasDe(d);   // reconferência 3 (A1): só número vai para o texto e o link do PDF
+        const mapLinkUrl = geoPdf
+          ? `https://maps.google.com/?q=${geoPdf.lat},${geoPdf.lng}`
           : `https://maps.google.com/?q=${encodeURIComponent(`${d.endereco || ''} ${d.bairro || ''} ${cidadeUf()}`)}`;
-        if (d.lat != null && d.lng != null) {
-          doc.text(`Lat: ${d.lat}, Lng: ${d.lng}`, margin + 22, y);
+        if (geoPdf) {
+          doc.text(`Lat: ${geoPdf.lat}, Lng: ${geoPdf.lng}`, margin + 22, y);
           doc.setTextColor(37, 99, 235);
           doc.textWithLink('Abrir no Google Maps', margin + 74, y, { url: mapLinkUrl });
           doc.setTextColor(30, 41, 59);
@@ -7306,7 +7325,7 @@
           doc.setTextColor(30, 41, 59);
         }
         y += 4;
-        const mapImgData = (d.lat != null && d.lng != null) ? await renderStaticMapSnapshot(d.lat, d.lng) : null;
+        const mapImgData = geoPdf ? await renderStaticMapSnapshot(geoPdf.lat, geoPdf.lng) : null;
         if (mapImgData) {
           const mapW = contentW;
           const mapH = 38;
@@ -7819,7 +7838,8 @@
           d.autuado ? `Autuado (${d.autuadoNum || 's/n'})` : ''
         ].filter(Boolean).join(', ') || 'Sem medida punitiva';
 
-        const geoLink = (d.lat != null && d.lng != null) ? `\nLocalização: https://maps.google.com/?q=${d.lat},${d.lng}` : '';
+        const geoDesp = coordenadasDe(d);   // reconferência 3 (A1): só número vai para a mensagem do despacho
+        const geoLink = geoDesp ? `\nLocalização: https://maps.google.com/?q=${geoDesp.lat},${geoDesp.lng}` : '';
         const text = `*DESPACHO DE VISTORIA - DFP*\nFicha Nº: *${d.numeroFicha}*\nProcesso/Ref.: ${d.referencia || '—'} (${d.canal})\nEstabelecimento: ${d.razaoSocial}\nEndereço: ${d.endereco} - ${d.bairro}\nData/Hora: ${formatDateBR(d.data)} ${d.horario}\nMedidas: ${medidas}\nFiscal: ${fiscal.nome} (Mat. ${fiscal.matricula})${geoLink}`;
 
         const file = new File([pdfBlob], filename, { type: 'application/pdf' });
@@ -7874,7 +7894,7 @@
               </td>
               <td class="py-3 px-3">
                 <div class="font-semibold text-slate-800 text-xs">${escapeHtml(d.razaoSocial)}</div>
-                <div class="text-[11px] text-slate-500">${escapeHtml(d.bairro)} ${d.lat != null ? '• GPS OK' : ''}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(d.bairro)} ${coordenadasDe(d) ? '• GPS OK' : ''}</div>
               </td>
               <td class="py-3 px-3 text-xs text-slate-700">${escapeHtml(fiscal.nome)}<div class="text-[11px] text-slate-400">${escapeHtml(fiscal.coord)}</div></td>
               <td class="py-3 px-3">${statusBadge(d.status)}</td>
@@ -7916,6 +7936,8 @@
           d.intimado ? `Intimado (${d.intimadoNum || 's/n'})` : '',
           d.autuado ? `Autuado (${d.autuadoNum || 's/n'})` : ''
         ].filter(Boolean).join(' | ') || 'Nenhuma medida punitiva registrada';
+        // reconferência 3 (A1): lat/lng vêm do payload gravado pelo fiscal — na tela só número (antes: interpolados sem escape → XSS)
+        const geoModal = coordenadasDe(d);
 
         document.getElementById('modalBody').innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs">
@@ -7924,7 +7946,7 @@
             <div class="sm:col-span-2"><span class="font-bold text-slate-600">Endereço:</span> ${escapeHtml(d.endereco)} — <strong>${escapeHtml(d.bairro)}</strong></div>
             <div><span class="font-bold text-slate-600">CNPJ:</span> ${escapeHtml(d.cnpj || '—')}</div>
             <div><span class="font-bold text-slate-600">Inscrição Municipal:</span> ${escapeHtml(d.inscricaoMunicipal || '—')}</div>
-            <div class="sm:col-span-2"><span class="font-bold text-slate-600">Georreferenciamento:</span> ${d.lat != null ? `${d.lat}, ${d.lng} (${escapeHtml(d.geoInfo)})` : 'Não informado'}</div>
+            <div class="sm:col-span-2"><span class="font-bold text-slate-600">Georreferenciamento:</span> ${geoModal ? `${Number(geoModal.lat)}, ${Number(geoModal.lng)} (${escapeHtml(d.geoInfo)})` : 'Não informado'}</div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
@@ -8154,9 +8176,10 @@
             statsMapInstance.invalidateSize();
             statsMarkersLayer.clearLayers();
           }
-          list.filter(d => d.lat != null && d.lng != null).forEach(d => {
+          list.filter(d => coordenadasDe(d)).forEach(d => {   // reconferência 3 (A1): só coordenada numérica vai ao mapa
             const color = d.status === 'Concluída' ? '#059669' : d.status === 'Em atendimento' ? '#d97706' : '#2563eb';
-            const marker = L.circleMarker([d.lat, d.lng], {
+            const geo = coordenadasDe(d);
+            const marker = L.circleMarker([geo.lat, geo.lng], {
               radius: 8, fillColor: color, color: '#ffffff', weight: 2, opacity: 1, fillOpacity: 0.9
             }).addTo(statsMarkersLayer);
             marker.bindPopup(`<div style="font-size:12px;"><strong>${escapeHtml(d.razaoSocial)}</strong><br/>${escapeHtml(d.bairro)} • ${escapeHtml(d.status)}<br/>Ficha: ${escapeHtml(d.numeroFicha || 'Em aberto')}</div>`);
@@ -8360,8 +8383,8 @@
               endereco: d.endereco || '',
               bairro: d.bairro || '',
               coord: d.coord || getUserById(d.fiscalId).coord,
-              lat: d.lat,
-              lng: d.lng,
+              lat: coordenadasDe(d) ? coordenadasDe(d).lat : null,   // reconferência 3 (A1): só coordenada numérica
+              lng: coordenadasDe(d) ? coordenadasDe(d).lng : null,
               alvara: d.alvara || '',
               letreiro: d.letreiro || '',
               letreiroAuth: d.letreiroAuth || '',
@@ -8387,7 +8410,7 @@
           if (!g.faixa && d.faixa) g.faixa = d.faixa;
           if (!g.pta && d.pta) g.pta = d.pta;
           if (!g.restricoes && d.restricoes) g.restricoes = d.restricoes;
-          if (g.lat == null && d.lat != null) { g.lat = d.lat; g.lng = d.lng; }
+          if (g.lat == null && coordenadasDe(d)) { g.lat = coordenadasDe(d).lat; g.lng = coordenadasDe(d).lng; }
 
           const dataMedida = d.data || d.dataCriacao || '';
           if (d.notificado) g.notificacoes.push({ num: d.notificadoNum || 's/n', data: dataMedida, ref: d.referencia });
@@ -8491,8 +8514,9 @@
         document.getElementById('modalTitulo').textContent = g.razaoSocial;
         document.getElementById('modalSubtitulo').textContent = `${g.endereco} — ${g.bairro} • CNPJ: ${g.cnpj || '—'} • IM: ${g.inscricaoMunicipal || '—'}`;
 
-        const geoBtn = (g.lat != null && g.lng != null)
-          ? `<a href="https://maps.google.com/?q=${encodeURIComponent(`${g.lat},${g.lng}`)}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-semibold">${escapeHtml(String(g.lat))}, ${escapeHtml(String(g.lng))} (Abrir Mapa)</a>`
+        const geoG = coordenadasDe(g);   // reconferência 3 (A1): só coordenada numérica
+        const geoBtn = geoG
+          ? `<a href="https://maps.google.com/?q=${encodeURIComponent(`${geoG.lat},${geoG.lng}`)}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-semibold">${Number(geoG.lat)}, ${Number(geoG.lng)} (Abrir Mapa)</a>`
           : 'Não capturado';
 
         const histHtml = g.vistorias.map(v => {
@@ -8624,7 +8648,7 @@
             document.body.appendChild(m);
           }
           m.querySelector('#previaPlanilhaResumo').textContent = `${invalidas.length} linha(s) com coordenação/setor que não está cadastrado no seu município — elas NÃO serão importadas. ${nValidas} linha(s) estão prontas.`;
-          m.querySelector('#previaPlanilhaInvalidas').innerHTML = invalidas.slice(0, 50).map((x) => `<li>Linha ${x.linha}: setor “${escapeHtml(x.setor)}”${x.razao ? ` — ${escapeHtml(x.razao)}` : ''}</li>`).join('')
+          m.querySelector('#previaPlanilhaInvalidas').innerHTML = invalidas.slice(0, 50).map((x) => `<li>Linha ${Number(x.linha)}: setor “${escapeHtml(x.setor)}”${x.razao ? ` — ${escapeHtml(x.razao)}` : ''}</li>`).join('')
             + (invalidas.length > 50 ? `<li>… e mais ${invalidas.length - 50}</li>` : '');
           const bt = m.querySelector('#btnPreviaImportarValidas');
           bt.textContent = `Importar as ${nValidas} linha(s) válidas`;
@@ -8818,7 +8842,7 @@
           return [
             d.numeroFicha, d.status, d.validacaoStatus, d.validacaoAutor || '', d.data, d.horario, d.canal, d.tipoAcao,
             d.referencia, d.razaoSocial, d.endereco, d.bairro, d.cnpj, d.inscricaoMunicipal,
-            d.lat ?? '', d.lng ?? '', d.alvara, d.letreiro, d.modulos, d.faixa, d.pta,
+            coordenadasDe(d) ? coordenadasDe(d).lat : '', coordenadasDe(d) ? coordenadasDe(d).lng : '', d.alvara, d.letreiro, d.modulos, d.faixa, d.pta,
             d.notificado ? d.notificadoNum || 'Sim' : 'Não',
             d.intimado ? d.intimadoNum || 'Sim' : 'Não',
             d.autuado ? d.autuadoNum || 'Sim' : 'Não',
@@ -9282,14 +9306,35 @@
       // global: celular perdido, computador da sala). Exige rede: sem a confirmação do servidor nada muda (a pessoa continua conectada
       // e é avisada). O modo campo offline (perfil de 12 h) de um aparelho perdido não depende do servidor — ver o manual.
       const MSG_SAIR_TODOS_SEM_REDE = 'Sem internet não é possível sair de todos os aparelhos agora: o servidor precisa confirmar. Conecte-se e tente de novo. Nada mudou (você continua conectado). Para sair só deste aparelho, use "Encerrar sessão".';
+      // reconferência 3 (I5.3): sem resposta em 10 s não dá para dizer "nada mudou" — o pedido já foi e o servidor pode confirmá-lo depois
+      const MSG_SAIR_TODOS_SEM_RESPOSTA = 'O servidor ainda não confirmou a saída de todos os aparelhos (sem resposta em 10 segundos). Por enquanto você continua conectado. Se a confirmação chegar daqui a pouco, a sessão será encerrada em todos os aparelhos, inclusive neste, e você será avisado. Para sair só deste aparelho, use "Encerrar sessão".';
+      // pedido de saída global ainda sem resposta do servidor (I5.3): o SIGNED_OUT que a biblioteca emite quando a confirmação chega é
+      // DESTA aba (não é "sessão encerrada em outra aba") e é tratado por saidaGlobalTardia
+      let saidaGlobalNoAr = null;
+      // 'ok' (o servidor confirmou), 'falhou' (recusou, sem rede) ou 'pendente' (sem resposta em 10 s; "tardia" diz depois se confirmou)
       async function encerrarTodasAsSessoes() {
         const s = SessaoDono.sessaoGuardada();
-        if (!sbClient || !s || !navigator.onLine) return false;
-        const saida = (async () => { try { return await sbClient.auth.signOut({ scope: 'global' }); } catch (e) { return { error: e }; } })();
-        const r = await Promise.race([saida, new Promise((ok) => setTimeout(() => ok({ pendente: true }), 10000))]);
-        return !!r && !r.pendente && !r.error;
+        if (!sbClient || !s || !navigator.onLine) return { estado: 'falhou' };
+        const saida = (async () => { try { return await sbClient.auth.signOut({ scope: 'global' }); } catch (e) { return { error: e }; } })()
+          .then((r) => !!r && !r.error);
+        const r = await Promise.race([saida, new Promise((ok) => setTimeout(() => ok('pendente'), 10000))]);
+        return r === 'pendente' ? { estado: 'pendente', tardia: saida } : { estado: r ? 'ok' : 'falhou' };
+      }
+      // a confirmação (ou a recusa) chegou DEPOIS do aviso de "sem resposta": se o servidor confirmou, a sessão acabou de verdade (a
+      // biblioteca já a apagou) — registra a saída, avisa e conclui a saída deste aparelho; se não, nada muda (como foi avisado)
+      async function saidaGlobalTardia(confirmou, quem) {
+        const noAr = saidaGlobalNoAr;
+        saidaGlobalNoAr = null;
+        if (!confirmou || !noAr) return;
+        if (!quem || state.currentUserId !== quem) return;   // já saiu ou outra pessoa entrou neste meio-tempo: não mexe nela
+        SessaoDono.limpar();
+        cloudSessionOk = false;
+        try { await AuditTrailEngine.log('SAIR_TODOS_APARELHOS', 'sessao', quem, { confirmacao_tardia: true }); } catch (e) {}
+        window.alert('O servidor confirmou agora a saída de todos os aparelhos (a resposta chegou depois do aviso). A sua sessão foi encerrada em todos os aparelhos, inclusive neste. Entre de novo com a sua senha.');
+        await concluirSaida();
       }
       async function sairDeTodosOsAparelhos() {
+        if (saidaGlobalNoAr) { window.alert('A saída de todos os aparelhos pedida há pouco ainda espera a confirmação do servidor. Aguarde: você será avisado.'); return; }
         if (!navigator.onLine || !sbClient) { window.alert(MSG_SAIR_TODOS_SEM_REDE); return; }
         if (!cloudReady()) await refreshCloudSession();
         if (!cloudReady()) { window.alert(MSG_SAIR_TODOS_SEM_REDE); return; }
@@ -9320,18 +9365,40 @@
           }
         }
         if (opcoes.global) {
-          try { await AuditTrailEngine.log('SAIR_TODOS_APARELHOS', 'sessao', state.currentUserId || '', {}); } catch (e) {}
           // a saída global avisa "sessão encerrada" a esta aba também: o vínculo sai antes (não é troca de sessão por outra aba) e
           // volta se o servidor não confirmar
+          const quem = state.currentUserId || '';
           const vinculo = SessaoDono.atual();
           SessaoDono.limpar();
-          if (!(await encerrarTodasAsSessoes())) {
+          saidaGlobalNoAr = { quem };
+          const r = await encerrarTodasAsSessoes();
+          if (r.estado !== 'ok') {
             if (vinculo) SessaoDono.vincular(vinculo.rotulo, vinculo.uid, vinculo.email);
-            window.alert('Não foi possível sair de todos os aparelhos agora: o servidor não confirmou (sem internet ou sem resposta). Nada mudou — você continua conectado. Tente de novo com internet; para sair só deste aparelho, use "Encerrar sessão".');
+            // reconferência 3 (I5.2): a trilha registra a TENTATIVA não confirmada como tal (a sessão continua e o evento vai com ela) —
+            // nunca uma saída que não houve
+            try {
+              await AuditTrailEngine.log('SAIR_TODOS_APARELHOS_NAO_CONFIRMADO', 'sessao', quem,
+                { motivo: r.estado === 'pendente' ? 'servidor sem resposta em 10 s' : 'servidor não confirmou (sem internet ou recusa)' });
+            } catch (e) {}
+            if (r.estado === 'pendente') {
+              r.tardia.then((confirmou) => saidaGlobalTardia(confirmou, quem));
+              window.alert(MSG_SAIR_TODOS_SEM_RESPOSTA);
+              return;
+            }
+            saidaGlobalNoAr = null;
+            window.alert('Não foi possível sair de todos os aparelhos agora: o servidor não confirmou (sem internet ou recusa). Nada mudou — você continua conectado. Tente de novo com internet; para sair só deste aparelho, use "Encerrar sessão".');
             return;
           }
+          saidaGlobalNoAr = null;
+          // reconferência 3 (I5.2): só DEPOIS da confirmação do servidor. A sessão já acabou (a biblioteca a apagou): o evento fica na
+          // trilha pendente deste aparelho, do próprio servidor, e sobe com a sessão dele na próxima entrada (registrado_offline)
+          try { await AuditTrailEngine.log('SAIR_TODOS_APARELHOS', 'sessao', quem, {}); } catch (e) {}
           showToast('Sessão encerrada em todos os aparelhos. Neste aparelho também.', 'success');
         }
+        await concluirSaida();
+      }
+      // fim da saída (normal, global ou global confirmada depois do aviso): trilha, sessão e dados deste usuário saem do aparelho
+      async function concluirSaida() {
         try { await AuditTrailEngine.log('LOGOUT', 'sessao', state.currentUserId || '', {}); } catch (e) {}
         // revisão de segurança (B6): a partir daqui nada deste usuário é enviado — envios ainda no ar param no próximo passo
         SessaoDono.limpar();
@@ -11480,19 +11547,27 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           orig.intimado ? `Intimação ${orig.intimadoNum || 's/n'}` : '',
           orig.notificado ? `Notificação ${orig.notificadoNum || 's/n'}` : ''
         ].filter(Boolean).join(' / ');
+        // Reconferência 3 (B2): a ficha de origem pode ser ANTIGA, com referência/número em várias linhas ou coordenada que não é
+        // número — o banco recusa isso em ficha NOVA (e o retorno ficaria preso na fila). A cópia leva o texto numa linha só, no
+        // tamanho aceito, e a coordenada só se for número.
+        const geoOrig = coordenadasDe(orig);
+        const refOrig = umaLinha(orig.referencia, 200);
         const nova = {
           ...orig,
           id: 'd_ret_' + Date.now(),
           spItemId: null,
           isTest: false,
           numeroFicha: '',
+          referencia: refOrig,
+          lat: geoOrig ? geoOrig.lat : null,
+          lng: geoOrig ? geoOrig.lng : null,
           status: 'Cadastrada',
           tipoAcao: 'Retorno',
           prioridade: 'Alta',
           dataCriacao: todayISO(),
           data: '',
           horario: '',
-          obsCoord: `Diligência de retorno referente a ${refMed || orig.referencia || 'vistoria anterior'}${orig.prazoLimite ? ` (prazo: ${formatDateBR(orig.prazoLimite)})` : ''}.`,
+          obsCoord: `Diligência de retorno referente a ${umaLinha(refMed, 200) || refOrig || 'vistoria anterior'}${orig.prazoLimite ? ` (prazo: ${formatDateBR(orig.prazoLimite)})` : ''}.`,
           notificado: false,
           notificadoNum: '',
           intimado: false,
@@ -14859,7 +14934,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const urgente = Number(c.PRAZO_VENCIDO) > 0;
           box.innerHTML = `<button type="button" data-proxima-acao class="w-full min-h-[56px] rounded-2xl border-2 px-4 py-3 flex items-center gap-3 text-left shadow-2xs ${urgente ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950'}">
               <i data-lucide="files" class="w-6 h-6 shrink-0"></i>
-              <span class="flex-1 min-w-0"><span class="block text-sm font-extrabold">${resumo.total === 1 ? '1 documento espera você' : `${resumo.total} documentos esperam você`}</span>
+              <span class="flex-1 min-w-0"><span class="block text-sm font-extrabold">${Number(resumo.total) === 1 ? '1 documento espera você' : `${Number(resumo.total)} documentos esperam você`}</span>
               <span class="block text-[11px] font-semibold">${escapeHtml(partes.join(' · '))}</span></span>
               <span class="shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold ${urgente ? 'bg-rose-700 text-white' : 'bg-[#3d4146] text-white'}">Resolver</span></button>`;
           box.classList.remove('hidden');
@@ -17678,7 +17753,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           document.getElementById('platSemCobranca').classList.toggle('hidden', !!alvo.is_billable);
           const sel = document.getElementById('platPlano');
           sel.innerHTML = planos.filter((p) => p.is_active || p.id === alvo.plan_id).map((p) =>
-            `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.is_billable ? '' : ' — SEM COBRANÇA'}${p.max_active_users ? ` (até ${p.max_active_users} usuários)` : ''}</option>`).join('');
+            `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.is_billable ? '' : ' — SEM COBRANÇA'}${p.max_active_users ? ` (até ${Number(p.max_active_users)} usuários)` : ''}</option>`).join('');
           sel.value = alvo.plan_id;
           document.getElementById('platStatus').value = alvo.status;
           document.getElementById('platTrial').value = alvo.trial_ends_at ? String(alvo.trial_ends_at).slice(0, 10) : '';
@@ -18564,7 +18639,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
               </div>
               <button type="button" data-toggle-con="${escapeHtml(c.id)}" class="btn-toggle-con px-2.5 py-1 rounded-lg text-[10px] font-extrabold shrink-0 ${c.ativo ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-300 text-slate-700'}">${c.ativo ? 'Ativo' : 'Inativo'}</button>
             </div>`).join('') : '<div class="text-slate-400 p-3">Nenhum conector cadastrado.</div>')
-            + `<div class="md:col-span-2 text-[10px] text-slate-500">Fila de saída (últimos 500): ${Object.entries(cont).map(([k, v]) => `${escapeHtml(k)}: ${v}`).join(' · ') || 'vazia'}</div>`;
+            + `<div class="md:col-span-2 text-[10px] text-slate-500">Fila de saída (últimos 500): ${Object.entries(cont).map(([k, v]) => `${escapeHtml(k)}: ${Number(v)}`).join(' · ') || 'vazia'}</div>`;
           box.querySelectorAll('.btn-toggle-con').forEach((b) => b.addEventListener('click', async () => {
             const c = connectors.find((x) => x.id === b.getAttribute('data-toggle-con'));
             if (!c) return;
@@ -18900,6 +18975,8 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         sbClient.auth.onAuthStateChange((event, session) => {
           // revisão de segurança (B6): sessão de OUTRO usuário (outra aba entrou com outra conta) ou sessão encerrada por outra aba
           // enquanto esta partição está aberta → esta aba para tudo e é reaberta com a sessão atual do aparelho (nada é enviado)
+          // (o SIGNED_OUT da saída de todos os aparelhos pedida NESTA aba e confirmada depois do aviso é tratado por saidaGlobalTardia)
+          if (event === 'SIGNED_OUT' && saidaGlobalNoAr) { cloudSessionOk = false; OfflineCryptoSyncEngine.refreshStatusUI(); return; }
           if (event !== 'INITIAL_SESSION' && SessaoDono.atual()
               && ((event === 'SIGNED_OUT' && SessaoDono.atual().uid) || (session && session.user && !SessaoDono.ehDoDono(session)))) {
             TrocaDeSessao.encerrar(event === 'SIGNED_OUT' ? 'saiu' : 'outro');

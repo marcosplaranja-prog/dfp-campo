@@ -30,11 +30,11 @@ case "${1:-}" in
     ;;
   "")
     echo "# DFP Campo — integração e-Cidade/SEI (2.14). Cole no crontab (crontab -e):"
-    echo "*/15 * * * * flock -n /tmp/dfp-integracao-rotina.lock bash $AQUI/agendar-integracao.sh rotina 2>&1 | logger -t dfp-integracao"
+    echo "*/15 * * * * flock -n /tmp/dfp-integracao-rotina.lock bash \"$AQUI/agendar-integracao.sh\" rotina 2>&1 | logger -t dfp-integracao"
     echo "# só se algum município usar o SEI no modo DIRETO:"
-    echo "*/5 * * * * flock -n /tmp/dfp-sei-direto.lock bash $AQUI/agendar-integracao.sh sei-direto 2>&1 | logger -t dfp-integracao"
+    echo "*/5 * * * * flock -n /tmp/dfp-sei-direto.lock bash \"$AQUI/agendar-integracao.sh\" sei-direto 2>&1 | logger -t dfp-integracao"
     echo "# (o expurgo diário da telemetria de erros do app, 2.14.1, NÃO entra aqui: é do agendamento básico de toda instalação,"
-    echo "#  instalado pelo deploy/instalar.sh — confira com: crontab -l | grep expurgo-erros; ou rode: bash $AQUI/agendar-webhooks.sh basico)"
+    echo "#  instalado pelo deploy/instalar.sh — confira com: crontab -l | grep 'dfp:expurgo-erros'; ou rode: bash \"$AQUI/agendar-webhooks.sh\" basico)"
     ;;
   *)
     echo "uso: bash deploy/agendar-integracao.sh [rotina|sei-direto|expurgo-erros]" >&2; exit 2

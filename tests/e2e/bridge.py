@@ -101,9 +101,30 @@ def rpc(fn, args, sub, role=None):
     return (None if f['ret'] == 'void' else json.loads(out)), None
 
 
+def cond_or(expr, pre=''):
+    """or('a.not.is.null,b.eq.x') do postgrest-js: só is (null/true/false), eq e neq, com ou sem not"""
+    partes = []
+    for p in str(expr).split(','):
+        m = re.match(r'^([a-z_][a-z0-9_]*)\.(not\.)?(is|eq|neq)\.(.*)$', p.strip())
+        if not m:
+            raise ValueError('filtro or inválido')
+        col, neg, op, val = m.groups()
+        if op == 'is':
+            if val not in ('null', 'true', 'false'):
+                raise ValueError('filtro or inválido')
+            c = f'{pre}{col} is {val}'
+        else:
+            c = f"{pre}{col} {'=' if op == 'eq' else '<>'} {q(val)}"
+        partes.append(f'not ({c})' if neg else c)
+    return '(' + ' or '.join(partes) + ')'
+
+
 def where(filters, pre=''):
     conds = []
     for col, op, val in filters or []:
+        if op == 'or':
+            conds.append(cond_or(val, pre))
+            continue
         if not IDENT.match(col) or op not in ('=', '<>', '>=', '<=', 'ilike', 'in', 'is'):
             raise ValueError('filtro inválido')
         if op == 'in':

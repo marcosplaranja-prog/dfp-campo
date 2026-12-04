@@ -11,7 +11,12 @@
 --      nova (REST direto do fiscal e da chefia, RPC, rotina sem sessão; ids legítimos e fichas antigas continuam), número da
 --      ficha e referência sem controle/quebra de linha e com tamanho limitado, referência pendente de apreensão no formato;
 --      [B8 novo / N3] só a chefia muda a coordenação de ficha existente (RPC e REST); ficha nova do fiscal recebe a dele;
---      redistribuição pela chefia, rotina sem sessão, ficha antiga e ficha sem coordenação continuam
+--      redistribuição pela chefia, rotina sem sessão, ficha antiga e ficha sem coordenação continuam.
+--      3ª reconferência: [A1] latitude/longitude da ficha só como número (JSON ou texto numérico) na faixa, por RPC, REST e rotina
+--      sem sessão; dado antigo continua editável; [I4] a recusa ao fiscal diz quem leva a ficha para outra coordenação (direção ou
+--      administração — o coordenador não, pela RLS); [B2] a migração AVISA quantos dados antigos estão fora do formato (ids, número
+--      da ficha, referência e coordenadas); [B1/M1] "agendar-webhooks.sh basico" testado numa cópia em diretório temporário
+--      (supabase/tests/21_agendar_basico.sh: marcador, cópia do crontab, erro de leitura, linhas de terceiros, caminho com espaço)
 --   B. SRV-1: índice dfp_documentos(demanda_id) presente (o tempo com volume fica no relatório da fase)
 --   C. SRV-2 (na transação): evento de auditoria fica pendente até o commit; imutabilidade; ninguém preenche o elo à mão —
 --      nem o papel de serviço (com ou sem a variável de sessão), nem um usuário logado, nem o dono numa sessão comum, nem um
@@ -405,6 +410,59 @@ do $$ declare r jsonb; begin
   r := public.dfp_salvar_demanda('{"id":"t21_num_ok","numeroFicha":"PROV-LZ3K9Q","referencia":"SEI 9900.000123/2026-11 (Colab #00001) – São José, nº 12","razaoSocial":"X"}'::jsonb);
   perform teste.v21(r->>'status' = 'ok' and r->>'numero_ficha' = 'PROV-LZ3K9Q', 'N1: número e referência reais (PROV-…, processo SEI com acentos e sinais) continuam aceitos');
 end $$;
+-- [A1 da 3ª reconferência] latitude/longitude: o fiscal gravava pela RPC (payload livre) lat = '-22.9<img onerror=…>' e o "Validar /
+-- Ver" da chefia montava o texto sem escape — o script rodava na sessão do administrador (e19 da reconferência). Só número.
+select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_lat1","razaoSocial":"Loja Coordenadas","status":"Concluída","lat":"-22.9<img src=x onerror=\"window.__roubo=1\">","lng":"-43.1","geoInfo":"GPS"}'::jsonb)$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: o FISCAL não grava lat com marcação pela RPC (cenário e19 da 3ª reconferência)');
+select teste.falha21($q$insert into public.dfp_demandas (id, tenant_id, fiscal_id, coordenacao, status, payload)
+  values ('t21_lat2', 'niteroi-rj', 'u_fa', 'Licenciamento', 'Cadastrada', '{"fiscalId":"u_fa","coord":"Licenciamento","lat":-22.9,"lng":"-43.1\"><svg onload=alert(1)>"}')$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: POST direto (REST) do fiscal com lng malicioso é recusado');
+select teste.falha21($q$update public.dfp_demandas set payload = payload || '{"lat":{"x":"<b>"}}' where id = 't21_oficio'$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: PATCH direto com lat que não é número (objeto) é recusado');
+select teste.falha21($q$update public.dfp_demandas set payload = payload || '{"lat":true,"lng":-43.1}' where id = 't21_oficio'$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: lat booleano é recusado');
+select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_lat3","razaoSocial":"X","lat":91,"lng":-43.1}'::jsonb)$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: latitude fora da faixa (91) é recusada');
+select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_lat4","razaoSocial":"X","lat":"-22.9","lng":"-180.5"}'::jsonb)$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: longitude fora da faixa (-180,5, em texto) é recusada');
+select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_lat5","razaoSocial":"X","lat":"-22,9","lng":"-43.1"}'::jsonb)$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: texto que não é número no formato do app (vírgula, espaço, expoente…) é recusado');
+do $$ declare r jsonb; n integer := 0; c jsonb; begin
+  -- o que o app grava (número do GPS/endereço localizado; null), e texto numérico de aparelho antigo: aceitos
+  foreach c in array array['{"lat":-22.903412,"lng":-43.110987}', '{"lat":null,"lng":null}', '{}', '{"lat":"-22.903400","lng":"-43.110900"}',
+                           '{"lat":"","lng":""}', '{"lat":90,"lng":-180}', '{"lat":-0.000001,"lng":179.999999999999}']::jsonb[] loop
+    n := n + 1;
+    r := public.dfp_salvar_demanda(jsonb_build_object('id', 't21_lat_ok' || n, 'razaoSocial', 'Coordenada ' || n) || c);
+    perform teste.v21(r->>'status' = 'ok', 'A1: coordenada legítima aceita: ' || c::text);
+  end loop;
+  update public.dfp_demandas set payload = payload || '{"lat":-22.88,"lng":-43.09}' where id = 't21_lat_ok2';
+  get diagnostics n = row_count;
+  perform teste.v21(n = 1 and (select lat from public.dfp_demandas where id = 't21_lat_ok2') = -22.88,
+    'A1: PATCH direto com número na faixa continua aceito (e a coluna gerada lat acompanha)');
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select teste.falha21($q$insert into public.dfp_demandas (id, tenant_id, status, payload) values ('t21_lat6', 'niteroi-rj', 'Cadastrada', '{"lat":"1<i>","lng":2}')$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: rotina interna sem sessão também não grava coordenada que não é número');
+-- ficha ANTIGA (de antes da regra) com lat malicioso: continua editável; a coordenada só é conferida quando muda
+alter table public.dfp_demandas disable trigger dfp_demandas_formato;
+insert into public.dfp_demandas (id, tenant_id, status, fiscal_id, coordenacao, payload)
+values ('t21_lat_antiga', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento',
+        '{"fiscalId":"u_fa","coord":"Licenciamento","razaoSocial":"Antiga com GPS estranho","lat":"-22.9<img src=x onerror=alert(1)>","lng":"-43.1"}');
+alter table public.dfp_demandas enable trigger dfp_demandas_formato;
+set role authenticated;
+select teste.ent21('u_fa');
+do $$ declare r jsonb; p jsonb; begin
+  select payload into p from public.dfp_demandas where id = 't21_lat_antiga';
+  r := public.dfp_salvar_demanda(p || '{"id":"t21_lat_antiga","relatorio":"Editada sem mexer no GPS"}');
+  perform teste.v21(r->>'status' = 'ok', 'A1: ficha ANTIGA com lat fora do formato continua editável (a coordenada que não muda não é reconferida)');
+  r := public.dfp_salvar_demanda(p || jsonb_build_object('id', 't21_lat_antiga', 'lat', -22.9, 'lng', -43.1));
+  perform teste.v21(r->>'status' = 'ok' and (select payload->'lat' from public.dfp_demandas where id = 't21_lat_antiga') = '-22.9'::jsonb,
+    'A1: ao editar, o app grava a coordenada antiga como número (o que o app faz ao salvar a ficha) — aceito');
+end $$;
+select teste.falha21($q$update public.dfp_demandas set payload = payload || '{"lat":"-22.9<b>"}' where id = 't21_lat_antiga'$q$,
+  '22023', 'coordenada da ficha inválida', 'A1: depois de corrigida, a ficha não volta a receber coordenada com marcação');
+select teste.ent21('u_fa');
 -- apreensão/lacre: a referência pendente (vai para o painel de custódia) também tem de estar no formato
 select teste.ent21('m_admin');
 select teste.falha21($q$select public.dfp_apreensao_registrar('{"deposito":"Depósito de Manaus","itens":[{"descricao":"Mesa","quantidade":1}],"demanda_id":"x\"><img src=x onerror=alert(1)>"}'::jsonb)$q$,
@@ -418,8 +476,12 @@ do $$ begin
     and exists (select 1 from pg_trigger where tgrelid = 'public.dfp_documentos'::regclass and tgname = 'dfp_documentos_formato'
                   and tgfoid = 'app.registros_formato()'::regprocedure)
     and not has_function_privilege('authenticated', 'app.registros_formato()', 'execute')
-    and not has_function_privilege('service_role', 'app.registros_formato()', 'execute'),
-    'N1: gatilhos de formato em dfp_demandas e dfp_documentos; função de gatilho só para o dono');
+    and not has_function_privilege('service_role', 'app.registros_formato()', 'execute')
+    and not has_function_privilege('authenticated', 'app.coordenada_ok(jsonb, numeric)', 'execute')
+    and not has_function_privilege('anon', 'app.linha_ok(text, integer)', 'execute')
+    and not has_function_privilege('authenticated', 'app.registros_fora_do_padrao()', 'execute')
+    and not has_function_privilege('service_role', 'app.registros_fora_do_padrao()', 'execute'),
+    'N1/A1: gatilhos de formato em dfp_demandas e dfp_documentos; funções de gatilho e de conferência (linha, coordenada, contagem) só para o dono');
 end $$;
 
 -- [B8 novo / N3] o fiscal tirava a ficha da visão do próprio coordenador trocando a coordenação (e14 da reconferência):
@@ -436,11 +498,11 @@ do $$ declare r jsonb; begin
     'B8: POST direto do fiscal com outra coordenação: a ficha nova também fica na coordenação dele');
 end $$;
 select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_b8","coord":"Publicidade","razaoSocial":"Loja B8","status":"Em atendimento"}'::jsonb, 1)$q$,
-  '42501', 'só a chefia', 'B8: o FISCAL não muda a coordenação da ficha pela RPC (cenário e14 da reconferência)');
+  '42501', 'o fiscal não muda a coordenação de uma ficha', 'B8: o FISCAL não muda a coordenação da ficha pela RPC (cenário e14 da reconferência)');
 select teste.falha21($q$update public.dfp_demandas set coordenacao = 'Publicidade', payload = payload || '{"coord":"Publicidade"}' where id = 't21_b8'$q$,
-  '42501', 'só a chefia', 'B8: … nem pelo PATCH direto (coluna e payload)');
-select teste.falha21($q$update public.dfp_demandas set coordenacao = 'Publicidade' where id = 't21_b8'$q$, '42501', 'só a chefia', 'B8: … nem só a coluna');
-select teste.falha21($q$update public.dfp_demandas set payload = payload || '{"coord":"Publicidade"}' where id = 't21_b8'$q$, '42501', 'só a chefia', 'B8: … nem só o payload');
+  '42501', 'o fiscal não muda a coordenação de uma ficha', 'B8: … nem pelo PATCH direto (coluna e payload)');
+select teste.falha21($q$update public.dfp_demandas set coordenacao = 'Publicidade' where id = 't21_b8'$q$, '42501', 'o fiscal não muda a coordenação de uma ficha', 'B8: … nem só a coluna');
+select teste.falha21($q$update public.dfp_demandas set payload = payload || '{"coord":"Publicidade"}' where id = 't21_b8'$q$, '42501', 'o fiscal não muda a coordenação de uma ficha', 'B8: … nem só o payload');
 select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_b8","coord":"Licenciamento Antiga","razaoSocial":"Loja B8"}'::jsonb, 1)$q$,
   '22023', 'não está cadastrada', 'B8: coordenação que não existe (nome antigo de coordenação renomeada) mantém a mensagem que o app já trata');
 do $$ declare r jsonb; begin
@@ -474,7 +536,7 @@ do $$ declare r jsonb; begin
     'B8: ficha sem coordenação recebe a do fiscal designado (como a ficha nova)');
 end $$;
 select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_b8_sem2","coord":"Licenciamento","razaoSocial":"X","status":"Em atendimento"}'::jsonb, 1)$q$,
-  '42501', 'só a chefia', 'B8: … mas o fiscal não põe nela a coordenação de outro');
+  '42501', 'o fiscal não muda a coordenação de uma ficha', 'B8: … mas o fiscal não põe nela a coordenação de outro');
 -- a chefia continua mudando (redistribuição), pela RPC e pela gravação direta; rotina sem sessão também
 select teste.ent21('u_coord');
 do $$ declare r jsonb; begin
@@ -483,6 +545,13 @@ do $$ declare r jsonb; begin
   perform teste.v21(r->>'status' = 'ok' and (select coordenacao from public.dfp_demandas where id = 't21_ok_n2') = 'Licenciamento',
     'B8: o COORDENADOR muda a coordenação da ficha (redistribuição) pela RPC');
 end $$;
+-- [I4 da 3ª reconferência] por isso a mensagem ao fiscal fala em direção/administração: o coordenador não leva para OUTRA coordenação a
+-- ficha da coordenação dele que ele não criou (RLS) — a regra não mudou, só a mensagem ficou precisa
+select teste.falha21($q$select public.dfp_salvar_demanda('{"id":"t21_b8_rest","fiscalId":"u_fa","coord":"Publicidade","razaoSocial":"Loja B8 REST","status":"Cadastrada"}'::jsonb, null)$q$,
+  '42501', 'row-level security', 'I4: o COORDENADOR não leva para outra coordenação a ficha de fiscal da coordenação dele (RLS); a mensagem ao fiscal diz "direção ou administração"');
+select teste.v21((select count(*) from pg_proc where proname = 'demandas_referencias_municipio' and prosrc like '%o fiscal não muda a coordenação de uma ficha%'
+                  and prosrc like '%é com a direção ou a administração%' and prosrc not like '%só a chefia (coordenação, direção ou administração) muda%') = 1,
+  'I4: a mensagem da recusa não diz mais que a coordenação (coordenador) muda a coordenação da ficha');
 select teste.ent21('u_dir');
 do $$ declare r jsonb; begin
   r := public.dfp_salvar_demanda('{"id":"t21_b8","coord":"Publicidade","razaoSocial":"Loja B8 (editada)","status":"Em atendimento"}'::jsonb, null);
@@ -759,16 +828,21 @@ end $$;
 \set t21_uns `cat :'t21_raiz'/supabase/sql/agendar_webhooks.sql :'t21_raiz'/supabase/nuvem/agendar-eletronico-sem-confirmacao.sql | grep -c "cron.unschedule(jobid) from cron.job where jobname = 'dfp-erros-cliente-expurgo'"`
 select teste.v21(:'t21_cron_int'::int = 1 and :'t21_cron_wh'::int = 1 and :'t21_cron_v211'::int = 1 and :'t21_uns'::int = 2,
   'N8: nuvem — o expurgo diário é agendado no agendamento obrigatório (supabase/nuvem/agendar-eletronico-sem-confirmacao.sql), em supabase/sql/agendar_webhooks.sql e em agendar_integracao.sql, com o mesmo nome e removendo o anterior (nunca duplica)');
-\set t21_sh_wh `bash :'t21_raiz'/deploy/agendar-webhooks.sh 2>/dev/null | grep -c "^17 3 \* \* \* flock -n /tmp/dfp-erros-expurgo.lock bash .*/agendar-webhooks.sh expurgo-erros "`
+\set t21_sh_wh `bash :'t21_raiz'/deploy/agendar-webhooks.sh 2>/dev/null | grep -c '^17 3 \* \* \* flock -n /tmp/dfp-erros-expurgo.lock bash ".*/agendar-webhooks.sh" expurgo-erros 2>&1 | logger -t dfp-webhooks # dfp[:]expurgo-erros$'`
 \set t21_sh_int `bash :'t21_raiz'/deploy/agendar-integracao.sh 2>/dev/null | grep -v '^#' | grep -c "expurgo-erros"`
 \set t21_sh_fn `grep -c 'sql_db "select public.dfp_srv_erros_cliente_expurgar()"' :'t21_raiz'/deploy/agendar-webhooks.sh`
 \set t21_inst `grep -c '^bash "\$AQUI/agendar-webhooks.sh" basico' :'t21_raiz'/deploy/instalar.sh`
 select teste.v21(:'t21_sh_wh'::int = 1 and :'t21_sh_int'::int = 0 and :'t21_sh_fn'::int = 1 and :'t21_inst'::int = 1,
   'N8: servidor próprio — deploy/agendar-webhooks.sh imprime e executa o expurgo; deploy/instalar.sh instala o agendamento básico; a integração não repete a linha');
--- "basico" com crontab e docker simulados: crontab com a linha antiga da integração e outra linha do município; rodado 2x
-\set t21_basico `d=$(mktemp -d); printf '#!/bin/sh\nif [ "$1" = "-l" ]; then cat "$0.tab" 2>/dev/null || exit 1; else cat > "$0.tab"; fi\n' > "$d/crontab"; printf '#!/bin/sh\necho 0\n' > "$d/docker"; chmod +x "$d/crontab" "$d/docker"; printf '0 2 * * * bash /opt/dfp/deploy/backup.sh\n17 3 * * * flock -n /tmp/dfp-erros-expurgo.lock bash /opt/dfp/deploy/agendar-integracao.sh expurgo-erros\n' > "$d/crontab.tab"; for i in 1 2; do PATH="$d:$PATH" bash :'t21_raiz'/deploy/agendar-webhooks.sh basico >/dev/null 2>&1; done; printf '%s/%s/%s' "$(grep -c expurgo-erros "$d/crontab.tab")" "$(grep -c 'agendar-webhooks.sh expurgo-erros' "$d/crontab.tab")" "$(grep -c backup.sh "$d/crontab.tab")"; printf '#!/bin/sh\necho 1\n' > "$d/docker"; PATH="$d:$PATH" bash :'t21_raiz'/deploy/agendar-webhooks.sh basico >/dev/null 2>&1; printf '/%s' "$(grep -c expurgo-erros "$d/crontab.tab")"; rm -rf "$d"`
-select teste.v21(:'t21_basico' = '1/1/1/0',
-  'N8: "agendar-webhooks.sh basico" (2x): UMA linha do expurgo no crontab (a antiga substituída), as outras linhas preservadas; com o job no pg_cron do banco, nenhuma (' || :'t21_basico' || ')');
+-- "basico" com crontab e docker SIMULADOS, numa CÓPIA do script num diretório temporário com deploy/supabase/ criado ali (o
+-- diretório real é ignorado pelo git e só existe em produção — o teste roda igual num clone limpo ou num "git archive") [M1 da
+-- 3ª revisão]. Casos A–I da revisão + marcador, cópia do crontab anterior (600) e erro de leitura do crontab [B1 da 3ª revisão]:
+-- usuário sem crontab, crontab vazio, só comentários, linha de terceiros com "expurgo-erros" (fica), "crontab -l" com outro erro
+-- (aborta sem escrever), 2x com as linhas antigas (troca; a 2ª não escreve), pg_cron com o job (nada no crontab), última linha
+-- sem quebra e com %, pasta com espaço (a linha executa) — supabase/tests/21_agendar_basico.sh
+\set t21_basico `bash :'t21_raiz'/supabase/tests/21_agendar_basico.sh :'t21_raiz' 2>&1 | tail -1`
+select teste.v21(coalesce(substring(:'t21_basico' from '^ok ([0-9]+)/\1$')::int, 0) >= 15,
+  'N8/B1/M1: "agendar-webhooks.sh basico" (crontab e docker simulados, cópia do script em diretório temporário): só a linha do DFP (marcador # dfp:expurgo-erros; linha antiga reconhecida; terceiros e comentários intactos), cópia 600 do crontab anterior, aborta em erro de leitura, idempotente, pg_cron, caminho com espaço (' || :'t21_basico' || ')');
 set role authenticated;
 select teste.ent21('u_fa');
 -- limites
@@ -934,6 +1008,37 @@ do $$ begin
   end if;
   raise notice 'ok: parte 1 do teste 21 desfeita por inteiro (banco devolvido como estava)';
 end $$;
+
+-- [B2 da 3ª reconferência] o AVISO (WARNING) da migração conta TODO dado antigo fora do formato — ids, número da ficha, referência
+-- e coordenadas (antes só os ids: a referência de várias linhas importada antes da 2.14.1 passava calada e o "Criar Retorno" era
+-- recusado). Dados antigos semeados com os gatilhos suspensos (como se fossem de antes da regra); a migração é reaplicada por
+-- OUTRA sessão numa transação desfeita (psql aninhado; esta sessão não tem transação aberta) e o aviso dela é comparado com a
+-- contagem. Os dados semeados são apagados em seguida (também sem gatilhos: nada fica na trilha).
+select app.registros_fora_do_padrao() as t21_fora0 \gset
+set session_replication_role = replica;
+insert into public.dfp_demandas (id, tenant_id, status, fiscal_id, coordenacao, numero_ficha, referencia_sei, payload) values
+  ('t21a id antigo', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', 'T21A-1', 'Processo 1', '{"razaoSocial":"Antiga 1","numeroFicha":"T21A-1","referencia":"Processo 1"}'),
+  ('t21a_numero', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', E'T21A\n2', 'Processo 2', '{"razaoSocial":"Antiga 2","numeroFicha":"T21A\n2","referencia":"Processo 2"}'),
+  ('t21a_ref', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', 'T21A-3', E'Processo 3\nlinha 2', '{"razaoSocial":"Antiga 3","numeroFicha":"T21A-3","referencia":"Processo 3\nlinha 2"}'),
+  ('t21a_ref2', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', 'T21A-4', 'Processo 4', '{"razaoSocial":"Antiga 4","numeroFicha":"T21A-4","referencia":"Processo 4‮exe"}'),
+  ('t21a_geo', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', 'T21A-5', 'Processo 5', '{"razaoSocial":"Antiga 5","lat":"-22.9<img src=x onerror=alert(1)>","lng":"-43.1"}'),
+  ('t21a_geo2', 'niteroi-rj', 'Concluída', 'u_fa', 'Licenciamento', 'T21A-6', 'Processo 6', '{"razaoSocial":"Antiga 6","lat":-22.9,"lng":200}');
+set session_replication_role = origin;
+select app.registros_fora_do_padrao() as t21_fora \gset
+\set t21_aviso `psql -X -q -d :'DBNAME' -c 'begin' -f :'t21_raiz'/supabase/migrations/20261215000100_correcoes_urgentes.sql -c 'rollback' 2>&1 | grep -o 'WARNING:  DFP: dados ANTIGOS fora do formato.*' | head -1`
+set session_replication_role = replica;
+delete from public.dfp_demandas where id like 't21a%';
+set session_replication_role = origin;
+select teste.v21((select (b->>'fichas_id')::int = (a->>'fichas_id')::int + 1 and b->>'documentos_id' = a->>'documentos_id'
+                          and (b->>'numero_ficha')::int = (a->>'numero_ficha')::int + 1 and (b->>'referencia')::int = (a->>'referencia')::int + 2
+                          and (b->>'coordenadas')::int = (a->>'coordenadas')::int + 2
+                     from (select :'t21_fora0'::jsonb as a, :'t21_fora'::jsonb as b) x),
+  'B2: app.registros_fora_do_padrao() conta os dados antigos fora do formato por tipo: id, número da ficha, referência (quebra de linha, U+202E) e coordenada (texto com marcação, fora da faixa) — ' || :'t21_fora');
+select teste.v21(:'t21_aviso' = format('WARNING:  DFP: dados ANTIGOS fora do formato que esta versão passa a exigir nas gravações novas: %s ficha(s) e %s documento(s) com identificador fora do padrão; %s ficha(s) com número da ficha e %s com referência fora do padrão (quebra de linha, caractere de controle ou longo demais); %s ficha(s) com latitude/longitude que não é número. Continuam como estão e editáveis (só valor novo é conferido). Confira com  select app.registros_fora_do_padrao();  e as consultas da seção 1a de 20261215000100_correcoes_urgentes.sql.',
+         :'t21_fora'::jsonb->>'fichas_id', :'t21_fora'::jsonb->>'documentos_id', :'t21_fora'::jsonb->>'numero_ficha', :'t21_fora'::jsonb->>'referencia',
+         :'t21_fora'::jsonb->>'coordenadas'),
+  'B2: a migração AVISA (WARNING) a contagem de ids, números da ficha, referências e coordenadas antigos fora do formato: ' || :'t21_aviso');
+select teste.v21(not exists (select 1 from public.dfp_demandas where id like 't21a%'), 'B2: dados antigos do teste do aviso apagados');
 
 -- =====================================================================================================================
 -- PARTE 2 — concorrência real (SRV-2): sessões separadas via dblink, com dados confirmados (prefixo t21c_, apagados no fim)
@@ -1129,7 +1234,7 @@ create or replace function teste.estado21() returns text language sql as $$
                where s.nspname in ('app', 'public') and p.proname in ('demandas_referencias_municipio', 'referencias_do_municipio', 'vincular_referencias_pendentes',
                      'auditoria_imutavel', 'auditoria_encadear_commit', 'auditoria_encadear', 'dfp_verificar_cadeia_auditoria', 'erro_cliente_sanear',
                      'erro_cliente_ua', 'dfp_registrar_erro_cliente', 'dfp_admin_erros_cliente', 'dfp_srv_erros_cliente_expurgar', 'dfp_salvar_demanda',
-                     'registros_formato')), '') ||
+                     'registros_formato', 'registros_fora_do_padrao', 'linha_ok', 'coordenada_ok')), '') ||
     coalesce((select string_agg(t.tgrelid::regclass::text || pg_get_triggerdef(t.oid) || t.tgenabled::text, '|' order by t.tgrelid::regclass::text, t.tgname)
                 from pg_trigger t where not t.tgisinternal and t.tgrelid in ('public.dfp_auditoria'::regclass, 'public.dfp_demandas'::regclass,
                      'public.dfp_documentos'::regclass, 'public.dfp_apreensoes'::regclass, 'public.dfp_lacres'::regclass)), '') ||
@@ -1209,7 +1314,8 @@ select teste.v21(teste.aplicar21('reversão', (select reversao from t21m_arq)) >
   'M1: reversão aplicada comando a comando com o app em uso: nenhum evento confirmado ficou sem elo em nenhum passo');
 select teste.v21(not exists (select 1 from pg_trigger where tgrelid = 'public.dfp_auditoria'::regclass and tgname = 'dfp_auditoria_encadear_commit')
   and to_regclass('public.dfp_erros_cliente') is null and to_regprocedure('app.demandas_referencias_municipio()') is null
-  and to_regprocedure('app.registros_formato()') is null
+  and to_regprocedure('app.registros_formato()') is null and to_regprocedure('app.registros_fora_do_padrao()') is null
+  and to_regprocedure('app.coordenada_ok(jsonb, numeric)') is null and to_regprocedure('app.linha_ok(text, integer)') is null
   and not exists (select 1 from pg_trigger where tgrelid in ('public.dfp_demandas'::regclass, 'public.dfp_documentos'::regclass) and tgname like '%\_formato')
   and (select x from teste.dblink('t21v', 'select public.dfp_verificar_cadeia_auditoria(200000)::text') as t(x text))::jsonb->>'status' = 'integra'
   and teste.cadeia21('manaus-am', (select seq_m from t21m_ini)) = 0,

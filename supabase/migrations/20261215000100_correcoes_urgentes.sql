@@ -48,6 +48,9 @@
 --      (que vão para listas, PDF e a mensagem do despacho) sem caracteres de controle e com tamanho limitado; apreensão e lacre
 --      não guardam referência pendente fora do formato. Fichas e documentos ANTIGOS fora do padrão continuam como estão
 --      (consulta de conferência em 1a). O escape no app é da equipe do app (esta é a segunda barreira).
+--   A1 da 3ª reconferência (o mesmo ataque pelo payload.lat/lng, que o app mostrava sem escape): latitude e longitude da ficha
+--      só como número JSON ou texto numérico, na faixa (-90..90 / -180..180) — mesmo gatilho (1a), só valor novo; a migração
+--      avisa (WARNING) quantos dados antigos estão fora do formato: ids, números da ficha, referências e coordenadas.
 --   B8 novo (N3: o fiscal tirava a ficha da visão do próprio coordenador trocando a coordenação): só a chefia muda a
 --      coordenação de uma ficha existente; a ficha nova do fiscal recebe a coordenação dele (1, gatilho dfp_demandas_municipio_ref).
 --   N8 (expurgo só agendado com os arquivos da integração): ver 4 e 4b.
@@ -62,7 +65,9 @@
 -- (RLS pela coluna coordenacao). Só a CHEFIA (coordenador, diretor, admin) muda a coordenação de uma ficha existente — como o
 -- fiscal_id ("redistribuição é atribuição da chefia", app.demandas_antes_gravar). Para o FISCAL:
 --   * ficha NOVA: recebe a coordenação dele (a que vier no pedido é trocada pela dele, antes da conferência do município);
---   * ficha EXISTENTE: coordenação diferente da que a ficha tem → recusa (42501, mensagem para o usuário); a mesma de antes, vazia
+--   * ficha EXISTENTE: coordenação diferente da que a ficha tem → recusa (42501, mensagem para o usuário: o fiscal não muda; levar a
+--     ficha para outra coordenação é com a direção ou a administração — o coordenador, pela RLS, não leva para outra coordenação a
+--     ficha que supervisiona); a mesma de antes, vazia
 --     ou completada pela RPC numa ficha antiga sem "coord" no payload (o fiscal não escolheu nada) → a ficha fica com a coordenação
 --     que tinha (coluna), e o payload acompanha; ficha SEM coordenação → só a dele.
 --   A recusa do nome antigo de coordenação renomeada (conferência do município, acima) vem antes: o app já trata essa mensagem.
@@ -114,7 +119,10 @@ begin
       elsif v_atual is null and lower(btrim(v)) = lower(v_minha) then
         null;                                                   -- ficha sem coordenação: recebe a do fiscal, como a ficha nova
       else
-        raise exception 'DFP: só a chefia (coordenação, direção ou administração) muda a coordenação de uma ficha — a ficha não foi gravada. Mantenha a coordenação "%" ou peça a mudança à sua chefia.',
+        -- (3ª reconferência, I4: mensagem precisa. A anterior incluía a coordenação entre quem muda — mas, pela RLS, o coordenador
+        -- não leva para outra coordenação a ficha que supervisiona; na prática quem leva é a direção ou a administração. A regra não
+        -- mudou: este gatilho só barra o fiscal.)
+        raise exception 'DFP: o fiscal não muda a coordenação de uma ficha — a ficha não foi gravada. Mantenha a coordenação "%" ou peça a mudança à sua chefia (levar a ficha para outra coordenação é com a direção ou a administração).',
           left(coalesce(v_atual, v_minha, 'sem coordenação'), 80) using errcode = '42501';
       end if;
     end loop;
@@ -249,20 +257,43 @@ end $$;
 --       caractere de controle/direção (U+202A…U+202E, U+2066…U+2069, U+200E/F) forjaria linhas ou inverteria o texto. Sem
 --       caracteres de controle; até 60 (número; os reais têm até ~20: <matrícula>-NNN, PROV-…, TESTE-NNN, números importados
 --       da planilha) e 200 (referência; a coluna já é cortada em 120 pela RPC). O texto livre continua sendo escapado pelo app.
+--   latitude e longitude (payload.lat e payload.lng — 3ª reconferência, A1): o app as punha sem escape no "Validar / Ver" da
+--       chefia (o fiscal gravava '-22.9<img onerror=…>' pela RPC e o script rodava na sessão do administrador). Só número JSON
+--       ou texto numérico (^-?\d{1,3}(\.\d{1,12})?$), na faixa -90..90 (lat) e -180..180 (lng); null, ausente ou "" = sem
+--       coordenada. O app grava número (GPS do aparelho e endereço localizado no mapa; Nova Demanda, planilha, retorno, campanha
+--       e demonstração gravam null ou o número). As colunas lat/lng de dfp_demandas são geradas do payload (app.num_seguro) e
+--       não se gravam direto.
 -- Só valor NOVO é conferido: ficha/documento antigo fora do padrão continua editável (o id não muda: app.demandas_antes_gravar).
 -- Por que gatilho e não CHECK ... NOT VALID: o CHECK, mesmo NOT VALID, é conferido em TODO UPDATE da linha — uma ficha antiga
 -- fora do padrão ficaria impossível de editar, e a recusa viria com a mensagem técnica da restrição (o gatilho dá a do DFP).
--- CONFERÊNCIA (dados antigos fora do padrão; a migração avisa quantos há):
+-- CONFERÊNCIA (dados antigos fora do padrão; a migração avisa quantos há de cada tipo — select app.registros_fora_do_padrao()):
 --   select 'ficha' as tipo, tenant_id, id from public.dfp_demandas where id !~ '^[A-Za-z0-9_.:-]{1,120}$'
 --   union all select 'documento', tenant_id, id from public.dfp_documentos where id !~ '^[A-Za-z0-9_.:-]{1,120}$';
---   select tenant_id, id, numero_ficha, referencia_sei from public.dfp_demandas
---    where numero_ficha ~ '[\x01-\x1F\x7F]' or referencia_sei ~ '[\x01-\x1F\x7F]' or length(numero_ficha) > 60;
+--   select tenant_id, id, numero_ficha, referencia_sei, payload->'lat' as lat, payload->'lng' as lng from public.dfp_demandas
+--    where not (app.linha_ok(numero_ficha, 60) and app.linha_ok(payload->>'numeroFicha', 60)
+--               and app.linha_ok(referencia_sei, 200) and app.linha_ok(payload->>'referencia', 200)
+--               and app.coordenada_ok(payload->'lat', 90) and app.coordenada_ok(payload->'lng', 180));
+-- número da ficha / referência: uma linha, sem caracteres de controle nem de direção do texto, até p_max caracteres (vazio = ok)
+create or replace function app.linha_ok(p text, p_max integer) returns boolean
+language sql immutable set search_path = ''
+as $$ select p is null or p = '' or (length(p) <= p_max and p !~ '[\x01-\x1F\x7F\u200E\u200F\u202A-\u202E\u2066-\u2069]') $$;
+-- latitude/longitude do payload: número JSON ou texto numérico na faixa ±p_limite (null, ausente ou "" = sem coordenada)
+create or replace function app.coordenada_ok(p jsonb, p_limite numeric) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case
+    when p is null or jsonb_typeof(p) = 'null' then true
+    when jsonb_typeof(p) = 'number' then abs((p #>> '{}')::numeric) <= p_limite
+    when jsonb_typeof(p) <> 'string' then false
+    when (p #>> '{}') = '' then true
+    when (p #>> '{}') ~ '^-?\d{1,3}(\.\d{1,12})?$' then abs((p #>> '{}')::numeric) <= p_limite
+    else false
+  end $$;
 create or replace function app.registros_formato() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
-declare v text;
+declare v text; k text;
   c_id constant text := '^[A-Za-z0-9_.:-]{1,120}$';
-  c_ctrl constant text := '[\x01-\x1F\x7F\u200E\u200F\u202A-\u202E\u2066-\u2069]';
 begin
   if (tg_op = 'INSERT' or new.id is distinct from old.id) and (new.id is null or new.id !~ c_id) then
     if tg_table_name = 'dfp_documentos' then
@@ -275,15 +306,23 @@ begin
   if tg_table_name = 'dfp_demandas' then
     for v in select x from unnest(array[new.numero_ficha, new.payload->>'numeroFicha']) x where coalesce(x, '') <> '' loop
       if (tg_op = 'INSERT' or v is distinct from old.numero_ficha and v is distinct from (old.payload->>'numeroFicha'))
-         and (length(v) > 60 or v ~ c_ctrl) then
+         and not app.linha_ok(v, 60) then
         raise exception 'DFP: número da ficha inválido (até 60 caracteres, sem quebra de linha nem caracteres de controle) — a ficha não foi gravada.'
           using errcode = '22023';
       end if;
     end loop;
     for v in select x from unnest(array[new.referencia_sei, new.payload->>'referencia']) x where coalesce(x, '') <> '' loop
       if (tg_op = 'INSERT' or v is distinct from old.referencia_sei and v is distinct from (old.payload->>'referencia'))
-         and (length(v) > 200 or v ~ c_ctrl) then
+         and not app.linha_ok(v, 200) then
         raise exception 'DFP: referência (processo ou chamado) inválida (até 200 caracteres, sem quebra de linha nem caracteres de controle) — a ficha não foi gravada.'
+          using errcode = '22023';
+      end if;
+    end loop;
+    -- [A1 da 3ª reconferência] latitude/longitude: só número (o que não muda não é reconferido — dado antigo continua editável)
+    foreach k in array array['lat', 'lng'] loop
+      if (tg_op = 'INSERT' or (new.payload->k) is distinct from (old.payload->k))
+         and not app.coordenada_ok(new.payload->k, case k when 'lat' then 90 else 180 end) then
+        raise exception 'DFP: coordenada da ficha inválida — a latitude e a longitude têm de ser números (latitude entre -90 e 90, longitude entre -180 e 180). A ficha não foi gravada.'
           using errcode = '22023';
       end if;
     end loop;
@@ -301,15 +340,28 @@ do $$ begin
       for each row execute function app.registros_formato();
   end if;
 end $$;
--- aviso (não bloqueia): quantos ids antigos estão fora do padrão — corrija-os ou confira se o app os mostra (consulta acima)
+-- contagem dos dados ANTIGOS fora do formato (as mesmas regras do gatilho): ids de ficha e de documento, número da ficha,
+-- referência e coordenadas (coluna ou payload). Para o aviso abaixo e para conferir depois: select app.registros_fora_do_padrao();
+create or replace function app.registros_fora_do_padrao() returns jsonb
+language sql stable set search_path = ''
+as $$
+  select jsonb_build_object(
+    'fichas_id', (select count(*) from public.dfp_demandas d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$'),
+    'documentos_id', (select count(*) from public.dfp_documentos d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$'),
+    'numero_ficha', (select count(*) from public.dfp_demandas d
+                      where not (app.linha_ok(d.numero_ficha, 60) and app.linha_ok(d.payload->>'numeroFicha', 60))),
+    'referencia', (select count(*) from public.dfp_demandas d
+                    where not (app.linha_ok(d.referencia_sei, 200) and app.linha_ok(d.payload->>'referencia', 200))),
+    'coordenadas', (select count(*) from public.dfp_demandas d
+                     where not (app.coordenada_ok(d.payload->'lat', 90) and app.coordenada_ok(d.payload->'lng', 180)))) $$;
+-- aviso (não bloqueia): quanto dado antigo está fora do formato — continua como está e editável; corrija-o ou confira como o app
+-- o mostra (consultas acima). O "Criar Retorno" do app copia número/referência numa linha só e a coordenada só se for número.
 do $$
-declare n_d integer; n_doc integer;
+declare r jsonb := app.registros_fora_do_padrao();
 begin
-  select count(*) into n_d from public.dfp_demandas d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$';
-  select count(*) into n_doc from public.dfp_documentos d where d.id !~ '^[A-Za-z0-9_.:-]{1,120}$';
-  if n_d + n_doc > 0 then
-    raise warning 'DFP: % ficha(s) e % documento(s) ANTIGOS com identificador fora do padrão (continuam como estão; o formato vale para gravações novas). Confira com a consulta da seção 1a de 20261215000100_correcoes_urgentes.sql.',
-      n_d, n_doc;
+  if (r->>'fichas_id')::int + (r->>'documentos_id')::int + (r->>'numero_ficha')::int + (r->>'referencia')::int + (r->>'coordenadas')::int > 0 then
+    raise warning 'DFP: dados ANTIGOS fora do formato que esta versão passa a exigir nas gravações novas: % ficha(s) e % documento(s) com identificador fora do padrão; % ficha(s) com número da ficha e % com referência fora do padrão (quebra de linha, caractere de controle ou longo demais); % ficha(s) com latitude/longitude que não é número. Continuam como estão e editáveis (só valor novo é conferido). Confira com  select app.registros_fora_do_padrao();  e as consultas da seção 1a de 20261215000100_correcoes_urgentes.sql.',
+      r->>'fichas_id', r->>'documentos_id', r->>'numero_ficha', r->>'referencia', r->>'coordenadas';
   end if;
 end $$;
 
@@ -729,8 +781,9 @@ begin
                            'app.demandas_referencias_municipio()', 'app.vincular_referencias_pendentes()', 'app.registros_formato()'] loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
-  -- internas (chamadas pela RPC, que é SECURITY DEFINER): só o dono
-  foreach f in array array['app.erro_cliente_sanear(text, integer)', 'app.erro_cliente_ua(text)'] loop
+  -- internas (chamadas pela RPC, que é SECURITY DEFINER, ou pelo gatilho de formato): só o dono
+  foreach f in array array['app.erro_cliente_sanear(text, integer)', 'app.erro_cliente_ua(text)', 'app.linha_ok(text, integer)',
+                           'app.coordenada_ok(jsonb, numeric)', 'app.registros_fora_do_padrao()'] loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
   foreach f in array array['public.dfp_registrar_erro_cliente(jsonb)', 'public.dfp_admin_erros_cliente(integer)'] loop
@@ -812,10 +865,13 @@ select app.instalar_trava_sandbox();
 --   -- 2. índice
 --   drop index if exists public.dfp_documentos_demanda_idx;
 --
---   -- 1a. formato do id, do número da ficha e da referência (N1)
+--   -- 1a. formato do id, do número da ficha, da referência (N1) e das coordenadas (A1 da 3ª reconferência)
 --   drop trigger if exists dfp_demandas_formato on public.dfp_demandas;
 --   drop trigger if exists dfp_documentos_formato on public.dfp_documentos;
 --   drop function if exists app.registros_formato();
+--   drop function if exists app.registros_fora_do_padrao();
+--   drop function if exists app.coordenada_ok(jsonb, numeric);
+--   drop function if exists app.linha_ok(text, integer);
 --
 --   -- 1. APP-CONF-1: gatilho de dfp_demandas (com a regra da coordenação do B8) e vínculo de apreensão/lacre (as referências
 --   --    pendentes de conferência se perdem: consulte antes  select tenant_id, numero, demanda_ref_pendente,

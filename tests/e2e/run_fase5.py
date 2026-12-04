@@ -250,6 +250,19 @@ def main():
             page.wait_for_function("() => !document.getElementById('dlgCampanha').open", timeout=8000)
             assert R.sql("select count(*) from dfp_demandas where campanha_id is not null and payload->>'canal' = 'Campanha preventiva'") == '2'
             R.ok('campanha preventiva em lote pela chefia (sem denúncia), distribuída à equipe')
+            # 2.14.1 (reconferência 3, I2): nome com TAB/quebra colado (vira a referência "Campanha: <nome>" de cada ficha, que o banco
+            # quer numa linha só) — o app manda o nome numa linha; antes a campanha inteira era recusada ("referência … inválida")
+            page.click('#btnCampanha')
+            page.wait_for_selector('#dlgCampanha[open]')
+            page.evaluate("() => { document.getElementById('cpNome').value = 'Operação\\tnoturna \\u202Eda orla'; }")
+            assert '\t' in page.input_value('#cpNome')
+            page.fill('#cpAlvos', 'Quiosque Três; Orla, 3; Centro')
+            page.click('#cpCriar')
+            page.wait_for_function("() => !document.getElementById('dlgCampanha').open", timeout=8000)
+            assert R.sql("select count(*) from dfp_demandas where referencia_sei = 'Campanha: Operação noturna da orla' "
+                         "and payload->>'referencia' = 'Campanha: Operação noturna da orla'") == '1'
+            assert R.sql("select count(*) from dfp_campanhas where nome ~ '[\\x01-\\x1F\\u202A-\\u202E]'") == '0'
+            R.ok('campanha com TAB e caractere de direção colados no nome: criada, com o nome (e a referência das fichas) numa linha só')
 
             # módulo desligado = tela some
             R.sql("update tenant_feature_overrides o set enabled = false from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' and o.feature_key in ('portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso')")

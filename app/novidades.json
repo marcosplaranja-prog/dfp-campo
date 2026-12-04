@@ -90,6 +90,14 @@
         "texto": "Ficha já validada pela chefia abre só para leitura, com o motivo. Para corrigir, peça a reabertura."
       },
       {
+        "icone": "clipboard-paste",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "texto": "\"Criar Retorno\" de ficha antiga e campanha com nome colado de outro sistema não ficam mais presos na fila: o texto vai numa linha só."
+      },
+      {
         "icone": "alert-triangle",
         "papeis": [
           "chefia",

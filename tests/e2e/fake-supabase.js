@@ -106,6 +106,8 @@
         ilike(c, v) { q.filters.push([c, 'ilike', v]); return b; },
         in(c, v) { q.filters.push([c, 'in', v]); return b; },
         is(c, v) { q.filters.push([c, 'is', v]); return b; },
+        // como o postgrest-js: or('col.not.is.null,col2.eq.x') — a ponte traduz a expressão (só is/eq/neq, com ou sem not)
+        or(expr) { q.filters.push(['__or__', 'or', String(expr)]); return b; },
         order(c, o) { q.order = [c, !(o && o.ascending === false)]; return b; },
         range(a, z) { q.range = [a, z]; return b; },
         limit(n) { q.limit = n; return b; },

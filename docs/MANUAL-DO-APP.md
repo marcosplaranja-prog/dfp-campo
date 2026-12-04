@@ -99,7 +99,7 @@ Tudo do campo funciona offline. O talão digital garante número oficial sem con
 - **Distribuição:** Nova Demanda (com **Colar e preencher** para trazer os dados do SEI ou do Colab, desde a 2.14), Importar XLSX.
 - **Validar:** abrir, validar ou pedir ajuste com parecer (a pré-revisão por IA só aponta lacunas).
 - **Apreensões e lacres** (Pós-Campo, módulo de apreensão): **Vínculo pendente** = o registro cita uma ficha ou documento que ainda não existe no servidor do município (em geral, ainda não sincronizou). O vínculo é feito sozinho quando ela chegar; se continuar pendente, confira o número com o fiscal. Nunca é ligado a ficha de outro município.
-- **Coordenação da ficha:** só a chefia muda. No conflito de sincronização, o fiscal vê só a coordenação atual do servidor ("definida pela chefia").
+- **Coordenação da ficha:** o fiscal não muda; levar a ficha para outra coordenação é com a **direção** ou a **administração** (o coordenador redistribui entre os fiscais). No conflito de sincronização, o fiscal vê só a coordenação atual do servidor ("definida pela chefia").
 - **Dados:** produção por fiscal, bairros, origem, medidas e mapa; Análise com IA.
 - **Empresas:** histórico por estabelecimento, exportação XLSX.
 - **Leis:** consulta com IA e busca de multas, com um toque nas sugestões (cada município cadastra as suas).
