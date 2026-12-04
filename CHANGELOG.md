@@ -272,6 +272,7 @@
 - **Testes:** `21_agendar_basico.sh` com 22 verificações (casos M, N e O, com e sem `pg_cron`, link simbólico, formatos anteriores);
   `21_dockerignore.py` (5); `run_correcoes_urgentes` — `coordenador_outra_coordenacao` e `coordenada_virgula_ficha_antiga` (novos) e a
   fase I14 em `sair_de_todos_os_aparelhos`. A suíte SQL tem 1.461 verificações, e 1.208 sem a migração da 2.15 (numa cópia limpa do repositório).
+- **5ª conferência (última):** apta para homologação. Único ajuste: a pasta da instalação que termina em espaço ou TAB passa a ser recusada pelo agendamento básico (código 4, crontab intocado) — antes cada execução acrescentava uma linha igual; teste Q em `supabase/tests/21_agendar_basico.sh`. O guia do servidor próprio esclarece que duas pilhas completas no mesmo Docker exigem ajustes que o instalador não faz.
 
 ### Rede de proteção
 - **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,

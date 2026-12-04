@@ -115,6 +115,14 @@ basico() {
       echo "  $LINHA_EXPURGO" >&2
       return 4 ;;
   esac
+  # (reconferência 5, R5-B1) pasta que termina em espaço/TAB: o marcador no fim da linha perde o espaço e a linha desta instalação
+  # deixaria de ser reconhecida (cada execução acrescentaria outra) — recusa como os demais caminhos que o cron não comporta
+  case "$INSTALACAO" in
+    *[[:space:]])
+      echo "ERRO: a pasta da instalação ($INSTALACAO) termina em espaço — renomeie a pasta (sem espaço no fim) ou agende à mão (crontab -e) a linha abaixo:" >&2
+      echo "  $LINHA_EXPURGO" >&2
+      return 4 ;;
+  esac
   # o banco tem pg_cron com o job? (a migração 20261215000100 agenda sozinha onde há pg_cron) → o crontab não repete o job
   n_pgcron="$(sql_db "select case when to_regclass('cron.job') is null then 0 else (select count(*) from cron.job where jobname = 'dfp-erros-cliente-expurgo') end" 2>/dev/null | tr -dc '0-9' || true)"
   if ! command -v crontab >/dev/null 2>&1; then

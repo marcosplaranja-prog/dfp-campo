@@ -260,4 +260,16 @@ done
 confere "$([ "$n_ok_o" = 2 ]; echo $?)" \
   "O: caminho com %, aspas, \$, crase, aspas simples e barra — código 4 sem mexer no crontab; a linha para colar à mão e as 3 do modo sem argumento chamam o script certo no cron ($n_ok_o/2)"
 
+# Q. (reconferência 5, R5-B1) pasta da instalação que termina em espaço ou TAB: o marcador perderia o espaço e cada execução
+# acrescentaria uma linha — o basico recusa (código 4) sem mexer no crontab, em duas execuções seguidas
+n_ok_q=0
+for nome in 'dfp-fim ' "dfp-tab$(printf '\t')"; do
+  SP="$(instalacao "$nome")"; d="$(ambiente ok 0)"; printf '0 2 * * * x\n' > "$d/crontab.tab"
+  rodar "$d" "$SP"; rc1="$(cat "$d/rc")"; rodar "$d" "$SP"; rc2="$(cat "$d/rc")"
+  [ "$rc1" = 4 ] && [ "$rc2" = 4 ] && [ "$(escritas "$d")" = 0 ] && [ "$(conta "$d" 'expurgo-erros')" = 0 ] && n_ok_q=$((n_ok_q + 1)) \
+    || echo "    (Q: '$nome' — rc=$rc1/$rc2 escritas=$(escritas "$d") linhas=$(conta "$d" 'expurgo-erros'))"
+done
+confere "$([ "$n_ok_q" = 2 ]; echo $?)" \
+  "Q: pasta que termina em espaço ou TAB — código 4 nas duas execuções, crontab intocado (nada acumula) ($n_ok_q/2)"
+
 if [ "$n_ok" = "$n_tot" ]; then echo "ok $n_ok/$n_tot"; else echo "FALHOU $n_ok/$n_tot:$falhas"; exit 1; fi

@@ -843,7 +843,7 @@ select teste.v21(:'t21_sh_wh'::int = 1 and :'t21_sh_int'::int = 0 and :'t21_sh_f
 -- (aborta sem escrever), 2x com as linhas antigas (troca; a 2ª não escreve), pg_cron com o job (nada no crontab), última linha
 -- sem quebra e com %, pasta com espaço (a linha executa) — supabase/tests/21_agendar_basico.sh
 \set t21_basico `bash :'t21_raiz'/supabase/tests/21_agendar_basico.sh :'t21_raiz' 2>&1 | tail -1`
-select teste.v21(coalesce(substring(:'t21_basico' from '^ok ([0-9]+)/\1$')::int, 0) >= 22,
+select teste.v21(coalesce(substring(:'t21_basico' from '^ok ([0-9]+)/\1$')::int, 0) >= 23,
   'N8/B1/M1/B3/I10: "agendar-webhooks.sh basico" (crontab e docker simulados, cópia do script em diretório temporário): só a linha DESTA instalação (marcador # dfp:expurgo-erros <pasta>; linha antiga desta pasta reconhecida; a de outra instalação do DFP, terceiros e comentários intactos), cópia 600 do crontab anterior, aborta em erro de leitura, idempotente, pg_cron, caminho com espaço; instalar/atualizar repetem o AVISO no fim; linha para colar à mão com \% (' || :'t21_basico' || ')');
 -- [I12 da 4ª reconferência] .dockerignore da raiz: o contexto do "docker compose build app" (a raiz do pacote) leva tudo o que o
 -- deploy/app/Dockerfile copia e nunca os segredos (.env, deploy/supabase/, *.CONFIDENCIAL.*), as cópias (deploy/backups/) nem build/,
