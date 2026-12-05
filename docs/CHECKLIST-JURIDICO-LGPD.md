@@ -1,6 +1,6 @@
 # Checklist para a Procuradoria e o Encarregado de Dados (LGPD)
 
-A tecnologia (v2.11; integrações na v2.14, seção E) está pronta para dar suporte às decisões abaixo, mas **as decisões são jurídicas**. Leve este roteiro à Procuradoria-Geral do Município e ao Encarregado (DPO) antes da implantação ampla. As perguntas fechadas, com o que o sistema faz hoje e o parâmetro que muda, estão em `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.
+A tecnologia (v2.11; integrações na v2.14, seção E; assinatura interna do relatório na v2.14.2, seção F) está pronta para dar suporte às decisões abaixo, mas **as decisões são jurídicas**. Leve este roteiro à Procuradoria-Geral do Município e ao Encarregado (DPO) antes da implantação ampla. As perguntas fechadas, com o que o sistema faz hoje e o parâmetro que muda, estão em `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.
 
 ## A. Procuradoria — validade dos atos
 
@@ -138,3 +138,23 @@ O que o sistema já faz e o que a Procuradoria, a Controladoria e o Encarregado 
 ### E.4 Ciência em Niterói (parecer técnico de 02/12/2026)
 - ☐ **URGENTE — base legal do meio eletrônico** (Q-01): o art. 492 da Lei 2.624/2008, pelo texto obtido, não lista o meio eletrônico. O sistema vem com o meio eletrônico com confirmação **ligado**, e a primeira ciência válida é definitiva. **Recomendação técnica:** retirar o meio eletrônico em Preferências → Ciência → Meios até o parecer (hoje isso desliga o meio para todos os tipos de ato, inclusive o Termo de Orientação).
 - ☐ Demais quesitos do parecer técnico (Q-09 a Q-15): gov.br do agente no auto, login e senha do SEI, qual hora vale para o prazo, selo do órgão, recusa certificada, Q3 × via manuscrita, força probatória das fotos e da trilha.
+
+## F. Assinatura eletrônica interna do relatório (v2.14.2, Fase 0.6)
+
+O que o sistema já faz e o que o Encarregado e a Procuradoria precisam decidir ou registrar. Detalhes técnicos: `docs/fases/FASE_0_6_CONTRATO.md`.
+
+### F.1 Dados novos e bases legais
+- **Senha de assinatura** de cada servidor: só o resumo (bcrypt com sal e pimenta), nunca a senha; datas de criação, troca, liberação (e quem liberou), bloqueio, desbloqueio e zeramento. **Tentativas de senha** (servidor, tipo, acerto, data). **Assinaturas do relatório**: nome, matrícula e declaração do signatário, data e hora, resumo do conteúdo e do PDF, cópia canônica do conteúdo da ficha (que pode ter dados pessoais de terceiros: nome, CPF, endereço, fotos). **Pedidos para alterar** (justificativa, decisão, motivo). Avisos na caixa de notificações (senha criada, a liberar, liberada).
+- **Bases:** LGPD, art. 7º, II e III, e art. 23 — prova da autoria e da integridade do relatório do ato fiscalizatório, na competência legal; dados dos servidores também na relação funcional. ☐ Registrar no inventário e no RIPD.
+
+### F.2 Retenção
+- **Tentativas de senha:** 90 dias (como a telemetria de erros do app). Saem pelo job diário `dfp-assinatura-tentativas-expurgo` (onde há pg_cron, agendado pela migração) e, para o próprio servidor, a cada conferência de senha. Servidor próprio sem pg_cron: `select public.dfp_srv_assinatura_tentativas_expurgar();` periodicamente.
+- **Assinaturas e pedidos (inclusive as versões substituídas):** permanentes e imutáveis no sistema, por serem a prova do ato. ☐ **Definir a temporalidade documental com o arquivo** (tabela de temporalidade do município) — o prazo segue o do processo/relatório fiscal a que se referem.
+- A leitura direta pela API das assinaturas mostra só identificação, versão, situação, signatário e PDF; o conteúdo canônico, a declaração e as justificativas só saem pelas funções, para quem vê a ficha.
+
+### F.3 Segurança
+- **Pimenta no mesmo banco** (`app.segredos` → `dfp_assinatura_pepper`): com um backup completo, a senha de assinatura de um servidor pode ser descoberta por força bruta (10⁶ combinações). ☐ **Backups cifrados e com acesso restrito** (como em D.2); registrar no RIPD.
+- Senha criada só assina depois de **liberada** por chefia, direção ou administração, que confirma com o servidor; a troca exige a senha de assinatura atual; esquecida, só a administração zera, e a nova volta a aguardar liberação. Tudo na trilha de auditoria (sem a senha).
+
+### F.4 Pendente — Fase 6
+- ☐ **Procedimento excepcional para tarjar dado pessoal em versões substituídas** (pedido do titular, ordem judicial, fim da temporalidade, dado de terceiro lançado por engano): hoje nenhum papel altera a assinatura nem a ficha assinada. A proposta é uma rotina do dono do banco, com autorização registrada (Encarregado + Procuradoria), que substitua o trecho pelo marcador de tarja **mantendo o resumo SHA-256 original** (a prova de que existiu outro conteúdo) e registre a operação na trilha. ☐ Decidir quem autoriza e implementar na Fase 6.

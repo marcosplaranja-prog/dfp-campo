@@ -1,29 +1,40 @@
 -- =====================================================================
 -- Testes 2.14.2 — ASSINATURA ELETRÔNICA INTERNA DO RELATÓRIO + TRAVA DA FICHA ASSINADA (Fase 0.6, parte de banco):
 -- migração 20261216000100_assinatura_relatorio.sql. Roda depois do 21 (usa os usuários dos testes anteriores; não depende do 20).
+-- Inclui as correções da REVISÃO DE SEGURANÇA 1 (marcadas [A1], [A2], [M1], [M2], [M4], [B1]–[B7], [I1] nas mensagens).
 -- PARTE 1 — numa ÚNICA transação desfeita no fim (o banco volta como estava):
---   S1 senha de assinatura: triviais recusadas; criar/trocar só com a senha de LOGIN (conferida contra o resumo do GoTrue);
---      erro/indisponível/limite da senha de login; ninguém lê a tabela (nem o próprio, a chefia, o administrador ou o papel
---      de serviço) nem recebe o resumo; a pimenta faz parte do resumo; a trilha nunca leva a senha
+--   S1 senha de assinatura: triviais recusadas; CRIAR com a senha de LOGIN (conferida contra o resumo do GoTrue) — a senha nasce
+--      AGUARDANDO LIBERAÇÃO [A1]: não assina (recusa própria, antes do bcrypt, sem contar erro), avisa o servidor e quem libera
+--      (dfp_notificacoes), aparece na equipe/pendências; só terceiro libera (chefia imediata, direção, administração; nunca a
+--      própria), com motivo e trilha; TROCAR exige a senha de ASSINATURA atual [A1] (a de login não basta; erro conta nos
+--      mesmos limites); erro/indisponível/limite da senha de login; ninguém lê a tabela (nem o próprio, a chefia, o
+--      administrador ou o papel de serviço) nem recebe o resumo; a pimenta faz parte do resumo; a trilha nunca leva a senha
 --   S2 assinatura: só o fiscal responsável; ficha sem fiscal, não concluída, com evidência não enviada, sem conferência,
 --      conteúdo diferente do conferido, sem a declaração exata, senha errada (não levanta exceção: conta o erro), sem senha;
---      registro completo; toque duplo (com e sem chave) não gera duas; chave reaproveitada; RLS; registro do PDF (uma vez, só
---      o signatário); registro permanente (nem o dono numa sessão comum altera ou apaga)
+--      registro completo; toque duplo (com e sem chave) não gera duas; chave reaproveitada; RLS e leitura REST só das colunas
+--      do app [B6]; registro do PDF (uma vez, só o signatário, só com o arquivo ENVIADO por ele ao armazenamento [B2]);
+--      registro permanente (nem o dono numa sessão comum altera ou apaga)
 --   S3 trava: nenhuma mudança de conteúdo por dfp_salvar_demanda, REST do fiscal, da chefia e do administrador, papel de
---      serviço e rotina sem sessão (inclusive exclusão); regravação idêntica (sincronização), PDF, validação, coordenação,
---      departamento e marcas do aparelho continuam livres; ficha antiga (nunca assinada) continua editável
+--      serviço e rotina sem sessão (inclusive exclusão); imagem (dataUrl) e arquivo (path) das evidências [M1]; cópias de
+--      status/fiscal/número no payload [M2]; marcas "_" nunca gravadas [B4]; regravação idêntica (sincronização), PDF,
+--      validação, coordenação, departamento continuam livres; ficha antiga (nunca assinada) continua editável;
+--      redistribuição de ficha concluída aguardando assinatura só reabrindo [I1]
 --   S4 validação só depois da assinatura (regra 7, no banco): ficha concluída a partir da vigência e nunca assinada é
 --      recusada (gravação e REST da chefia, ficha nova gravada já concluída e "Validada", conclusão de ficha já "Validada");
 --      ficha concluída ANTES da vigência e ficha ainda não concluída continuam validáveis; eu.pode_validar espelha a regra
 --   S5 pedido para alterar: só o fiscal, justificativa 15+, um pendente por ficha, chefia imediata decide (direção só na
 --      ausência — indisponível ou férias), ninguém decide o próprio, motivo, reabertura da ficha validada, destrava UMA vez
 --      (v2), recusa, cancelamento, ficha destravada não é validada antes da nova assinatura
---   S6 devolução da chefia destrava sem pedido (encerra o pedido pendente) e exige nova assinatura (v3)
---   S7 bloqueio após 5 erros; trocar a senha não desbloqueia; quem desbloqueia; limite por minuto e por 24 h; zerar só pela
---      administração (nunca a própria; o administrador não define a senha de ninguém)
---   S8 isolamento entre municípios, visibilidade, verificação interna por código (sem oráculo), sandbox e anon
---   S9 pendências; S10 catálogo (SECURITY DEFINER, search_path, privilégios, RLS, trava do sandbox); S11 JSON canônico (vetor
---      igual ao da referência JavaScript do contrato); S12 migração reaplicada 2x com dados; S13 PROVA POR MUTAÇÃO
+--   S6 devolução da chefia destrava sem pedido (encerra o pedido pendente) e exige nova assinatura (v3); parecer mínimo e papel
+--      na trilha [B1]; chave de assinatura substituída não volta como "ok" [B3]; PDF só da assinatura válida [B2]; ninguém
+--      devolve nem valida a PRÓPRIA ficha no regime [A2]; a chefia que é fiscal da ficha devolvida reenvia como "Pendente" [M4]
+--   S7 bloqueio após 5 erros (também na troca [A1]); bloqueada não troca; quem desbloqueia; limite por minuto e por 24 h; zerar
+--      só pela administração (nunca a própria; o administrador não define a senha de ninguém); zerar desfaz a liberação [A1]
+--   S8 isolamento entre municípios, visibilidade, verificação interna por código (sem oráculo), sandbox e anon; devolução sem
+--      sessão não é atribuída a ninguém [B5]
+--   S9 pendências; S10 catálogo (SECURITY DEFINER, search_path, privilégios por coluna, RLS, trava do sandbox, expurgo [B7]);
+--      S11 JSON canônico (vetor igual ao da referência JavaScript do contrato); S12 migração reaplicada 2x com dados (e o job
+--      de expurgo no pg_cron simulado, sem duplicar [B7]); S13 PROVA POR MUTAÇÃO
 -- PARTE 2 — concorrência REAL (dblink): três toques simultâneos em "Assinar" (dois com a mesma chave, um sem) → uma assinatura.
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -139,10 +150,31 @@ begin
     raise notice 'ok: mutante morto — % (%)', p_msg, left(regexp_replace(m, '\s+', ' ', 'g'), 110);
   end;
 end $$;
+-- [A1] libera a senha de p_alvo como p_por (pela RPC); devolve o resultado. A sessão fica com p_por.
+create or replace function teste.liberar22(p_alvo text, p_por text) returns jsonb language plpgsql as $$
+begin
+  perform teste.como22(p_por);
+  return public.dfp_assinatura_liberar_senha(jsonb_build_object('servidor_id', p_alvo, 'motivo', 'Confirmado pessoalmente com o servidor (t22).'));
+end $$;
+-- [A1] avisos (dfp_notificacoes) recebidos por p_dest, do tipo p_tipo, sobre p_ref
+create or replace function teste.notif22(p_dest text, p_tipo text, p_ref text) returns bigint language sql security definer set search_path = '' as $$
+  select count(*) from public.dfp_notificacoes n where n.servidor_id = p_dest and n.tipo = p_tipo and n.referencia_id = p_ref $$;
+-- [B2] arquivo no armazenamento (balde dfp-documentos), enviado pelo usuário de p_servidor (owner_id = auth.uid, como o Storage grava)
+create or replace function teste.objeto22(p_path text, p_servidor text) returns void language sql security definer set search_path = '' as $$
+  insert into storage.objects (bucket_id, name, owner, owner_id)
+  select 'dfp-documentos', p_path, s.auth_user_id, s.auth_user_id::text from public.dfp_servidores s where s.id = p_servidor $$;
+-- a senha de assinatura gravada de p_servidor é p_pin?
+create or replace function teste.pin_ok22(p_servidor text, p_pin text) returns boolean language sql security definer set search_path = '' as $$
+  select extensions.crypt(app.assinatura_pin_material(p_servidor, p_pin), s.resumo) = s.resumo from app.assinatura_senhas s where s.servidor_id = p_servidor $$;
+-- auditoria (desde o início do teste) com o detalhe pedido
+create or replace function teste.aud_det22(p_acao text, p_entidade text) returns jsonb language sql security definer set search_path = '' as $$
+  select a.detalhes from public.dfp_auditoria a where a.id > current_setting('t22.aud')::bigint and a.acao = p_acao and a.entidade_id = p_entidade
+   order by a.id desc limit 1 $$;
 grant execute on function teste.v22(boolean, text), teste.como22(text), teste.falha22(text, text, text, text),
   teste.dados22(text, text, jsonb), teste.hash22(text), teste.payload22(text), teste.ficha22c(text), teste.assin22(text), teste.ped22(text),
   teste.senha22(text), teste.aud22(text, text), teste.aud_contem22(text), teste.esfriar22(), teste.tentativas22(text),
-  teste.decisores22(text), teste.ficha22(text, jsonb)
+  teste.decisores22(text), teste.ficha22(text, jsonb), teste.liberar22(text, text), teste.notif22(text, text, text),
+  teste.objeto22(text, text), teste.aud_det22(text, text), teste.pin_ok22(text, text)
   to authenticated, service_role, anon;
 
 -- vigência da assinatura = agora (o rodar_testes.sh a põe no futuro para as suítes 02–21, que testam o regime de antes):
@@ -168,6 +200,10 @@ select public.dfp_salvar_demanda(teste.ficha22('t22_b')) is not null;
 select public.dfp_salvar_demanda(teste.ficha22('t22_m')) is not null;
 select public.dfp_salvar_demanda(teste.ficha22('t22_e', '{"status":"Em atendimento"}')) is not null;
 select public.dfp_salvar_demanda(teste.ficha22('t22_x', '{"fotos":[{"name":"sem-resumo.jpg","caption":"Foto ainda não enviada"}]}')) is not null;
+-- [M1] foto com resumo mas ainda SEM o arquivo no armazenamento (sem path): assina; o path chega depois
+select public.dfp_salvar_demanda(teste.ficha22('t22_p', jsonb_build_object('fotos', jsonb_build_array(jsonb_build_object('name', 'balcao.jpg',
+  'type', 'image/jpeg', 'size', 900, 'caption', 'Balcão', 'sha256', repeat('a', 64), 'stored', false))))) is not null;
+select public.dfp_salvar_demanda(teste.ficha22('t22_i')) is not null;                                     -- [I1] concluída, aguardando assinatura
 select teste.como22('u_fc');
 select public.dfp_salvar_demanda(teste.ficha22('t22_c')) is not null;
 select teste.como22('u_fb');
@@ -175,6 +211,7 @@ select public.dfp_salvar_demanda(teste.ficha22('t22_fb')) is not null;
 select teste.como22('u_coord');
 select public.dfp_salvar_demanda(teste.ficha22('t22_s', '{"coord":"Licenciamento"}')) is not null;          -- sem fiscal (fila)
 select public.dfp_salvar_demanda(teste.ficha22('t22_cf', '{"fiscalId":"u_coord"}')) is not null;          -- ficha da própria chefia
+select public.dfp_salvar_demanda(teste.ficha22('t22_ce', '{"fiscalId":"u_coord","status":"Em atendimento"}')) is not null;   -- idem, não concluída
 select teste.como22('m_fis');
 select public.dfp_salvar_demanda(teste.ficha22('t22_mn')) is not null;
 select teste.como22(null);
@@ -202,21 +239,92 @@ do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_login":"se
     'S1: senha de LOGIN errada → recusado SENHA_LOGIN_INCORRETA (sem exceção: o erro fica contado), nada criado: ' || r::text);
 end $$;
 do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","nova_senha":"482915","confirmacao":"482915","contexto":{"dispositivo_id":"aparelho-t22","lat":-22.9}}'::jsonb); begin
-  perform teste.v22(r->>'status' = 'ok' and r->>'acao' = 'criada' and (public.dfp_assinatura_minha_senha()->>'criada')::boolean,
-    'S1: logado + senha de login certa → senha de assinatura criada: ' || r::text);
+  perform teste.v22(r->>'status' = 'ok' and r->>'acao' = 'criada' and (public.dfp_assinatura_minha_senha()->>'criada')::boolean
+    and (r->>'aguardando_liberacao')::boolean,
+    'S1: logado + senha de login certa → senha de assinatura criada, AGUARDANDO LIBERAÇÃO [A1]: ' || r::text);
 end $$;
-select teste.v22(teste.aud22('ASSINATURA_SENHA_CRIADA', 'u_fa') = 1 and teste.aud22('ASSINATURA_SENHA_LOGIN_ERRO', 'u_fa') = 1,
-  'S1: criação e erro da senha de login na trilha de auditoria');
-do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","nova_senha":"736481"}'::jsonb); begin
-  perform teste.v22(r->>'status' = 'ok' and r->>'acao' = 'trocada' and teste.aud22('ASSINATURA_SENHA_TROCADA', 'u_fa') = 1,
-    'S1: o próprio fiscal troca a senha de assinatura com a senha de login: ' || r::text);
+select teste.v22(teste.aud22('ASSINATURA_SENHA_CRIADA', 'u_fa') = 1 and teste.aud22('ASSINATURA_SENHA_LOGIN_ERRO', 'u_fa') = 1
+  and teste.aud_det22('ASSINATURA_SENHA_CRIADA', 'u_fa')->>'confirmacao' = 'senha_login'
+  and (teste.aud_det22('ASSINATURA_SENHA_CRIADA', 'u_fa')->>'aguardando_liberacao')::boolean,
+  'S1: criação (aguardando liberação) e erro da senha de login na trilha de auditoria');
+-- [A1] senha criada e não liberada: não assina (antes do bcrypt, sem contar erro — nem com a senha errada)
+do $$ declare m jsonb := public.dfp_assinatura_minha_senha(); s jsonb := public.dfp_relatorio_situacao('t22_a'); begin
+  perform teste.v22((m->>'aguardando_liberacao')::boolean and m->>'liberada_em' is null
+    and (select array_agg(x->>'id') from jsonb_array_elements(m->'liberadores') x) @> array['u_coord', 'u_dir', 'u_admin']
+    and not (select array_agg(x->>'id') from jsonb_array_elements(m->'liberadores') x) && array['u_fa', 'u_fc', 'u_fb', 'm_admin']
+    and (s->'eu'->'senha'->>'aguardando_liberacao')::boolean,
+    '[A1] S1: minha_senha e situacao.eu.senha mostram "aguardando liberação" e quem pode liberar: ' || m::text);
 end $$;
+do $$ declare r1 jsonb := public.dfp_relatorio_assinar(teste.dados22('t22_a', '482915'));
+              r2 jsonb := public.dfp_relatorio_assinar(teste.dados22('t22_a', '000001')); begin
+  perform teste.v22(r1->>'status' = 'recusado' and r1->>'codigo' = 'SENHA_AGUARDANDO_LIBERACAO' and r1->>'criada_em' is not null
+    and r2->>'codigo' = 'SENHA_AGUARDANDO_LIBERACAO' and teste.tentativas22('u_fa') = 0
+    and (public.dfp_assinatura_minha_senha()->>'erros_seguidos')::int = 0 and teste.assin22('t22_a') = '[]'::jsonb,
+    '[A1] S1: senha aguardando liberação → recusado SENHA_AGUARDANDO_LIBERACAO (certa ou errada), sem tentativa nem erro contado: ' || r1::text);
+end $$;
+select teste.v22(teste.notif22('u_fa', 'ASSINATURA_SENHA_CRIADA', 'u_fa') = 1 and teste.notif22('u_coord', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 1
+  and teste.notif22('u_dir', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 1 and teste.notif22('u_admin', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 1
+  and teste.notif22('u_fc', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 0 and teste.notif22('m_admin', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 0
+  and teste.notif22('u_fa', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 0,
+  '[A1] S1: a criação avisa o próprio servidor e quem pode liberar (chefia imediata, direção, administração), mais ninguém');
+-- [A1] TROCAR exige a senha de ASSINATURA atual (a de login não basta); o erro conta nos mesmos limites
+select teste.falha22($q$select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","nova_senha":"736481"}'::jsonb)$q$,
+  '22023', 'DFP_SENHA_ATUAL', '[A1] S1: trocar só com a senha de LOGIN é recusado (sem a senha de assinatura atual)');
+do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","senha_atual":"000001","nova_senha":"736481"}'::jsonb); begin
+  perform teste.v22(r->>'status' = 'recusado' and r->>'codigo' = 'SENHA_INCORRETA' and (r->>'tentativas_restantes')::int = 4
+    and (public.dfp_assinatura_minha_senha()->>'erros_seguidos')::int = 1 and teste.tentativas22('u_fa') = 1
+    and teste.aud_det22('ASSINATURA_SENHA_ERRO', 'u_fa')->>'finalidade' = 'troca'
+    and teste.pin_ok22('u_fa', '482915'),
+    '[A1] S1: senha ATUAL errada (mesmo com a de login certa) → SENHA_INCORRETA, erro contado como na assinatura, senha não trocada: ' || r::text);
+end $$;
+do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_atual":"482915","nova_senha":"736481","confirmacao":"736481"}'::jsonb); begin
+  perform teste.v22(r->>'status' = 'ok' and r->>'acao' = 'trocada' and (r->>'aguardando_liberacao')::boolean
+    and teste.aud22('ASSINATURA_SENHA_TROCADA', 'u_fa') = 1 and teste.aud_det22('ASSINATURA_SENHA_TROCADA', 'u_fa')->>'confirmacao' = 'senha_assinatura_atual'
+    and (public.dfp_assinatura_minha_senha()->>'erros_seguidos')::int = 0,
+    '[A1] S1: o próprio fiscal troca a senha com a senha de assinatura ATUAL (continua aguardando liberação): ' || r::text);
+end $$;
+-- [A1] liberação: só terceiro que pode gerir (nunca a própria), com motivo e trilha
+select teste.falha22($q$select public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Eu mesmo libero a minha."}'::jsonb)$q$,
+  '42501', 'DFP_SEM_PERMISSAO', '[A1] S1: ninguém libera a própria senha');
+select teste.como22('u_fc');
+select teste.falha22($q$select public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Colega fiscal liberando."}'::jsonb)$q$,
+  '42501', 'DFP_SEM_PERMISSAO', '[A1] S1: colega fiscal não libera');
+select teste.como22('m_admin');
+select teste.falha22($q$select public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Outro município liberando."}'::jsonb)$q$,
+  '22023', 'DFP_SERVIDOR_NAO_ENCONTRADO', '[A1] S1: administração de outro município não alcança');
+select teste.como22('u_coord');
+select teste.v22((select bool_or(x->>'servidor_id' = 'u_fa' and (x->>'aguardando_liberacao')::boolean and (x->>'pode_liberar')::boolean
+                             and x->>'criada_em' is not null) from jsonb_array_elements(public.dfp_assinatura_senhas_equipe()) x)
+  and (select bool_or(x->>'servidor_id' = 'u_fa') from jsonb_array_elements(public.dfp_relatorio_pendencias()->'senhas_aguardando_liberacao') x),
+  '[A1] S1: a chefia imediata vê a senha aguardando liberação (equipe e "Precisa de você")');
+select teste.falha22($q$select public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"curto"}'::jsonb)$q$,
+  '22023', 'DFP_MOTIVO', '[A1] S1: liberação exige motivo');
+select teste.falha22($q$select public.dfp_assinatura_liberar_senha('[]'::jsonb)$q$, '22023', 'DFP_ENTRADA_INVALIDA', '[A1] S1: entrada inválida');
+do $$ declare r jsonb := public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Confirmei por telefone com a fiscal que foi ela."}'::jsonb);
+              r2 jsonb := public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Confirmei por telefone com a fiscal que foi ela."}'::jsonb); begin
+  perform teste.v22(r->>'status' = 'ok' and (r->>'liberada')::boolean and not (r2->>'liberada')::boolean
+    and teste.aud22('ASSINATURA_SENHA_LIBERADA', 'u_fa') = 1 and teste.aud_det22('ASSINATURA_SENHA_LIBERADA', 'u_fa')->>'por' = 'u_coord'
+    and teste.aud_det22('ASSINATURA_SENHA_LIBERADA', 'u_fa')->>'papel' = 'coordenador'
+    and teste.notif22('u_fa', 'ASSINATURA_SENHA_LIBERADA', 'u_fa') = 1
+    and (select not bool_or(x->>'servidor_id' = 'u_fa') from jsonb_array_elements(public.dfp_relatorio_pendencias()->'senhas_aguardando_liberacao') x) is not true,
+    '[A1] S1: a chefia imediata libera (motivo e trilha; avisa o servidor); liberar de novo não faz nada: ' || r::text);
+end $$;
+select teste.como22('u_fa');
+select teste.v22(not (public.dfp_assinatura_minha_senha()->>'aguardando_liberacao')::boolean and public.dfp_assinatura_minha_senha()->>'liberada_em' is not null
+  and public.dfp_assinatura_minha_senha()->>'liberada_por_nome' = 'COORD TESTE' and public.dfp_assinatura_minha_senha()->'liberadores' = 'null'::jsonb,
+  '[A1] S1: liberada — minha_senha mostra quando e por quem');
 select teste.como22('u_fb');
 select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fb#2026","nova_senha":"730184"}'::jsonb)->>'status' = 'ok';
+select (teste.liberar22('u_fb', 'u_dir')->>'liberada')::boolean;
 select teste.como22('u_coord');
 select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_coord#2026","nova_senha":"615283"}'::jsonb)->>'status' = 'ok';
+select teste.v22(not (select bool_or(x->>'id' = 'u_coord') from jsonb_array_elements(public.dfp_assinatura_minha_senha()->'liberadores') x)
+  and teste.notif22('u_coord', 'ASSINATURA_SENHA_LIBERAR', 'u_coord') = 0 and teste.notif22('u_dir', 'ASSINATURA_SENHA_LIBERAR', 'u_coord') = 1,
+  '[A1] S1: a senha do coordenador é liberada pela direção/administração (ele não está entre os próprios liberadores)');
+select (teste.liberar22('u_coord', 'u_dir')->>'liberada')::boolean;
 select teste.como22('m_fis');
 select public.dfp_assinatura_definir_senha('{"senha_login":"Login#m_fis#2026","nova_senha":"508217"}'::jsonb)->>'status' = 'ok';
+select (teste.liberar22('m_fis', 'm_admin')->>'liberada')::boolean;
 -- limite da senha de login (5 erros em 15 min) e resumo de login indisponível (falha fechada)
 select teste.como22('u_dir');
 do $$ declare r jsonb; i int; begin
@@ -263,6 +371,7 @@ select teste.v22((select count(*) from public.dfp_auditoria a where a.id > curre
   'S1: contexto do aparelho na trilha (identificador), sem coordenada solta');
 
 -- ------------------------------------------------------------------ S2. assinatura
+select teste.esfriar22();   -- (a troca do S1 conferiu a senha atual: tentativa recente)
 select teste.como22('u_fa');
 do $$ declare r jsonb := public.dfp_relatorio_situacao('t22_a'); begin
   perform teste.v22((r->'eu'->>'pode_assinar')::boolean and r->'eu'->>'impedimento' is null and not (r->>'assinada')::boolean
@@ -303,7 +412,7 @@ select teste.v22(teste.tentativas22('u_fa') = 0, 'S2: nenhuma recusa acima gasto
 do $$ declare r jsonb := public.dfp_relatorio_assinar(teste.dados22('t22_a', '482915')); begin
   perform teste.v22(r->>'status' = 'recusado' and r->>'codigo' = 'SENHA_INCORRETA' and (r->>'tentativas_restantes')::int = 4
     and (public.dfp_assinatura_minha_senha()->>'erros_seguidos')::int = 1 and teste.assin22('t22_a') = '[]'::jsonb
-    and teste.aud22('ASSINATURA_SENHA_ERRO', 'u_fa') = 1,
+    and teste.aud22('ASSINATURA_SENHA_ERRO', 'u_fa') = 2,   -- (o 1º foi a senha atual errada na troca, no S1)
     'S2: senha errada (a antiga, depois da troca) → recusado SENHA_INCORRETA sem exceção, erro contado, nada assinado: ' || r::text);
 end $$;
 select teste.como22('u_fc');
@@ -341,6 +450,21 @@ select teste.falha22($q$select public.dfp_relatorio_assinar(teste.dados22('t22_m
   '22023', 'DFP_CHAVE_REUSADA', 'S2: chave de idempotência de outra assinatura recusada');
 -- leitura (RLS) e gravação direta
 select teste.v22((select count(*) from public.dfp_relatorio_assinaturas where demanda_id = 't22_a') = 1, 'S2: o fiscal lê a assinatura da sua ficha');
+-- [B6] leitura REST só das colunas que o app usa (carregarValidas); conteúdo, declaração, resumo do registro e chave ficam no servidor
+select teste.v22((select count(*) from (select id, demanda_id, versao, codigo, situacao, servidor_id, servidor_nome, servidor_matricula, assinado_em,
+                                               pdf_path, pdf_sha256 from public.dfp_relatorio_assinaturas where demanda_id = 't22_a' and situacao = 'valida') x) = 1
+  and (select count(*) from (select id, demanda_id, assinatura_id, solicitante_id, situacao, criado_em, decidido_em from public.dfp_relatorio_pedidos) x) >= 0,
+  '[B6] S2: as colunas lidas pelo app (carregarValidas) continuam legíveis');
+do $$ declare c text; begin
+  foreach c in array array['conteudo', 'declaracao', 'registro_sha256', 'chave_idempotencia', 'conteudo_sha256', 'tenant_id', '*'] loop
+    perform teste.falha22(format('select %s from public.dfp_relatorio_assinaturas', c), '42501', 'permission denied',
+      format('[B6] S2: REST não lê dfp_relatorio_assinaturas.%s', c));
+  end loop;
+  foreach c in array array['justificativa', 'motivo_decisao', 'decidido_por', '*'] loop
+    perform teste.falha22(format('select %s from public.dfp_relatorio_pedidos', c), '42501', 'permission denied',
+      format('[B6] S2: REST não lê dfp_relatorio_pedidos.%s (a RPC devolve a quem pode ver)', c));
+  end loop;
+end $$;
 select teste.falha22($q$update public.dfp_relatorio_assinaturas set situacao = 'substituida' where demanda_id = 't22_a'$q$, '42501', 'permission denied',
   'S2: ninguém grava direto na tabela de assinaturas (REST)');
 select teste.falha22($q$insert into public.dfp_relatorio_assinaturas (tenant_id, demanda_id, versao, servidor_id, servidor_nome, servidor_matricula, declaracao, ficha_versao, numero_ficha, conteudo, conteudo_sha256, codigo, registro_sha256) values ('niteroi-rj', 't22_m', 1, 'u_fa', 'x', 'x', 'x', 1, 'x', '{}', repeat('0', 64), 'AAAA-AAAA-AAAA', repeat('0', 64))$q$,
@@ -359,6 +483,15 @@ select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codi
   '22023', 'DFP_ENTRADA_INVALIDA', 'S2: resumo do PDF inválido');
 select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codigo":"%s","pdf_sha256":"%s","pdf_path":"niteroi-rj/despachos/t22_b/r.pdf"}'::jsonb)$q$,
   current_setting('t22.cod1'), repeat('b', 64)), '22023', 'DFP_ENTRADA_INVALIDA', 'S2: caminho do PDF fora da pasta da ficha');
+-- [B2] o PDF precisa estar no armazenamento, enviado pelo próprio signatário
+select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codigo":"%s","pdf_sha256":"%s"}'::jsonb)$q$, current_setting('t22.cod1'), repeat('b', 64)),
+  '22023', 'DFP_ENTRADA_INVALIDA', '[B2] S2: sem o caminho do PDF enviado não registra');
+select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codigo":"%s","pdf_sha256":"%s","pdf_path":"niteroi-rj/despachos/t22_a/relatorio-v1.pdf"}'::jsonb)$q$,
+  current_setting('t22.cod1'), repeat('b', 64)), '22023', 'DFP_PDF_NAO_ENCONTRADO', '[B2] S2: arquivo que não existe no armazenamento não é registrado');
+select teste.objeto22('niteroi-rj/despachos/t22_a/de-outro.pdf', 'u_coord');
+select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codigo":"%s","pdf_sha256":"%s","pdf_path":"niteroi-rj/despachos/t22_a/de-outro.pdf"}'::jsonb)$q$,
+  current_setting('t22.cod1'), repeat('b', 64)), '22023', 'DFP_PDF_NAO_ENCONTRADO', '[B2] S2: arquivo enviado por OUTRO usuário não é registrado');
+select teste.objeto22('niteroi-rj/despachos/t22_a/relatorio-v1.pdf', 'u_fa');
 do $$ declare r jsonb := public.dfp_relatorio_registrar_pdf(jsonb_build_object('codigo', lower(current_setting('t22.cod1')), 'pdf_sha256', repeat('b', 64),
                                                                       'pdf_path', 'niteroi-rj/despachos/t22_a/relatorio-v1.pdf'));
               r2 jsonb := public.dfp_relatorio_registrar_pdf(jsonb_build_object('assinatura_id', current_setting('t22.ass1'), 'pdf_sha256', repeat('B', 64))); begin
@@ -401,12 +534,55 @@ select teste.falha22($q$update public.dfp_demandas set payload = jsonb_set(paylo
   '42501', 'DFP_FICHA_ASSINADA', 'S3: REST direto do fiscal (payload) recusado');
 do $$ declare v0 int := (teste.ficha22c('t22_a')->>'versao')::int; r jsonb; begin
   r := public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_a'), '{fotos,0,dataUrl}', '"data:image/jpeg;base64,AAAA"') || '{"_pendente":true,"_rascunhoTela":"x"}'::jsonb);
-  r := public.dfp_salvar_demanda(jsonb_set(jsonb_set(teste.payload22('t22_a'), '{fotos,0,path}', '"niteroi-rj/fotos/t22/outra.jpg"'), '{fotos,0,width}', '1024')
-                                 || '{"pdfPath":"niteroi-rj/despachos/t22_a/relatorio-v1.pdf"}'::jsonb);
+  r := public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_a'), '{fotos,0,width}', '1024') || '{"pdfPath":"niteroi-rj/despachos/t22_a/relatorio-v1.pdf"}'::jsonb);
   perform teste.v22((teste.ficha22c('t22_a')->>'versao')::int = v0 + 2 and teste.ficha22c('t22_a')->>'pdf_path' = 'niteroi-rj/despachos/t22_a/relatorio-v1.pdf'
-    and teste.hash22('t22_a') = (teste.assin22('t22_a')->0->>'conteudo_sha256'),
-    'S3: regravar a MESMA ficha (sincronização, com dataUrl/marcas do aparelho) e mudar só o PDF/caminho da foto continua permitido');
+    and teste.hash22('t22_a') = (teste.assin22('t22_a')->0->>'conteudo_sha256') and not (teste.payload22('t22_a') ?| array['_pendente', '_rascunhoTela'])
+    and not (teste.payload22('t22_a')->'fotos'->0 ? 'dataUrl'),
+    'S3: regravar a MESMA ficha (sincronização, com dataUrl/marcas do aparelho) e mudar só o PDF/dimensões da foto continua permitido');
 end $$;
+-- [M1] o que o app mostra e baixa de cada evidência: o arquivo (path) e a imagem embutida (dataUrl)
+select teste.falha22($q$select public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_a'), '{fotos,0,path}', '"niteroi-rj/fotos/t22/outra.jpg"'))$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: trocar o arquivo (path) de uma foto da ficha assinada é recusado');
+select teste.falha22($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,path}', '""') where id = 't22_a'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: nem apagar o caminho');
+select teste.falha22($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,dataUrl}', '"data:image/jpeg;base64,QkJCQg=="') where id = 't22_a'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: injetar outra imagem (dataUrl) pela API REST é recusado');
+-- t22_p: foto com resumo e SEM arquivo ainda; uma imagem embutida gravada (REST) antes da assinatura
+update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,dataUrl}', '"data:image/jpeg;base64,QUFBQQ=="') where id = 't22_p';
+select teste.v22(teste.payload22('t22_p')->'fotos'->0->>'dataUrl' = 'data:image/jpeg;base64,QUFBQQ==',
+  '[M1] S3: o banco não tira o dataUrl numa gravação comum de ficha não assinada (fichas antigas continuam como estão)');
+select teste.esfriar22();
+select (public.dfp_relatorio_assinar(teste.dados22('t22_p', '736481'))->'assinatura'->>'versao')::int = 1;
+select teste.falha22($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,dataUrl}', '"data:image/jpeg;base64,QkJCQg=="') where id = 't22_p'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: trocar a imagem embutida da ficha assinada é recusado');
+select teste.falha22($q$select public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_p'), '{fotos,0,path}', '"niteroi-rj/t22_p/outro.jpg"'))$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: arquivo ainda não enviado só recebe o caminho do próprio resumo (<município>/<ficha>/<sha256>.<ext>)');
+select teste.falha22(format($q$select public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_p'), '{fotos,0,path}', '"niteroi-rj/t22_a/%s.jpg"'))$q$, repeat('a', 64)),
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: nem o caminho de outra ficha');
+select public.dfp_salvar_demanda(jsonb_set(teste.payload22('t22_p'), '{fotos,0,path}', to_jsonb('niteroi-rj/t22_p/' || repeat('a', 64) || '.jpg'))) is not null;
+select teste.v22(teste.payload22('t22_p')->'fotos'->0->>'path' = 'niteroi-rj/t22_p/' || repeat('a', 64) || '.jpg'
+  and not (teste.payload22('t22_p')->'fotos'->0 ? 'dataUrl') and teste.hash22('t22_p') = (teste.assin22('t22_p')->0->>'conteudo_sha256'),
+  '[M1] S3: sincronizar depois do envio grava o caminho do arquivo (de vazio para o do resumo) e tira a imagem embutida — permitido');
+select teste.falha22($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,dataUrl}', '"data:image/jpeg;base64,QUFBQQ=="') where id = 't22_p'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: a imagem embutida não volta (nem a mesma)');
+select teste.falha22(format($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,path}', '"niteroi-rj/t22_p/%s.png"') where id = 't22_p'$q$, repeat('a', 64)),
+  '42501', 'DFP_FICHA_ASSINADA', '[M1] S3: caminho já gravado não é trocado (nem por outra extensão)');
+-- [B4] marcas do aparelho ("_") nunca são gravadas (o app leria um "_relatorio" falso como situação da assinatura)
+with u as (update public.dfp_demandas set payload = payload || '{"_relatorio":{"assinada":true,"codigo":"FALS-OFAL-SOFA"},"_x":1}'::jsonb where id = 't22_m' returning 1)
+select teste.v22((select count(*) from u) = 1 and not (teste.payload22('t22_m') ?| array['_relatorio', '_x']),
+  '[B4] S3: "_relatorio" e outras marcas "_" gravadas pela API REST são descartadas (ficha não assinada)');
+with u as (update public.dfp_demandas set payload = payload || '{"_relatorio":{"assinada":false}}'::jsonb where id = 't22_a' returning 1)
+select teste.v22((select count(*) from u) = 1 and not (teste.payload22('t22_a') ? '_relatorio'), '[B4] S3: idem na ficha assinada (sem mudança: a trava não recusa)');
+-- [M2] cópias de status, fiscal e número no payload (o app as lê)
+select teste.falha22($q$update public.dfp_demandas set payload = payload || '{"status":"Em atendimento"}'::jsonb where id = 't22_a'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M2] S3: payload.status da ficha assinada não muda pela API REST');
+select teste.falha22($q$update public.dfp_demandas set payload = payload || '{"fiscalId":"u_fc"}'::jsonb where id = 't22_a'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M2] S3: nem payload.fiscalId');
+select teste.falha22($q$update public.dfp_demandas set payload = payload || '{"numeroFicha":"OUTRO-1"}'::jsonb where id = 't22_a'$q$,
+  '42501', 'DFP_FICHA_ASSINADA', '[M2] S3: nem payload.numeroFicha');
+with u as (update public.dfp_demandas set payload = payload || jsonb_build_object('status', status, 'fiscalId', fiscal_id, 'numeroFicha', numero_ficha)
+             where id = 't22_a' returning 1)
+select teste.v22((select count(*) from u) = 1, '[M2] S3: gravar o MESMO valor (o da coluna) continua livre');
 select teste.como22('u_coord');
 select teste.falha22($q$update public.dfp_demandas set payload = payload || '{"irregularidades":[]}'::jsonb where id = 't22_a'$q$,
   '42501', 'DFP_FICHA_ASSINADA', 'S3: REST direto da chefia recusado');
@@ -438,6 +614,18 @@ with u as (update public.dfp_demandas set payload = payload || '{"relatorio":"Aj
 select teste.v22((select count(*) from u) = 1, 'S3: ficha ANTIGA (nunca assinada) continua editável');
 with u as (update public.dfp_demandas set payload = payload || '{"relatorio":"Ajuste antes de assinar."}'::jsonb where id = 't22_m' returning 1)
 select teste.v22((select count(*) from u) = 1, 'S3: ficha nova ainda não assinada continua editável');
+-- [I1] ficha CONCLUÍDA aguardando assinatura não passa a outro fiscal continuando concluída (o novo assinaria o texto do outro)
+select teste.como22('u_coord');
+select teste.falha22($q$update public.dfp_demandas set fiscal_id = 'u_fc', payload = payload || '{"fiscalId":"u_fc"}'::jsonb where id = 't22_i'$q$,
+  '22023', 'DFP_REDISTRIBUICAO_CONCLUIDA', '[I1] S3: redistribuir ficha concluída aguardando assinatura (REST da chefia) é recusado');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_i') || '{"fiscalId":"u_fc"}'::jsonb)$q$,
+  '22023', 'DFP_REDISTRIBUICAO_CONCLUIDA', '[I1] S3: nem pelo app (dfp_salvar_demanda)');
+select public.dfp_salvar_demanda(teste.payload22('t22_s') || '{"fiscalId":"u_fa"}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_s')->>'fiscal_id' = 'u_fa', '[I1] S3: designar o PRIMEIRO fiscal de ficha concluída sem fiscal continua permitido');
+select public.dfp_salvar_demanda(teste.payload22('t22_i') || '{"fiscalId":"u_fc","status":"Em atendimento"}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_i')->>'fiscal_id' = 'u_fc' and teste.ficha22c('t22_i')->>'status' = 'Em atendimento',
+  '[I1] S3: reabrindo a ficha (status diferente de "Concluída") na mesma gravação, a chefia redistribui');
+select teste.como22('u_fa');
 
 -- ------------------------------------------------------------------ S4. validação só depois da assinatura (regra 7)
 select teste.como22('u_coord');
@@ -611,13 +799,28 @@ do $$ declare p jsonb := public.dfp_relatorio_pedir_alteracao('{"demanda_id":"t2
   perform set_config('t22.ped5', p->'pedido'->>'id', false);
 end $$;
 select teste.como22('u_coord');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Refazer."}'::jsonb)$q$,
+  '22023', 'DFP_PARECER_DEVOLUCAO', '[B1] S6: devolver ficha ASSINADA exige parecer de 15+ caracteres (a devolução destrava o relatório)');
+select teste.falha22($q$update public.dfp_demandas set validacao_status = 'Não Validada', payload = (payload || '{"validacaoStatus":"Não Validada"}'::jsonb) - 'validacaoParecer' where id = 't22_a'$q$,
+  '22023', 'DFP_PARECER_DEVOLUCAO', '[B1] S6: nem pela API REST sem parecer');
 select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Faltou descrever a irregularidade."}'::jsonb) is not null;
+select teste.v22(teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_a')->>'por' = 'u_coord'
+  and teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_a')->>'papel' = 'coordenador'
+  and teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_a')->>'parecer' = 'Faltou descrever a irregularidade.'
+  and teste.assin22('t22_a')->1->>'substituida_por' = 'u_coord',
+  '[B1/B5] S6: a trilha da devolução leva quem devolveu (o servidor da SESSÃO), o papel e o parecer');
 select teste.v22((teste.assin22('t22_a')->1->>'situacao') = 'substituida' and (teste.assin22('t22_a')->1->>'substituida_motivo') = 'devolucao_chefia'
   and (select x->>'situacao' = 'cancelado' and x->>'decidido_papel' = 'devolucao' from jsonb_array_elements(teste.ped22('t22_a')) x where x->>'id' = current_setting('t22.ped5'))
   and teste.aud22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_a') = 1 and not (public.dfp_relatorio_situacao('t22_a')->>'assinada')::boolean,
   'S6: devolução ("Não Validada") destrava sem pedido: v2 substituída (devolução), pedido pendente encerrado, trilha');
 select teste.como22('u_fa');
 select teste.esfriar22();
+select teste.falha22($q$select public.dfp_relatorio_assinar(teste.dados22('t22_a', '736481', '{"chave_idempotencia":"t22-toque-0002"}'::jsonb))$q$,
+  '22023', 'DFP_ASSINATURA_SUBSTITUIDA', '[B3] S6: repetir a chave da assinatura v2 (já substituída pela devolução) não volta como "ok"');
+select teste.objeto22('niteroi-rj/despachos/t22_a/relatorio-v2.pdf', 'u_fa');
+select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"codigo":"%s","pdf_sha256":"%s","pdf_path":"niteroi-rj/despachos/t22_a/relatorio-v2.pdf"}'::jsonb)$q$,
+  current_setting('t22.cod2'), repeat('d', 64)), '22023', 'DFP_ASSINATURA_SUBSTITUIDA', '[B2] S6: PDF não é registrado para assinatura substituída');
+select teste.v22(teste.tentativas22('u_fa') = 0, '[B3] S6: as recusas acima não gastaram tentativa de senha');
 select teste.falha22($q$select public.dfp_relatorio_assinar(teste.dados22('t22_a', '736481'))$q$, '22023', 'DFP_DEVOLVIDA',
   'S6: devolvida, o fiscal corrige e conclui antes de assinar');
 select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"relatorio":"Relatório corrigido após devolução: irregularidade descrita."}'::jsonb) is not null;
@@ -626,6 +829,38 @@ select teste.v22((public.dfp_relatorio_assinar(teste.dados22('t22_a', '736481'))
 select teste.como22('u_coord');
 select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"validacaoStatus":"Validada","validacaoParecer":"Agora sim."}'::jsonb) is not null;
 select teste.v22(teste.ficha22c('t22_a')->>'validacao_status' = 'Validada', 'S6: a chefia valida a v3 (ordem: assinar → validar)');
+-- [A2] a chefia que é a fiscal da ficha não devolve nem valida a PRÓPRIA ficha (destravaria sem pedido / autovalidação)
+select teste.esfriar22();
+select teste.como22('u_coord');
+select (public.dfp_relatorio_assinar(teste.dados22('t22_cf', '615283'))->'assinatura'->>'versao')::int = 1;
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Quero corrigir o meu próprio relatório."}'::jsonb)$q$,
+  '42501', 'DFP_PROPRIA_FICHA', '[A2] S6: a chefia que é a fiscal da ficha não DEVOLVE a própria ficha assinada (o caminho é "Pedir para alterar")');
+select teste.falha22($q$update public.dfp_demandas set validacao_status = 'Não Validada', payload = payload || '{"validacaoStatus":"Não Validada","validacaoParecer":"Devolução pela API REST."}'::jsonb where id = 't22_cf'$q$,
+  '42501', 'DFP_PROPRIA_FICHA', '[A2] S6: nem pela API REST');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Validada","validacaoParecer":"Autovalidação."}'::jsonb)$q$,
+  '42501', 'DFP_PROPRIA_FICHA', '[A2] S6: nem VALIDA a própria ficha');
+select teste.v22((teste.assin22('t22_cf')->0->>'situacao') = 'valida' and teste.ficha22c('t22_cf')->>'validacao_status' = 'Pendente', '[A2] S6: nada foi gravado');
+select public.dfp_salvar_demanda(teste.payload22('t22_ce') || '{"validacaoStatus":"Validada","validacaoParecer":"Fora do regime (t22)."}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_ce')->>'validacao_status' = 'Validada',
+  '[A2] S6: fora do regime da assinatura (ficha não concluída) nada muda');
+select teste.como22('u_dir');
+select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Refazer."}'::jsonb)$q$,
+  '22023', 'DFP_PARECER_DEVOLUCAO', '[B1] S6: a direção também precisa do parecer');
+select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Descrever melhor a irregularidade constatada."}'::jsonb) is not null;
+select teste.v22(teste.assin22('t22_cf')->0->>'situacao' = 'substituida' and teste.assin22('t22_cf')->0->>'substituida_por' = 'u_dir'
+  and teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_cf')->>'papel' = 'diretor',
+  '[A2] S6: quem devolve a ficha da chefia é a chefia DELA (direção), com o papel na trilha');
+-- [M4] a chefia que é a fiscal da ficha devolvida corrige e reenvia: volta a "Pendente" (antes ficava "Não Validada" e não assinava)
+select teste.como22('u_coord');
+select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"relatorio":"Irregularidade descrita com detalhes (t22)."}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_cf')->>'validacao_status' = 'Pendente' and teste.payload22('t22_cf')->>'validacaoStatus' = 'Pendente',
+  '[M4] S6: ficha "Não Validada" regravada "Concluída" pela PRÓPRIA fiscal (papel coordenador) volta a "Pendente"');
+select teste.esfriar22();
+select teste.v22((public.dfp_relatorio_assinar(teste.dados22('t22_cf', '615283'))->'assinatura'->>'versao')::int = 2,
+  '[M4] S6: e assina de novo (v2)');
+select teste.como22('u_dir');
+select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Validada","validacaoParecer":"Conferido pela direção (t22)."}'::jsonb) is not null;
+select teste.v22(teste.ficha22c('t22_cf')->>'validacao_status' = 'Validada', '[A2] S6: a direção valida a ficha da chefia');
 
 -- ------------------------------------------------------------------ S7. bloqueio, limites por tempo, desbloqueio e zeramento
 select teste.como22('u_fb');
@@ -640,10 +875,10 @@ do $$ declare r jsonb; i int; v text := ''; begin
     and teste.aud22('ASSINATURA_SENHA_BLOQUEADA', 'u_fb') = 1, 'S7: 5 erros SEGUIDOS → assinatura bloqueada (restantes 4,3,2,1)');
   r := public.dfp_relatorio_assinar(teste.dados22('t22_fb', '730184'));
   perform teste.v22(r->>'codigo' = 'SENHA_BLOQUEADA' and teste.assin22('t22_fb') = '[]'::jsonb, 'S7: bloqueada, nem a senha certa assina');
-  r := public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fb#2026","nova_senha":"920374"}'::jsonb);
-  perform teste.v22(r->>'status' = 'ok' and (r->>'bloqueada')::boolean
-    and public.dfp_relatorio_assinar(teste.dados22('t22_fb', '920374'))->>'codigo' = 'SENHA_BLOQUEADA',
-    'S7: trocar a senha (com a senha de login) NÃO desbloqueia');
+  r := public.dfp_assinatura_definir_senha('{"senha_atual":"730184","nova_senha":"920374"}'::jsonb);
+  perform teste.v22(r->>'status' = 'recusado' and r->>'codigo' = 'SENHA_BLOQUEADA'
+    and teste.pin_ok22('u_fb', '730184'),
+    '[A1] S7: bloqueada, nem troca a senha (nem com a senha atual certa) — trocar não desbloqueia: ' || r::text);
 end $$;
 select teste.falha22($q$select public.dfp_assinatura_desbloquear_senha('{"servidor_id":"u_fb","motivo":"Eu mesmo desbloqueio."}'::jsonb)$q$,
   '42501', 'DFP_SEM_PERMISSAO', 'S7: ninguém desbloqueia a própria');
@@ -667,8 +902,22 @@ select teste.v22((public.dfp_assinatura_desbloquear_senha('{"servidor_id":"u_fb"
   and teste.aud22('ASSINATURA_SENHA_DESBLOQUEADA', 'u_fb') = 1, 'S7: a direção desbloqueia (fiscal sem coordenador), com motivo e registro');
 select teste.como22('u_fb');
 select teste.esfriar22();
+select teste.v22(public.dfp_assinatura_definir_senha('{"senha_atual":"730184","nova_senha":"920374"}'::jsonb)->>'acao' = 'trocada',
+  '[A1] S7: desbloqueado, troca a senha (com a senha atual)');
 select teste.v22((public.dfp_relatorio_assinar(teste.dados22('t22_fb', '920374'))->'assinatura'->>'versao')::int = 1,
-  'S7: desbloqueado, assina com a senha nova');
+  'S7: e assina com a senha nova');
+-- [A1] o erro da senha atual na troca conta nos mesmos erros seguidos: o 5º bloqueia
+select teste.como22(null);
+update app.assinatura_senhas set erros_seguidos = 4 where servidor_id = 'u_coord';
+select teste.como22('u_coord');
+select teste.esfriar22();
+do $$ declare r jsonb := public.dfp_assinatura_definir_senha('{"senha_atual":"000001","nova_senha":"592047"}'::jsonb); begin
+  perform teste.v22(r->>'codigo' = 'SENHA_BLOQUEADA' and (public.dfp_assinatura_minha_senha()->>'bloqueada')::boolean
+    and teste.aud_det22('ASSINATURA_SENHA_BLOQUEADA', 'u_coord')->>'finalidade' = 'troca',
+    '[A1] S7: 5º erro seguido na TROCA (senha atual errada) bloqueia a assinatura: ' || r::text);
+end $$;
+select teste.como22('u_dir');
+select (public.dfp_assinatura_desbloquear_senha('{"servidor_id":"u_coord","motivo":"Coordenador confirmou a identidade."}'::jsonb)->>'desbloqueada')::boolean;
 -- limite por minuto e por 24 h (antes de conferir; não conta erro)
 select teste.como22(null);
 insert into app.assinatura_tentativas (servidor_id, tenant_id, tipo, ok) select 'u_fa', 'niteroi-rj', 'assinatura', true from generate_series(1, 5);
@@ -698,10 +947,11 @@ select teste.falha22($q$select public.dfp_assinatura_zerar_senha('{"servidor_id"
   '42501', 'DFP_SEM_PERMISSAO', 'S7: nem a direção');
 select teste.como22('u_admin');
 select teste.falha22($q$select public.dfp_assinatura_zerar_senha('{"servidor_id":"u_admin","motivo":"Zerando a minha própria."}'::jsonb)$q$,
-  '42501', 'DFP_SEM_PERMISSAO', 'S7: o administrador não zera a própria (troca com a senha de login)');
+  '42501', 'DFP_SEM_PERMISSAO', 'S7: o administrador não zera a própria (troca com a senha de assinatura atual)');
 select teste.falha22($q$select public.dfp_assinatura_zerar_senha('{"servidor_id":"u_fa","motivo":"curto"}'::jsonb)$q$, '22023', 'DFP_MOTIVO', 'S7: zerar exige motivo');
 select teste.v22((public.dfp_assinatura_zerar_senha('{"servidor_id":"u_fa","motivo":"Servidor relatou suspeita de vazamento."}'::jsonb)->>'zerada')::boolean
-  and teste.aud22('ASSINATURA_SENHA_ZERADA', 'u_fa') = 1 and not (teste.senha22('u_fa')->>'tem_resumo')::boolean,
+  and teste.aud22('ASSINATURA_SENHA_ZERADA', 'u_fa') = 1 and not (teste.senha22('u_fa')->>'tem_resumo')::boolean
+  and teste.senha22('u_fa')->>'liberada_em' is null and (teste.aud_det22('ASSINATURA_SENHA_ZERADA', 'u_fa')->>'estava_liberada')::boolean,
   'S7: a administração zera a senha de outro (com motivo e registro)');
 select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_admin#2026","nova_senha":"839164","servidor_id":"u_fa"}'::jsonb)->>'status' = 'ok';
 select teste.v22(not (teste.senha22('u_fa')->>'tem_resumo')::boolean and (teste.senha22('u_admin')->>'tem_resumo')::boolean,
@@ -711,6 +961,11 @@ select teste.v22(public.dfp_relatorio_assinar(teste.dados22('t22_m', '736481'))-
   and public.dfp_assinatura_minha_senha()->>'zerada_em' is not null, 'S7: zerada, a senha antiga não vale mais');
 select teste.v22(public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","nova_senha":"619374"}'::jsonb)->>'acao' = 'criada',
   'S7: o próprio fiscal cria outra (com a senha de login)');
+select teste.esfriar22();
+select teste.v22(public.dfp_relatorio_assinar(teste.dados22('t22_m', '619374'))->>'codigo' = 'SENHA_AGUARDANDO_LIBERACAO'
+  and teste.notif22('u_coord', 'ASSINATURA_SENHA_LIBERAR', 'u_fa') = 2,
+  '[A1] S7: criada depois de zerada, a senha volta a aguardar liberação (e avisa a chefia de novo)');
+select (teste.liberar22('u_fa', 'u_coord')->>'liberada')::boolean;
 
 -- ------------------------------------------------------------------ S8. isolamento, visibilidade, verificação interna, sandbox, anon
 select teste.como22('m_fis');
@@ -727,7 +982,7 @@ select teste.v22(public.dfp_relatorio_verificar(current_setting('t22.cod1')) = '
   'S8: outro município não verifica nem lê assinaturas/pedidos de Niterói (vê só as suas)');
 select teste.como22('u_admin');
 select teste.v22(public.dfp_relatorio_verificar(current_setting('t22.codm')) = '{"encontrada":false}'::jsonb
-  and (select count(*) from public.dfp_relatorio_assinaturas where tenant_id = 'manaus-am') = 0,
+  and (select count(*) from public.dfp_relatorio_assinaturas where demanda_id = 't22_mn') = 0,
   'S8: e Niterói não vê as de Manaus');
 select teste.como22('u_fb');
 select teste.v22(public.dfp_relatorio_verificar(current_setting('t22.cod2')) = '{"encontrada":false}'::jsonb
@@ -751,6 +1006,14 @@ set role anon;
 select teste.falha22($q$select public.dfp_relatorio_verificar('ABCD-EFGH-JKLM')$q$, '42501', 'permission denied', 'S8: anon não chama a verificação (não é validador público)');
 select teste.falha22($q$select count(*) from public.dfp_relatorio_assinaturas$q$, '42501', 'permission denied', 'S8: anon não lê assinaturas');
 select teste.como22(null);
+-- [B5] devolução sem sessão de servidor (rotina, dono do banco): não é atribuída ao último editor — fica nula, a trilha diz "sistema"
+update public.dfp_demandas set validacao_status = 'Não Validada',
+       payload = payload || '{"validacaoStatus":"Não Validada","validacaoParecer":"Devolução por rotina interna (t22)."}'::jsonb where id = 't22_mn';
+select teste.v22(teste.assin22('t22_mn')->0->>'situacao' = 'substituida' and teste.assin22('t22_mn')->0->>'substituida_por' is null
+  and teste.ficha22c('t22_mn')->>'atualizado_por' = 'm_fis'
+  and teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_mn')->>'por' = 'sistema'
+  and teste.aud_det22('RELATORIO_DESTRAVADO_DEVOLUCAO', 't22_mn')->>'papel' = 'sistema',
+  '[B5] S8: devolução sem sessão: substituida_por nulo e trilha "sistema" (não herda o último editor, m_fis)');
 
 -- ------------------------------------------------------------------ S9. pendências
 select teste.como22('u_fa');
@@ -770,32 +1033,52 @@ select teste.como22(null);
 select teste.v22((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""'] and not has_function_privilege('anon', p.oid, 'EXECUTE')
                                   and not has_function_privilege('service_role', p.oid, 'EXECUTE') and has_function_privilege('authenticated', p.oid, 'EXECUTE')
                                   and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0))
-                         and count(*) = 14
+                         and count(*) = 15
                     from pg_proc p where p.oid in ('public.dfp_assinatura_definir_senha(jsonb)'::regprocedure, 'public.dfp_assinatura_minha_senha()'::regprocedure,
       'public.dfp_assinatura_desbloquear_senha(jsonb)'::regprocedure, 'public.dfp_assinatura_zerar_senha(jsonb)'::regprocedure,
       'public.dfp_assinatura_senhas_equipe()'::regprocedure, 'public.dfp_relatorio_assinar(jsonb)'::regprocedure,
       'public.dfp_relatorio_registrar_pdf(jsonb)'::regprocedure, 'public.dfp_relatorio_pedir_alteracao(jsonb)'::regprocedure,
       'public.dfp_relatorio_cancelar_pedido(jsonb)'::regprocedure, 'public.dfp_relatorio_decidir_pedido(jsonb)'::regprocedure,
       'public.dfp_relatorio_situacao(text)'::regprocedure, 'public.dfp_relatorio_pedidos_pendentes()'::regprocedure,
-      'public.dfp_relatorio_pendencias()'::regprocedure, 'public.dfp_relatorio_verificar(text, text)'::regprocedure)),
-  'S10: 14 RPCs: SECURITY DEFINER, search_path vazio, só authenticated executa (nem PUBLIC, anon ou papel de serviço)');
+      'public.dfp_relatorio_pendencias()'::regprocedure, 'public.dfp_relatorio_verificar(text, text)'::regprocedure,
+      'public.dfp_assinatura_liberar_senha(jsonb)'::regprocedure)),
+  'S10: 15 RPCs (com a liberação da senha [A1]): SECURITY DEFINER, search_path vazio, só authenticated executa (nem PUBLIC, anon ou papel de serviço)');
+select teste.v22((select p.prosecdef and p.proconfig @> array['search_path=""'] and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                         and not has_function_privilege('anon', p.oid, 'EXECUTE') and has_function_privilege('service_role', p.oid, 'EXECUTE')
+                         and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)
+                    from pg_proc p where p.oid = 'public.dfp_srv_assinatura_tentativas_expurgar()'::regprocedure),
+  '[B7] S10: expurgo das tentativas só para o dono (pg_cron) e o papel de serviço');
 select teste.v22((select bool_and(p.proconfig @> array['search_path=""'] and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
                                   and not has_function_privilege('anon', p.oid, 'EXECUTE') and not has_function_privilege('service_role', p.oid, 'EXECUTE'))
-                         and count(*) >= 28
+                         and count(*) >= 33
                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                    where n.nspname = 'app' and (p.proname like 'relatorio\_%' or p.proname like 'assinatura\_%' or p.proname = 'json_canonico')),
   'S10: funções internas fora do alcance de authenticated/anon/papel de serviço, com search_path vazio');
 select teste.v22((select bool_and(c.relrowsecurity and exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'zz_trava_sandbox')
                                   and not has_table_privilege('anon', c.oid, 'SELECT') and not has_table_privilege('authenticated', c.oid, 'INSERT')
                                   and not has_table_privilege('authenticated', c.oid, 'UPDATE') and not has_table_privilege('authenticated', c.oid, 'DELETE')
-                                  and not has_table_privilege('service_role', c.oid, 'UPDATE') and has_table_privilege('authenticated', c.oid, 'SELECT'))
+                                  and not has_table_privilege('service_role', c.oid, 'UPDATE') and not has_table_privilege('authenticated', c.oid, 'SELECT')
+                                  and has_any_column_privilege('authenticated', c.oid, 'SELECT') and not has_any_column_privilege('anon', c.oid, 'SELECT'))
                     from pg_class c where c.oid in ('public.dfp_relatorio_assinaturas'::regclass, 'public.dfp_relatorio_pedidos'::regclass)),
-  'S10: tabelas novas com RLS, trava do sandbox, só leitura para authenticated, nada para anon/papel de serviço');
+  'S10: tabelas novas com RLS, trava do sandbox, só leitura (por coluna [B6]) para authenticated, nada para anon/papel de serviço');
+select teste.v22((select array_agg(a.attname::text order by a.attname) from pg_attribute a
+                   where a.attrelid = 'public.dfp_relatorio_assinaturas'::regclass and a.attnum > 0 and not a.attisdropped
+                     and has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT'))
+                 = array['assinado_em', 'codigo', 'demanda_id', 'id', 'pdf_path', 'pdf_sha256', 'servidor_id', 'servidor_matricula', 'servidor_nome', 'situacao', 'versao']
+  and (select array_agg(a.attname::text order by a.attname) from pg_attribute a
+        where a.attrelid = 'public.dfp_relatorio_pedidos'::regclass and a.attnum > 0 and not a.attisdropped
+          and has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT'))
+      = array['assinatura_id', 'criado_em', 'decidido_em', 'demanda_id', 'id', 'situacao', 'solicitante_id'],
+  '[B6] S10: colunas legíveis pela API REST = exatamente as do app');
 select teste.v22((select string_agg(t.tgname, ',' order by t.tgname) from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and not t.tgisinternal
                     and t.tgtype & 2 = 2 and t.tgtype & 1 = 1) like '%dfp_demandas_zz_trava_assinatura'
   and not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and not t.tgisinternal and t.tgtype & 2 = 2 and t.tgtype & 1 = 1
                     and t.tgname > 'dfp_demandas_zz_trava_assinatura' and t.tgname <> 'zz_trava_sandbox'),
   'S10: a trava é o ÚLTIMO gatilho BEFORE de linha da ficha (vê o valor final que os outros gatilhos calculam)');
+select teste.v22((select string_agg(t.tgname, ',' order by t.tgname) from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and not t.tgisinternal
+                    and t.tgname like 'dfp_demandas_zz_%') = 'dfp_demandas_zz_assinatura_ajustes,dfp_demandas_zz_assinatura_devolucao,dfp_demandas_zz_trava_assinatura'
+  and (select t.tgtype & 2 = 2 and t.tgtype & 4 = 4 and t.tgtype & 16 = 16 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_assinatura_ajustes'),
+  '[B4/M4] S10: o gatilho de ajustes (BEFORE INSERT/UPDATE) roda logo antes da trava');
 
 -- ------------------------------------------------------------------ S11. JSON canônico (mesmo vetor do contrato, conferido com a referência JavaScript)
 select teste.v22(app.json_canonico($j${"b":[1,2.5,true,null,"x\"y\n\t\u0001/é\\"],"a":{"z":"","Z":-0.25,"n":1000},"ç":"ã","�":"r","😀":"e","A b":[],"o":{}}$j$::jsonb)
@@ -809,12 +1092,42 @@ select teste.v22(app.json_canonico($j${"b":[1,2.5,true,null,"x\"y\n\t\u0001/é\\
 select teste.como22(null);
 select set_config('t22.vig', (select valor #>> '{}' from app.assinatura_parametros where chave = 'vigencia_desde'), false);
 select set_config('t22.pim', encode(app.segredo('dfp_assinatura_pepper'), 'hex'), false);
+select set_config('t22.notif', (select count(*)::text from public.dfp_notificacoes where tipo like 'ASSINATURA_SENHA_%'), false);
+-- [B7] pg_cron SIMULADO (o banco de testes não tem a extensão; some no rollback): a migração agenda o expurgo diário onde há
+-- pg_cron. Já existe um job de mesmo nome com outro horário (agendamento antigo) e um job alheio.
+create schema cron;
+create table cron.job (jobid bigserial primary key, schedule text not null, command text not null, jobname text, active boolean not null default true);
+create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+  insert into cron.job (jobname, schedule, command) values (job_name, schedule, command) returning jobid $$;   -- sem "upsert": duplicaria
+create function cron.unschedule(job_id bigint) returns boolean language sql as $$ delete from cron.job where jobid = job_id returning true $$;
+insert into cron.job (jobname, schedule, command) values ('dfp-assinatura-tentativas-expurgo', '0 0 * * *', 'select 1'), ('dfp-outro-job-22', '7 4 1 * *', 'select 2');
+set client_min_messages = warning;
 \ir ../migrations/20261216000100_assinatura_relatorio.sql
 \ir ../migrations/20261216000100_assinatura_relatorio.sql
+reset client_min_messages;
 select teste.v22((select valor #>> '{}' from app.assinatura_parametros where chave = 'vigencia_desde') = current_setting('t22.vig')
   and encode(app.segredo('dfp_assinatura_pepper'), 'hex') = current_setting('t22.pim')
-  and jsonb_array_length(teste.assin22('t22_a')) = 3 and (select count(*) from pg_trigger where tgrelid = 'public.dfp_demandas'::regclass and tgname like 'dfp_demandas_zz_%') = 2,
-  'S12: migração reaplicada 2x com dados: vigência, pimenta, assinaturas e gatilhos preservados (sem duplicar)');
+  and jsonb_array_length(teste.assin22('t22_a')) = 3 and (select count(*) from pg_trigger where tgrelid = 'public.dfp_demandas'::regclass and tgname like 'dfp_demandas_zz_%') = 3
+  and (select count(*)::text from public.dfp_notificacoes where tipo like 'ASSINATURA_SENHA_%') = current_setting('t22.notif')
+  and (select count(*) from app.assinatura_senhas where liberada_em is not null) >= 4,
+  'S12: migração reaplicada 2x com dados: vigência, pimenta, assinaturas, liberações, avisos e gatilhos preservados (sem duplicar)');
+select teste.v22((select array_agg(jobname || '|' || schedule || '|' || command order by jobname) from cron.job)
+                 = array['dfp-assinatura-tentativas-expurgo|27 3 * * *|select public.dfp_srv_assinatura_tentativas_expurgar()', 'dfp-outro-job-22|7 4 1 * *|select 2'],
+  '[B7] S12: onde há pg_cron, a migração agenda o expurgo diário — UM job (o antigo de mesmo nome substituído, reaplicada 2x), os outros intactos');
+drop schema cron cascade;
+-- [B7] expurgo: tentativas com mais de 90 dias saem (job diário e, para o próprio servidor, a cada conferência de senha)
+insert into app.assinatura_tentativas (servidor_id, tenant_id, tipo, ok, em) values
+  ('u_fb', 'niteroi-rj', 'assinatura', false, clock_timestamp() - interval '91 days'),
+  ('u_fb', 'niteroi-rj', 'login', true, clock_timestamp() - interval '120 days'),
+  ('u_fa', 'niteroi-rj', 'assinatura', false, clock_timestamp() - interval '95 days'),
+  ('u_fb', 'niteroi-rj', 'assinatura', true, clock_timestamp() - interval '89 days');
+do $$ declare r jsonb := public.dfp_srv_assinatura_tentativas_expurgar(); begin
+perform teste.v22((r->>'removidos')::int >= 3
+  and not exists (select 1 from app.assinatura_tentativas where em < clock_timestamp() - interval '90 days')
+  and exists (select 1 from app.assinatura_tentativas where servidor_id = 'u_fb' and em < clock_timestamp() - interval '88 days'),
+  '[B7] S12: o expurgo tira as tentativas com mais de 90 dias e mantém as mais novas: ' || r::text);
+end $$;
+insert into app.assinatura_tentativas (servidor_id, tenant_id, tipo, ok, em) values ('u_fa', 'niteroi-rj', 'assinatura', false, clock_timestamp() - interval '100 days');
 select teste.como22('u_fb');
 select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_fb') || '{"relatorio":"Depois da reaplicação."}'::jsonb)$q$,
   '42501', 'DFP_FICHA_ASSINADA', 'S12: a trava continua depois da reaplicação');
@@ -822,10 +1135,14 @@ select teste.como22('u_fa');
 select teste.esfriar22();
 select teste.v22((public.dfp_relatorio_assinar(teste.dados22('t22_m', '619374'))->'assinatura'->>'versao')::int = 1,
   'S12: a senha criada antes da reaplicação continua valendo (pimenta não trocada)');
+select teste.como22(null);
+select teste.v22((select count(*) from app.assinatura_tentativas where servidor_id = 'u_fa' and em < clock_timestamp() - interval '90 days') = 0,
+  '[B7] S12: a conferência da senha também tira as tentativas antigas do próprio servidor (instalação sem pg_cron)');
 
 -- ------------------------------------------------------------------ S13. PROVA POR MUTAÇÃO (cada mutante é aplicado e desfeito numa subtransação)
--- estado de partida: t22_a v4 válida (devolvida no S9, corrigida e assinada aqui); t22_m v1 válida (u_fa); t22_fb v1 válida
--- (u_fb); t22_n concluída e não assinada (u_fa); t22_e não concluída. Senhas: u_fa 619374, u_fb 920374, u_coord 615283.
+-- estado de partida: t22_a v4 válida (devolvida no S9, corrigida e assinada aqui; v1 com a chave t22-toque-0001, substituída);
+-- t22_m v1 válida (u_fa, sem PDF); t22_fb v1 válida (u_fb); t22_cf v2 válida e validada (u_coord é a fiscal); t22_n concluída e
+-- não assinada (u_fa); t22_e não concluída. Senhas (todas liberadas): u_fa 619374, u_fb 920374, u_coord 615283; u_dir sem senha.
 select teste.como22('u_fa');
 select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"relatorio":"Base para as provas de mutação."}'::jsonb) is not null;
 select teste.esfriar22();
@@ -931,6 +1248,18 @@ begin
   perform teste.falha22(format('select public.dfp_assinatura_desbloquear_senha(%L::jsonb)', jsonb_build_object('servidor_id', p_alvo, 'motivo', 'Desbloqueio da prova de mutação.')),
     '42501', 'DFP_SEM_PERMISSAO', 'prova');
 end $$;
+-- [M4] a chefia é a fiscal de uma ficha devolvida e a regrava concluída: volta a "Pendente"
+create or replace function teste.prova22_m4() returns void language plpgsql as $$
+begin
+  perform teste.como22('u_coord');
+  perform public.dfp_salvar_demanda(teste.ficha22('t22_m4', '{"fiscalId":"u_coord","validacaoStatus":"Não Validada","validacaoParecer":"Devolvida (prova)."}'));
+  perform teste.v22(teste.ficha22c('t22_m4')->>'validacao_status' = 'Não Validada', 'prova: devolvida');
+  perform public.dfp_salvar_demanda(teste.payload22('t22_m4') || '{"relatorio":"Corrigido pela própria chefia-fiscal."}'::jsonb);
+  perform teste.v22(teste.ficha22c('t22_m4')->>'validacao_status' = 'Pendente', 'prova: reenviada volta a Pendente');
+end $$;
+-- [A1] senha de u_fa volta a "aguardando liberação" (como depois de criada)
+create or replace function teste.prova22_sem_liberacao() returns void language sql security definer set search_path = '' as $$
+  update app.assinatura_senhas set liberada_em = null, liberada_por = null where servidor_id = 'u_fa' $$;
 grant execute on all functions in schema teste to authenticated;
 
 select teste.mutante22('M1 só o fiscal responsável assina (a chefia, que vê a ficha e tem senha, assinaria)',
@@ -961,23 +1290,23 @@ select teste.mutante22('M9 ausência da chefia (indisponível) passa a decisão 
   $m$select teste.mutar22('app.relatorio_decisores(text)', $$and not app.relatorio_ausente(c.id, v_dia)$$, $$$$)$m$,
   $p$select teste.prova22_ausencia()$p$);
 select teste.mutante22('M10 limite de 5 erros seguidos (vira 50)',
-  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text)', $$v_err >= 5$$, $$v_err >= 50$$)$m$,
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$v_err >= 5$$, $$v_err >= 50$$)$m$,
   $p$select teste.prova22_bloqueio()$p$);
 select teste.mutante22('M11 senha bloqueada respeitada (a senha certa assinaria)',
-  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text)', $$if s.bloqueada_em is not null then return app.assinatura_recusa('SENHA_BLOQUEADA'); end if;$$, $$$$)$m$,
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$if s.bloqueada_em is not null then return app.assinatura_recusa('SENHA_BLOQUEADA'); end if;$$, $$$$)$m$,
   $p$select teste.prova22_bloqueada()$p$);
 select teste.mutante22('M12 limite por minuto',
-  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text)', $$if v_n >= 5 then return app.assinatura_recusa('AGUARDE', jsonb_build_object('aguarde_segundos', 60))$$, $$if false then return null$$)$m$,
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$if v_n >= 5 then return app.assinatura_recusa('AGUARDE', jsonb_build_object('aguarde_segundos', 60))$$, $$if false then return null$$)$m$,
   $p$select teste.prova22_por_minuto(5, true, '0 seconds', '60')$p$);
 select teste.mutante22('M13 limite de erros em 24 h',
-  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text)', $$if v_n >= 15 then$$, $$if false then$$)$m$,
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$if v_n >= 15 then$$, $$if false then$$)$m$,
   $p$select teste.prova22_por_minuto(15, false, '2 hours', '3600')$p$);
 select teste.mutante22('M14 conferência da senha de assinatura (qualquer senha valeria)',
-  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text)', $$extensions.crypt(app.assinatura_pin_material(p_me.id, p_pin), s.resumo) = s.resumo$$, $$true$$)$m$,
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$extensions.crypt(app.assinatura_pin_material(p_me.id, p_pin), s.resumo) = s.resumo$$, $$true$$)$m$,
   $p$select teste.prova22_recusa_n('u_fa', '000001', 'SENHA_INCORRETA')$p$);
-select teste.mutante22('M15 conferência da senha de LOGIN para criar/trocar',
+select teste.mutante22('M15 conferência da senha de LOGIN para CRIAR',
   $m$select teste.mutar22('app.assinatura_conferir_login(public.dfp_servidores, text)', $$extensions.crypt(p_senha, v_h) = v_h$$, $$true$$)$m$,
-  $p$select teste.como22('u_coord'); select teste.v22(public.dfp_assinatura_definir_senha('{"senha_login":"errada","nova_senha":"592047"}'::jsonb)->>'codigo' = 'SENHA_LOGIN_INCORRETA', 'prova')$p$);
+  $p$select teste.esfriar22(); select teste.como22('u_dir'); select teste.v22(public.dfp_assinatura_definir_senha('{"senha_login":"errada","nova_senha":"592047"}'::jsonb)->>'codigo' = 'SENHA_LOGIN_INCORRETA', 'prova')$p$);
 select teste.mutante22('M16 senha trivial recusada',
   $m$select teste.mutar22('public.dfp_assinatura_definir_senha(jsonb)', $$if app.assinatura_pin_trivial(v_nova, v_me.matricula) then$$, $$if false then$$)$m$,
   $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_coord#2026","nova_senha":"123456"}'::jsonb)$q$, '22023', 'DFP_SENHA_FRACA', 'prova')$p$);
@@ -988,7 +1317,7 @@ select teste.mutante22('M18 devolução da chefia destrava a ficha assinada',
   $m$drop trigger dfp_demandas_zz_assinatura_devolucao on public.dfp_demandas$m$,
   $p$select teste.prova22_devolucao()$p$);
 select teste.mutante22('M19 ficha destravada não é validada antes da nova assinatura',
-  $m$select teste.mutar22('app.relatorio_trava()', $$elsif new.validacao_status = 'Validada'$$, $$elsif false and new.validacao_status = 'Validada'$$)$m$,
+  $m$select teste.mutar22('app.relatorio_trava()', $$and (old.validacao_status is distinct from 'Validada' or new.concluida_em$$, $$and false and (old.validacao_status is distinct from 'Validada' or new.concluida_em$$)$m$,
   $p$select teste.prova22_aguardando()$p$);
 select teste.mutante22('M20 verificação por código só para quem vê a ficha',
   $m$select teste.mutar22('public.dfp_relatorio_verificar(text, text)', $$if not app.relatorio_ve_ficha(v_me, d) and a.servidor_id <> v_me.id then$$, $$if false then$$)$m$,
@@ -1002,7 +1331,7 @@ select teste.mutante22('M22 situação da ficha só para quem a vê',
   $p$select teste.como22('u_fb'); select teste.falha22($q$select public.dfp_relatorio_situacao('t22_a')$q$, '22023', 'DFP_FICHA_NAO_ENCONTRADA', 'prova')$p$);
 select teste.mutante22('M23 RLS das assinaturas por município/visibilidade',
   $m$drop policy dfp_relatorio_assinaturas_ler on public.dfp_relatorio_assinaturas; create policy dfp_relatorio_assinaturas_ler on public.dfp_relatorio_assinaturas for select to authenticated using (true)$m$,
-  $p$select teste.como22('m_admin'); select teste.v22((select count(*) from public.dfp_relatorio_assinaturas where tenant_id = 'niteroi-rj') = 0, 'prova')$p$);
+  $p$select teste.como22('m_admin'); select teste.v22((select count(*) from public.dfp_relatorio_assinaturas where demanda_id = 't22_a') = 0, 'prova')$p$);
 select teste.mutante22('M24 justificativa com 15+ caracteres (a restrição da tabela segura, sem a mensagem/dica do contrato)',
   $m$select teste.mutar22('public.dfp_relatorio_pedir_alteracao(jsonb)', $$if length(v_just) < 15 then$$, $$if length(v_just) < 1 then$$)$m$,
   $p$select teste.como22('u_fa'); select teste.falha22($q$select public.dfp_relatorio_pedir_alteracao('{"demanda_id":"t22_a","justificativa":"Corrigir númer"}'::jsonb)$q$, '22023', 'DFP_JUSTIFICATIVA', 'prova')$p$);
@@ -1048,6 +1377,50 @@ select teste.mutante22('M38 ficha já "Validada" não é concluída sem assinatu
 select teste.mutante22('M37 ficha nova não entra já "Validada" (trava também no INSERT)',
   $m$select teste.mutar22('app.relatorio_trava()', $$if new.validacao_status = 'Validada' and app.relatorio_exige_assinatura(new.id, new.concluida_em) then$$, $$if false then$$)$m$,
   $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.ficha22('t22_nv2', '{"fiscalId":"u_fa","validacaoStatus":"Validada"}'))$q$, '22023', 'DFP_AGUARDANDO_ASSINATURA', 'prova')$p$);
+select teste.mutante22('M39 [A1] TROCAR confere a senha de assinatura ATUAL (conferência removida: qualquer "senha atual" trocaria)',
+  $m$select teste.mutar22('public.dfp_assinatura_definir_senha(jsonb)', $$v_r := app.assinatura_conferir(v_me, v_atual, 'troca');$$, $$v_r := jsonb_build_object('status', 'ok');$$)$m$,
+  $p$select teste.esfriar22(); select teste.como22('u_coord'); select teste.v22(public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_coord#2026","senha_atual":"000001","nova_senha":"592047"}'::jsonb)->>'codigo' = 'SENHA_INCORRETA', 'prova')$p$);
+select teste.mutante22('M40 [A1] TROCAR não aceita a senha de LOGIN (a de login só cria)',
+  $m$select teste.mutar22('public.dfp_assinatura_definir_senha(jsonb)', $$if v_criada then
+    v_r := app.assinatura_conferir_login$$, $$if true then
+    v_r := app.assinatura_conferir_login$$)$m$,
+  $p$select teste.esfriar22(); select teste.como22('u_coord'); select teste.v22(public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_coord#2026","senha_atual":"000001","nova_senha":"592047"}'::jsonb)->>'codigo' = 'SENHA_INCORRETA', 'prova')$p$);
+select teste.mutante22('M41 [A1] senha aguardando liberação não assina',
+  $m$select teste.mutar22('app.assinatura_conferir(public.dfp_servidores, text, text)', $$if p_finalidade = 'assinatura' and s.liberada_em is null then$$, $$if false then$$)$m$,
+  $p$select teste.prova22_sem_liberacao(); select teste.prova22_recusa_n('u_fa', '619374', 'SENHA_AGUARDANDO_LIBERACAO')$p$);
+select teste.mutante22('M42 [A1] ninguém libera a própria senha (só chefia imediata, direção, administração)',
+  $m$select teste.mutar22('public.dfp_assinatura_liberar_senha(jsonb)', $$if not app.assinatura_pode_gerir(v_me, v_alvo) then$$, $$if false then$$)$m$,
+  $p$select teste.prova22_sem_liberacao(); select teste.como22('u_fa'); select teste.falha22($q$select public.dfp_assinatura_liberar_senha('{"servidor_id":"u_fa","motivo":"Libero a minha própria."}'::jsonb)$q$, '42501', 'DFP_SEM_PERMISSAO', 'prova')$p$);
+select teste.mutante22('M43 [A2] a fiscal da ficha (mesmo sendo chefia) não devolve a própria ficha assinada',
+  $m$select teste.mutar22('app.relatorio_trava()', $$if v_eu is not null and (v_eu = old.fiscal_id or v_eu = new.fiscal_id)$$, $$if false and (v_eu = old.fiscal_id or v_eu = new.fiscal_id)$$)$m$,
+  $p$select teste.como22('u_coord'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_cf') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Quero destravar o meu relatório."}'::jsonb)$q$, '42501', 'DFP_PROPRIA_FICHA', 'prova')$p$);
+select teste.mutante22('M44 [M1] arquivo (path) das evidências da ficha assinada',
+  $m$select teste.mutar22('app.relatorio_trava()', $$if not app.relatorio_anexos_guarda_ok(old.payload, new.payload, old.tenant_id, old.id) then$$, $$if false then$$)$m$,
+  $p$select teste.prova22_trava($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,path}', '"niteroi-rj/fotos/t22/trocada.jpg"') where id = 't22_a'$q$)$p$);
+select teste.mutante22('M45 [M1] imagem embutida (dataUrl) das evidências da ficha assinada',
+  $m$select teste.mutar22('app.relatorio_anexos_guarda_ok(jsonb, jsonb, text, text)', $$and (vn->'dataUrl') is distinct from (vo->'dataUrl') then$$, $$and false then$$)$m$,
+  $p$select teste.prova22_trava($q$update public.dfp_demandas set payload = jsonb_set(payload, '{fotos,0,dataUrl}', '"data:image/png;base64,QkJC"') where id = 't22_a'$q$)$p$);
+select teste.mutante22('M46 [M2] status/fiscal/número no payload da ficha assinada',
+  $m$select teste.mutar22('app.relatorio_trava()', $$if exists (select 1 from (values ('status', new.status)$$, $$if false and exists (select 1 from (values ('status', new.status)$$)$m$,
+  $p$select teste.prova22_trava($q$update public.dfp_demandas set payload = payload || '{"status":"Em atendimento"}'::jsonb where id = 't22_a'$q$)$p$);
+select teste.mutante22('M47 [M4] ficha devolvida reenviada pela própria fiscal (chefia) volta a Pendente',
+  $m$select teste.mutar22('app.relatorio_ajustes()', $$if v_eu is not null and v_eu = new.fiscal_id then$$, $$if false then$$)$m$,
+  $p$select teste.prova22_m4()$p$);
+select teste.mutante22('M48 [B1] devolução de ficha assinada exige parecer',
+  $m$select teste.mutar22('app.relatorio_trava()', $$'\s+', ' ', 'g')) < 15 then$$, $$'\s+', ' ', 'g')) < 0 then$$)$m$,
+  $p$select teste.como22('u_dir'); select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_fb') || '{"validacaoStatus":"Não Validada","validacaoParecer":"Refazer."}'::jsonb)$q$, '22023', 'DFP_PARECER_DEVOLUCAO', 'prova')$p$);
+select teste.mutante22('M49 [B2] PDF registrado só se o arquivo do signatário está no armazenamento',
+  $m$select teste.mutar22('public.dfp_relatorio_registrar_pdf(jsonb)', $$if v_dono is null or v_dono is distinct from auth.uid()::text then$$, $$if false then$$)$m$,
+  $p$select teste.como22('u_fa'); select teste.falha22(format($q$select public.dfp_relatorio_registrar_pdf('{"assinatura_id":"%s","pdf_sha256":"%s","pdf_path":"niteroi-rj/despachos/t22_m/sem-arquivo.pdf"}'::jsonb)$q$, teste.assin22('t22_m')->0->>'id', repeat('e', 64)), '22023', 'DFP_PDF_NAO_ENCONTRADO', 'prova')$p$);
+select teste.mutante22('M50 [B3] chave de assinatura substituída não devolve "ok"',
+  $m$select teste.mutar22('public.dfp_relatorio_assinar(jsonb)', $$if a.situacao <> 'valida' then$$, $$if false then$$)$m$,
+  $p$select teste.como22('u_fa'); select teste.falha22($q$select public.dfp_relatorio_assinar(teste.dados22('t22_a', '619374', '{"chave_idempotencia":"t22-toque-0001"}'::jsonb))$q$, '22023', 'DFP_ASSINATURA_SUBSTITUIDA', 'prova')$p$);
+select teste.mutante22('M51 [B4] marcas "_" (ex.: _relatorio falso) nunca são gravadas',
+  $m$select teste.mutar22('app.relatorio_ajustes()', $$where left(e.key, 1) <> '_'$$, $$where true$$)$m$,
+  $p$select teste.como22('u_fa'); update public.dfp_demandas set payload = payload || '{"_relatorio":{"assinada":true}}'::jsonb where id = 't22_n'; select teste.v22(not (teste.payload22('t22_n') ? '_relatorio'), 'prova')$p$);
+select teste.mutante22('M52 [I1] ficha concluída aguardando assinatura não muda de fiscal sem reabrir',
+  $m$select teste.mutar22('app.relatorio_trava()', $$if coalesce(old.fiscal_id, '') <> '' and new.fiscal_id is distinct from old.fiscal_id$$, $$if false and new.fiscal_id is distinct from old.fiscal_id$$)$m$,
+  $p$select teste.como22('u_coord'); select teste.falha22($q$update public.dfp_demandas set fiscal_id = 'u_fc', payload = payload || '{"fiscalId":"u_fc"}'::jsonb where id = 't22_n'$q$, '22023', 'DFP_REDISTRIBUICAO_CONCLUIDA', 'prova')$p$);
 
 rollback;
 
@@ -1066,6 +1439,7 @@ update auth.users set encrypted_password = extensions.crypt('Login#u_fa#2026', e
 select teste.como22('u_fa');
 select public.dfp_salvar_demanda(teste.ficha22('t22c_f')) is not null;
 select public.dfp_assinatura_definir_senha('{"senha_login":"Login#u_fa#2026","nova_senha":"619374"}'::jsonb)->>'status' = 'ok';
+select (teste.liberar22('u_fa', 'u_coord')->>'liberada')::boolean;   -- [A1] a senha criada só assina depois de liberada
 select teste.como22(null);
 create or replace function teste.chamar22(p_sql text) returns text language plpgsql as $$
 declare r text; st text; msg text;
@@ -1125,13 +1499,15 @@ delete from public.dfp_demandas where id = 't22c_f';
 set session_replication_role = origin;
 delete from app.assinatura_tentativas where servidor_id = 'u_fa';
 delete from app.assinatura_senhas where servidor_id = 'u_fa';
+delete from public.dfp_notificacoes where referencia_id = 'u_fa' and tipo in ('ASSINATURA_SENHA_CRIADA', 'ASSINATURA_SENHA_LIBERAR', 'ASSINATURA_SENHA_LIBERADA');
 update auth.users set encrypted_password = (select senha_login from teste.t22c_ini) where id = (select auth_user_id from public.dfp_servidores where id = 'u_fa');
 drop table teste.t22c_ini;
 drop function teste.chamar22(text);
 drop extension dblink;
 do $$ begin
   if exists (select 1 from public.dfp_demandas where id like 't22%') or exists (select 1 from public.dfp_relatorio_assinaturas)
-     or exists (select 1 from app.assinatura_senhas) then
+     or exists (select 1 from app.assinatura_senhas)
+     or exists (select 1 from public.dfp_notificacoes where tipo in ('ASSINATURA_SENHA_CRIADA', 'ASSINATURA_SENHA_LIBERAR', 'ASSINATURA_SENHA_LIBERADA')) then
     raise exception 'FALHOU: o teste 22 deixou dados para trás';
   end if;
   raise notice 'ok: teste 22 concluído (dados confirmados da parte 2 apagados; trilha de auditoria preservada)';

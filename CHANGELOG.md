@@ -18,6 +18,21 @@
   vigência não fica "Validada" sem o relatório assinado — validação, ficha nova gravada já validada ou conclusão de ficha já validada
   (`22023` / `DFP_AGUARDANDO_ASSINATURA`), também pelo app 2.14.1 ou por chamada direta. Fichas concluídas antes da vigência e
   validação de ficha ainda não concluída continuam como antes; `eu.pode_validar` espelha a regra.
+- **Revisão de segurança 1 (correções no banco; delta para o app em `docs/fases/FASE_0_6_CONTRATO.md` §14):**
+  - **Senha de assinatura (A1):** trocar exige a senha de assinatura **atual** (não a de login), com os mesmos limites e bloqueio;
+    a senha **criada** (primeira vez ou depois de zerada) nasce **aguardando liberação** e só assina depois que a chefia imediata,
+    a direção ou a administração a libera (`dfp_assinatura_liberar_senha`, com motivo e trilha; nunca a própria); a criação avisa
+    o servidor e quem libera (`dfp_notificacoes`); recusa própria `SENHA_AGUARDANDO_LIBERACAO` antes do bcrypt, sem contar erro.
+  - **Ninguém devolve nem valida a própria ficha** no regime da assinatura (A2, `DFP_PROPRIA_FICHA`); a chefia que é a fiscal da
+    ficha devolvida a reenvia como "Pendente" (M4); devolver ficha assinada exige parecer de 15+ (B1, `DFP_PARECER_DEVOLUCAO`) e a
+    trilha leva quem devolveu (o servidor da sessão; "sistema" sem sessão — B5) e o papel.
+  - **Trava mais fechada:** imagem embutida e arquivo das fotos/documentos (M1), cópias de status/fiscal/número no payload (M2);
+    marcas `_…` nunca gravadas (B4); ficha concluída aguardando assinatura não muda de fiscal sem reabrir (I1,
+    `DFP_REDISTRIBUICAO_CONCLUIDA`).
+  - **PDF registrado** só com o arquivo enviado pelo próprio signatário ao Storage e só para a assinatura válida (B2,
+    `DFP_PDF_NAO_ENCONTRADO` / `DFP_ASSINATURA_SUBSTITUIDA`); repetir a chave de assinatura substituída não volta como "ok" (B3).
+  - **Leitura REST** das tabelas novas só nas colunas que o app usa (B6: conteúdo, declaração, resumo do registro e chave ficam no
+    servidor); tentativas de senha guardadas por 90 dias, com job diário `dfp-assinatura-tentativas-expurgo` onde há pg_cron (B7).
 
 ### App
 - **"Gerar Despacho" virou "Assinar e gerar relatório"** (`app/index.html`, módulo `AssinaturaRelatorio`): a ficha é enviada antes; a
@@ -52,9 +67,9 @@
   (16 suítes). Mutações M9–M12 em `tests/e2e/mutacoes.py` (toque duplo, ficha travada, laço da fila, rascunho sem marca).
 - Suítes antigas que geravam o despacho agora assinam pela tela (`correcoes_comum.criar_senha_assinatura` / `assinar_relatorio`); a
   semente "Validada" de `run_correcoes_campo` é uma ficha antiga (concluída antes da vigência), como manda a regra assinar → validar.
-- Teste SQL 22 (banco da assinatura, com mutações M1–M38, concorrência real de três toques simultâneos e migração reaplicada 2x). As
-  suítes 02–21 rodam no regime de antes da assinatura (o `rodar_testes.sh` põe a vigência no futuro; o 22 a traz para agora). A suíte
-  SQL tem 1.690 verificações.
+- Teste SQL 22 (banco da assinatura, com mutações M1–M52 — M39–M52 das correções da revisão de segurança 1 —, concorrência real de
+  três toques simultâneos e migração reaplicada 2x, com o job do pg_cron simulado). As suítes 02–21 rodam no regime de antes da
+  assinatura (o `rodar_testes.sh` põe a vigência no futuro; o 22 a traz para agora). A suíte SQL tem 1.779 verificações.
 
 ## 2.14.1 — 2026-12-03 · Correções urgentes (Fase 0.5): nada se perde no aparelho, nada vaza para outro usuário, nenhum documento errado
 

@@ -4,6 +4,8 @@
 > Plano aprovado pelo cliente: `docs/fases/FASE_0_6.md` (as "Decisões" de lá valem e não mudam aqui).
 > Este documento é o que o app precisa saber para chamar o banco. A parte do app (tela, PDF, fila) é de outra equipe.
 > Todos os exemplos usam dados fictícios.
+> **Revisão de segurança 1 incorporada** (correções A1, A2, M1, M2, M4, B1–B7, I1): o que mudou para o app está resumido no
+> §14 ("Mudanças da revisão de segurança 1").
 
 ## 1. Natureza
 
@@ -28,22 +30,35 @@
 
 ### 3.1 `dfp_assinatura_definir_senha(p jsonb)`: criar ou trocar a minha senha
 
+A mesma RPC **cria** (o servidor não tem senha, ou ela foi zerada) e **troca** (já tem senha). O servidor decide qual é o caso; o app
+sabe antes por `dfp_assinatura_minha_senha().criada`.
+
 ```json
-p = { "senha_login": "<senha de login>", "nova_senha": "482915", "confirmacao": "482915",
-      "contexto": { "dispositivo_id": "...", "user_agent": "..." } }
+CRIAR:  p = { "senha_login": "<senha de login>", "nova_senha": "482915", "confirmacao": "482915",
+              "contexto": { "dispositivo_id": "...", "user_agent": "..." } }
+TROCAR: p = { "senha_atual": "482915", "nova_senha": "736481", "confirmacao": "736481", "contexto": { ... } }
 ```
 
 - `confirmacao` e `contexto` são opcionais. Do `contexto`, só `dispositivo_id` e `user_agent` vão para a trilha.
-- A mesma chamada cria a senha (primeira vez, ou depois de zerada) e troca a senha existente. Exige a **senha de login**, conferida no servidor (ver §11).
-- **Ok:** `{status:'ok', acao:'criada'|'trocada', bloqueada:boolean}`.
-  - Trocar a senha **não desbloqueia**. Se `bloqueada` vier `true`, avise que o desbloqueio é com a chefia.
+- **CRIAR** exige a **senha de login**, conferida no servidor (ver §11). A senha criada nasce **aguardando liberação**: não assina
+  até que **outra pessoa** que pode desbloqueá-la (chefia imediata, direção ou administração — §3.7) a **libere**. A criação avisa
+  o próprio servidor e quem pode liberar, na caixa de avisos (`dfp_notificacoes`, tipos `ASSINATURA_SENHA_CRIADA` e
+  `ASSINATURA_SENHA_LIBERAR`).
+- **TROCAR** exige a **senha de assinatura ATUAL** (`senha_atual`, 6 dígitos). A senha de login **não** basta (quem tem a sessão
+  pode trocar a de login no Auth). O erro conta como um erro da senha de assinatura: mesmos limites (5 seguidos bloqueiam, por
+  minuto, 24 h — §3.6). Trocar mantém a liberação como está. **Esqueceu a senha atual?** A administração zera (§3.4) e o
+  servidor cria outra (com a senha de login), que volta a aguardar liberação.
+- **Ok:** `{status:'ok', acao:'criada'|'trocada', bloqueada:boolean, aguardando_liberacao:boolean}`.
+  - Senha bloqueada não é trocada (recusa `SENHA_BLOQUEADA`): o desbloqueio é com a chefia.
 - **Recusas** (HTTP 200):
-  - `SENHA_LOGIN_INCORRETA`: vem com `tentativas_restantes`.
-  - `SENHA_LOGIN_INDISPONIVEL`: a conta não tem senha de login em bcrypt, por exemplo conta só com código por e-mail. Peça para definir ou redefinir a senha de login.
-  - `AGUARDE`: vem com `aguarde_segundos: 900`. Acontece depois de 5 erros da senha de login em 15 minutos.
+  - Ao criar: `SENHA_LOGIN_INCORRETA` (com `tentativas_restantes`); `SENHA_LOGIN_INDISPONIVEL` (a conta não tem senha de login em
+    bcrypt, por exemplo conta só com código por e-mail — peça para definir ou redefinir a senha de login); `AGUARDE` com
+    `aguarde_segundos: 900` (5 erros da senha de login em 15 minutos).
+  - Ao trocar: `SENHA_INCORRETA` (com `tentativas_restantes`), `SENHA_BLOQUEADA`, `AGUARDE` (60 ou 3600).
 - **Erros:**
   - `DFP_SENHA_FRACA`: fora de 6 dígitos, ou senha trivial. Triviais são: repetição (111111), sequência com volta (123456, 654321, 890123), pares ou trios repetidos (121212, 123123), 112233, 111222, palíndromo (135531), padrões de teclado comuns e trecho da própria matrícula.
   - `DFP_SENHA_CONFIRMACAO`.
+  - `DFP_SENHA_ATUAL`: trocar sem `senha_atual` de 6 dígitos (por exemplo, o app antigo mandando só `senha_login`). Não conta erro.
   - `DFP_ENTRADA_INVALIDA`.
 - O administrador **não** define a senha de ninguém. A RPC só mexe na senha de quem chama, e qualquer `servidor_id` enviado é ignorado.
 
@@ -52,10 +67,13 @@ p = { "senha_login": "<senha de login>", "nova_senha": "482915", "confirmacao": 
 ```json
 { "criada": true, "bloqueada": false, "bloqueada_em": null, "erros_seguidos": 0, "tentativas_restantes": 5,
   "criada_em": "...", "trocada_em": null, "zerada_em": null, "ultimo_uso_em": "...",
+  "aguardando_liberacao": false, "liberada_em": "...", "liberada_por_nome": "COORD TESTE",
+  "liberadores": null,      // só enquanto aguarda liberação: [{ "id", "nome", "papel" }] — a quem pedir
   "declaracao": "Confirmo que sou FISCAL A, matrícula 1.000.000-3, e assino este relatório.", "matricula_cadastrada": true }
 ```
 
-`declaracao` é o texto **exato** da marca de confirmação. Mostre-o como veio.
+`declaracao` é o texto **exato** da marca de confirmação. Mostre-o como veio. Com `aguardando_liberacao: true`, mostre "Sua senha
+aguarda a liberação da chefia" e a lista `liberadores`; o botão "Assinar" leva a essa mensagem.
 
 ### 3.3 `dfp_assinatura_desbloquear_senha(p jsonb)`: desbloquear a senha de outro
 
@@ -71,17 +89,18 @@ p = { "senha_login": "<senha de login>", "nova_senha": "482915", "confirmacao": 
 ### 3.4 `dfp_assinatura_zerar_senha(p jsonb)`: zerar a senha de outro (só a administração)
 
 - **Entrada:** `p = { servidor_id, motivo }`. O motivo tem no mínimo 10 caracteres.
-- Invalida a senha na hora. O próprio servidor cria outra pelo §3.1, com a senha de login.
+- Invalida a senha na hora e desfaz a liberação. O próprio servidor cria outra pelo §3.1, com a senha de login, e ela volta a aguardar liberação.
 - Zerar **não** desbloqueia. Se a senha estava bloqueada, continua bloqueada.
-- O administrador não zera a própria senha: troca pelo §3.1.
+- O administrador não zera a própria senha: troca pelo §3.1 (com a senha de assinatura atual).
 - **Ok:** `{status:'ok', zerada:true}`, ou `{zerada:false, mensagem}` se o servidor não tinha senha.
 - **Erros:** `DFP_SEM_PERMISSAO`, `DFP_SERVIDOR_NAO_ENCONTRADO`, `DFP_MOTIVO`.
 
 ### 3.5 `dfp_assinatura_senhas_equipe()`: lista para a chefia
 
-- Disponível para coordenador, diretor e admin. Devolve os servidores cuja senha a pessoa pode desbloquear.
-- Formato: `[{servidor_id, nome, matricula, coord, papel, senha_criada, bloqueada, bloqueada_em, erros_seguidos, zerada_em, pode_zerar}]`.
-- Os bloqueados vêm primeiro. O fiscal recebe `DFP_SEM_PERMISSAO`.
+- Disponível para coordenador, diretor e admin. Devolve os servidores cuja senha a pessoa pode desbloquear e liberar.
+- Formato: `[{servidor_id, nome, matricula, coord, papel, senha_criada, bloqueada, bloqueada_em, erros_seguidos, zerada_em, pode_zerar,
+  criada_em, aguardando_liberacao, liberada_em, pode_liberar}]`.
+- Os bloqueados vêm primeiro, depois os que aguardam liberação. O fiscal recebe `DFP_SEM_PERMISSAO`.
 
 ### 3.6 Regras de força bruta
 
@@ -90,9 +109,25 @@ p = { "senha_login": "<senha de login>", "nova_senha": "482915", "confirmacao": 
 | 5 erros **seguidos** da senha de assinatura | `SENHA_BLOQUEADA` até o desbloqueio pela chefia, direção ou administração |
 | Mais de 5 tentativas (certas ou erradas) no mesmo minuto | `AGUARDE` com `aguarde_segundos: 60`. Não conta erro. |
 | 15 erros em 24 h (mesmo com desbloqueios no meio) | `AGUARDE` com `aguarde_segundos: 3600` |
-| 5 erros da senha de login em 15 min (criar/trocar) | `AGUARDE` com `aguarde_segundos: 900` |
+| 5 erros da senha de login em 15 min (criar) | `AGUARDE` com `aguarde_segundos: 900` |
 
-Um acerto zera os erros seguidos. A data de cada tentativa é a do servidor.
+- Valem para assinar **e para trocar** a senha (a senha atual errada na troca é um erro da senha de assinatura).
+- Um acerto zera os erros seguidos. A data de cada tentativa é a do servidor.
+- Senha **aguardando liberação** é recusada com `SENHA_AGUARDANDO_LIBERACAO` **antes** de qualquer conferência: não conta erro nem
+  tentativa.
+- As tentativas (servidor, tipo, acerto, data) ficam **90 dias** e saem pelo job diário `dfp-assinatura-tentativas-expurgo` (onde há
+  pg_cron) e, para o próprio servidor, a cada conferência de senha.
+
+### 3.7 `dfp_assinatura_liberar_senha(p jsonb)`: liberar a senha criada de outro
+
+- **Entrada:** `p = { servidor_id, motivo }`. O motivo (mínimo 10 caracteres) diz como a chefia confirmou com o servidor —
+  pessoalmente ou por telefone — que foi ele quem criou a senha.
+- **Quem pode:** os mesmos do desbloqueio (§3.3): chefia imediata, direção, administração do mesmo município. **Ninguém** libera a
+  própria senha.
+- **Ok:** `{status:'ok', liberada:true}` (avisa o servidor: tipo `ASSINATURA_SENHA_LIBERADA`), ou `{status:'ok', liberada:false,
+  mensagem}` se o servidor não tem senha criada ou ela já está liberada.
+- **Erros:** `DFP_ENTRADA_INVALIDA`, `DFP_SERVIDOR_NAO_ENCONTRADO` (inclui outro município), `DFP_SEM_PERMISSAO` (403), `DFP_MOTIVO`.
+- Liberar não desbloqueia (e desbloquear não libera): são atos separados.
 
 ## 4. Situação da ficha: `dfp_relatorio_situacao(p_demanda_id text)`
 
@@ -115,7 +150,7 @@ Chame ao abrir a ficha e antes de mostrar "Assinar e gerar relatório". Quem nã
     "declaracao": "Confirmo que sou ..., matrícula ..., e assino este relatório.",   // só para o fiscal responsável
     "pode_pedir_alteracao": true, "pode_decidir_pedido": false, "pode_cancelar_pedido": false,
     "pode_validar": true,      // chefia; false se a ficha está no regime de assinatura sem a versão válida (ver §7)
-    "senha": { "criada": true, "bloqueada": false, "tentativas_restantes": 5 }
+    "senha": { "criada": true, "bloqueada": false, "aguardando_liberacao": false, "tentativas_restantes": 5 }
   }
 }
 ```
@@ -176,6 +211,7 @@ p = { "demanda_id": "t22_a", "senha": "482915", "confirmo": true,
   - `SENHA_INCORRETA`: vem com `tentativas_restantes`.
   - `SENHA_BLOQUEADA`.
   - `SENHA_NAO_CRIADA`: vem com `zerada:boolean`. Leve o usuário para criar a senha.
+  - `SENHA_AGUARDANDO_LIBERACAO`: vem com `criada_em`. A senha foi criada e ainda não foi liberada pela chefia (§3.7). Não conta erro.
   - `AGUARDE`: vem com `aguarde_segundos`.
 - **Erros** (exceção; a senha não é gasta). A ordem de conferência é a da lista:
 
@@ -184,6 +220,7 @@ p = { "demanda_id": "t22_a", "senha": "482915", "confirmo": true,
 | `DFP_ENTRADA_INVALIDA` | 22023 | `p` não é objeto, falta `demanda_id` ou a chave está fora do formato |
 | `DFP_FICHA_NAO_ENCONTRADA` | 22023 | A ficha não existe, é de outro município ou quem chama não a vê |
 | `DFP_CHAVE_REUSADA` | 22023 | Chave já usada em assinatura de outra ficha |
+| `DFP_ASSINATURA_SUBSTITUIDA` | 22023 | A `chave_idempotencia` é de uma assinatura que **já foi substituída** (devolução ou alteração autorizada depois dela). `details` traz `{"assinatura_id","versao","codigo","substituida_motivo"}`. Atualize a situação, gere uma chave nova e assine de novo. |
 | `DFP_JA_ASSINADA` | 22023 | Já assinada, com conteúdo diferente ou por outro servidor |
 | `DFP_SEM_FISCAL`, `DFP_NAO_CONCLUIDA`, `DFP_SEM_NUMERO`, `DFP_DEVOLVIDA`, `DFP_SEM_MATRICULA`, `DFP_EVIDENCIA_SEM_RESUMO` | 22023 | Impedimentos do §4 |
 | `DFP_NAO_E_O_FISCAL` | 42501 | Não é o fiscal responsável |
@@ -216,13 +253,19 @@ p = { "demanda_id": "t22_a", "senha": "482915", "confirmo": true,
 
 ### 5.4 `dfp_relatorio_registrar_pdf(p jsonb)`
 
-- **Entrada:** `p = { assinatura_id | codigo, pdf_sha256, pdf_path? }`.
+- **Entrada:** `p = { assinatura_id | codigo, pdf_sha256, pdf_path }`.
   - O `codigo` aceita minúsculas.
   - `pdf_sha256` tem 64 hex.
-  - `pdf_path`, se vier, fica dentro de `<municipio>/despachos/<demanda_id>/`.
-- Só **quem assinou** registra, e **uma vez** por assinatura. Repetir com o mesmo resumo é aceito e devolve `repetida:true`.
+  - `pdf_path` é **obrigatório**: o caminho do arquivo **já enviado** ao balde `dfp-documentos`, dentro de
+    `<municipio>/despachos/<demanda_id>/`, nome com `[A-Za-z0-9_.-]` e até 120 caracteres.
+- Só **quem assinou** registra, só para a assinatura **válida** e **uma vez** por assinatura. Repetir com o mesmo resumo é aceito e
+  devolve `repetida:true` (mesmo se a assinatura foi substituída depois).
+- O servidor confere que o objeto existe em `storage.objects` (balde `dfp-documentos`, `name = pdf_path`) e que foi enviado pelo
+  **próprio usuário da sessão** (dono do objeto). Ordem certa no app: enviar o PDF → registrar.
 - **Ok:** `{status:'ok', repetida, assinatura}`.
-- **Erros:** `DFP_ASSINATURA_NAO_ENCONTRADA`, `DFP_SEM_PERMISSAO` (403), `DFP_ENTRADA_INVALIDA`, `DFP_PDF_JA_REGISTRADO`.
+- **Erros:** `DFP_ASSINATURA_NAO_ENCONTRADA`, `DFP_SEM_PERMISSAO` (403), `DFP_ENTRADA_INVALIDA` (resumo, ou caminho ausente/fora da
+  pasta), `DFP_PDF_JA_REGISTRADO`, `DFP_ASSINATURA_SUBSTITUIDA` (a assinatura já foi substituída), `DFP_PDF_NAO_ENCONTRADO` (o
+  arquivo não está no armazenamento ou foi enviado por outro usuário — envie e registre de novo).
 - A assinatura substituída mantém o PDF antigo no histórico.
 
 ## 6. Pedido para alterar ficha assinada
@@ -300,13 +343,25 @@ A **chefia imediata do solicitante**. Na ausência dela, decide o nível seguint
 | Coordenação (`coordenacao` e `coord`) | Renomear coordenação é ato administrativo e regrava as fichas |
 | Departamento (`fiscalizacao_tipo_key` e `fiscalizacao`) e `rebalanceamento` | Ajustes do sistema |
 | Colunas de sistema e sincronização: `versao`, `updated_at`, `atualizado_por`, `fiscal_email`, `alvo_id`, `campanha_id`, marcos do painel, colunas derivadas | Não são o relatório |
-| Chaves do payload iniciadas por `_` | Marcas do aparelho, por exemplo `_pendente` |
-| Em cada foto ou documento: tudo menos `sha256`, `caption`, `name`, `type` (`dataUrl`, `path`, `stored`, `size`, `width`, `height`, `ocrPreview`…) | Armazenamento, não conteúdo |
+| Em cada foto ou documento: `stored`, `size`, `width`, `height`, `ocrPreview`… (tudo menos `sha256`, `caption`, `name`, `type`, `dataUrl` e `path`) | Armazenamento, não conteúdo |
+| `dataUrl` de foto ou documento: **só sair** (a sincronização o tira) | O app mostra e imprime a imagem embutida: nunca entra outra (nem volta a mesma) |
+| `path` de foto ou documento: **só de vazio para** `<municipio>/<demanda_id>/<sha256 do item>.<jpg\|png\|webp\|pdf>` | É o arquivo que o app baixa: o envio do que ainda não foi enviado; trocar ou apagar o caminho é recusado |
 | `id` | Identidade, conferida à parte |
 
 **Todo o resto é conteúdo e fica travado.** A regra é de negação por padrão: uma chave **nova** que o app passe a gravar nasce travada. Também ficam travados:
 - `fiscal_id`: redistribuir ficha assinada é recusado, porque o signatário é o responsável;
-- `status`, `numero_ficha`, `razao_social`, `bairro`, `cnpj`, `referencia_sei`, `prazo_limite`.
+- `status`, `numero_ficha`, `razao_social`, `bairro`, `cnpj`, `referencia_sei`, `prazo_limite`;
+- as cópias no payload `status`, `fiscalId` e `numeroFicha` (o app as lê): só podem mudar **para o valor da coluna**.
+
+**Marcas do aparelho nunca são gravadas.** Um gatilho tira do payload, em **toda** gravação (app, REST, RPC, rotina), as chaves de
+nível superior iniciadas por `_` (`_relatorio`, `_pendente`, `_dono`, `_versao`…). O app já não as envia (`lightDemandaPayload`); o
+que o app mostra sobre a assinatura vem de `dfp_relatorio_situacao`/`dfp_relatorio_assinaturas`, nunca de `_relatorio` lido do
+servidor.
+
+**Ficha concluída aguardando assinatura (regime da 2.14.2, sem assinatura válida) não muda de fiscal continuando concluída:**
+22023 `DFP_REDISTRIBUICAO_CONCLUIDA` — o novo fiscal assinaria o relatório escrito pelo outro. Para redistribuir, a chefia
+**reabre** a ficha (status diferente de "Concluída") na mesma gravação; o novo fiscal conclui e assina. Designar o **primeiro**
+fiscal de ficha sem fiscal continua permitido.
 
 **Consequências para o app:**
 
@@ -324,10 +379,18 @@ A **chefia imediata do solicitante**. Na ausência dela, decide o nível seguint
   - Continuam como sempre: ficha concluída **antes** da vigência (antiga, nunca assinada); validação de ficha ainda **não concluída** (não há relatório a assinar); "Não Validada" (devolver).
   - Use `eu.pode_validar`, que espelha a regra. O app 2.14.2 mostra à chefia "relatório não assinado" e oferece "Validar" só depois da assinatura.
 - **Devolução** ("Não Validada") de ficha assinada:
+  - exige o **parecer** (`validacaoParecer`, mínimo 15 caracteres): 22023 `DFP_PARECER_DEVOLUCAO`;
   - destrava sem pedido;
-  - a assinatura vira `substituida` (`devolucao_chefia`);
+  - a assinatura vira `substituida` (`devolucao_chefia`), com `substituida_por` = o servidor da **sessão** que devolveu (nulo sem
+    sessão — rotina — e a trilha diz "sistema"); a trilha leva também o papel e o parecer;
   - o pedido pendente é encerrado.
   - O fiscal corrige e salva, a ficha volta a `Pendente`, e ele assina de novo.
+- **Ficha "Não Validada" regravada como "Concluída" pelo PRÓPRIO fiscal responsável** volta a `Pendente` qualquer que seja o papel
+  (inclusive a chefia que é a fiscal da ficha). O banco faz isso num gatilho; o app pode mostrar `Pendente` depois de salvar.
+- **Ninguém devolve nem valida a PRÓPRIA ficha** no regime da assinatura (a ficha tem ou já teve assinatura, ou foi concluída a
+  partir da vigência): quem é o `fiscal_id` da ficha — mesmo coordenador, diretor ou admin — recebe 42501 `DFP_PROPRIA_FICHA` ao
+  gravar "Não Validada" ou "Validada". Para corrigir o relatório assinado, use "Pedir para alterar"; quem valida ou devolve é a
+  chefia dele (§6.2). Fichas fora do regime (antigas ou não concluídas) continuam como sempre.
 
 ## 8. Conteúdo canônico e resumo (o que a assinatura cobre)
 
@@ -437,7 +500,8 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
 { "aguardando_assinatura": [{ "demanda_id", "numero_ficha", "razao_social", "concluida_em", "motivo": "nao_assinada"|"alteracao_autorizada"|"devolucao_chefia" }],
   "meus_pedidos": [ pedido ... ],                 // pendentes e decididos nos últimos 7 dias
   "pedidos_para_decidir": [ pedido ... ],         // chefia
-  "senhas_bloqueadas": [{ "servidor_id", "nome", "matricula", "bloqueada_em" }] }   // chefia: só quem ela pode desbloquear
+  "senhas_bloqueadas": [{ "servidor_id", "nome", "matricula", "bloqueada_em" }],    // chefia: só quem ela pode desbloquear
+  "senhas_aguardando_liberacao": [{ "servidor_id", "nome", "matricula", "criada_em" }] }   // chefia: só quem ela pode liberar
 ```
 
 - "Aguardando assinatura" inclui as fichas minhas concluídas **a partir da instalação da 2.14.2** e sem assinatura válida, mais as destravadas.
@@ -453,7 +517,14 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
 
 ### Leitura direta (REST, somente leitura)
 
-- `dfp_relatorio_assinaturas` e `dfp_relatorio_pedidos` podem ser lidas por `select`.
+- `dfp_relatorio_assinaturas` e `dfp_relatorio_pedidos` podem ser lidas por `select`, **só nas colunas abaixo** (privilégio por
+  coluna; `select=*` dá erro de permissão — liste as colunas):
+  - `dfp_relatorio_assinaturas`: `id, demanda_id, versao, codigo, situacao, servidor_id, servidor_nome, servidor_matricula,
+    assinado_em, pdf_path, pdf_sha256` (as de `carregarValidas`). **Não** saem pela REST: `conteudo`, `declaracao`,
+    `registro_sha256`, `chave_idempotencia`, `conteudo_sha256`, `tenant_id`, `ficha_versao`, `numero_ficha`, `substituida_*`,
+    `pdf_registrado_em` — use `dfp_relatorio_situacao` (histórico) ou `dfp_relatorio_verificar`.
+  - `dfp_relatorio_pedidos`: `id, demanda_id, assinatura_id, solicitante_id, situacao, criado_em, decidido_em`. Justificativa,
+    motivo e decisor vêm pelas RPCs (`situacao.pedidos`, `dfp_relatorio_pedidos_pendentes`, `dfp_relatorio_pendencias`).
   - A RLS libera o que a pessoa vê da ficha: o fiscal, as fichas dele; a chefia, as da equipe; a direção e a administração, as do município.
   - O signatário e o solicitante sempre leem os seus registros.
 - Ninguém insere, altera ou apaga pela API.
@@ -488,7 +559,13 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
 | `DFP_SERVIDOR_NAO_ENCONTRADO` | 22023 | servidor não encontrado |
 | `DFP_SENHA_FRACA` | 22023 | a senha de assinatura tem exatamente 6 dígitos / fácil demais |
 | `DFP_SENHA_CONFIRMACAO` | 22023 | as duas senhas de assinatura digitadas não conferem. |
-| `DFP_FICHA_ASSINADA` | 42501 | (gatilho) ficha assinada não pode ser alterada / excluída |
+| `DFP_SENHA_ATUAL` | 22023 | para trocar a senha de assinatura, digite a senha de assinatura ATUAL (6 dígitos). Se você a esqueceu, peça à administração para zerá-la e crie outra. |
+| `DFP_ASSINATURA_SUBSTITUIDA` | 22023 | esta assinatura (versão N, código ...) já foi substituída — ... (assinar com a chave dela; registrar PDF) |
+| `DFP_PDF_NAO_ENCONTRADO` | 22023 | o PDF não foi encontrado no armazenamento (ou foi enviado por outro usuário) — envie o arquivo e registre de novo. |
+| `DFP_PROPRIA_FICHA` | 42501 | (gatilho) você é o fiscal responsável por esta ficha — não pode devolvê-la nem validá-la. Para corrigir o relatório assinado, toque em "Pedir para alterar"; quem valida (ou devolve) é a sua chefia. |
+| `DFP_PARECER_DEVOLUCAO` | 22023 | (gatilho) para devolver uma ficha com o relatório assinado, escreva o parecer (mínimo 15 caracteres) — a devolução destrava o relatório. |
+| `DFP_REDISTRIBUICAO_CONCLUIDA` | 22023 | (gatilho) esta ficha está concluída e o relatório aguarda a assinatura do fiscal responsável — para passá-la a outro fiscal, reabra a ficha. |
+| `DFP_FICHA_ASSINADA` | 42501 | (gatilho) ficha assinada não pode ser alterada / excluída; também imagem/arquivo das evidências e status/fiscal/número no payload |
 | `DFP_AGUARDANDO_ASSINATURA` | 22023 | (gatilho) o relatório foi destravado e aguarda a nova assinatura do fiscal — valide depois |
 
 | Recusa (`codigo`, HTTP 200) | Extra |
@@ -496,13 +573,27 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
 | `SENHA_INCORRETA` | `tentativas_restantes` |
 | `SENHA_BLOQUEADA` | — |
 | `SENHA_NAO_CRIADA` | `zerada` |
+| `SENHA_AGUARDANDO_LIBERACAO` | `criada_em` |
 | `AGUARDE` | `aguarde_segundos` (60, 900 ou 3600) |
 | `SENHA_LOGIN_INCORRETA` | `tentativas_restantes` |
 | `SENHA_LOGIN_INDISPONIVEL` | — |
 
-## 11. Senha de login para criar ou trocar a senha de assinatura: mecanismo e riscos
+## 11. Senha de login para CRIAR a senha de assinatura; senha atual para TROCAR; liberação por terceiro
 
-**Mecanismo.** A função SECURITY DEFINER confere a senha digitada com `crypt()` contra `auth.users.encrypted_password`, que é o resumo bcrypt gravado pelo GoTrue.
+**Premissa corrigida (revisão de segurança 1, A1).** A versão anterior deste contrato tratava a senha de login como prova de que
+quem cria ou troca a senha de assinatura é o próprio servidor. Não é: quem tem a **sessão** (aparelho destravado, token roubado)
+troca a senha de login no Auth sem saber a atual (o GoTrue só pede reautenticação se o projeto exigir) e, com ela, trocaria a
+senha de assinatura. Por isso:
+- **trocar** exige a senha de **assinatura** atual (não a de login), com os mesmos limites e bloqueio da assinatura;
+- **criar** (primeira vez ou depois de zerada) ainda usa a senha de login, mas a senha nasce **aguardando liberação**: só assina
+  depois que **outra pessoa** (chefia imediata, direção ou administração; nunca a própria) a libera, com motivo e trilha, depois de
+  confirmar com o servidor. A criação avisa o servidor (se não foi ele, ele procura a chefia) e quem pode liberar;
+- **esqueceu a senha de assinatura**: a administração zera; o servidor cria outra, que volta a aguardar liberação.
+- Recomendação de implantação (não obrigatória, `docs/IMPLANTACAO.md`): exigir reautenticação para trocar a senha de login no Auth
+  ("Secure password change" no Supabase hospedado; `GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION` no servidor
+  próprio). Ainda não é ligada por padrão porque o app não trata o fluxo do código (nonce) dessa reautenticação.
+
+**Mecanismo da conferência da senha de login.** A função SECURITY DEFINER confere a senha digitada com `crypt()` contra `auth.users.encrypted_password`, que é o resumo bcrypt gravado pelo GoTrue.
 - Funciona igual no Supabase hospedado e no kit do servidor próprio, porque os dois usam o GoTrue.
 - Resumo que não é bcrypt (`$2a$`/`$2b$`/`$2y$`) dá **falha fechada**: `SENHA_LOGIN_INDISPONIVEL`.
 - Só o usuário da própria sessão (`auth.uid()`) é conferido.
@@ -512,36 +603,40 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
 - Ela depende do formato das declarações do GoTrue, que muda entre versões.
 
 **Riscos:**
-- **A senha de login trafega até o banco dentro da chamada da RPC.**
+- **A senha de login (ao criar) e a senha de assinatura (ao assinar e trocar) trafegam até o banco dentro da chamada da RPC.**
   - Só por HTTPS.
-  - Não ligue `log_statement = 'all'` nem registro de parâmetros no Postgres.
+  - Não ligue `log_statement = 'all'` nem registro de parâmetros no Postgres (`log_min_duration_statement` e `auto_explain` com
+    parâmetros também gravam a chamada; ver `docs/IMPLANTACAO.md`).
   - Não registre a chamada no cliente (telemetria e erros do cliente já mascaram, mas não envie esse corpo).
 - **Contas só com código por e-mail** (primeiro acesso) precisam definir a senha de login antes. O app já força isso.
 - Se um dia o GoTrue gravar outro algoritmo, ou houver contas importadas, a criação da senha de assinatura falha fechada até o usuário redefinir a senha de login.
 - **bcrypt custo 12** na senha de assinatura leva cerca de 0,25 s por conferência no servidor de teste. A limitação por minuto vem **antes** do bcrypt, então não dá para usá-la para esgotar a CPU.
 - A pimenta (`app.segredos` → `dfp_assinatura_pepper`) fica fora da tabela da senha.
-  - Com o resumo vazado, mas sem a pimenta, não dá para testar as 10⁶ senhas.
-  - Restaurar um backup **sem** `app.segredos` invalida todas as senhas de assinatura. Os fiscais criam outras com a senha de login, e as assinaturas já feitas continuam válidas.
+  - Com o resumo vazado, mas sem a pimenta, não dá para testar as 10⁶ senhas. Mas a pimenta está **no mesmo banco** (e no mesmo
+    backup): quem leva o banco inteiro leva os dois — proteja o backup (cifrado; ver checklist LGPD).
+  - Restaurar um backup **sem** `app.segredos` invalida todas as senhas de assinatura. Os fiscais criam outras com a senha de login (e a chefia libera), e as assinaturas já feitas continuam válidas.
 
 ## 12. Trilha de auditoria (`dfp_auditoria`, nunca com a senha)
 
 | Ação | Entidade |
 |---|---|
-| `ASSINATURA_SENHA_CRIADA`, `ASSINATURA_SENHA_TROCADA` | `assinatura_senha` / servidor. Contexto do aparelho. |
-| `ASSINATURA_SENHA_LOGIN_ERRO`, `ASSINATURA_SENHA_ERRO`, `ASSINATURA_SENHA_BLOQUEADA` | `assinatura_senha` / servidor |
-| `ASSINATURA_SENHA_DESBLOQUEADA`, `ASSINATURA_SENHA_ZERADA` | `assinatura_senha` / servidor-alvo. Com motivo e autor. |
+| `ASSINATURA_SENHA_CRIADA`, `ASSINATURA_SENHA_TROCADA` | `assinatura_senha` / servidor. Contexto do aparelho; `confirmacao` (`senha_login` ou `senha_assinatura_atual`), `aguardando_liberacao` e, na criação, `liberadores`. |
+| `ASSINATURA_SENHA_LOGIN_ERRO`, `ASSINATURA_SENHA_ERRO`, `ASSINATURA_SENHA_BLOQUEADA` | `assinatura_senha` / servidor. Os dois últimos com `finalidade` (`assinatura` ou `troca`). |
+| `ASSINATURA_SENHA_DESBLOQUEADA`, `ASSINATURA_SENHA_ZERADA`, `ASSINATURA_SENHA_LIBERADA` | `assinatura_senha` / servidor-alvo. Com motivo, autor e papel. |
 | `RELATORIO_ASSINADO` | `demanda`. Com código, versão, resumos e contexto do aparelho. |
 | `RELATORIO_PDF_REGISTRADO` | `demanda`. Com resumo e caminho do PDF. |
 | `RELATORIO_ALTERACAO_PEDIDA` / `_AUTORIZADA` / `_RECUSADA` / `_CANCELADA`, `RELATORIO_DESTRAVADO` | `demanda`. Com justificativa, decisores, motivo e papel. |
-| `RELATORIO_DESTRAVADO_DEVOLUCAO` | `demanda`. Com o parecer. |
+| `RELATORIO_DESTRAVADO_DEVOLUCAO` | `demanda`. Com o parecer, quem devolveu (`por`: o servidor da sessão, ou `sistema`) e o `papel`. |
 
 ## 13. O que o app precisa mudar (checklist)
 
 1. **Perfil, senha de assinatura:**
-   - criar e trocar (§3.1), pedindo a senha de login;
-   - mostrar a situação (§3.2);
+   - criar (§3.1) pedindo a senha de login; depois de criar, mostrar "aguarda a liberação da chefia" e a lista `liberadores`;
+   - trocar (§3.1) pedindo a senha de **assinatura atual** (`senha_atual`), não a de login; tratar `DFP_SENHA_ATUAL`,
+     `SENHA_INCORRETA`, `SENHA_BLOQUEADA`; "esqueci" = pedir à administração para zerar;
+   - mostrar a situação (§3.2), inclusive `aguardando_liberacao`;
    - tratar `SENHA_LOGIN_INDISPONIVEL`.
-2. **Chefia e administração, senhas da equipe** (§3.5): desbloquear com motivo; zerar só para admin.
+2. **Chefia e administração, senhas da equipe** (§3.5): **liberar** a senha criada (§3.7) com motivo; desbloquear com motivo; zerar só para admin.
 3. **"Gerar Despacho" vira "Assinar e gerar relatório"**, seguindo o fluxo do §5.1:
    - chave de idempotência por abertura da tela;
    - botão desabilitado durante a chamada;
@@ -558,3 +653,22 @@ Nela, `�` aparece como o caractere literal. O SHA-256 é `20b43cd29d329464b6a4
    - pedidos para decidir;
    - senhas bloqueadas da equipe.
 9. **Verificação interna por código** (§9), opcional, para a chefia conferir um PDF recebido.
+
+## 14. Mudanças da revisão de segurança 1 (delta para o app)
+
+| Item | O que mudou no banco | O que o app muda |
+|---|---|---|
+| A1 troca | `dfp_assinatura_definir_senha` troca com `senha_atual` (senha de assinatura), não com `senha_login`; erro conta e pode bloquear; bloqueada não troca | Tela "Trocar senha": campo "senha de assinatura atual"; tratar `DFP_SENHA_ATUAL`, `SENHA_INCORRETA`, `SENHA_BLOQUEADA`, `AGUARDE` |
+| A1 criação | Senha criada nasce aguardando liberação; nova RPC `dfp_assinatura_liberar_senha`; recusa `SENHA_AGUARDANDO_LIBERACAO` ao assinar; avisos `ASSINATURA_SENHA_CRIADA/LIBERAR/LIBERADA`; zerar desfaz a liberação | Perfil e "Assinar": mensagem e lista `liberadores`; "Senhas da equipe": botão Liberar (com motivo) para `pode_liberar`; "Precisa de você": `senhas_aguardando_liberacao` |
+| A2 | Quem é o `fiscal_id` não devolve nem valida a própria ficha no regime: `DFP_PROPRIA_FICHA` | Esconder Validar/Devolver na própria ficha (chefia que é a fiscal); mostrar "Pedir para alterar" |
+| M1 | `dataUrl` (só sai) e `path` (só de vazio para `<mun>/<ficha>/<sha256>.<ext>`) travados na ficha assinada | Não regravar outro `path`/`dataUrl` em ficha assinada; enviar evidência pendente no caminho do `EvidenceStore` |
+| M2 | `payload.status`, `fiscalId`, `numeroFicha` da ficha assinada só mudam para o valor da coluna | Nada, se o app grava pelo `dfp_salvar_demanda` |
+| M4 | "Não Validada" regravada "Concluída" pelo próprio `fiscal_id` volta a `Pendente`, qualquer papel | `fichaComoGravada`: aplicar a regra para qualquer papel quando quem salva é o fiscal da ficha (hoje só papel fiscal) |
+| B1 | Devolver ficha assinada exige `validacaoParecer` ≥ 15: `DFP_PARECER_DEVOLUCAO`; trilha com o papel | Exigir o parecer na tela de devolução de ficha assinada |
+| B2 | `dfp_relatorio_registrar_pdf` exige `pdf_path`, assinatura válida e o objeto no Storage enviado pelo próprio usuário: `DFP_PDF_NAO_ENCONTRADO`, `DFP_ASSINATURA_SUBSTITUIDA` | Manter a ordem enviar → registrar (o app já faz); tratar os dois códigos (não repetir em loop) |
+| B3 | Repetir a chave de assinatura substituída: `DFP_ASSINATURA_SUBSTITUIDA` (antes devolvia "ok") | Ao receber, recarregar a situação e abrir nova assinatura com chave nova |
+| B4 | Chaves `_…` do payload nunca são gravadas (gatilho) | Não ler `_relatorio` do servidor (já não deveria) |
+| B5 | Devolução sem sessão: `substituida_por` nulo, trilha "sistema" | Mostrar "sistema" quando vier nulo |
+| B6 | REST lê só as colunas listadas no §9 (`select=*` falha) | Conferir que `carregarValidas` lista as colunas (já lista); não usar `select=*` nessas tabelas |
+| B7 | Tentativas de senha ficam 90 dias (job diário + expurgo na conferência) | Nada |
+| I1 | Ficha concluída aguardando assinatura não muda de fiscal sem reabrir: `DFP_REDISTRIBUICAO_CONCLUIDA` | Redistribuir concluída: reabrir (status "Em atendimento") na mesma gravação, ou avisar a chefia |

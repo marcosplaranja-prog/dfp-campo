@@ -26,7 +26,7 @@
 1. **Senha de assinatura pessoal (única e intransferível).**
    - Cada fiscal cria, uma vez, uma **senha de assinatura de 6 dígitos**, separada da senha de login.
    - O servidor guarda só o resumo (hash forte, com sal). A senha nunca fica no aparelho.
-   - Para criar ou trocar, é preciso estar logado e digitar a senha de login.
+   - Para criar, é preciso estar logado e digitar a senha de login; a senha criada só passa a assinar depois que a chefia imediata, a direção ou a administração a **libera** (confirmando com o servidor). Para trocar, digita-se a senha de assinatura **atual** (revisão de segurança 1, item A1).
    - Cinco erros seguidos bloqueiam a assinatura. O desbloqueio é feito pela chefia ou pelo administrador, com registro.
    - Ninguém, nem o administrador, consegue ver ou usar a senha de outro. O administrador só consegue **zerá-la**, e aí o próprio fiscal cria outra.
 2. **"Gerar Despacho" vira "Assinar e gerar relatório".**
@@ -69,7 +69,7 @@
 
 ## Decisões (aprovadas pelo cliente em 03/12/2026)
 
-1. **Confirmação da identidade ao assinar: senha de assinatura de 6 dígitos**, separada da senha de login, conferida pelo servidor e guardada só como resumo (hash com sal). Ela nunca fica no aparelho. O próprio fiscal troca a senha usando a senha de login. Cinco erros seguidos bloqueiam a assinatura, e o desbloqueio é feito pela chefia ou pelo administrador, com registro. Ninguém vê a senha de outro; o administrador só pode zerá-la.
+1. **Confirmação da identidade ao assinar: senha de assinatura de 6 dígitos**, separada da senha de login, conferida pelo servidor e guardada só como resumo (hash com sal). Ela nunca fica no aparelho. O próprio fiscal troca a senha usando a senha de assinatura atual (a senha criada, inclusive depois de zerada, aguarda a liberação da chefia — revisão de segurança 1, A1). Cinco erros seguidos bloqueiam a assinatura, e o desbloqueio é feito pela chefia ou pelo administrador, com registro. Ninguém vê a senha de outro; o administrador só pode zerá-la.
 2. **Quem autoriza alterar uma ficha assinada: a chefia imediata do fiscal (coordenador)**, com o **Diretor** como alternativa na ausência ou nas férias dela. Ninguém autoriza o próprio pedido. É a mesma cadeia da produtividade.
 3. **Sem sinal: a assinatura só acontece com rede.** O relatório sai como rascunho marcado "NÃO ASSINADO" e fica em "Precisa de você", e o fiscal assina com um toque e a senha quando a rede voltar. Nada que permita assinar fica guardado no aparelho.
 
@@ -77,7 +77,7 @@
 
 | Risco | Como trato |
 |---|---|
-| Fiscal esquecer a senha de assinatura | Ele mesmo troca usando a senha de login; o bloqueio é liberado pela chefia ou pelo administrador. |
+| Fiscal esquecer a senha de assinatura | A administração zera; ele cria outra com a senha de login e a chefia a libera. O bloqueio é liberado pela chefia ou pelo administrador. |
 | Fichas antigas, sem assinatura | Continuam como estão. A regra vale para o que for assinado a partir da 2.14.2, e as antigas podem ser assinadas quando o fiscal abrir. |
 | Conflito com a validação já existente | Ordem clara: assinar → chefia valida ou devolve. Coberta por teste. |
 

@@ -15,21 +15,31 @@
 --     app.segredos (fora da tabela da senha; um vazamento só da tabela não permite testar as 10^6 senhas) e o id do servidor entra
 --     no HMAC (o resumo de um servidor não vale para outro: intransferível). Senhas triviais recusadas (repetições, sequências,
 --     padrões, palíndromos, a própria matrícula — app.assinatura_pin_trivial).
---     Criar/trocar exige estar logado E confirmar a SENHA DE LOGIN: conferida no servidor com crypt() contra
---     auth.users.encrypted_password (o resumo bcrypt que o GoTrue grava — igual no Supabase hospedado e no kit do servidor
---     próprio, que usa o mesmo GoTrue). Escolhido em vez da "reautenticação recente pelo JWT (iat/amr)" porque: (a) prova que a
---     pessoa SABE a senha agora — um token roubado (XSS, aparelho destravado) não basta, nem nos minutos seguintes ao login;
---     (b) não depende do formato das declarações amr/iat do GoTrue, que mudam entre versões e que o refresh do token renova.
+--     CRIAR (primeira vez, ou depois de zerada) exige estar logado E confirmar a SENHA DE LOGIN: conferida no servidor com
+--     crypt() contra auth.users.encrypted_password (o resumo bcrypt que o GoTrue grava — igual no Supabase hospedado e no kit do
+--     servidor próprio). A senha de login NÃO basta sozinha (revisão de segurança 1, A1): quem tem a sessão (XSS, aparelho
+--     destravado, token copiado) troca a senha de login no Auth sem saber a atual — com a reautenticação do GoTrue desligada,
+--     ou pelo código enviado ao e-mail que costuma estar aberto no mesmo aparelho — e então saberia a "senha de login". Por isso:
+--     (a) a senha CRIADA nasce AGUARDANDO LIBERAÇÃO e só assina depois que alguém que pode desbloqueá-la
+--     (app.assinatura_pode_gerir: chefia imediata, direção ou administração; nunca o próprio servidor) a libera, com motivo e
+--     registro — a chefia confirma, pessoalmente ou por telefone, que foi o servidor quem a criou; a criação avisa na caixa de
+--     notificações (dfp_notificacoes) o próprio servidor e quem pode liberar; assinar com senha não liberada é recusado ANTES
+--     do bcrypt e sem contar erro (SENHA_AGUARDANDO_LIBERACAO); zerar também zera a liberação;
+--     (b) TROCAR exige a senha de assinatura ATUAL (não a de login), conferida com os MESMOS limites da assinatura (erros
+--     seguidos, por minuto e em 24 h; pode bloquear); a troca mantém a liberação. Quem esqueceu pede o zeramento à
+--     administração e cria outra (que volta a aguardar liberação).
+--     Recomendado também (docs/IMPLANTACAO.md, v2.14.2): ligar a reautenticação para troca de senha no Auth.
 --     Riscos (no contrato): a senha de login trafega até o banco dentro da chamada (TLS) — não ligue log_statement=all/registro
 --     de parâmetros; se o GoTrue um dia gravar outro algoritmo (argon2, contas importadas), a conferência falha FECHADA
 --     (SENHA_LOGIN_INDISPONIVEL) e é preciso redefinir a senha de login; conta só com código por e-mail (sem senha) precisa
 --     definir a senha de login antes. Erros da senha de login têm limite próprio (5 em 15 min).
---     5 erros SEGUIDOS de senha de assinatura → assinatura bloqueada; desbloqueio pela chefia imediata (coordenador da
---     coordenação do fiscal), pela direção ou pela administração, com motivo e registro; ninguém desbloqueia a própria. Trocar a
---     senha (com a senha de login) NÃO desbloqueia. O administrador só ZERA a senha de outro (nunca vê nem define); o próprio
---     servidor cria outra. Força bruta também por tempo: no máximo 5 tentativas por minuto e 15 erros em 24 h (mesmo com
---     desbloqueios no meio) — acima disso "aguarde". A senha errada NÃO levanta exceção (a contagem precisa ser gravada):
---     a RPC devolve {status:'recusado', codigo:...}.
+--     5 erros SEGUIDOS de senha de assinatura (ao assinar ou na senha atual ao trocar) → assinatura bloqueada; desbloqueio pela
+--     chefia imediata (coordenador da coordenação do fiscal), pela direção ou pela administração, com motivo e registro; ninguém
+--     desbloqueia a própria. Bloqueada, a senha não é trocada (a troca confere a atual). O administrador só ZERA a senha de outro
+--     (nunca vê nem define); o próprio servidor cria outra. Força bruta também por tempo: no máximo 5 tentativas por minuto e
+--     15 erros em 24 h (mesmo com desbloqueios no meio) — acima disso "aguarde". A senha errada NÃO levanta exceção (a contagem
+--     precisa ser gravada): a RPC devolve {status:'recusado', codigo:...}. As tentativas (app.assinatura_tentativas) são
+--     apagadas depois de 90 dias (job dfp-assinatura-tentativas-expurgo no pg_cron e, a cada conferência, as do próprio servidor).
 --  2. ASSINATURA (dfp_relatorio_assinar): só ONLINE (no servidor), só pelo FISCAL RESPONSÁVEL (dfp_demandas.fiscal_id = quem
 --     chama, qualquer papel — a ficha da chefia designada a ela mesma é assinada por ela). Ficha SEM fiscal designado (fila
 --     geral) não é assinada: a chefia designa antes. Ficha criada pela chefia e designada a um fiscal: assina o fiscal designado.
@@ -40,8 +50,10 @@
 --     do momento), data/hora do servidor, versão (1, 2, 3...), o conteúdo canônico e o seu SHA-256, código verificador
 --     (12 caracteres de um alfabeto sem 0/O/1/I, 60 bits aleatórios: XXXX-XXXX-XXXX, único), situação (valida/substituida) e o
 --     resumo do próprio registro. Idempotente: a mesma chave de idempotência, ou nova chamada do mesmo fiscal com a ficha igual
---     à assinada, devolve a assinatura existente (toque duplo não gera duas). O SHA-256 do PDF é registrado depois
---     (dfp_relatorio_registrar_pdf: uma vez, só pelo signatário).
+--     à assinada, devolve a assinatura existente (toque duplo não gera duas); se a assinatura daquela chave já foi substituída
+--     (devolução ou alteração autorizada no meio), a repetição é RECUSADA (DFP_ASSINATURA_SUBSTITUIDA), nunca "ok". O SHA-256
+--     do PDF é registrado depois (dfp_relatorio_registrar_pdf: uma vez, só pelo signatário, só com a assinatura VÁLIDA e com o
+--     arquivo já enviado — o objeto existe em storage.objects, balde dfp-documentos, e o dono é o usuário da sessão).
 --  3. CONTEÚDO DA FICHA (o que a assinatura cobre e a trava protege) = forma canônica app.relatorio_conteudo(ficha):
 --     {"formato":"dfp-relatorio-1","ficha_id":..,"municipio":..,"conteudo":{...}} onde "conteudo" é o payload da ficha
 --     MENOS as chaves livres (abaixo), MENOS chaves iniciadas por "_" (marcas do aparelho), MENOS valores null e "" ; fotos e
@@ -58,6 +70,12 @@
 --     concluida_em, devolucoes —, complexidade, origem_critica, tipo_vistoria e colunas geradas). Vínculos de documentos e da
 --     integração ficam em outras tabelas (não mexem na ficha). TODO o resto do payload é conteúdo (negação por padrão: campo
 --     novo do app nasce travado). Distribuição (fiscal_id) fica TRAVADA: quem assinou é o responsável.
+--     Revisão de segurança 1: na ficha assinada também ficam travados (a) o que o app usa para MOSTRAR e BAIXAR cada foto e
+--     documento — dataUrl (só pode sair: dfp_salvar_demanda o tira) e path (só de vazio para o caminho que o app grava,
+--     <município>/<ficha>/<sha256>.<jpg|png|webp|pdf>; assinar não exige o path, só o sha256) — (M1) e (b) as cópias
+--     payload.status/fiscalId/numeroFicha (mudar só para o valor da coluna) (M2). Chaves do payload iniciadas por "_" (marcas do
+--     aparelho, como _relatorio) são TIRADAS em toda gravação (gatilho dfp_demandas_zz_assinatura_ajustes; o servidor não
+--     guarda nenhuma) (B4).
 --  4. TRAVA NO SERVIDOR (gatilho dfp_demandas_zz_trava_assinatura, BEFORE UPDATE OR DELETE, o último dos BEFORE): ficha com
 --     assinatura VÁLIDA recusa qualquer mudança do conteúdo por qualquer caminho — dfp_salvar_demanda, REST direto (fiscal ou
 --     chefia), RPCs que mexem em demandas, papel de serviço e rotina sem sessão (42501, dica DFP_FICHA_ASSINADA). Regravar a
@@ -72,7 +90,16 @@
 --     próxima assinatura (versão 2, 3...) e, se estava "Validada", volta a "Pendente" (a autorização é a reabertura). O fiscal
 --     pode cancelar o próprio pedido pendente.
 --  6. DEVOLUÇÃO DA CHEFIA ("Não Validada") de ficha assinada destrava sem pedido (gatilho depois da gravação): a assinatura vira
---     "substituida" (motivo devolução) e o pedido pendente é encerrado; exige nova assinatura.
+--     "substituida" (motivo devolução) e o pedido pendente é encerrado; exige nova assinatura. Exige parecer (validacaoParecer)
+--     de 15+ caracteres (DFP_PARECER_DEVOLUCAO). A autoria é a do servidor da SESSÃO (app.servidor_id_atual()); sem sessão
+--     (rotina, dono do banco) fica nula e a trilha diz "sistema"; a trilha leva o papel de quem devolveu.
+--     NINGUÉM DESTRAVA NEM VALIDA A PRÓPRIA FICHA no regime da assinatura (app.relatorio_exige_assinatura, inclusive com
+--     assinatura válida): o fiscal_id da ficha não grava a passagem para "Não Validada" nem para "Validada" (42501,
+--     DFP_PROPRIA_FICHA — corrige por "Pedir para alterar"; quem valida é a chefia dele). Fichas fora do regime, como sempre.
+--     A ficha "Não Validada" gravada de novo como "Concluída" pelo próprio fiscal_id volta a "Pendente", QUALQUER que seja o
+--     papel dele (antes só o papel fiscal, em dfp_salvar_demanda) — gatilho dfp_demandas_zz_assinatura_ajustes.
+--     REDISTRIBUIÇÃO no regime: ficha concluída e sem assinatura válida não troca de fiscal_id se continua "Concluída" na mesma
+--     gravação (DFP_REDISTRIBUICAO_CONCLUIDA): a chefia reabre a ficha e o novo fiscal conclui e assina o relatório dele.
 --  7. VALIDAÇÃO DA CHEFIA continua depois da assinatura (ordem: assinar → chefia valida ou devolve), garantida NO BANCO para
 --     toda sessão (app 2.14.2, app 2.14.1 ainda instalado, chamada direta à API, rotina): uma ficha não fica "Validada" e
 --     concluída na vigência sem o relatório assinado (versão válida) — recusa a validação de ficha que já teve assinatura
@@ -82,8 +109,10 @@
 --     assinar) e "Não Validada" (devolver). app.relatorio_exige_assinatura.
 --  8. Consulta e auditoria: dfp_relatorio_situacao, dfp_relatorio_pedidos_pendentes, dfp_relatorio_pendencias,
 --     dfp_relatorio_verificar (interna, por código, só para quem vê a ficha — sem oráculo), dfp_assinatura_minha_senha,
---     dfp_assinatura_senhas_equipe. Tudo vai para a trilha (app.auditar), nunca a senha. Isolamento por município em todas as
---     consultas e RPCs; RLS nas tabelas novas (lê a assinatura/pedido quem lê a ficha; o signatário e o solicitante, os seus).
+--     dfp_assinatura_senhas_equipe, dfp_assinatura_liberar_senha. Tudo vai para a trilha (app.auditar), nunca a senha.
+--     Isolamento por município em todas as consultas e RPCs; RLS nas tabelas novas (lê a assinatura/pedido quem lê a ficha; o
+--     signatário e o solicitante, os seus). Pela API REST só as COLUNAS que o app lê (B6): conteúdo, declaração,
+--     registro_sha256, chave de idempotência, justificativas e motivos só pelas RPCs.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------------------------------- 0. Parâmetros
@@ -200,6 +229,9 @@ create table if not exists app.assinatura_senhas (
   zerada_por text,
   ultimo_uso_em timestamptz
 );
+-- liberação da senha CRIADA (A1 da revisão de segurança 1): nula = aguardando liberação por terceiro (app.assinatura_pode_gerir)
+alter table app.assinatura_senhas add column if not exists liberada_em timestamptz;
+alter table app.assinatura_senhas add column if not exists liberada_por text;
 create table if not exists app.assinatura_tentativas (
   id bigint generated always as identity primary key,
   servidor_id text not null,
@@ -360,7 +392,15 @@ create policy dfp_relatorio_pedidos_modulo on public.dfp_relatorio_pedidos as re
 drop policy if exists dfp_relatorio_pedidos_sandbox on public.dfp_relatorio_pedidos;
 create policy dfp_relatorio_pedidos_sandbox on public.dfp_relatorio_pedidos as restrictive for select to authenticated
   using (not (select public.is_sandbox_user()));
-grant select on table public.dfp_relatorio_assinaturas, public.dfp_relatorio_pedidos to authenticated;
+-- B6 (revisão de segurança 1): pela API REST, só as colunas que o app lê (AssinaturaRelatorio.carregarValidas; "situacao" é
+-- filtro). Conteúdo canônico, declaração, registro_sha256 e chave de idempotência NÃO vão para authenticated (contrato §5.3):
+-- o que o app precisa vem pelas RPCs (dfp_relatorio_situacao, _verificar...). Pedidos: o app não lê a tabela (usa as RPCs);
+-- ficam só os metadados, sem a justificativa e o motivo da decisão (texto livre). O "revoke all" acima também tira os
+-- privilégios de coluna (reaplicar não acumula).
+grant select (id, demanda_id, versao, codigo, situacao, servidor_id, servidor_nome, servidor_matricula, assinado_em, pdf_path, pdf_sha256)
+  on table public.dfp_relatorio_assinaturas to authenticated;
+grant select (id, demanda_id, assinatura_id, solicitante_id, situacao, criado_em, decidido_em)
+  on table public.dfp_relatorio_pedidos to authenticated;
 
 -- ---------------------------------------------------------------------------------------------- 3. Regras auxiliares
 -- quem vê a ficha: o MESMO critério da política dfp_demandas_select (mantenha as duas iguais)
@@ -447,21 +487,31 @@ as $$ select jsonb_build_object('status', 'recusado', 'codigo', p_codigo, 'mensa
     when 'SENHA_INCORRETA' then 'Senha de assinatura incorreta.'
     when 'SENHA_BLOQUEADA' then 'Assinatura bloqueada depois de 5 erros seguidos. Peça o desbloqueio à sua chefia imediata, à direção ou à administração.'
     when 'SENHA_NAO_CRIADA' then 'Você ainda não tem senha de assinatura (ou ela foi zerada pela administração). Crie a sua em Perfil › Senha de assinatura.'
+    when 'SENHA_AGUARDANDO_LIBERACAO' then 'Sua senha de assinatura foi criada e aguarda a liberação da sua chefia imediata (ou da direção/administração), que confirma com você, pessoalmente ou por telefone, que foi você quem a criou. Depois de liberada, é só assinar.'
     when 'AGUARDE' then 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.'
     when 'SENHA_LOGIN_INCORRETA' then 'Senha de login incorreta.'
     when 'SENHA_LOGIN_INDISPONIVEL' then 'Não foi possível conferir a sua senha de login. Defina (ou redefina) a senha de login e tente de novo.'
     else 'Operação recusada.' end) || coalesce(p_extra, '{}'::jsonb) $$;
 
--- confere a senha de assinatura (conta erros, bloqueia, limita por tempo). NÃO levanta exceção: a contagem precisa ser gravada
-create or replace function app.assinatura_conferir(p_me public.dfp_servidores, p_pin text) returns jsonb
+-- confere a senha de assinatura (conta erros, bloqueia, limita por tempo). NÃO levanta exceção: a contagem precisa ser gravada.
+-- p_finalidade: 'assinatura' (assinar: exige a senha LIBERADA e registra o uso) ou 'troca' (a senha ATUAL ao trocar: mesmos
+-- limites e mesma contagem de erros, sem exigir a liberação — a troca a mantém como está). (A1 da revisão de segurança 1)
+drop function if exists app.assinatura_conferir(public.dfp_servidores, text);   -- versão anterior (2 argumentos) desta migração
+create or replace function app.assinatura_conferir(p_me public.dfp_servidores, p_pin text, p_finalidade text default 'assinatura') returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare s app.assinatura_senhas; v_ok boolean; v_n integer; v_err integer;
 begin
   perform pg_advisory_xact_lock(hashtext('dfp_assinatura_senha:' || p_me.id));
+  -- LGPD (B7): as tentativas do próprio servidor com mais de 90 dias saem aqui também (além do job diário)
+  delete from app.assinatura_tentativas t where t.servidor_id = p_me.id and t.em < clock_timestamp() - interval '90 days';
   select * into s from app.assinatura_senhas x where x.servidor_id = p_me.id for update;
   if s.servidor_id is null or s.resumo is null then
     return app.assinatura_recusa('SENHA_NAO_CRIADA', jsonb_build_object('zerada', s.zerada_em is not null));
+  end if;
+  -- senha criada e ainda não liberada por terceiro: recusada ANTES do bcrypt e sem contar erro
+  if p_finalidade = 'assinatura' and s.liberada_em is null then
+    return app.assinatura_recusa('SENHA_AGUARDANDO_LIBERACAO', jsonb_build_object('criada_em', s.criada_em));
   end if;
   if s.bloqueada_em is not null then return app.assinatura_recusa('SENHA_BLOQUEADA'); end if;
   -- limitação por tempo (antes de conferir; não conta como erro)
@@ -474,14 +524,18 @@ begin
   v_ok := coalesce(p_pin, '') ~ '^[0-9]{6}$' and extensions.crypt(app.assinatura_pin_material(p_me.id, p_pin), s.resumo) = s.resumo;
   insert into app.assinatura_tentativas (servidor_id, tenant_id, tipo, ok) values (p_me.id, p_me.tenant_id, 'assinatura', v_ok);
   if v_ok then
-    update app.assinatura_senhas x set erros_seguidos = 0, ultimo_uso_em = now() where x.servidor_id = p_me.id;
+    update app.assinatura_senhas x set erros_seguidos = 0,
+           ultimo_uso_em = case when p_finalidade = 'assinatura' then now() else x.ultimo_uso_em end
+     where x.servidor_id = p_me.id;
     return jsonb_build_object('status', 'ok');
   end if;
   v_err := s.erros_seguidos + 1;
   update app.assinatura_senhas x set erros_seguidos = v_err, bloqueada_em = case when v_err >= 5 then now() end where x.servidor_id = p_me.id;
-  perform app.auditar('ASSINATURA_SENHA_ERRO', 'assinatura_senha', p_me.id, jsonb_build_object('erros_seguidos', v_err), p_me.tenant_id);
+  perform app.auditar('ASSINATURA_SENHA_ERRO', 'assinatura_senha', p_me.id,
+    jsonb_build_object('erros_seguidos', v_err, 'finalidade', coalesce(p_finalidade, 'assinatura')), p_me.tenant_id);
   if v_err >= 5 then
-    perform app.auditar('ASSINATURA_SENHA_BLOQUEADA', 'assinatura_senha', p_me.id, jsonb_build_object('erros_seguidos', v_err), p_me.tenant_id);
+    perform app.auditar('ASSINATURA_SENHA_BLOQUEADA', 'assinatura_senha', p_me.id,
+      jsonb_build_object('erros_seguidos', v_err, 'finalidade', coalesce(p_finalidade, 'assinatura')), p_me.tenant_id);
     return app.assinatura_recusa('SENHA_BLOQUEADA');
   end if;
   return app.assinatura_recusa('SENHA_INCORRETA', jsonb_build_object('tentativas_restantes', 5 - v_err));
@@ -494,6 +548,7 @@ as $$
 declare v_h text; v_ok boolean; v_n integer;
 begin
   perform pg_advisory_xact_lock(hashtext('dfp_assinatura_senha:' || p_me.id));
+  delete from app.assinatura_tentativas t where t.servidor_id = p_me.id and t.em < clock_timestamp() - interval '90 days';   -- LGPD (B7)
   select count(*) into v_n from app.assinatura_tentativas t
    where t.servidor_id = p_me.id and t.tipo = 'login' and not t.ok and t.em > clock_timestamp() - interval '15 minutes';
   if v_n >= 5 then return app.assinatura_recusa('AGUARDE', jsonb_build_object('aguarde_segundos', 900)); end if;
@@ -506,6 +561,39 @@ begin
     return app.assinatura_recusa('SENHA_LOGIN_INCORRETA', jsonb_build_object('tentativas_restantes', greatest(0, 4 - v_n)));
   end if;
   return jsonb_build_object('status', 'ok');
+end $$;
+
+-- quem pode LIBERAR (e desbloquear) a senha de p_alvo: os mesmos de app.assinatura_pode_gerir, ativos e fora do sandbox (A1)
+create or replace function app.assinatura_liberadores(p_alvo public.dfp_servidores) returns text[]
+language sql stable security definer set search_path = ''
+as $$ select coalesce(array_agg(c.id order by c.id), '{}'::text[]) from public.dfp_servidores c
+       where c.tenant_id = p_alvo.tenant_id and c.ativo and not coalesce(c.sandbox, false) and app.assinatura_pode_gerir(c, p_alvo) $$;
+
+-- avisos na caixa de notificações (dfp_notificacoes, Fase 6; deduplicada por chave_dedup). Tipos acrescentados à restrição
+-- existente SEM perder os que outras migrações já colocaram (lê a restrição atual — mesmo modo da 2.15).
+do $$
+declare v_def text; v_vals text[]; v_novos text[] := array['ASSINATURA_SENHA_CRIADA', 'ASSINATURA_SENHA_LIBERAR', 'ASSINATURA_SENHA_LIBERADA'];
+begin
+  select pg_get_constraintdef(c.oid) into v_def from pg_constraint c
+   where c.conrelid = 'public.dfp_notificacoes'::regclass and c.conname = 'dfp_notificacoes_tipo_check';
+  if v_def is null then return; end if;   -- sem restrição de tipos: nada a acrescentar
+  select coalesce(array_agg(distinct m[1]), '{}') into v_vals from regexp_matches(v_def, '\m([A-Z][A-Z0-9_]{2,})\M', 'g') m
+   where m[1] not in ('CHECK', 'ANY', 'ARRAY', 'TEXT', 'AND', 'OR', 'NOT', 'NULL', 'IN');
+  if v_vals @> v_novos then return; end if;
+  v_vals := array(select distinct x from unnest(v_vals || v_novos) x order by 1);
+  alter table public.dfp_notificacoes drop constraint if exists dfp_notificacoes_tipo_check;
+  execute format('alter table public.dfp_notificacoes add constraint dfp_notificacoes_tipo_check check (tipo = any (%L::text[]))', v_vals);
+end $$;
+
+-- aviso sem derrubar a operação: se a restrição de tipos for refeita sem estes tipos (reaplicar uma migração antiga), o aviso é
+-- descartado com um WARNING e a criação/liberação da senha continua (a trilha de auditoria registra do mesmo jeito)
+create or replace function app.assinatura_notificar(p_alvo public.dfp_servidores, p_dest text, p_tipo text, p_dedup text, p_titulo text, p_msg text)
+returns boolean language plpgsql security definer set search_path = ''
+as $$ begin
+  return app.notificar(p_alvo.tenant_id, p_dest, p_tipo, p_alvo.id, p_dedup, p_titulo, p_msg);
+exception when check_violation or foreign_key_violation then
+  raise warning 'DFP: aviso % não gravado (%)', p_tipo, sqlerrm;
+  return false;
 end $$;
 
 -- contexto do aparelho para a trilha: só identificador do aparelho e navegador (texto curto); nada de coordenada solta
@@ -593,10 +681,45 @@ language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = p_demanda_id)
           or (app.assinatura_vigencia() <= now() and coalesce(p_concluida_em >= app.assinatura_vigencia(), false)) $$;
 
+-- M1 (revisão de segurança 1): o que o app usa para MOSTRAR e BAIXAR cada foto/documento da ficha assinada. dataUrl (a imagem
+-- embutida, que o app mostra e imprime): igual, ou só sai (dfp_salvar_demanda a tira — nunca entra outra). path (o arquivo que o
+-- app baixa do balde dfp-evidencias): igual, ou de vazio para o caminho que o app grava (EvidenceStore.uploadPending:
+-- <município>/<ficha>/<sha256 do item>.<jpg|png|webp|pdf>) — assinar não exige o path, só o sha256. size, width, height,
+-- stored, ocrPreview continuam livres (não mudam o que se mostra). Compara item a item, na mesma posição (a lista é conteúdo).
+create or replace function app.relatorio_anexos_guarda_ok(p_old jsonb, p_new jsonb, p_tenant text, p_ficha text) returns boolean
+language plpgsql immutable set search_path = ''
+as $$
+declare l text; r record; vo jsonb; vn jsonb; po text; pn text; sha text;
+begin
+  foreach l in array array['fotos', 'docsFiscais'] loop
+    for r in select o.x as velho, n.x as novo
+               from jsonb_array_elements(case when jsonb_typeof(p_old->l) = 'array' then p_old->l else '[]'::jsonb end) with ordinality o(x, i)
+               full join jsonb_array_elements(case when jsonb_typeof(p_new->l) = 'array' then p_new->l else '[]'::jsonb end) with ordinality n(x, i)
+                 on n.i = o.i loop
+      vo := case when jsonb_typeof(r.velho) = 'object' then r.velho else '{}'::jsonb end;
+      vn := case when jsonb_typeof(r.novo) = 'object' then r.novo else '{}'::jsonb end;
+      if jsonb_typeof(vn->'dataUrl') is distinct from 'null' and vn ? 'dataUrl' and (vn->'dataUrl') is distinct from (vo->'dataUrl') then
+        return false;
+      end if;
+      po := nullif(btrim(coalesce(vo->>'path', '')), '');
+      pn := nullif(btrim(coalesce(vn->>'path', '')), '');
+      if pn is distinct from po then
+        sha := vn->>'sha256';
+        if po is not null or coalesce(sha, '') !~ '^[0-9a-f]{64}$'
+           or not (pn = any (array[p_tenant || '/' || p_ficha || '/' || sha || '.jpg', p_tenant || '/' || p_ficha || '/' || sha || '.png',
+                                   p_tenant || '/' || p_ficha || '/' || sha || '.webp', p_tenant || '/' || p_ficha || '/' || sha || '.pdf'])) then
+          return false;
+        end if;
+      end if;
+    end loop;
+  end loop;
+  return true;
+end $$;
+
 create or replace function app.relatorio_trava() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
-declare a public.dfp_relatorio_assinaturas;
+declare a public.dfp_relatorio_assinaturas; v_eu text;
 begin
   if tg_op = 'DELETE' then
     if exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id) then
@@ -613,43 +736,110 @@ begin
     end if;
     return new;
   end if;
+  -- A2 (revisão de segurança 1): no regime da assinatura, ninguém DEVOLVE nem VALIDA a própria ficha (o fiscal_id dela, qualquer
+  -- papel). A devolução destravaria o relatório assinado sem pedido nem terceiro; a validação seria autovalidação.
+  v_eu := app.servidor_id_atual();
+  if v_eu is not null and (v_eu = old.fiscal_id or v_eu = new.fiscal_id)
+     and new.validacao_status in ('Não Validada', 'Validada') and new.validacao_status is distinct from old.validacao_status
+     and app.relatorio_exige_assinatura(old.id, new.concluida_em) then
+    raise exception 'DFP: você é o fiscal responsável por esta ficha — não pode devolvê-la nem validá-la. Para corrigir o relatório assinado, toque em "Pedir para alterar"; quem valida (ou devolve) é a sua chefia. Nada foi gravado.'
+      using errcode = '42501', hint = 'DFP_PROPRIA_FICHA';
+  end if;
   select * into a from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id and x.situacao = 'valida';
   if a.id is not null then
+    -- B1: a devolução de ficha assinada destrava o relatório: exige o parecer (o motivo fica na trilha)
+    if new.validacao_status = 'Não Validada' and old.validacao_status is distinct from 'Não Validada'
+       and length(regexp_replace(btrim(coalesce(new.payload->>'validacaoParecer', '')), '\s+', ' ', 'g')) < 15 then
+      raise exception 'DFP: para devolver uma ficha com o relatório assinado, escreva o parecer (mínimo 15 caracteres) — a devolução destrava o relatório. Nada foi gravado.'
+        using errcode = '22023', hint = 'DFP_PARECER_DEVOLUCAO';
+    end if;
     if app.relatorio_conteudo(new) is distinct from app.relatorio_conteudo(old)
        or app.relatorio_colunas(new) is distinct from app.relatorio_colunas(old) then
       raise exception 'DFP: esta ficha tem o relatório assinado (versão %, código %) e não pode ser alterada. Para corrigir, toque em "Pedir para alterar" — a chefia imediata autoriza. Nada foi gravado.',
         a.versao, a.codigo using errcode = '42501', hint = 'DFP_FICHA_ASSINADA';
     end if;
-  elsif new.validacao_status = 'Validada'
-        and (old.validacao_status is distinct from 'Validada' or new.concluida_em is distinct from old.concluida_em)
-        and app.relatorio_exige_assinatura(old.id, new.concluida_em) then
-    if exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id) then
-      raise exception 'DFP: o relatório desta ficha foi destravado para correção e aguarda a nova assinatura do fiscal — valide depois que ele assinar de novo.'
+    -- M1: imagem e caminho das fotos/documentos (o que o app mostra e baixa)
+    if not app.relatorio_anexos_guarda_ok(old.payload, new.payload, old.tenant_id, old.id) then
+      raise exception 'DFP: esta ficha tem o relatório assinado (versão %, código %): a imagem e o arquivo das fotos e documentos não podem ser trocados (só o envio de um arquivo ainda não enviado, no caminho dele). Nada foi gravado.',
+        a.versao, a.codigo using errcode = '42501', hint = 'DFP_FICHA_ASSINADA';
+    end if;
+    -- M2: as cópias do status, do fiscal e do número no payload (o app as lê) só mudam para o valor da coluna (que está travada)
+    if exists (select 1 from (values ('status', new.status), ('fiscalId', new.fiscal_id), ('numeroFicha', new.numero_ficha)) c(k, col)
+                where (case when jsonb_typeof(new.payload) = 'object' then new.payload->c.k end)
+                        is distinct from (case when jsonb_typeof(old.payload) = 'object' then old.payload->c.k end)
+                  and (case when jsonb_typeof(new.payload) = 'object' then new.payload->>c.k end) is distinct from c.col) then
+      raise exception 'DFP: esta ficha tem o relatório assinado (versão %, código %): status, fiscal e número da ficha não podem ser alterados. Para corrigir, toque em "Pedir para alterar". Nada foi gravado.',
+        a.versao, a.codigo using errcode = '42501', hint = 'DFP_FICHA_ASSINADA';
+    end if;
+  else
+    -- I1: no regime, a ficha CONCLUÍDA e sem assinatura válida não passa a outro fiscal continuando concluída (o novo fiscal
+    -- assinaria o relatório escrito por outro): a chefia reabre a ficha (status diferente de "Concluída") e o novo fiscal conclui
+    -- e assina. Designar o primeiro fiscal (ficha sem fiscal) continua permitido.
+    if coalesce(old.fiscal_id, '') <> '' and new.fiscal_id is distinct from old.fiscal_id
+       and old.status = 'Concluída' and new.status = 'Concluída'
+       and app.relatorio_exige_assinatura(old.id, old.concluida_em) then
+      raise exception 'DFP: esta ficha está concluída e o relatório aguarda a assinatura do fiscal responsável — para passá-la a outro fiscal, reabra a ficha (status diferente de "Concluída"); o novo fiscal conclui e assina. Nada foi gravado.'
+        using errcode = '22023', hint = 'DFP_REDISTRIBUICAO_CONCLUIDA';
+    end if;
+    if new.validacao_status = 'Validada'
+       and (old.validacao_status is distinct from 'Validada' or new.concluida_em is distinct from old.concluida_em)
+       and app.relatorio_exige_assinatura(old.id, new.concluida_em) then
+      if exists (select 1 from public.dfp_relatorio_assinaturas x where x.demanda_id = old.id) then
+        raise exception 'DFP: o relatório desta ficha foi destravado para correção e aguarda a nova assinatura do fiscal — valide depois que ele assinar de novo.'
+          using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
+      end if;
+      raise exception 'DFP: o relatório desta ficha ainda não foi assinado pelo fiscal — valide depois que ele assinar ("Assinar e gerar relatório").'
         using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
     end if;
-    raise exception 'DFP: o relatório desta ficha ainda não foi assinado pelo fiscal — valide depois que ele assinar ("Assinar e gerar relatório").'
-      using errcode = '22023', hint = 'DFP_AGUARDANDO_ASSINATURA';
   end if;
   return new;
 end $$;
 
--- devolução da chefia ("Não Validada") destrava a ficha assinada sem pedido — regra 6
+-- Ajustes antes da gravação (BEFORE INSERT OR UPDATE; depois de dfp_demandas_antes_gravar e antes da trava, pela ordem
+-- alfabética dos gatilhos): vale para toda sessão (app, REST, RPC, papel de serviço, rotina).
+--  B4: tira do payload as chaves de nível superior iniciadas por "_" (marcas do aparelho: _relatorio, _pendente, _dono...). O
+--      app as tira antes de enviar (lightDemandaPayload) e o servidor não guarda nenhuma; uma marca gravada pela API (ex.:
+--      _relatorio falso) seria lida pelo app como situação da assinatura.
+--  M4: a ficha "Não Validada" gravada de novo como "Concluída" pelo PRÓPRIO fiscal_id volta a "Pendente", qualquer que seja o papel
+--      (a regra de dfp_salvar_demanda valia só para o papel fiscal: a chefia que é fiscal da ficha ficava sem saída).
+create or replace function app.relatorio_ajustes() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare v_eu text;
+begin
+  if jsonb_typeof(new.payload) = 'object' and exists (select 1 from jsonb_object_keys(new.payload) k where left(k, 1) = '_') then
+    new.payload := (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(new.payload) e where left(e.key, 1) <> '_');
+  end if;
+  if tg_op = 'UPDATE' and old.validacao_status = 'Não Validada' and new.validacao_status = 'Não Validada' and new.status = 'Concluída' then
+    v_eu := app.servidor_id_atual();
+    if v_eu is not null and v_eu = new.fiscal_id then
+      new.validacao_status := 'Pendente';
+      if jsonb_typeof(new.payload) = 'object' then new.payload := new.payload || jsonb_build_object('validacaoStatus', 'Pendente'); end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- devolução da chefia ("Não Validada") destrava a ficha assinada sem pedido — regra 6. Autoria: o servidor da SESSÃO (B5 da
+-- revisão de segurança 1 — antes herdava o último editor); sem sessão (rotina, dono do banco, papel de serviço) fica NULA e a
+-- trilha registra "sistema". A trilha leva também o papel de quem devolveu (B1).
 create or replace function app.relatorio_apos_devolucao() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
-declare a public.dfp_relatorio_assinaturas; v_por text := coalesce(new.atualizado_por, app.servidor_id_atual());
+declare a public.dfp_relatorio_assinaturas; v_por text := app.servidor_id_atual(); v_papel text;
 begin
+  select s.role into v_papel from public.dfp_servidores s where s.id = v_por;
   update public.dfp_relatorio_assinaturas x set situacao = 'substituida', substituida_em = now(), substituida_motivo = 'devolucao_chefia',
          substituida_por = v_por
    where x.demanda_id = new.id and x.situacao = 'valida'
   returning * into a;
   if a.id is null then return null; end if;
-  update public.dfp_relatorio_pedidos r set situacao = 'cancelado', decidido_em = now(), decidido_por = (select s.id from public.dfp_servidores s where s.id = v_por),
+  update public.dfp_relatorio_pedidos r set situacao = 'cancelado', decidido_em = now(), decidido_por = v_por,
          decidido_papel = 'devolucao', motivo_decisao = 'Ficha devolvida pela chefia ("Não Validada"): destravada para correção sem precisar do pedido.'
    where r.demanda_id = new.id and r.situacao = 'pendente';
   perform app.auditar('RELATORIO_DESTRAVADO_DEVOLUCAO', 'demanda', new.id,
-    jsonb_build_object('assinatura_id', a.id, 'versao', a.versao, 'codigo', a.codigo, 'por', v_por,
-                       'parecer', left(coalesce(new.payload->>'validacaoParecer', ''), 300)), new.tenant_id);
+    jsonb_build_object('assinatura_id', a.id, 'versao', a.versao, 'codigo', a.codigo, 'por', coalesce(v_por, 'sistema'),
+                       'papel', coalesce(v_papel, 'sistema'), 'parecer', left(coalesce(new.payload->>'validacaoParecer', ''), 300)), new.tenant_id);
   return null;
 end $$;
 
@@ -660,6 +850,10 @@ do $$ begin
     create trigger dfp_demandas_zz_trava_assinatura before insert or update or delete on public.dfp_demandas
       for each row execute function app.relatorio_trava();
   end if;
+  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_assinatura_ajustes') then
+    create trigger dfp_demandas_zz_assinatura_ajustes before insert or update on public.dfp_demandas
+      for each row execute function app.relatorio_ajustes();
+  end if;
   if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.dfp_demandas'::regclass and t.tgname = 'dfp_demandas_zz_assinatura_devolucao') then
     create trigger dfp_demandas_zz_assinatura_devolucao after update of validacao_status on public.dfp_demandas
       for each row when (new.validacao_status = 'Não Validada' and old.validacao_status is distinct from 'Não Validada')
@@ -668,12 +862,20 @@ do $$ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------- 5. RPCs da senha de assinatura
--- Criar ou trocar: p = {senha_login, nova_senha, confirmacao?, contexto?} → {status:'ok', acao:'criada'|'trocada', bloqueada} |
--- {status:'recusado', codigo: SENHA_LOGIN_INCORRETA|SENHA_LOGIN_INDISPONIVEL|AGUARDE, mensagem, ...}
+-- Criar ou trocar (A1 da revisão de segurança 1):
+--   CRIAR (não tem senha, ou foi zerada): p = {senha_login, nova_senha, confirmacao?, contexto?} — confere a senha de LOGIN; a senha
+--     nasce AGUARDANDO LIBERAÇÃO (só assina depois que a chefia imediata, a direção ou a administração a libera) e a criação avisa o
+--     próprio servidor e quem pode liberar (dfp_notificacoes).
+--   TROCAR (já tem senha): p = {senha_atual, nova_senha, confirmacao?, contexto?} — confere a senha de ASSINATURA atual (não a de
+--     login), com os mesmos limites da assinatura (erros seguidos, por minuto, em 24 h; pode bloquear). Mantém a liberação.
+-- → {status:'ok', acao:'criada'|'trocada', bloqueada, aguardando_liberacao} |
+--   {status:'recusado', codigo: SENHA_LOGIN_INCORRETA|SENHA_LOGIN_INDISPONIVEL|SENHA_INCORRETA|SENHA_BLOQUEADA|AGUARDE, mensagem, ...}
+-- Erros: DFP_ENTRADA_INVALIDA, DFP_SENHA_FRACA, DFP_SENHA_CONFIRMACAO, DFP_SENHA_ATUAL (trocar sem a senha atual de 6 dígitos)
 create or replace function public.dfp_assinatura_definir_senha(p jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
-declare v_me public.dfp_servidores := app.exigir_servidor(); v_nova text; v_r jsonb; s app.assinatura_senhas; v_criada boolean;
+declare v_me public.dfp_servidores := app.exigir_servidor(); v_nova text; v_atual text; v_r jsonb; s app.assinatura_senhas;
+        v_criada boolean; v_em timestamptz; v_dest text;
 begin
   if p is null or jsonb_typeof(p) <> 'object' then
     raise exception 'DFP: dados inválidos' using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA';
@@ -689,23 +891,58 @@ begin
     raise exception 'DFP: senha de assinatura fácil demais — evite números repetidos, sequências (123456), padrões e a sua matrícula.'
       using errcode = '22023', hint = 'DFP_SENHA_FRACA';
   end if;
-  v_r := app.assinatura_conferir_login(v_me, p->>'senha_login');
+  perform pg_advisory_xact_lock(hashtext('dfp_assinatura_senha:' || v_me.id));
+  select * into s from app.assinatura_senhas x where x.servidor_id = v_me.id;
+  v_criada := s.servidor_id is null or s.resumo is null;
+  if v_criada then
+    v_r := app.assinatura_conferir_login(v_me, p->>'senha_login');
+  else
+    -- TROCAR: a senha de assinatura ATUAL (a senha de login não basta: quem tem a sessão troca a de login no Auth)
+    v_atual := p->>'senha_atual';
+    if coalesce(v_atual, '') !~ '^[0-9]{6}$' then
+      raise exception 'DFP: para trocar a senha de assinatura, digite a senha de assinatura ATUAL (6 dígitos). Se você a esqueceu, peça à administração para zerá-la e crie outra.'
+        using errcode = '22023', hint = 'DFP_SENHA_ATUAL';
+    end if;
+    v_r := app.assinatura_conferir(v_me, v_atual, 'troca');
+  end if;
   if v_r->>'status' <> 'ok' then return v_r; end if;
   select * into s from app.assinatura_senhas x where x.servidor_id = v_me.id for update;
-  v_criada := s.servidor_id is null or s.resumo is null;
+  v_em := clock_timestamp();   -- (não now(): zerar e criar de novo na mesma transação gera outro aviso, com outra chave)
   insert into app.assinatura_senhas as x (servidor_id, tenant_id, resumo, criada_em)
-  values (v_me.id, v_me.tenant_id, extensions.crypt(app.assinatura_pin_material(v_me.id, v_nova), extensions.gen_salt('bf', 12)), now())
+  values (v_me.id, v_me.tenant_id, extensions.crypt(app.assinatura_pin_material(v_me.id, v_nova), extensions.gen_salt('bf', 12)), v_em)
   on conflict (servidor_id) do update set
     resumo = excluded.resumo,
-    criada_em = case when x.resumo is null then now() else x.criada_em end,
-    trocada_em = case when x.resumo is null then x.trocada_em else now() end,
-    erros_seguidos = case when x.bloqueada_em is null then 0 else x.erros_seguidos end;   -- trocar NÃO desbloqueia
+    criada_em = case when x.resumo is null then v_em else x.criada_em end,
+    trocada_em = case when x.resumo is null then x.trocada_em else v_em end,
+    -- criar (inclusive depois de zerada) → aguardando liberação; trocar → mantém a liberação
+    liberada_em = case when x.resumo is null then null else x.liberada_em end,
+    liberada_por = case when x.resumo is null then null else x.liberada_por end,
+    erros_seguidos = case when x.bloqueada_em is null then 0 else x.erros_seguidos end;   -- não desbloqueia
+  select * into s from app.assinatura_senhas x where x.servidor_id = v_me.id;
   perform app.auditar(case when v_criada then 'ASSINATURA_SENHA_CRIADA' else 'ASSINATURA_SENHA_TROCADA' end, 'assinatura_senha', v_me.id,
-    jsonb_build_object('apos_zeramento', coalesce(s.zerada_em is not null and s.resumo is null, false), 'bloqueada', coalesce(s.bloqueada_em is not null, false),
-                       'confirmacao', 'senha_login'),
+    jsonb_build_object('apos_zeramento', v_criada and s.zerada_em is not null, 'bloqueada', s.bloqueada_em is not null,
+                       'confirmacao', case when v_criada then 'senha_login' else 'senha_assinatura_atual' end,
+                       'aguardando_liberacao', s.liberada_em is null,
+                       'liberadores', case when v_criada then to_jsonb(app.assinatura_liberadores(v_me)) end),
     v_me.tenant_id, 'app', app.relatorio_contexto(p->'contexto'));
+  if v_criada then
+    -- avisos: o próprio servidor (se não foi ele, procura a chefia) e quem pode liberar
+    perform app.assinatura_notificar(v_me, v_me.id, 'ASSINATURA_SENHA_CRIADA',
+      'ASSINATURA_SENHA_CRIADA:' || v_me.id || ':' || to_char(v_em at time zone 'UTC', 'YYYYMMDDHH24MISSUS'),
+      'Senha de assinatura criada — aguarda liberação',
+      'Sua senha de assinatura do relatório foi criada em ' || to_char(v_em at time zone app.fuso(v_me.tenant_id), 'DD/MM/YYYY HH24:MI')
+      || ' e aguarda a liberação da sua chefia, que vai confirmar com você que foi você quem a criou. Se NÃO foi você, avise a chefia agora.');
+    foreach v_dest in array app.assinatura_liberadores(v_me) loop
+      perform app.assinatura_notificar(v_me, v_dest, 'ASSINATURA_SENHA_LIBERAR',
+        'ASSINATURA_SENHA_LIBERAR:' || v_me.id || ':' || to_char(v_em at time zone 'UTC', 'YYYYMMDDHH24MISSUS') || ':' || v_dest,
+        'Liberar senha de assinatura: ' || v_me.nome,
+        v_me.nome || ' (matrícula ' || coalesce(nullif(btrim(v_me.matricula), ''), 'sem matrícula') || ') criou a senha de assinatura do relatório em '
+        || to_char(v_em at time zone app.fuso(v_me.tenant_id), 'DD/MM/YYYY HH24:MI')
+        || '. Confirme com o servidor, pessoalmente ou por telefone, que foi ele quem a criou e libere em Assinaturas da equipe.');
+    end loop;
+  end if;
   return jsonb_build_object('status', 'ok', 'acao', case when v_criada then 'criada' else 'trocada' end,
-                            'bloqueada', coalesce(s.bloqueada_em is not null, false));
+                            'bloqueada', s.bloqueada_em is not null, 'aguardando_liberacao', s.liberada_em is null);
 end $$;
 
 -- situação da MINHA senha de assinatura (nunca o resumo)
@@ -718,7 +955,49 @@ begin
   return jsonb_build_object('criada', s.resumo is not null, 'bloqueada', s.bloqueada_em is not null, 'bloqueada_em', s.bloqueada_em,
     'erros_seguidos', coalesce(s.erros_seguidos, 0), 'tentativas_restantes', case when s.bloqueada_em is not null then 0 else 5 - coalesce(s.erros_seguidos, 0) end,
     'criada_em', s.criada_em, 'trocada_em', s.trocada_em, 'zerada_em', s.zerada_em, 'ultimo_uso_em', s.ultimo_uso_em,
+    'aguardando_liberacao', s.resumo is not null and s.liberada_em is null, 'liberada_em', s.liberada_em,
+    'liberada_por_nome', (select x.nome from public.dfp_servidores x where x.id = s.liberada_por),
+    'liberadores', case when s.resumo is not null and s.liberada_em is null then coalesce((
+        select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'papel', c.role) order by c.role, c.nome)
+          from public.dfp_servidores c where c.id = any (app.assinatura_liberadores(v_me))), '[]'::jsonb) end,
     'declaracao', app.relatorio_declaracao(v_me), 'matricula_cadastrada', coalesce(btrim(v_me.matricula), '') <> '');
+end $$;
+
+-- liberação da senha criada (A1): p = {servidor_id, motivo} — quem pode desbloquear (chefia imediata, direção, administração);
+-- nunca a própria. A chefia confirma com o servidor, pessoalmente ou por telefone, que foi ele quem criou a senha.
+create or replace function public.dfp_assinatura_liberar_senha(p jsonb) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare v_me public.dfp_servidores := app.exigir_servidor(); v_alvo public.dfp_servidores; s app.assinatura_senhas;
+        v_mot text := regexp_replace(btrim(coalesce(p->>'motivo', '')), '\s+', ' ', 'g');
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'DFP: dados inválidos' using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA'; end if;
+  select * into v_alvo from public.dfp_servidores x where x.id = p->>'servidor_id' and x.tenant_id = v_me.tenant_id;
+  if v_alvo.id is null then raise exception 'DFP: servidor não encontrado' using errcode = '22023', hint = 'DFP_SERVIDOR_NAO_ENCONTRADO'; end if;
+  if not app.assinatura_pode_gerir(v_me, v_alvo) then
+    raise exception 'DFP: quem libera a senha de assinatura é a chefia imediata do servidor, a direção ou a administração (ninguém libera a própria).'
+      using errcode = '42501', hint = 'DFP_SEM_PERMISSAO';
+  end if;
+  if length(v_mot) < 10 then
+    raise exception 'DFP: informe como confirmou com o servidor que foi ele quem criou a senha (mínimo 10 caracteres)' using errcode = '22023', hint = 'DFP_MOTIVO';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('dfp_assinatura_senha:' || v_alvo.id));
+  select * into s from app.assinatura_senhas x where x.servidor_id = v_alvo.id for update;
+  if s.resumo is null then
+    return jsonb_build_object('status', 'ok', 'liberada', false, 'mensagem', 'Este servidor não tem senha de assinatura criada.');
+  end if;
+  if s.liberada_em is not null then
+    return jsonb_build_object('status', 'ok', 'liberada', false, 'mensagem', 'A senha de assinatura deste servidor já está liberada.');
+  end if;
+  update app.assinatura_senhas x set liberada_em = now(), liberada_por = v_me.id where x.servidor_id = v_alvo.id;
+  perform app.auditar('ASSINATURA_SENHA_LIBERADA', 'assinatura_senha', v_alvo.id,
+    jsonb_build_object('motivo', left(v_mot, 300), 'por', v_me.id, 'papel', v_me.role, 'criada_em', s.criada_em, 'bloqueada', s.bloqueada_em is not null),
+    v_me.tenant_id);
+  perform app.assinatura_notificar(v_alvo, v_alvo.id, 'ASSINATURA_SENHA_LIBERADA',
+    'ASSINATURA_SENHA_LIBERADA:' || v_alvo.id || ':' || to_char(s.criada_em at time zone 'UTC', 'YYYYMMDDHH24MISSUS'),
+    'Senha de assinatura liberada',
+    'Sua senha de assinatura do relatório foi liberada por ' || v_me.nome || '. Você já pode assinar.');
+  return jsonb_build_object('status', 'ok', 'liberada', true);
 end $$;
 
 -- desbloqueio: p = {servidor_id, motivo} — chefia imediata, direção ou administração; nunca a própria
@@ -745,7 +1024,8 @@ begin
   return jsonb_build_object('status', 'ok', 'desbloqueada', true);
 end $$;
 
--- zerar (administração): p = {servidor_id, motivo} — invalida a senha do outro na hora; ele cria outra (com a senha de login)
+-- zerar (administração): p = {servidor_id, motivo} — invalida a senha do outro na hora e zera a liberação; ele cria outra (com a
+-- senha de login), que volta a aguardar liberação
 create or replace function public.dfp_assinatura_zerar_senha(p jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -758,19 +1038,22 @@ begin
   select * into v_alvo from public.dfp_servidores x where x.id = p->>'servidor_id' and x.tenant_id = v_me.tenant_id;
   if v_alvo.id is null then raise exception 'DFP: servidor não encontrado' using errcode = '22023', hint = 'DFP_SERVIDOR_NAO_ENCONTRADO'; end if;
   if v_alvo.id = v_me.id then
-    raise exception 'DFP: para a sua própria senha use "Trocar senha de assinatura" (com a senha de login)' using errcode = '42501', hint = 'DFP_SEM_PERMISSAO';
+    raise exception 'DFP: para a sua própria senha use "Trocar senha de assinatura" (com a senha de assinatura atual)' using errcode = '42501', hint = 'DFP_SEM_PERMISSAO';
   end if;
   if length(v_mot) < 10 then raise exception 'DFP: informe o motivo (mínimo 10 caracteres)' using errcode = '22023', hint = 'DFP_MOTIVO'; end if;
   perform pg_advisory_xact_lock(hashtext('dfp_assinatura_senha:' || v_alvo.id));
   select * into s from app.assinatura_senhas x where x.servidor_id = v_alvo.id for update;
   if s.resumo is null then return jsonb_build_object('status', 'ok', 'zerada', false, 'mensagem', 'Este servidor não tem senha de assinatura.'); end if;
-  update app.assinatura_senhas x set resumo = null, zerada_em = now(), zerada_por = v_me.id where x.servidor_id = v_alvo.id;
+  update app.assinatura_senhas x set resumo = null, zerada_em = now(), zerada_por = v_me.id, liberada_em = null, liberada_por = null
+   where x.servidor_id = v_alvo.id;
   perform app.auditar('ASSINATURA_SENHA_ZERADA', 'assinatura_senha', v_alvo.id,
-    jsonb_build_object('motivo', left(v_mot, 300), 'por', v_me.id, 'bloqueada', s.bloqueada_em is not null), v_me.tenant_id);
+    jsonb_build_object('motivo', left(v_mot, 300), 'por', v_me.id, 'bloqueada', s.bloqueada_em is not null,
+                       'estava_liberada', s.liberada_em is not null), v_me.tenant_id);
   return jsonb_build_object('status', 'ok', 'zerada', true);
 end $$;
 
--- para a chefia/administração: servidores cuja senha de assinatura ela pode desbloquear (e o admin, zerar)
+-- para a chefia/administração: servidores cuja senha de assinatura ela pode desbloquear e liberar (e o admin, zerar).
+-- Bloqueadas primeiro, depois as que aguardam liberação.
 create or replace function public.dfp_assinatura_senhas_equipe() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -781,8 +1064,10 @@ begin
   end if;
   return coalesce((select jsonb_agg(jsonb_build_object('servidor_id', s.id, 'nome', s.nome, 'matricula', s.matricula, 'coord', s.coord, 'papel', s.role,
       'senha_criada', x.resumo is not null, 'bloqueada', x.bloqueada_em is not null, 'bloqueada_em', x.bloqueada_em,
-      'erros_seguidos', coalesce(x.erros_seguidos, 0), 'zerada_em', x.zerada_em, 'pode_zerar', v_me.role = 'admin')
-      order by (x.bloqueada_em is null), s.nome)
+      'erros_seguidos', coalesce(x.erros_seguidos, 0), 'zerada_em', x.zerada_em, 'pode_zerar', v_me.role = 'admin',
+      'criada_em', x.criada_em, 'aguardando_liberacao', x.resumo is not null and x.liberada_em is null, 'liberada_em', x.liberada_em,
+      'pode_liberar', x.resumo is not null and x.liberada_em is null)
+      order by (x.bloqueada_em is null), not (x.resumo is not null and x.liberada_em is null), s.nome)
     from public.dfp_servidores s left join app.assinatura_senhas x on x.servidor_id = s.id
    where s.tenant_id = v_me.tenant_id and s.ativo and not s.sandbox and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb);
 end $$;
@@ -790,9 +1075,11 @@ end $$;
 -- ---------------------------------------------------------------------------------------------- 6. RPCs da assinatura
 -- Assinar: p = {demanda_id, senha, confirmo: true, declaracao, conteudo_sha256?, versao_ficha?, chave_idempotencia?, contexto?}
 --   (conteudo_sha256 e/ou versao_ficha obrigatório: o que o fiscal viu)
--- → {status:'ok', repetida, assinatura:{...}} | {status:'recusado', codigo: SENHA_INCORRETA|SENHA_BLOQUEADA|SENHA_NAO_CRIADA|AGUARDE, ...}
+-- → {status:'ok', repetida, assinatura:{...}} | {status:'recusado', codigo: SENHA_INCORRETA|SENHA_BLOQUEADA|SENHA_NAO_CRIADA|
+--   SENHA_AGUARDANDO_LIBERACAO|AGUARDE, ...}
 -- Erros (exceção com dica): DFP_FICHA_NAO_ENCONTRADA, DFP_JA_ASSINADA, DFP_<impedimento>, DFP_CONFERENCIA_AUSENTE,
---   DFP_FICHA_ALTERADA (detalhe: {versao_ficha, conteudo_sha256} do servidor), DFP_DECLARACAO, DFP_CHAVE_REUSADA, DFP_ENTRADA_INVALIDA
+--   DFP_FICHA_ALTERADA (detalhe: {versao_ficha, conteudo_sha256} do servidor), DFP_DECLARACAO, DFP_CHAVE_REUSADA, DFP_ENTRADA_INVALIDA,
+--   DFP_ASSINATURA_SUBSTITUIDA (a mesma chave de uma assinatura que já foi substituída — B3)
 create or replace function public.dfp_relatorio_assinar(p jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -820,6 +1107,12 @@ begin
     if a.id is not null then
       if a.demanda_id <> d.id then
         raise exception 'DFP: chave de idempotência já usada em outra assinatura' using errcode = '22023', hint = 'DFP_CHAVE_REUSADA';
+      end if;
+      -- B3: a assinatura desta chave foi substituída depois (devolução ou alteração autorizada): não é "ok"
+      if a.situacao <> 'valida' then
+        raise exception 'DFP: esta assinatura (versão %, código %) já foi substituída — a ficha foi destravada depois dela. Atualize a ficha, confira e assine de novo.',
+          a.versao, a.codigo using errcode = '22023', hint = 'DFP_ASSINATURA_SUBSTITUIDA',
+          detail = jsonb_build_object('assinatura_id', a.id, 'versao', a.versao, 'codigo', a.codigo, 'substituida_motivo', a.substituida_motivo)::text;
       end if;
       return jsonb_build_object('status', 'ok', 'repetida', true, 'assinatura', app.relatorio_assinatura_json(a));
     end if;
@@ -889,11 +1182,15 @@ begin
 end $$;
 
 -- Registro do SHA-256 do PDF gerado (o PDF leva o bloco com o código, então o resumo vem depois): p = {assinatura_id | codigo,
--- pdf_sha256, pdf_path?} — uma vez por assinatura, só por quem assinou. Repetir com o MESMO resumo é aceito (repetida).
+-- pdf_sha256, pdf_path} — uma vez por assinatura, só por quem assinou, só com a assinatura VÁLIDA e com o arquivo JÁ ENVIADO (B2
+-- da revisão de segurança 1): o objeto existe em storage.objects (balde dfp-documentos, name = pdf_path, dentro de
+-- <município>/despachos/<ficha>/) e o dono (owner_id, como nas demais conferências de PDF do esquema-base) é o usuário da sessão.
+-- Repetir com o MESMO resumo é aceito (repetida), mesmo que a assinatura tenha sido substituída depois.
 create or replace function public.dfp_relatorio_registrar_pdf(p jsonb) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare v_me public.dfp_servidores := app.exigir_servidor(); a public.dfp_relatorio_assinaturas; v_pdf text; v_path text; v_pref text; v_uuid uuid;
+        v_dono text;
 begin
   if p is null or jsonb_typeof(p) <> 'object' then raise exception 'DFP: dados inválidos' using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA'; end if;
   if coalesce(p->>'assinatura_id', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_uuid := (p->>'assinatura_id')::uuid; end if;
@@ -907,14 +1204,23 @@ begin
   end if;
   v_pdf := lower(btrim(coalesce(p->>'pdf_sha256', '')));
   if v_pdf !~ '^[0-9a-f]{64}$' then raise exception 'DFP: resumo SHA-256 do PDF inválido (64 caracteres hexadecimais)' using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA'; end if;
-  v_path := nullif(btrim(coalesce(p->>'pdf_path', '')), '');
-  v_pref := a.tenant_id || '/despachos/' || a.demanda_id || '/';
-  if v_path is not null and (left(v_path, length(v_pref)) <> v_pref or substr(v_path, length(v_pref) + 1) !~ '^[A-Za-z0-9_.-]{1,120}$') then
-    raise exception 'DFP: caminho do PDF fora da pasta do relatório desta ficha' using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA';
-  end if;
   if a.pdf_sha256 is not null then
     if a.pdf_sha256 = v_pdf then return jsonb_build_object('status', 'ok', 'repetida', true, 'assinatura', app.relatorio_assinatura_json(a)); end if;
     raise exception 'DFP: o PDF desta assinatura já foi registrado (o registro é feito uma única vez)' using errcode = '22023', hint = 'DFP_PDF_JA_REGISTRADO';
+  end if;
+  if a.situacao <> 'valida' then
+    raise exception 'DFP: esta assinatura (versão %, código %) já foi substituída — o PDF é registrado só para a assinatura válida.', a.versao, a.codigo
+      using errcode = '22023', hint = 'DFP_ASSINATURA_SUBSTITUIDA';
+  end if;
+  v_path := nullif(btrim(coalesce(p->>'pdf_path', '')), '');
+  v_pref := a.tenant_id || '/despachos/' || a.demanda_id || '/';
+  if v_path is null or left(v_path, length(v_pref)) <> v_pref or substr(v_path, length(v_pref) + 1) !~ '^[A-Za-z0-9_.-]{1,120}$' then
+    raise exception 'DFP: informe o caminho do PDF enviado, dentro da pasta do relatório desta ficha (%)', v_pref using errcode = '22023', hint = 'DFP_ENTRADA_INVALIDA';
+  end if;
+  select o.owner_id into v_dono from storage.objects o where o.bucket_id = 'dfp-documentos' and o.name = v_path;
+  if v_dono is null or v_dono is distinct from auth.uid()::text then
+    raise exception 'DFP: o PDF não foi encontrado no armazenamento (ou foi enviado por outro usuário) — envie o arquivo e registre de novo.'
+      using errcode = '22023', hint = 'DFP_PDF_NAO_ENCONTRADO';
   end if;
   update public.dfp_relatorio_assinaturas x set pdf_sha256 = v_pdf, pdf_path = v_path, pdf_registrado_em = now() where x.id = a.id
   returning * into a;
@@ -1078,6 +1384,7 @@ begin
       'pode_cancelar_pedido', r.id is not null and r.solicitante_id = v_me.id,
       'pode_validar', v_me.role in ('coordenador', 'diretor', 'admin') and (a.id is not null or not app.relatorio_exige_assinatura(d.id, d.concluida_em)),
       'senha', jsonb_build_object('criada', s.resumo is not null, 'bloqueada', s.bloqueada_em is not null,
+                                  'aguardando_liberacao', s.resumo is not null and s.liberada_em is null,
                                   'tentativas_restantes', case when s.bloqueada_em is not null then 0 else 5 - coalesce(s.erros_seguidos, 0) end)));
 end $$;
 
@@ -1102,7 +1409,7 @@ begin
 end $$;
 
 -- "Precisa de você": as minhas fichas aguardando assinatura (concluídas a partir da 2.14.2, ou destravadas aguardando a nova),
--- os meus pedidos pendentes e, para a chefia, os pedidos a decidir e as senhas bloqueadas da equipe
+-- os meus pedidos pendentes e, para a chefia, os pedidos a decidir, as senhas bloqueadas e as que aguardam liberação
 create or replace function public.dfp_relatorio_pendencias() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1125,7 +1432,12 @@ begin
     'senhas_bloqueadas', case when v_me.role in ('coordenador', 'diretor', 'admin') then coalesce((
         select jsonb_agg(jsonb_build_object('servidor_id', s.id, 'nome', s.nome, 'matricula', s.matricula, 'bloqueada_em', x.bloqueada_em) order by x.bloqueada_em)
           from app.assinatura_senhas x join public.dfp_servidores s on s.id = x.servidor_id
-         where x.tenant_id = v_me.tenant_id and x.bloqueada_em is not null and s.ativo and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb) else '[]'::jsonb end);
+         where x.tenant_id = v_me.tenant_id and x.bloqueada_em is not null and s.ativo and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb) else '[]'::jsonb end,
+    'senhas_aguardando_liberacao', case when v_me.role in ('coordenador', 'diretor', 'admin') then coalesce((
+        select jsonb_agg(jsonb_build_object('servidor_id', s.id, 'nome', s.nome, 'matricula', s.matricula, 'criada_em', x.criada_em) order by x.criada_em)
+          from app.assinatura_senhas x join public.dfp_servidores s on s.id = x.servidor_id
+         where x.tenant_id = v_me.tenant_id and x.resumo is not null and x.liberada_em is null and s.ativo and not s.sandbox
+           and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb) else '[]'::jsonb end);
 end $$;
 
 -- Verificação INTERNA por código (não é validador público): quem vê a ficha recebe os dados; código inexistente, de outro
@@ -1150,6 +1462,39 @@ begin
                         else a.pdf_sha256 = lower(btrim(p_pdf_sha256)) end);
 end $$;
 
+-- ---------------------------------------------------------------------------------------------- 8b. LGPD: expurgo das tentativas (B7)
+-- As tentativas de senha (servidor, tipo, acerto, data) servem só aos limites por tempo (1 min, 15 min, 24 h) e à apuração de
+-- abuso recente: ficam 90 dias (como a telemetria de erros do app) e saem
+--   * pelo job diário dfp-assinatura-tentativas-expurgo (03:27 UTC), que esta migração agenda onde há pg_cron (reagenda só se
+--     faltar ou estiver diferente; sem pg_cron, avisa e segue);
+--   * e, em qualquer instalação, a cada conferência de senha (as do próprio servidor: app.assinatura_conferir/_conferir_login).
+-- Servidor próprio sem pg_cron: rode de tempos em tempos  select public.dfp_srv_assinatura_tentativas_expurgar();  (papel postgres).
+create or replace function public.dfp_srv_assinatura_tentativas_expurgar() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare n integer;
+begin
+  delete from app.assinatura_tentativas t where t.em < now() - interval '90 days';
+  get diagnostics n = row_count;
+  return jsonb_build_object('removidos', n);
+end $$;
+do $$
+declare v_cmd constant text := 'select public.dfp_srv_assinatura_tentativas_expurgar()';
+begin
+  if to_regclass('cron.job') is null or to_regprocedure('cron.schedule(text, text, text)') is null then
+    raise notice 'DFP: pg_cron ausente — as tentativas de senha de assinatura com mais de 90 dias saem a cada conferência de senha; para o expurgo geral, rode de tempos em tempos: select public.dfp_srv_assinatura_tentativas_expurgar();';
+    return;
+  end if;
+  if exists (select 1 from cron.job j where j.jobname = 'dfp-assinatura-tentativas-expurgo' and j.schedule = '27 3 * * *' and j.command = v_cmd)
+     and (select count(*) from cron.job j where j.jobname = 'dfp-assinatura-tentativas-expurgo') = 1 then
+    return;
+  end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'dfp-assinatura-tentativas-expurgo';
+  perform cron.schedule('dfp-assinatura-tentativas-expurgo', '27 3 * * *', v_cmd);
+exception when insufficient_privilege then
+  raise warning 'DFP: sem permissão para agendar no pg_cron — agende (papel postgres): select cron.schedule(''dfp-assinatura-tentativas-expurgo'', ''27 3 * * *'', ''select public.dfp_srv_assinatura_tentativas_expurgar()'');';
+end $$;
+
 -- ---------------------------------------------------------------------------------------------- 9. Privilégios
 do $$
 declare f text;
@@ -1160,12 +1505,14 @@ begin
       'app.relatorio_assinaturas_imutavel()', 'app.relatorio_pedidos_imutavel()',
       'app.relatorio_ve_ficha(public.dfp_servidores, public.dfp_demandas)', 'app.relatorio_ausente(text, date)', 'app.relatorio_decisores(text)',
       'app.assinatura_pode_gerir(public.dfp_servidores, public.dfp_servidores)', 'app.assinatura_pin_trivial(text, text)',
-      'app.assinatura_pin_material(text, text)', 'app.assinatura_recusa(text, jsonb)', 'app.assinatura_conferir(public.dfp_servidores, text)',
+      'app.assinatura_pin_material(text, text)', 'app.assinatura_recusa(text, jsonb)',
       'app.assinatura_conferir_login(public.dfp_servidores, text)', 'app.relatorio_contexto(jsonb)', 'app.relatorio_declaracao(public.dfp_servidores)',
       'app.relatorio_novo_codigo()', 'app.relatorio_impedimento(public.dfp_servidores, public.dfp_demandas)', 'app.relatorio_mensagem(text)',
       'app.relatorio_bloco_pdf(public.dfp_relatorio_assinaturas)', 'app.relatorio_assinatura_json(public.dfp_relatorio_assinaturas)',
       'app.relatorio_pedido_json(public.dfp_relatorio_pedidos)', 'app.relatorio_trava()', 'app.relatorio_apos_devolucao()',
-      'app.relatorio_exige_assinatura(text, timestamptz)'] loop
+      'app.relatorio_exige_assinatura(text, timestamptz)', 'app.assinatura_conferir(public.dfp_servidores, text, text)',
+      'app.assinatura_liberadores(public.dfp_servidores)', 'app.assinatura_notificar(public.dfp_servidores, text, text, text, text, text)',
+      'app.relatorio_anexos_guarda_ok(jsonb, jsonb, text, text)', 'app.relatorio_ajustes()'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute format('revoke all on function %s from anon, authenticated, service_role', f);
@@ -1176,13 +1523,20 @@ begin
       'public.dfp_assinatura_desbloquear_senha(jsonb)', 'public.dfp_assinatura_zerar_senha(jsonb)', 'public.dfp_assinatura_senhas_equipe()',
       'public.dfp_relatorio_assinar(jsonb)', 'public.dfp_relatorio_registrar_pdf(jsonb)', 'public.dfp_relatorio_pedir_alteracao(jsonb)',
       'public.dfp_relatorio_cancelar_pedido(jsonb)', 'public.dfp_relatorio_decidir_pedido(jsonb)', 'public.dfp_relatorio_situacao(text)',
-      'public.dfp_relatorio_pedidos_pendentes()', 'public.dfp_relatorio_pendencias()', 'public.dfp_relatorio_verificar(text, text)'] loop
+      'public.dfp_relatorio_pedidos_pendentes()', 'public.dfp_relatorio_pendencias()', 'public.dfp_relatorio_verificar(text, text)',
+      'public.dfp_assinatura_liberar_senha(jsonb)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute format('revoke all on function %s from anon, service_role', f);
       execute format('grant execute on function %s to authenticated', f);
     end if;
   end loop;
+  -- expurgo (LGPD): só o dono (pg_cron) e o papel de serviço
+  execute 'revoke all on function public.dfp_srv_assinatura_tentativas_expurgar() from public';
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke all on function public.dfp_srv_assinatura_tentativas_expurgar() from anon, authenticated';
+    execute 'grant execute on function public.dfp_srv_assinatura_tentativas_expurgar() to service_role';
+  end if;
 end $$;
 
 notify pgrst, 'reload schema';
@@ -1197,7 +1551,28 @@ select app.instalar_trava_sandbox();
 -- primeiro os gatilhos da ficha (a trava sai), depois as funções e as tabelas.
 --
 --   drop trigger if exists dfp_demandas_zz_trava_assinatura on public.dfp_demandas;
+--   drop trigger if exists dfp_demandas_zz_assinatura_ajustes on public.dfp_demandas;
 --   drop trigger if exists dfp_demandas_zz_assinatura_devolucao on public.dfp_demandas;
+--   do $f$ begin   -- expurgo agendado das tentativas (só onde há pg_cron)
+--     if to_regclass('cron.job') is not null then
+--       perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'dfp-assinatura-tentativas-expurgo';
+--     end if;
+--   end $f$;
+--   drop function if exists public.dfp_srv_assinatura_tentativas_expurgar();
+--   -- avisos da senha de assinatura (sino) e os tipos deles na restrição (mantém os das outras migrações)
+--   delete from public.dfp_notificacoes where tipo in ('ASSINATURA_SENHA_CRIADA', 'ASSINATURA_SENHA_LIBERAR', 'ASSINATURA_SENHA_LIBERADA');
+--   do $f$ declare v_def text; v_vals text[]; begin
+--     select pg_get_constraintdef(c.oid) into v_def from pg_constraint c
+--      where c.conrelid = 'public.dfp_notificacoes'::regclass and c.conname = 'dfp_notificacoes_tipo_check';
+--     if v_def is null then return; end if;
+--     select coalesce(array_agg(distinct m[1]), '{}') into v_vals from regexp_matches(v_def, '\m([A-Z][A-Z0-9_]{2,})\M', 'g') m
+--      where m[1] not in ('CHECK', 'ANY', 'ARRAY', 'TEXT', 'AND', 'OR', 'NOT', 'NULL', 'IN',
+--                         'ASSINATURA_SENHA_CRIADA', 'ASSINATURA_SENHA_LIBERAR', 'ASSINATURA_SENHA_LIBERADA');
+--     alter table public.dfp_notificacoes drop constraint dfp_notificacoes_tipo_check;
+--     execute format('alter table public.dfp_notificacoes add constraint dfp_notificacoes_tipo_check check (tipo = any (%L::text[]))',
+--                    array(select x from unnest(v_vals) x order by 1));
+--   end $f$;
+--   drop function if exists public.dfp_assinatura_liberar_senha(jsonb);
 --   drop function if exists public.dfp_assinatura_definir_senha(jsonb);
 --   drop function if exists public.dfp_assinatura_minha_senha();
 --   drop function if exists public.dfp_assinatura_desbloquear_senha(jsonb);
@@ -1213,6 +1588,8 @@ select app.instalar_trava_sandbox();
 --   drop function if exists public.dfp_relatorio_pendencias();
 --   drop function if exists public.dfp_relatorio_verificar(text, text);
 --   drop function if exists app.relatorio_trava();
+--   drop function if exists app.relatorio_ajustes();
+--   drop function if exists app.relatorio_anexos_guarda_ok(jsonb, jsonb, text, text);
 --   drop function if exists app.relatorio_exige_assinatura(text, timestamptz);
 --   drop function if exists app.relatorio_apos_devolucao();
 --   drop function if exists app.relatorio_assinatura_json(public.dfp_relatorio_assinaturas);   -- (antes das tabelas: usam o tipo delas)
@@ -1222,8 +1599,10 @@ select app.instalar_trava_sandbox();
 --   drop table if exists public.dfp_relatorio_assinaturas;
 --   drop function if exists app.relatorio_assinaturas_imutavel();
 --   drop function if exists app.relatorio_pedidos_imutavel();
---   drop function if exists app.assinatura_conferir(public.dfp_servidores, text);
+--   drop function if exists app.assinatura_conferir(public.dfp_servidores, text, text);
 --   drop function if exists app.assinatura_conferir_login(public.dfp_servidores, text);
+--   drop function if exists app.assinatura_notificar(public.dfp_servidores, text, text, text, text, text);
+--   drop function if exists app.assinatura_liberadores(public.dfp_servidores);
 --   drop function if exists app.assinatura_recusa(text, jsonb);
 --   drop function if exists app.assinatura_pin_material(text, text);
 --   drop function if exists app.assinatura_pin_trivial(text, text);
