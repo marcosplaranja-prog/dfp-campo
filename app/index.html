@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DFP Campo — Sistema de Fiscalização de Posturas</title>
+  <title>DFP Campo — Diligência e Fiscalização Pública</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#3d4146" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -106,7 +106,10 @@
         <img id="loginBrasao" src="icons/icon-192.png" alt="DFP Campo" class="max-h-20 mx-auto max-w-full h-auto object-contain" />
         <div class="pt-1">
           <h1 class="text-lg font-extrabold tracking-tight text-[#4a4e54]">DFP Campo</h1>
-          <p id="loginSubtitulo" class="text-xs font-medium text-[#c86d11]">Departamento de Fiscalização de Posturas</p>
+          <!-- Identidade do produto (fixa); a linha seguinte é a do município (Administração → Município) -->
+          <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Diligência e Fiscalização Pública</p>
+          <p id="loginSubtitulo" class="text-xs font-medium text-[#c86d11] mt-1">Departamento de Fiscalização de Posturas</p>
+          <p id="loginSlogan" class="text-xs italic text-slate-500 mt-1">Fiscal e cidade do mesmo lado.</p>
         </div>
       </div>
 
@@ -2972,7 +2975,7 @@
   </div>
 
   <footer class="hidden md:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
-    DFP Campo • Fiscalização de Posturas • Banco Supabase & Login Institucional
+    DFP • Diligência e Fiscalização Pública • Fiscal e cidade do mesmo lado.
   </footer>
 
   <!-- Mobile Interactive Bottom Navigation Bar -->
@@ -5012,6 +5015,14 @@
         return user && (user.role === 'admin' || user.role === 'diretor' || user.role === 'coordenador');
       }
 
+      // Identidade: "DFP Campo" é o app do fiscal; chefia e administração veem "DFP Gestão".
+      // Um nome próprio cadastrado pelo município (identidade.nome_app) continua valendo para todos.
+      function nomeDoApp(user, nomeCadastrado) {
+        const nome = String(nomeCadastrado || '').trim() || 'DFP Campo';
+        if (nome !== 'DFP Campo') return nome;
+        return isChefia(user) ? 'DFP Gestão' : 'DFP Campo';
+      }
+
       function roleLabel(role, user) {
         if (role === 'admin') return 'Administrador (Coordenador)';
         if (role === 'diretor') return 'Diretor Geral';
@@ -5173,6 +5184,12 @@
         const shortName = me.nome.split(' ').slice(0, 2).join(' ');
         document.getElementById('headerUserName').textContent = shortName;
         document.getElementById('headerUserMeta').textContent = `${me.coord} • Mat. ${me.matricula}`;
+        // Identidade por papel: fiscal vê "DFP Campo"; chefia e administração, "DFP Gestão" (também na aba do navegador)
+        try {
+          const nomeApp = nomeDoApp(me, TenantCore.identidade('nome_app', ''));
+          document.getElementById('tenantAppTitle').textContent = nomeApp;
+          document.title = `${nomeApp} — Diligência e Fiscalização Pública`;
+        } catch (e) {}
         try { MenuUsuario.atualizar(); } catch (e) {}
         try { MultiFisc.render(); } catch (e) {}   // v2.13.1: os chips de fiscalização dependem do papel (só a chefia) — refeitos a cada troca de usuário/aba
 
@@ -8056,6 +8073,7 @@
         state.users = [];
         state.currentUserId = null;
         saveState();
+        document.title = 'DFP Campo — Diligência e Fiscalização Pública';   // volta ao nome da tela de login
         showLoginScreen('');
       }
 
@@ -14876,7 +14894,9 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const can = current.canais || {};
           const titleEl = document.getElementById('tenantAppTitle');
           const subEl = document.getElementById('tenantSubtitle');
-          if (titleEl) titleEl.textContent = idt.nome_app || 'DFP Campo';
+          let tituloApp = idt.nome_app || 'DFP Campo';
+          try { tituloApp = nomeDoApp(getCurrentUser(), idt.nome_app); } catch (e) { /* antes do login: nome cadastrado */ }
+          if (titleEl) titleEl.textContent = tituloApp;
           if (subEl) subEl.textContent = idt.subtitulo || '';
           if (idt.cor_primaria) {
             document.documentElement.style.setProperty('--dfp-primary', idt.cor_primaria);

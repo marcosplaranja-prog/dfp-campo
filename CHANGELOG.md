@@ -1,5 +1,13 @@
 # Changelog
 
+## Próxima versão · Nova identidade: DFP · Diligência e Fiscalização Pública
+
+- **Nome por extenso:** a sigla DFP passa a significar **Diligência e Fiscalização Pública**, válida para qualquer prefeitura. Slogan: *Fiscal e cidade do mesmo lado.*
+- **Dois nomes, um app:** o fiscal vê **DFP Campo**; coordenador, diretor e administrador veem **DFP Gestão** no topo e na aba do navegador. Município com nome próprio cadastrado (`identidade.nome_app` diferente de "DFP Campo") continua com o nome dele para todos.
+- **Tela de login:** DFP Campo, "Diligência e Fiscalização Pública", o departamento do município (como antes) e o slogan.
+- Título da página, manifest (nome completo e descrição do app instalado), rodapé, README e manual. O nome curto do app instalado continua **DFP Campo**.
+- **Não mudou:** textos dos documentos oficiais (PDFs, carimbo "Sistema DFP Campo") e os andamentos lançados no SEI, para não alterar atos já padronizados.
+
 ## 2.14.0 — 2026-12-02 · Integração com o e-Cidade (lançamento da multa) e com o SEI LESTE; cobrança só de auto definitivo; importação de demandas em 1 clique
 
 > O auto de infração que se torna **definitivo** passa a ser **lançado no e-Cidade** por um agente instalado na rede da prefeitura, e a situação da cobrança (pago, parcelado, dívida ativa, CDA, execução) volta sozinha ao DFP. Os atos assinados entram no **SEI LESTE** (SEI Municípios RJ, Leste Fluminense; Niterói = órgão `NIT`) — no modo **manual** desde o primeiro dia, e no automático depois do teste de contrato do WSDL da instância e da homologação. **Banco, funções, agente e app da 2.14 vão juntos:** o app 2.13.1 com o banco novo não registra dívida ativa à mão. Guias: `docs/INTEGRACAO-ECIDADE.md`, `docs/INTEGRACAO-SEI.md` e `docs/integracao/`.

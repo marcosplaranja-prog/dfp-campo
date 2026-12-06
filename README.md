@@ -1,4 +1,8 @@
-# DFP Campo v2.1 — Fiscalização de Posturas
+# DFP — Diligência e Fiscalização Pública
+
+*Fiscal e cidade do mesmo lado.*
+
+**DFP Campo** é o app do fiscal (demandas, vistoria, emissão, ciência); **DFP Gestão** é o nome que a chefia e a administração veem (distribuição, validação, produtividade, escalas e férias, contencioso, estatísticas). Os dois são o mesmo aplicativo: o nome muda pelo papel de quem entra. Em edital e decreto: "Sistema DFP de Diligência, Fiscalização e Gestão Pública".
 
 Sistema de fiscalização em campo e gestão (PWA + Supabase/PostgreSQL). A segurança e as regras jurídicas ficam no **banco** (RLS, funções e gatilhos), não no navegador.
 
