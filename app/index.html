@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DFP Campo — Sistema de Fiscalização de Posturas</title>
+  <title>DFP Campo — Diligência e Fiscalização Pública</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#3d4146" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -106,7 +106,9 @@
         <img id="loginBrasao" src="icons/icon-192.png" alt="DFP Campo" class="max-h-20 mx-auto max-w-full h-auto object-contain" />
         <div class="pt-1">
           <h1 class="text-lg font-extrabold tracking-tight text-[#4a4e54]">DFP Campo</h1>
-          <p id="loginSubtitulo" class="text-xs font-medium text-[#c86d11]">Departamento de Fiscalização de Posturas</p>
+          <!-- Identidade do produto (fixa). O departamento só aparece depois do login: depende do servidor que entrou -->
+          <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Diligência e Fiscalização Pública</p>
+          <p id="loginSlogan" class="text-xs italic text-[#c86d11] mt-1.5">Fiscal e cidade do mesmo lado.</p>
         </div>
       </div>
 
@@ -266,6 +268,7 @@
               <div class="px-3 py-2 border-b border-slate-100">
                 <p id="menuUsuarioNome" class="text-sm font-extrabold truncate"></p>
                 <p id="menuUsuarioMeta" class="text-[11px] text-slate-500 truncate"></p>
+                <p id="menuUsuarioDepto" class="hidden text-[11px] font-medium text-[#c86d11] truncate"></p>
               </div>
               <div class="px-3 pt-2 pb-1 space-y-2">
                 <p class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Aparência</p>
@@ -2972,7 +2975,7 @@
   </div>
 
   <footer class="hidden md:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
-    DFP Campo • Fiscalização de Posturas • Banco Supabase & Login Institucional
+    DFP • Diligência e Fiscalização Pública • Fiscal e cidade do mesmo lado.
   </footer>
 
   <!-- Mobile Interactive Bottom Navigation Bar -->
@@ -2985,7 +2988,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.0' };
+      const VERSAO_PADRAO = { versao: '2.14.1' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -5012,6 +5015,28 @@
         return user && (user.role === 'admin' || user.role === 'diretor' || user.role === 'coordenador');
       }
 
+      // Identidade: "DFP Campo" é o app do fiscal; chefia e administração veem "DFP Gestão".
+      // Um nome próprio cadastrado pelo município (identidade.nome_app) continua valendo para todos.
+      function nomeDoApp(user, nomeCadastrado) {
+        const nome = String(nomeCadastrado || '').trim() || 'DFP Campo';
+        if (nome !== 'DFP Campo') return nome;
+        return isChefia(user) ? 'DFP Gestão' : 'DFP Campo';
+      }
+
+      // Departamento de quem entrou. Só existe depois do login: com mais de uma fiscalização no município,
+      // cada servidor é de um departamento (o da fiscalização dele); a chefia de várias fiscalizações não tem um só.
+      function departamentoDoUsuario(user, nomeCadastrado) {
+        if (!user || !user.id) return '';
+        const padrao = String(nomeCadastrado || '').trim() || 'Departamento de Fiscalização de Posturas';
+        let multi = false;
+        try { multi = Departamento.multiplo(); } catch (e) {}
+        if (!multi) return padrao;
+        const key = Departamento.doServidor(user);
+        if (!key) return '';
+        const f = Departamento.ativas().find((x) => x.tipo_key === key);
+        return f ? String(f.nome || '') : Departamento.nome(key);
+      }
+
       function roleLabel(role, user) {
         if (role === 'admin') return 'Administrador (Coordenador)';
         if (role === 'diretor') return 'Diretor Geral';
@@ -5173,6 +5198,15 @@
         const shortName = me.nome.split(' ').slice(0, 2).join(' ');
         document.getElementById('headerUserName').textContent = shortName;
         document.getElementById('headerUserMeta').textContent = `${me.coord} • Mat. ${me.matricula}`;
+        // Identidade por papel: fiscal vê "DFP Campo"; chefia e administração, "DFP Gestão" (também na aba do navegador)
+        try {
+          const nomeApp = nomeDoApp(me, TenantCore.identidade('nome_app', ''));
+          document.getElementById('tenantAppTitle').textContent = nomeApp;
+          document.title = `${nomeApp} — Diligência e Fiscalização Pública`;
+          // Departamento de quem entrou, antes do subtítulo do município (ex.: "Departamento de Fiscalização de Posturas • SMF / FIPO • Niterói")
+          const dep = departamentoDoUsuario(me, TenantCore.identidade('nome_departamento', ''));
+          document.getElementById('tenantSubtitle').textContent = [dep, TenantCore.identidade('subtitulo', '')].filter(Boolean).join(' • ');
+        } catch (e) {}
         try { MenuUsuario.atualizar(); } catch (e) {}
         try { MultiFisc.render(); } catch (e) {}   // v2.13.1: os chips de fiscalização dependem do papel (só a chefia) — refeitos a cada troca de usuário/aba
 
@@ -8056,6 +8090,7 @@
         state.users = [];
         state.currentUserId = null;
         saveState();
+        document.title = 'DFP Campo — Diligência e Fiscalização Pública';   // volta ao nome da tela de login
         showLoginScreen('');
       }
 
@@ -9463,6 +9498,14 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const papel = { fiscal: 'Fiscal', coordenador: 'Coordenação', diretor: 'Direção', admin: 'Administração' }[me && me.role] || '';
           const dep = me && me.role === 'fiscal' && Departamento.multiplo() ? Departamento.nome(Departamento.doServidor(me)) : '';
           document.getElementById('menuUsuarioMeta').textContent = [papel, dep, me && me.matricula ? `Mat. ${me.matricula}` : '', modoSandbox() ? 'Ambiente de testes' : ''].filter(Boolean).join(' · ');
+          // Departamento por extenso (no celular o topo não mostra o subtítulo; aqui ele aparece para todos)
+          const deptoEl = document.getElementById('menuUsuarioDepto');
+          if (deptoEl) {
+            let depto = '';
+            try { depto = departamentoDoUsuario(me, TenantCore.identidade('nome_departamento', '')); } catch (e) {}
+            deptoEl.textContent = depto;
+            deptoEl.classList.toggle('hidden', !depto);
+          }
           // v2.13.1: "Meus documentos" (consulta dos documentos que o FISCAL lavrou) quando a aba Documentos existe para ele; a chefia
           // consulta o município inteiro pela aba Documentos (o rótulo "Meus" não serve para ela)
           let docs = false; try { docs = !!(me && me.id) && !isChefia(me) && DocsFiscais.disponivel(); } catch (e) {}
@@ -14876,17 +14919,20 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
           const can = current.canais || {};
           const titleEl = document.getElementById('tenantAppTitle');
           const subEl = document.getElementById('tenantSubtitle');
-          if (titleEl) titleEl.textContent = idt.nome_app || 'DFP Campo';
-          if (subEl) subEl.textContent = idt.subtitulo || '';
+          let tituloApp = idt.nome_app || 'DFP Campo';
+          try { tituloApp = nomeDoApp(getCurrentUser(), idt.nome_app); } catch (e) { /* antes do login: nome cadastrado */ }
+          if (titleEl) titleEl.textContent = tituloApp;
+          let depApp = '';
+          try { depApp = departamentoDoUsuario(getCurrentUser(), idt.nome_departamento); } catch (e) { /* antes do login: sem departamento */ }
+          if (subEl) subEl.textContent = [depApp, idt.subtitulo].filter(Boolean).join(' • ');
           if (idt.cor_primaria) {
             document.documentElement.style.setProperty('--dfp-primary', idt.cor_primaria);
             document.querySelectorAll('.dfp-navy').forEach((el) => { el.style.backgroundColor = idt.cor_primaria; });
           }
           const localInput = document.getElementById('edLocalApres');
           if (localInput && can.endereco_apresentacao && !localInput.value) localInput.value = can.endereco_apresentacao;
-          // v2.1: tudo o que é do município vem do cadastro (Administração → Município)
-          const sub = document.getElementById('loginSubtitulo');
-          if (sub) sub.textContent = [idt.nome_departamento || 'Departamento de Fiscalização de Posturas', idt.sigla_secretaria].filter(Boolean).join(' • ');
+          // v2.1: tudo o que é do município vem do cadastro (Administração → Município).
+          // O departamento saiu da tela de login: depende de quem entra e aparece no topo e no menu do usuário.
           const aviso = document.getElementById('avisoLegalEndereco');
           if (aviso) aviso.textContent = can.endereco_apresentacao || 'conforme indicado pelo órgão';
           const dom = current.dominio_email || '';

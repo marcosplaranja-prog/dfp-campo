@@ -1,5 +1,30 @@
 [
   {
+    "versao": "2.14.1",
+    "data": "2026-12-06",
+    "titulo": "Novo nome: DFP · Diligência e Fiscalização Pública",
+    "destaques": [
+      {
+        "icone": "sparkles",
+        "texto": "DFP agora quer dizer Diligência e Fiscalização Pública. O fiscal usa o DFP Campo; a chefia e a administração, o DFP Gestão.",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "building",
+        "texto": "Seu departamento aparece depois do login, no topo da tela e no menu do usuário. A tela de entrada é a mesma para todos.",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ]
+      }
+    ]
+  },
+  {
     "versao": "2.14.0",
     "data": "2026-12-02",
     "titulo": "Integração com o e-Cidade e o SEI LESTE, nova demanda em 1 clique e contencioso completo",

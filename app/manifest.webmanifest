@@ -1,7 +1,7 @@
 {
-  "name": "DFP Campo — Fiscalização de Posturas",
+  "name": "DFP Campo — Diligência e Fiscalização Pública",
   "short_name": "DFP Campo",
-  "description": "Fiscalização de posturas em campo: demandas, vistoria, emissão de intimações e autos com validação pública.",
+  "description": "Diligência e Fiscalização Pública: demandas, vistoria, intimações e autos com validação pública, e a gestão da equipe pela chefia.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
