@@ -19,6 +19,8 @@ DFP quer dizer **Diligência e Fiscalização Pública**. O mesmo aplicativo tem
 - Ninguém vê dados de outro município. As permissões ficam no banco de dados, não só na tela.
 
 ### Elementos do topo da tela
+- **Nome do app:** *DFP Campo* para o fiscal e *DFP Gestão* para a chefia e a administração.
+- **Departamento** de quem entrou, ao lado do nome do município (no celular, dentro do menu do usuário). Ele não aparece na tela de login, porque depende do servidor: com mais de uma fiscalização, cada um vê o da sua.
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.

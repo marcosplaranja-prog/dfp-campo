@@ -1,10 +1,12 @@
 # Changelog
 
-## Próxima versão · Nova identidade: DFP · Diligência e Fiscalização Pública
+## 2.14.1 — 2026-12-06 · Nova identidade: DFP · Diligência e Fiscalização Pública
 
 - **Nome por extenso:** a sigla DFP passa a significar **Diligência e Fiscalização Pública**, válida para qualquer prefeitura. Slogan: *Fiscal e cidade do mesmo lado.*
 - **Dois nomes, um app:** o fiscal vê **DFP Campo**; coordenador, diretor e administrador veem **DFP Gestão** no topo e na aba do navegador. Município com nome próprio cadastrado (`identidade.nome_app` diferente de "DFP Campo") continua com o nome dele para todos.
-- **Tela de login:** DFP Campo, "Diligência e Fiscalização Pública", o departamento do município (como antes) e o slogan.
+- **Tela de login:** DFP Campo, "Diligência e Fiscalização Pública" e o slogan. O **departamento saiu da tela de login**, porque depende de quem entra: com mais de uma fiscalização no município, cada servidor é de um departamento.
+- **Departamento depois do login:** no topo da tela, antes do subtítulo do município (ex.: "Departamento de Fiscalização de Posturas • SMF / FIPO • Niterói"), e no menu do usuário, que é onde ele aparece no celular. Com várias fiscalizações, vale a do servidor (ex.: "Fiscalização de Obras"); a chefia de várias fiscalizações não tem um departamento único e vê só o subtítulo do município.
+- **Novidades da versão** com os dois avisos (nome e departamento), para todos os papéis.
 - Título da página, manifest (nome completo e descrição do app instalado), rodapé, README e manual. O nome curto do app instalado continua **DFP Campo**.
 - **Não mudou:** textos dos documentos oficiais (PDFs, carimbo "Sistema DFP Campo") e os andamentos lançados no SEI, para não alterar atos já padronizados.
 

@@ -7,7 +7,7 @@
  *   ./#importar-compartilhado — o app lê, APAGA na hora e mostra a prévia (o texto não vai para a URL nem para o servidor).
  * - NUNCA guarda em cache chamadas ao Supabase (dados, autenticação, storage, Edge Functions).
  */
-const VERSAO = 'dfp-campo-v2.14.0';
+const VERSAO = 'dfp-campo-v2.14.1';
 const V_APP = VERSAO.replace('dfp-campo-v', '');   // os módulos do app vão com a versão na URL (o index.html pede a mesma)
 const SHELL = `${VERSAO}-shell`;
 const RUNTIME = `${VERSAO}-runtime`;
