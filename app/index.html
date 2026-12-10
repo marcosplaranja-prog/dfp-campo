@@ -10402,7 +10402,7 @@
       const ImportacaoPlanilha = (() => {
         const N = PlanilhaNucleo;
         const $ = (id) => document.getElementById(id);
-        const LOTE = 200, MAX_BYTES = 8 * 1024 * 1024, MAX_LINHAS = 20000;
+        const LOTE = 50, MAX_BYTES = 8 * 1024 * 1024, MAX_LINHAS = 20000; // 50 linhas por chamada: o Supabase corta o comando em 8 s (statement_timeout)
         let est = null;
         const novo = () => ({ tipo: 'fichas', arquivo: '', abas: [], linhas: [], repetidas: 0, sem: { data: 0, documento: 0 }, relatorio: null, ocupado: false, fase: 'arquivo', msg: '', opc: { validacao: 'Pendente', semFiscal: false, dataPadrao: '', coord: '' } });
         const rotuloCampo = (tipo, k) => { const c = N.CAMPOS[tipo].find((x) => x.k === k); return c ? c.rotulo : k; };

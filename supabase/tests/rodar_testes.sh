@@ -10,7 +10,7 @@
 # 2.15 (produtividade fiscal e escalas): a migração 20261214000100 e o teste 20 entram do mesmo jeito (se existirem).
 # 2.14.1 (correções urgentes da Fase 0.5): a migração 20261215000100 e o teste 21 entram do mesmo jeito (se existirem).
 # 2.14.2 (assinatura do relatório, Fase 0.6): a migração 20261216000100 e o teste 22 entram do mesmo jeito (se existirem).
-# 2.15 (importação de planilhas pelo gestor): a migração 20261217000100 e o teste 23 entram do mesmo jeito (se existirem).
+# 2.14.3 (importação de planilhas pelo gestor): a migração 20261217000100 e o teste 23 entram do mesmo jeito (se existirem).
 set -euo pipefail
 cd "$(dirname "$0")"
 DB="${DFP_TEST_DB:-dfp_teste}"

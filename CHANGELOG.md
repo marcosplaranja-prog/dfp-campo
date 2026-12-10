@@ -7,7 +7,7 @@
 
 - **Tela** (Empresas › Importar planilha…, só chefia): XLS, XLSX ou CSV (CSV com decodificação UTF-8/Latin-1 e separador `;`/`,`), escolha da aba
   (a maior vem marcada; aba sem cabeçalho fica desabilitada), mapeamento de colunas editável, **Conferir** (simulação completa no
-  servidor, sem gravar) e **Importar**, em lotes de 200; modelo para baixar; relatório por linha com a linha da planilha.
+  servidor, sem gravar) e **Importar**, em lotes de 50 (limite de 8 s por comando no Supabase); modelo para baixar; relatório por linha com a linha da planilha.
 - **Banco** (`dfp_importar_lote`): tipos `empresas`, `fichas` e `documentos`; só chefia; 500 linhas/3 MB por chamada; trava por município;
   cada linha em subtransação (linha ruim não derruba o lote; a simulação desfaz o trabalho real); idempotente (id da ficha por
   hash do município e da chave); CPF/CNPJ com dígito verificador (inclui CNPJ alfanumérico); fiscal por matrícula ou nome sem acento —
@@ -16,7 +16,12 @@
   Validada por opção), com número da planilha ou `IMP-…` (não gasta a série oficial). Documentos em papel (notificação/intimação/auto)
   entram no corpo da ficha. Empresas: só preenche campo vazio. Auditoria `IMPORTACAO_PLANILHA` só com contagens.
 - **LGPD:** a planilha real tem CPF de feirantes e matrículas; **não vai para o repositório** (público). Todos os testes usam dados fictícios.
-- **Testes:** SQL `23_testes_importacao_planilhas.sql` (79 verificações e 7 mutantes mortos), Node `tests/importador/test-planilha.cjs`
+- **Revisão antes da produção:** a migração **não depende** da assinatura do relatório (0.6): sem ela não há vigência a respeitar; aplicada
+  depois, as fichas já importadas continuam fora do regime (conferido aplicando a 0.6 por cima). "Validada" só com ficha concluída;
+  documento com nº de ficha repetido (séries PROV-/TESTE-, fora do índice único) é recusado em vez de cair numa ficha qualquer; o app
+  envia 50 linhas por chamada (o Supabase corta o comando em 8 s).
+- **Testes:** SQL `23_testes_importacao_planilhas.sql` (83 verificações e 9 mutantes mortos; a suíte inteira passa também num banco sem
+  as migrações 20261214/20261216, igual à produção), Node `tests/importador/test-planilha.cjs`
   (11) e e2e `run_importacao_planilha.py` (10 verificações, incluindo celular 390×844 e ausência de dados da planilha no console).
   A leitura de `.xlsx` binário com a biblioteca real não foi exercitada no ambiente de desenvolvimento (CDN bloqueada): o e2e usa a
   biblioteca simulada; confira com um `.xlsx` fictício ao publicar.

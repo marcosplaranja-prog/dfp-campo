@@ -1,5 +1,5 @@
 -- =====================================================================
--- 2.15 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (banco de empresas, fichas/vistorias e documentos fiscais em papel)
+-- 2.14.3 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (banco de empresas, fichas/vistorias e documentos fiscais em papel)
 -- =====================================================================
 -- O gestor (coordenador, diretor ou administrador) sobe uma planilha .xls/.xlsx/.csv no app; o app lê o arquivo NO APARELHO
 -- (nada do arquivo vai para terceiros), mapeia as colunas e envia as linhas, em lotes, para public.dfp_importar_lote.
@@ -23,7 +23,9 @@
 --   • o fiscal é achado pela matrícula (ou, na falta, pelo nome); NÃO há "fiscal padrão" silencioso
 --   • não consome a numeração oficial (série FICHA): a ficha importada leva o número do arquivo (se houver) ou IMP-<código>
 --   • a trilha de auditoria guarda só contagens e o nome do arquivo — nunca o conteúdo das linhas
--- Idempotente (reaplicar é seguro). Depende de: esquema-base, SaaS Fase 1, sandbox, Fase 4, Fase 5 (dfp_alvos), assinatura (0.6).
+-- Idempotente (reaplicar é seguro). Depende de: esquema-base, SaaS Fase 1, sandbox, Fase 4, Fase 5 (dfp_alvos).
+-- A assinatura do relatório (0.6, 20261216000100) é OPCIONAL: sem ela não há vigência a respeitar; aplicada depois, a vigência
+-- começa no dia da aplicação e as fichas já importadas (concluídas antes) continuam fora do regime da assinatura.
 
 -- 1. banco de empresas: endereço legível e origem do cadastro ------------------------------------------------------------
 alter table public.dfp_alvos add column if not exists endereco text;
@@ -206,7 +208,7 @@ declare
   v_data date := app.data_valida(p_l->>'data');
   v_hora text := app.imp_texto(p_l, 'hora', 5);
   v_est boolean := false; v_hest boolean := false;
-  v_fus text := app.fuso(p_me.tenant_id); v_vig timestamptz := app.assinatura_vigencia(); v_em timestamptz;
+  v_fus text := app.fuso(p_me.tenant_id); v_vig timestamptz; v_em timestamptz;
   v_f public.dfp_servidores; v_coord text; v_chave text; v_id text; v_ficha text; v_pl jsonb;
   v_status text := coalesce(nullif(p_op->>'status', ''), 'Concluída');
   v_valid text := coalesce(nullif(p_op->>'validacao', ''), 'Pendente');
@@ -217,6 +219,11 @@ begin
   v_razao := coalesce(v_razao, v_end);
   if v_status not in ('Cadastrada', 'Em atendimento', 'Concluída') then raise exception 'DFP: situação inválida para a importação: %', v_status using errcode = '22023'; end if;
   if v_valid not in ('Pendente', 'Validada') then raise exception 'DFP: validação inválida para a importação: %', v_valid using errcode = '22023'; end if;
+  if v_valid = 'Validada' and v_status <> 'Concluída' then
+    raise exception 'DFP: só ficha concluída pode entrar como validada' using errcode = '22023';
+  end if;
+  -- vigência da assinatura do relatório (0.6), se instalada; sem ela, não há regime a respeitar
+  if to_regprocedure('app.assinatura_vigencia()') is not null then execute 'select app.assinatura_vigencia()' into v_vig; end if;
   if not (v_dj->>'ok')::boolean then
     v_aviso := v_aviso || ('documento ignorado: ' || (v_dj->>'motivo'))::text;
   end if;
@@ -231,7 +238,7 @@ begin
   else v_hora := null; v_hest := true; end if;
   v_em := (to_char(v_data, 'YYYY-MM-DD') || ' ' || coalesce(v_hora, '12:00'))::timestamp at time zone v_fus;
   if v_em > now() then raise exception 'DFP: data da vistoria no futuro (%)', to_char(v_data, 'DD/MM/YYYY') using errcode = '22023'; end if;
-  if v_status = 'Concluída' and v_em >= v_vig then
+  if v_status = 'Concluída' and v_vig is not null and v_em >= v_vig then
     raise exception 'DFP: a data % é de depois que o relatório assinado passou a valer (%): ficha concluída nesse período exige a assinatura do fiscal — não pode ser importada',
       to_char(v_data, 'DD/MM/YYYY'), to_char(v_vig at time zone v_fus, 'DD/MM/YYYY') using errcode = '22023';
   end if;
@@ -322,6 +329,7 @@ begin
   if v_ficha is not null then
     select count(*) into v_n from public.dfp_demandas d where d.tenant_id = p_me.tenant_id and d.numero_ficha = v_ficha;
     if v_n = 0 then raise exception 'DFP: ficha % não encontrada', v_ficha using errcode = '22023'; end if;
+    if v_n > 1 then raise exception 'DFP: mais de uma ficha com o nº % — corrija o número no sistema antes', v_ficha using errcode = '22023'; end if;
     select * into v_d from public.dfp_demandas d where d.tenant_id = p_me.tenant_id and d.numero_ficha = v_ficha;
   elsif v_dj->>'doc' is not null and v_data is not null then
     select count(*) into v_n from public.dfp_demandas d where d.tenant_id = p_me.tenant_id and d.cnpj = v_dj->>'doc' and d.payload->>'data' = to_char(v_data, 'YYYY-MM-DD');

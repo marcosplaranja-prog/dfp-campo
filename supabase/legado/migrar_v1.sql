@@ -11,7 +11,7 @@
 -- 2.15 (produtividade fiscal e escalas): a migração 20261214000100 entra do mesmo jeito (se estiver no pacote).
 -- 2.14.1 (correções urgentes da Fase 0.5): a migração 20261215000100 entra do mesmo jeito (se estiver no pacote).
 -- 2.14.2 (assinatura do relatório, Fase 0.6): a migração 20261216000100 entra do mesmo jeito (se estiver no pacote).
--- 2.15 (importação de planilhas pelo gestor): a migração 20261217000100 entra do mesmo jeito (se estiver no pacote).
+-- 2.14.3 (importação de planilhas pelo gestor): a migração 20261217000100 entra do mesmo jeito (se estiver no pacote).
 --   Para conferir a presença delas o psql procura a pasta supabase/migrations a partir da pasta atual; rodando de outro
 --   lugar, informe-a: -v dfp_migracoes=/caminho/para/supabase/migrations
 -- =====================================================================
@@ -93,6 +93,6 @@ select set_config('dfp.tenant_legado', :'municipio', false);
 \if :dfp_tem_0700
 \ir ../migrations/20261217000100_importacao_planilhas.sql
 \else
-\echo 'AVISO: migração da 2.15 ausente (não aplicada): 20261217000100_importacao_planilhas.sql'
+\echo 'AVISO: migração da 2.14.3 ausente (não aplicada): 20261217000100_importacao_planilhas.sql'
 \endif
 \ir ../municipios/:municipio.sql

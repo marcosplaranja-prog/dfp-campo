@@ -356,6 +356,48 @@ select teste.v23(abs(extract(epoch from (now() - (select concluida_em from publi
 select teste.v23(coalesce(current_setting('dfp.importacao', true), '') = '', 'I6: a marca da importação não vaza para a sessão depois da RPC');
 
 -- PROVA POR MUTAÇÃO — cada regra tem de ser a responsável pelo resultado
+-- I7 (revisão): "Validada" só com ficha concluída; nº de ficha repetido (as séries PROV-/TESTE- ficam fora do índice único) não
+-- liga o documento a uma ficha qualquer
+do $$ declare r jsonb; begin
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(50), 'razao', 'Loja Validada Aberta', 'endereco', 'Rua V, 1')),
+              true, '{"status":"Em atendimento","validacao":"Validada"}');
+       perform teste.v23((r->>'erros_total')::int = 1 and teste.erro_linha23(r, 1) like '%só ficha concluída%', 'I7: ficha não concluída não entra como Validada');
+end $$;
+do $$ declare r jsonb; begin
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(52), 'numero_ficha', 'PROV-T23DUP',
+              'razao', 'Loja Duplicada A', 'endereco', 'Rua D, 1')), false);
+       perform teste.como23(null);
+       perform set_config('session_replication_role', 'replica', true);
+       update public.dfp_demandas set numero_ficha = 'PROV-T23DUP' where id = teste.idficha23('910002');
+       perform set_config('session_replication_role', 'origin', true);
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('documentos', '[{"tipo":"Intimação","numero":"INT-T23-DUP","ficha":"PROV-T23DUP"}]'::jsonb, true);
+       perform teste.v23((r->>'erros_total')::int = 1 and teste.erro_linha23(r, 1) like '%mais de uma ficha com o nº%', 'I7: documento com nº de ficha repetido é recusado (não cai numa ficha qualquer)');
+end $$;
+select teste.mutante23('"Validada" só com ficha concluída',
+  $m$select teste.mutar23('app.imp_linha_ficha(public.dfp_servidores, jsonb, jsonb, text[], text, integer)'::regprocedure, 'if v_valid = ''Validada'' and v_status <> ''Concluída'' then', 'if false then')$m$,
+  $p$do $x$ declare r jsonb; begin
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(50), 'razao', 'Loja Validada Aberta', 'endereco', 'Rua V, 1')),
+              true, '{"status":"Em atendimento","validacao":"Validada"}');
+       perform teste.v23((r->>'erros_total')::int = 1, 'prova');
+     end $x$$p$);
+select teste.mutante23('nº de ficha repetido é recusado nos documentos',
+  $m$select teste.mutar23('app.imp_linha_documento(public.dfp_servidores, jsonb, text[])'::regprocedure, 'if v_n > 1 then raise exception ''DFP: mais de uma ficha com o nº', 'if false then raise exception ''DFP: mais de uma ficha com o nº')$m$,
+  $p$do $x$ declare r jsonb; begin
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(52), 'numero_ficha', 'PROV-T23DUP',
+              'razao', 'Loja Duplicada A', 'endereco', 'Rua D, 1')), false);
+       perform teste.como23(null);
+       perform set_config('session_replication_role', 'replica', true);
+       update public.dfp_demandas set numero_ficha = 'PROV-T23DUP' where id = teste.idficha23('910002');
+       perform set_config('session_replication_role', 'origin', true);
+       perform teste.como23('u_admin');
+       r := public.dfp_importar_lote('documentos', '[{"tipo":"Intimação","numero":"INT-T23-DUP","ficha":"PROV-T23DUP"}]'::jsonb, true);
+       perform teste.v23((r->>'erros_total')::int = 1, 'prova');
+     end $x$$p$);
 select teste.mutante23('a data histórica depende do gatilho da importação',
   $m$select teste.mutar23('app.demandas_importacao()'::regprocedure, 'new.concluida_em := case when new.status = ''Concluída'' then v_em end;', 'null;')$m$,
   $p$do $x$ declare r jsonb; v_id text; begin
@@ -388,7 +430,7 @@ select teste.mutante23('o coordenador só importa da própria coordenação',
        perform teste.v23((r->>'erros_total')::int = 1, 'prova');
      end $x$$p$);
 select teste.mutante23('data dentro da vigência da assinatura é recusada',
-  $m$select teste.mutar23('app.imp_linha_ficha(public.dfp_servidores, jsonb, jsonb, text[], text, integer)'::regprocedure, 'if v_status = ''Concluída'' and v_em >= v_vig then', 'if false then')$m$,
+  $m$select teste.mutar23('app.imp_linha_ficha(public.dfp_servidores, jsonb, jsonb, text[], text, integer)'::regprocedure, 'if v_status = ''Concluída'' and v_vig is not null and v_em >= v_vig then', 'if false then')$m$,
   $p$do $x$ declare r jsonb; begin
        perform teste.como23('u_coord');
        r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(3), 'razao', 'Loja Mutação 3', 'endereco', 'Rua M, 3')), true);

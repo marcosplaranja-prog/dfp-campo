@@ -289,7 +289,7 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
 
 ## v2.14.3 — Importar planilhas (empresas, fichas antigas e documentos em papel)
 
-Tela do gestor em **Empresas › Importar planilha…** (XLS, XLSX, CSV). **Banco primeiro:** aplique `supabase/migrations/20261217000100_importacao_planilhas.sql` **antes** de publicar o app (depende da `20261216000100`, da assinatura). A migração é reaplicável.
+Tela do gestor em **Empresas › Importar planilha…** (XLS, XLSX, CSV). **Banco primeiro:** aplique `supabase/migrations/20261217000100_importacao_planilhas.sql` **antes** de publicar o app. A migração é reaplicável e **não depende** da assinatura do relatório (`20261216000100`): pode ir antes dela; quando a assinatura for aplicada, as fichas já importadas continuam fora do regime (concluídas antes da vigência).
 
 1. **O que a migração cria:** colunas `endereco`, `bairro` e `origem` em `dfp_alvos`; a função `public.dfp_importar_lote` (só chefia; 500 linhas e 3 MB por chamada; uma trava por município); o gatilho `dfp_demandas_zy_importacao`, que só age dentro da importação e mantém a ficha antiga fora do regime da assinatura (`concluida_em` = data da vistoria, anterior à vigência).
 2. **A carga real não é feita pela migração.** Depois de publicar, a chefia de Niterói abre **Empresas › Importar planilha…**, sobe o relatório consolidado de vistorias, escolhe a aba "Todas as Vistorias" (as abas por fiscal repetem as mesmas linhas; o app descarta a repetição), usa **Conferir** e só então **Importar**. Fichas entram **Pendentes**, com número `IMP-…` (ou o da planilha), e a empresa de cada uma entra no banco de empresas.
