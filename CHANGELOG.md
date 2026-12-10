@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.14.5 — 2026-12-10 · Importar planilha: botões que não respondiam e modelo do app não reconhecido
+
+> Só app (sem migração).
+
+- **Botões "Conferir" e "Importar" parados (relato da chefia na demonstração):** o Chrome dispara o evento `cancel` no campo de
+  arquivo quando a janela de escolha é fechada sem escolher, e esse evento sobe até o diálogo. O diálogo tratava qualquer `cancel`
+  como "fechar com Esc" e zerava a tela por dentro: dali em diante, o arquivo escolhido era ignorado (nenhuma aba aparecia) e os
+  botões ficavam desabilitados para sempre. Agora só o `cancel` do próprio diálogo conta. Sem arquivo, a tela diz que falta escolher.
+- **O modelo do próprio app não era reconhecido:** o cabeçalho do "baixar modelo" usa o rótulo de cada campo ("Razão social / nome",
+  "Matrícula do fiscal", "Nº da intimação"…), que não estava entre os nomes aceitos. Com o modelo, a importação de empresas e de
+  fichas parava em "falta a coluna". O rótulo passa a valer como nome aceito, nos três tipos.
+- **CI:** `node --test tests/importador/` rodava só `test-importador.cjs`; o `test-planilha.cjs` (que já acusava o modelo) ficava de fora.
+  A etapa agora roda `tests/importador/test-*.cjs` (52 testes).
+- **Testes:** e2e `run_importacao_planilha` (sem arquivo, aviso; seletor fechado sem escolha não trava — falhava na 2.14.4);
+  Node: modelo do app reconhecido nos 3 tipos (falhava na 2.14.4). Novidades: aviso também para o fiscal (nada muda para ele).
+
 ## 2.14.4 — 2026-12-10 · Nova identidade no app da 2.14.3 e 2ª revisão de segurança da assinatura do relatório
 
 > **Banco e app vão juntos:** aplique `20261218000100_evidencias_gravacao.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.4).

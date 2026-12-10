@@ -10,7 +10,7 @@
  *   em pane, abre o app que já está no aparelho. Abrir o app tem tempo-limite: sem resposta da rede em 8 s ("sinal sem internet",
  *   servidor pendurado), abre o app guardado; a resposta que chegar depois ainda atualiza o guardado.
  */
-const VERSAO = 'dfp-campo-v2.14.4';
+const VERSAO = 'dfp-campo-v2.14.5';
 const V_APP = VERSAO.replace('dfp-campo-v', '');   // os módulos do app vão com a versão na URL (o index.html pede a mesma)
 const SHELL = `${VERSAO}-shell`;
 const RUNTIME = `${VERSAO}-runtime`;

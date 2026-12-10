@@ -273,3 +273,21 @@ test('modelo: cabeçalho que o próprio núcleo reconhece', () => {
     assert.ok(N.acharCabecalho([cab, ex], tipo) === 0, tipo);
   }
 });
+
+// 2.14.5: o modelo que o próprio app oferece ("baixar modelo") tem de ser reconhecido inteiro — antes "Razão social / nome",
+// "Matrícula do fiscal" e "Nº da intimação" não batiam e a importação do modelo parava com "falta a coluna"
+test('modelo do app: todas as colunas reconhecidas e a linha de exemplo montada, nos 3 tipos', () => {
+  for (const tipo of Object.keys(N.TIPOS)) {
+    const m = N.modelo(tipo);
+    assert.equal(N.acharCabecalho(m, tipo), 0, `${tipo}: cabeçalho na linha 1`);
+    const mapa = N.mapear(m[0].map(N.texto), tipo);
+    const rotulos = m[0].map(N.texto);
+    for (const c of N.CAMPOS[tipo]) {
+      if (rotulos.includes(c.rotulo)) assert.ok(mapa[c.k] >= 0, `${tipo}: coluna "${c.rotulo}" não reconhecida`);
+    }
+    const faltam = N.CAMPOS[tipo].filter((c) => c.obrig && !(mapa[c.k] >= 0));
+    assert.deepEqual(faltam, [], `${tipo}: falta coluna obrigatória`);
+    const r = N.montar(tipo, m, 0, mapa, 'Modelo', 0);
+    assert.equal(r.linhas.length, 1, `${tipo}: 1 linha de exemplo`);
+  }
+});
