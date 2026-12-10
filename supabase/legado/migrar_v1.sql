@@ -11,6 +11,7 @@
 -- 2.15 (produtividade fiscal e escalas): a migração 20261214000100 entra do mesmo jeito (se estiver no pacote).
 -- 2.14.1 (correções urgentes da Fase 0.5): a migração 20261215000100 entra do mesmo jeito (se estiver no pacote).
 -- 2.14.2 (assinatura do relatório, Fase 0.6): a migração 20261216000100 entra do mesmo jeito (se estiver no pacote).
+-- 2.15 (importação de planilhas pelo gestor): a migração 20261217000100 entra do mesmo jeito (se estiver no pacote).
 --   Para conferir a presença delas o psql procura a pasta supabase/migrations a partir da pasta atual; rodando de outro
 --   lugar, informe-a: -v dfp_migracoes=/caminho/para/supabase/migrations
 -- =====================================================================
@@ -37,6 +38,7 @@
 \set dfp_tem_0400 `[ -f :'dfp_migracoes'/20261214000100_produtividade_escalas.sql ] && echo 1 || echo 0`
 \set dfp_tem_0500 `[ -f :'dfp_migracoes'/20261215000100_correcoes_urgentes.sql ] && echo 1 || echo 0`
 \set dfp_tem_0600 `[ -f :'dfp_migracoes'/20261216000100_assinatura_relatorio.sql ] && echo 1 || echo 0`
+\set dfp_tem_0700 `[ -f :'dfp_migracoes'/20261217000100_importacao_planilhas.sql ] && echo 1 || echo 0`
 select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261128000100_dfp_base.sql
 \ir ../migrations/20261129000100_dfp_monitor_leis.sql
@@ -87,5 +89,10 @@ select set_config('dfp.tenant_legado', :'municipio', false);
 \ir ../migrations/20261216000100_assinatura_relatorio.sql
 \else
 \echo 'AVISO: migração da 2.14.2 ausente (não aplicada): 20261216000100_assinatura_relatorio.sql'
+\endif
+\if :dfp_tem_0700
+\ir ../migrations/20261217000100_importacao_planilhas.sql
+\else
+\echo 'AVISO: migração da 2.15 ausente (não aplicada): 20261217000100_importacao_planilhas.sql'
 \endif
 \ir ../municipios/:municipio.sql

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.14.3 — 2026-12-10 · Importação de planilhas pela chefia (empresas, fichas antigas, documentos fiscais em papel)
+
+> **Banco e app vão juntos:** aplique `20261217000100_importacao_planilhas.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.3).
+> A carga real do relatório de vistorias é feita pela chefia na própria tela; a migração não grava dados de ninguém.
+
+- **Tela** (Empresas › Importar planilha…, só chefia): XLS, XLSX ou CSV (CSV com decodificação UTF-8/Latin-1 e separador `;`/`,`), escolha da aba
+  (a maior vem marcada; aba sem cabeçalho fica desabilitada), mapeamento de colunas editável, **Conferir** (simulação completa no
+  servidor, sem gravar) e **Importar**, em lotes de 200; modelo para baixar; relatório por linha com a linha da planilha.
+- **Banco** (`dfp_importar_lote`): tipos `empresas`, `fichas` e `documentos`; só chefia; 500 linhas/3 MB por chamada; trava por município;
+  cada linha em subtransação (linha ruim não derruba o lote; a simulação desfaz o trabalho real); idempotente (id da ficha por
+  hash do município e da chave); CPF/CNPJ com dígito verificador (inclui CNPJ alfanumérico); fiscal por matrícula ou nome sem acento —
+  ambiguidade é erro, sem cair no primeiro fiscal; coordenador só importa para a própria coordenação; data futura ou posterior à vigência
+  da assinatura é recusada. Ficha antiga nasce concluída **na data da vistoria**, fora do regime assinar → validar, **Pendente** (ou
+  Validada por opção), com número da planilha ou `IMP-…` (não gasta a série oficial). Documentos em papel (notificação/intimação/auto)
+  entram no corpo da ficha. Empresas: só preenche campo vazio. Auditoria `IMPORTACAO_PLANILHA` só com contagens.
+- **LGPD:** a planilha real tem CPF de feirantes e matrículas; **não vai para o repositório** (público). Todos os testes usam dados fictícios.
+- **Testes:** SQL `23_testes_importacao_planilhas.sql` (79 verificações e 7 mutantes mortos), Node `tests/importador/test-planilha.cjs`
+  (11) e e2e `run_importacao_planilha.py` (10 verificações, incluindo celular 390×844 e ausência de dados da planilha no console).
+  A leitura de `.xlsx` binário com a biblioteca real não foi exercitada no ambiente de desenvolvimento (CDN bloqueada): o e2e usa a
+  biblioteca simulada; confira com um `.xlsx` fictício ao publicar.
+
 ## 2.14.2 — 2026-12-04 · Assinar e gerar relatório (Fase 0.6): assinatura eletrônica interna, ficha travada e pedido de alteração
 
 > Recurso do roteiro (`docs/fases/FASE_0_6.md`, contrato `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos:** aplique a

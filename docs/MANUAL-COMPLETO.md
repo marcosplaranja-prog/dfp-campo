@@ -481,6 +481,16 @@ Aba **Dados**: concluídos x validados por fiscal, bairros mais atendidos, orige
 ### Histórico de empresas
 Aba **Empresas**: busque por nome, CNPJ ou inscrição e filtre por bairro, coordenação, alvará, medida e período. Aparecem todas as notificações, intimações e autos com número e data. Exporte em XLSX.
 
+### Importar planilhas (chefia, 2.14.3)
+Na aba **Empresas**, o botão **Importar planilha…** (coordenação, direção e administração) alimenta o banco a partir de arquivos **XLS, XLSX ou CSV**. Há três tipos:
+- **Empresas:** razão social, CNPJ/CPF, inscrição municipal, endereço, bairro e origem. Nunca sobrescreve dado já cadastrado: só preenche o que estiver vazio.
+- **Fichas de vistoria (histórico):** cada linha vira uma ficha **concluída na data da vistoria** (e não na data da importação), com o fiscal ligado pela **matrícula** (ou pelo nome, sem acento). Entra como **Pendente** para a chefia validar (ou **Validada**, se a chefia marcar a opção). Fichas importadas **não** exigem o relatório assinado, porque são anteriores à assinatura eletrônica, e **não consomem** a numeração oficial: recebem o número da planilha ou **IMP-xxxxxxxx**. A empresa da linha também entra no banco de empresas. "N/I", "S/N" e similares são lidos como vazio.
+- **Documentos fiscais:** notificação, intimação ou auto em papel já emitidos, ligados à ficha pelo número dela (ficha inexistente é recusada).
+
+**Fluxo:** escolher o tipo → escolher o arquivo (e a aba, se houver várias; a maior vem marcada) → conferir o mapeamento das colunas → **Conferir** (simulação completa no servidor, sem gravar) → **Importar**. Cada linha é tratada separadamente: uma linha com erro não impede as demais, e o relatório mostra a linha da planilha e o motivo. Reimportar o mesmo arquivo é seguro (nada duplica). Limites: 500 linhas por chamada (o app divide sozinho). A trilha de auditoria registra só as contagens, nunca o conteúdo.
+
+**LGPD:** a planilha costuma trazer CPF de pessoas físicas (feirantes), nomes e matrículas. Não anexe o arquivo ao repositório, e-mail ou chat; apague-o do aparelho depois de importar.
+
 ### Edital, comparecimento e decisões (chefia)
 Em **Pós-Campo → Entregas pendentes**, só a chefia (coordenação, direção, administração):
 - **Autorizar o edital:** o app mostra se os pressupostos estão atendidos — AR frustrado (ausente, recusado ou não procurado) **mais** tentativa pessoal frustrada ou recusa; ou endereço incerto: AR devolvido por endereço e, depois dele, as diligências mínimas que **não localizaram** o sujeito (padrão 2, uma delas em cadastro oficial). Escreva a **fundamentação** (mínimo 30 caracteres: diligências feitas e por que os outros meios falharam) e anexe **obrigatoriamente** o **despacho assinado** (gov.br/ICP) ou informe o **protocolo SEI**. Qualquer fato novo depois da autorização exige autorizar de novo. Edital direto após recusa só se a lei local autorizar. Depois de AR devolvido por *falecido*, o edital é proibido.

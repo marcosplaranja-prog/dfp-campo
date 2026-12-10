@@ -1,5 +1,39 @@
 [
   {
+    "versao": "2.14.3",
+    "data": "2026-12-10",
+    "titulo": "Importar planilhas: a chefia carrega empresas, fichas antigas e documentos fiscais em papel por XLS, XLSX ou CSV",
+    "destaques": [
+      {
+        "icone": "file-spreadsheet",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "contribuintes"
+        },
+        "texto": "Empresas › \"Importar planilha…\": suba XLS, XLSX ou CSV, confira o que entra e importe. Nada é gravado na conferência."
+      },
+      {
+        "icone": "shield-check",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "texto": "Fichas antigas entram como Pendente, com a data da vistoria e o fiscal pela matrícula; o que não bate é recusado com a linha."
+      },
+      {
+        "icone": "history",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Suas vistorias antigas, importadas pela chefia, passam a aparecer no app com o número IMP e a data em que você as fez."
+      }
+    ]
+  },
+  {
     "versao": "2.14.2",
     "data": "2026-12-04",
     "titulo": "Relatório assinado no app: assinatura eletrônica interna, ficha travada depois de assinar e pedido de alteração à chefia",

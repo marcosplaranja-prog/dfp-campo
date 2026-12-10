@@ -16,8 +16,8 @@
 #   importador  node --test tests/importador/
 #   agente      cd agente && deno task testar
 #   novidades   node scripts/conferir-novidades.mjs + node scripts/gerar-icones.mjs --conferir (conferências do preparar-publicacao.sh)
-#   e2e         as 16 suítes tests/e2e/run_*.py no Chrome sem interface, incluindo run_sw (PWA offline), as 2 da Fase 0.5
-#               (run_correcoes_urgentes, run_correcoes_campo) e a da Fase 0.6 (run_assinatura_relatorio); a suíte que falhar é repetida UMA vez e a repetição fica registrada
+#   e2e         as 17 suítes tests/e2e/run_*.py no Chrome sem interface, incluindo run_sw (PWA offline), as 2 da Fase 0.5
+#               (run_correcoes_urgentes, run_correcoes_campo) a da Fase 0.6 (run_assinatura_relatorio) e a da importação de planilhas (run_importacao_planilha); a suíte que falhar é repetida UMA vez e a repetição fica registrada
 #               (plano da Fase 0, risco "suíte de tela intermitente"); antes de cada suíte, as portas que ela abre (tests/e2e/portas_e2e.py,
 #               com as variáveis DFP_E2E_PORTA_* aplicadas) são conferidas: ocupada por outro processo = suíte não roda
 #   integracao  só com --com-integracao: bash tests/integracao/rodar.sh (DFP + Edge Functions + agente + cópia real do e-Cidade +
@@ -30,7 +30,7 @@
 #   DFP_FIXTURES               pasta com as fixtures de assinatura já geradas (padrão: gera numa pasta temporária)
 #   DFP_TEST_DB                banco descartável da suíte SQL (padrão dfp_ci)
 #   DFP_CI_LOGS                pasta dos logs (padrão build/ci-logs)
-#   E2E_SUITES                 suítes de tela (padrão: as 16)
+#   E2E_SUITES                 suítes de tela (padrão: as 17)
 #   DFP_E2E_DB                 banco das suítes de tela (padrão dfp_e2e; é APAGADO e recriado a cada suíte)
 #   DFP_E2E_PORTA_APP/_PONTE   portas do app e da ponte (padrão 8765/8766); DFP_E2E_PORTA_SW (8767), _SW_NOVIDADES (8768),
 #                              _SW_IMPORTACAO (8862), _TERCEIRO (8863), _SW_FALHA (8864): duas rodadas na mesma máquina não colidem
@@ -51,7 +51,7 @@ DENO="${DENO:-deno}"
 case "$DENO" in /*) ;; */*) DENO="$CHAMADO_DE/$DENO" ;; esac # caminho relativo (DENO=./deno) continua valendo dentro de agente/
 DB="${DFP_TEST_DB:-dfp_ci}"
 LOGS="${DFP_CI_LOGS:-$RAIZ/build/ci-logs}"
-E2E_TODAS="run_e2e run_entrega_ciencia run_documentos run_fase3 run_fase4 run_fase5 run_fase6 run_menu_usuario run_sw run_consulta_campo run_novidades run_integracoes run_importacao run_correcoes_urgentes run_correcoes_campo run_assinatura_relatorio"
+E2E_TODAS="run_e2e run_entrega_ciencia run_documentos run_fase3 run_fase4 run_fase5 run_fase6 run_menu_usuario run_sw run_consulta_campo run_novidades run_integracoes run_importacao run_correcoes_urgentes run_correcoes_campo run_assinatura_relatorio run_importacao_planilha"
 E2E_SUITES="${E2E_SUITES:-$E2E_TODAS}"
 E2E_REPETIR="${E2E_REPETIR:-1}"
 E2E_TIMEOUT="${E2E_TIMEOUT:-900}"

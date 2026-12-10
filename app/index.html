@@ -1622,6 +1622,10 @@
             <span>Importar XLSX</span>
             <input id="inputImportXlsxContrib" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
           </label>
+          <button id="btnImportarPlanilha" type="button" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Subir planilha (.xlsx, .xls, .csv) para o banco de empresas, fichas já realizadas e documentos fiscais em papel">
+            <i data-lucide="upload" class="w-4 h-4 text-emerald-700"></i>
+            <span>Importar planilha…</span>
+          </button>
           <button id="btnExportarXlsxContrib" type="button" class="dfp-navy hover:bg-[#2d3034] text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs">
             <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
             <span>Exportar XLSX</span>
@@ -3057,6 +3061,20 @@
     </form>
   </dialog>
 
+  <!-- v2.15: IMPORTAÇÃO DE PLANILHAS PELO GESTOR — banco de empresas, fichas/vistorias já realizadas e documentos fiscais em papel.
+       A planilha é lida no aparelho; "Conferir" roda a importação no servidor SEM gravar; "Importar" grava (linha com erro não entra). -->
+  <dialog id="dlgImportacao" aria-labelledby="dlgImportacaoTitulo" class="rounded-2xl p-0 w-[min(96vw,760px)] max-h-[94vh] backdrop:bg-slate-900/60">
+    <div class="p-5 space-y-3 text-xs font-bold text-slate-700">
+      <h3 id="dlgImportacaoTitulo" class="text-base font-extrabold text-[#3d4146] flex items-center gap-2"><i data-lucide="file-spreadsheet" class="w-5 h-5"></i> Importar planilha</h3>
+      <div id="impCorpo" class="space-y-4 overflow-y-auto max-h-[68vh] pr-1"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button id="impFechar" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50">Cancelar</button>
+        <button id="impConferir" type="button" class="px-4 py-2 rounded-xl border border-[#3d4146] text-[#3d4146] bg-white hover:bg-slate-50 disabled:opacity-50" disabled>Conferir (sem gravar)</button>
+        <button id="impImportar" type="button" class="px-4 py-2 rounded-xl dfp-navy text-white hover:bg-[#2d3034] disabled:opacity-50" disabled>Importar agora</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- v2.14.2 (Fase 0.6): SENHA DE ASSINATURA — 6 dígitos, separada da senha de login; criar/trocar exige a senha de login (conferida
        no servidor). Nenhuma das duas fica no aparelho: os campos são limpos ao fechar e depois de cada envio. -->
   <dialog id="dlgSenhaAssinatura" aria-labelledby="dlgSenhaAssinaturaTitulo" class="rounded-2xl p-0 w-[min(94vw,420px)] max-h-[94vh] backdrop:bg-slate-900/60">
@@ -3213,7 +3231,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.2' };
+      const VERSAO_PADRAO = { versao: '2.14.3' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -10155,6 +10173,443 @@
         }
       }
 
+      // =====================================================================
+      // v2.15 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (banco de empresas, fichas/vistorias e documentos fiscais em papel)
+      // Núcleo PURO (sem DOM, sem rede): lê a matriz da planilha, acha o cabeçalho, reconhece as colunas, normaliza datas/horas/documentos
+      // e monta as linhas que vão para public.dfp_importar_lote. Testado em Node (tests/importador/test-planilha.cjs, dados fictícios):
+      // o teste extrai o trecho entre os marcadores "NUCLEO-PLANILHA". Quem VALIDA de verdade (CPF/CNPJ, fiscal, datas, duplicidade)
+      // é o servidor — o app só organiza e mostra a prévia.
+      // =====================================================================
+      /* NUCLEO-PLANILHA:INICIO */
+      const PlanilhaNucleo = (() => {
+        const semAcento = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const chave = (s) => semAcento(s).toLowerCase().replace(/\bn[º°]\.?\s*/g, 'numero ').replace(/[^a-z0-9]/g, '');   // "Nº da ficha" = "numero da ficha"
+        const TIPOS = { empresas: 'Banco de empresas', fichas: 'Fichas / vistorias já realizadas', documentos: 'Documentos fiscais em papel' };
+        // campo → { rotulo, aliases (já sem acento/pontuação), obrig }
+        const CAMPOS = {
+          empresas: [
+            { k: 'razao', rotulo: 'Razão social / nome', obrig: true, aliases: ['razaosocialnomefantasia', 'razaosocial', 'razao', 'nomefantasia', 'nome', 'empresa', 'contribuinte', 'estabelecimento'] },
+            { k: 'documento', rotulo: 'CNPJ / CPF', aliases: ['cnpjcpf', 'cpfcnpj', 'cnpj', 'cpf', 'documento'] },
+            { k: 'inscricao', rotulo: 'Inscrição municipal', aliases: ['inscricaomunicipal', 'inscricao', 'im', 'inscmunicipal'] },
+            { k: 'endereco', rotulo: 'Endereço', aliases: ['enderecolocal', 'endereco', 'local', 'logradouro'] },
+            { k: 'bairro', rotulo: 'Bairro', aliases: ['bairro'] }
+          ],
+          fichas: [
+            { k: 'data', rotulo: 'Data da vistoria', obrig: true, aliases: ['data', 'datavistoria', 'datadavistoria', 'datadiligencia'] },
+            { k: 'razao', rotulo: 'Razão social / nome', obrig: true, aliases: ['razaosocialnomefantasia', 'razaosocial', 'razao', 'nomefantasia', 'nome', 'empresa', 'contribuinte', 'estabelecimento'] },
+            { k: 'fiscal_matricula', rotulo: 'Matrícula do fiscal', aliases: ['matricula', 'matriculafiscal', 'matdofiscal'] },
+            { k: 'fiscal_nome', rotulo: 'Nome do fiscal', aliases: ['fiscaldeposturas', 'fiscal', 'nomefiscal', 'nomedofiscal', 'agente', 'servidor'] },
+            { k: 'hora', rotulo: 'Hora', aliases: ['hora', 'horario'] },
+            { k: 'origem', rotulo: 'Origem / canal', aliases: ['origem', 'canal'] },
+            { k: 'referencia', rotulo: 'Referência (processo, chamado)', aliases: ['refproc', 'referencia', 'processo', 'sei', 'colab', 'chamado', 'refprocesso'] },
+            { k: 'numero_ficha', rotulo: 'Número da ficha', aliases: ['numerodaficha', 'numeroficha', 'nficha', 'nroficha', 'numficha'] },
+            { k: 'tipo_acao', rotulo: 'Tipo de ação', aliases: ['tipoacao', 'tipodeacao', 'tipo'] },
+            { k: 'documento', rotulo: 'CNPJ / CPF', aliases: ['cnpjcpf', 'cpfcnpj', 'cnpj', 'cpf', 'documento'] },
+            { k: 'inscricao', rotulo: 'Inscrição municipal', aliases: ['inscricaomunicipal', 'inscricao', 'im', 'inscmunicipal'] },
+            { k: 'endereco', rotulo: 'Endereço', aliases: ['enderecolocal', 'endereco', 'local', 'logradouro'] },
+            { k: 'bairro', rotulo: 'Bairro', aliases: ['bairro'] },
+            { k: 'alvara', rotulo: 'Alvará válido?', aliases: ['alvaravalido', 'alvara'] },
+            { k: 'situacao', rotulo: 'Situação', aliases: ['situacao'] },
+            { k: 'medida', rotulo: 'Medida fiscal adotada', aliases: ['medidafiscaladotada', 'medidafiscal', 'medida'] },
+            { k: 'observacoes', rotulo: 'Observações', aliases: ['observacoes', 'observacao', 'obs'] },
+            { k: 'intimacao_num', rotulo: 'Nº da intimação', aliases: ['numintimacao', 'nintimacao', 'numerointimacao', 'intimacao'] },
+            { k: 'notificacao_num', rotulo: 'Nº da notificação', aliases: ['numnotificacao', 'nnotificacao', 'numeronotificacao', 'notificacao'] },
+            { k: 'auto_num', rotulo: 'Nº do auto de infração', aliases: ['numai', 'nai', 'numeroauto', 'autodeinfracao', 'auto', 'ai'] }
+          ],
+          documentos: [
+            { k: 'ficha', rotulo: 'Nº da ficha', aliases: ['numerodaficha', 'numeroficha', 'nficha', 'nroficha', 'numficha', 'ficha'] },
+            { k: 'documento', rotulo: 'CNPJ / CPF', aliases: ['cnpjcpf', 'cpfcnpj', 'cnpj', 'cpf', 'documento'] },
+            { k: 'data', rotulo: 'Data da vistoria', aliases: ['datavistoria', 'datadavistoria', 'data'] },
+            { k: 'tipo', rotulo: 'Tipo do documento (formato em colunas)', aliases: ['tipodocumento', 'tipodedocumento', 'tipo'] },
+            { k: 'numero', rotulo: 'Número do documento (formato em colunas)', aliases: ['numerodocumento', 'numerododocumento', 'numero', 'nrodocumento'] },
+            { k: 'intimacao_num', rotulo: 'Nº da intimação (formato em linhas)', aliases: ['numintimacao', 'nintimacao', 'numerointimacao', 'intimacao'] },
+            { k: 'notificacao_num', rotulo: 'Nº da notificação (formato em linhas)', aliases: ['numnotificacao', 'nnotificacao', 'numeronotificacao', 'notificacao'] },
+            { k: 'auto_num', rotulo: 'Nº do auto de infração (formato em linhas)', aliases: ['numai', 'nai', 'numeroauto', 'autodeinfracao', 'auto', 'ai'] }
+          ]
+        };
+        const VAZIO = /^(n\/?i|n\/?a|s\/?n|-+|sem informa[cç][aã]o|n[aã]o informad[oa]|\?+)$/i;
+        function texto(v) {
+          if (v == null) return '';
+          if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10);
+          let t = String(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+          if (VAZIO.test(t)) t = '';
+          return t;
+        }
+        // ---- CSV: UTF-8 (ou Windows-1252 se não for UTF-8 válido), separador ; , ou tab detectado, aspas duplas
+        function decodificar(bytes) {
+          const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+          let t;
+          try { t = new TextDecoder('utf-8', { fatal: true }).decode(u8); } catch (e) { t = new TextDecoder('windows-1252').decode(u8); }
+          return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
+        }
+        function parseCsv(t) {
+          const amostra = String(t).split(/\r?\n/).slice(0, 10).join('\n');
+          const cont = (c) => (amostra.match(new RegExp(c === '\t' ? '\t' : '\\' + c, 'g')) || []).length;
+          const sep = [';', ',', '\t'].map((c) => [c, cont(c)]).sort((a, b) => b[1] - a[1])[0][0];
+          const linhas = []; let cel = ''; let lin = []; let aspas = false;
+          for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (aspas) {
+              if (c === '"') { if (t[i + 1] === '"') { cel += '"'; i++; } else aspas = false; } else cel += c;
+            } else if (c === '"') aspas = true;
+            else if (c === sep) { lin.push(cel); cel = ''; }
+            else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; lin.push(cel); linhas.push(lin); lin = []; cel = ''; }
+            else cel += c;
+          }
+          if (cel !== '' || lin.length) { lin.push(cel); linhas.push(lin); }
+          return linhas;
+        }
+        // ---- datas e horas
+        const iso = (a, m, d) => {
+          const dt = new Date(Date.UTC(a, m - 1, d));
+          return dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+        };
+        function dataIso(v) {
+          if (v == null || v === '') return '';
+          if (v instanceof Date) return isNaN(v) ? '' : iso(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate());
+          if (typeof v === 'number') {                                   // data serial do Excel (dias desde 30/12/1899)
+            if (v < 20000 || v > 80000) return '';
+            const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+            return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+          }
+          const t = texto(v); let m;
+          if (!t) return '';
+          if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return iso(+m[1], +m[2], +m[3]);
+          if ((m = t.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})(?!\d)/))) return iso(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);   // dia/mês/ano (padrão brasileiro)
+          return '';
+        }
+        function horaHm(v) {
+          if (v == null || v === '') return '';
+          if (typeof v === 'number') {
+            const f = v >= 1 ? v - Math.floor(v) : v;
+            if (f < 0 || f >= 1) return '';
+            const min = Math.round(f * 1440) % 1440;
+            return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+          }
+          const m = texto(v).match(/^(\d{1,2})\s*[:hH]\s*(\d{2})/);
+          return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+        }
+        // documento que veio como número (o Excel tira os zeros à esquerda): completa para 11 (CPF) ou 14 (CNPJ) dígitos
+        function documentoTexto(v) {
+          if (typeof v === 'number' && Number.isFinite(v) && v > 0 && Math.floor(v) === v) { const s = String(v); return s.padStart(s.length <= 11 ? 11 : 14, '0'); }
+          return texto(v);
+        }
+        // "Intimação nº 123", "Auto de Infração nº 45", "Notificação 7": o número do documento em papel dentro do texto da medida.
+        // "Cumprida Intimação nº 123" NÃO é documento novo (é a baixa de um anterior): não extrai.
+        function documentosDaMedida(medida) {
+          const t = texto(medida); const r = {};
+          if (!t || /cumprid/i.test(t)) return r;
+          const pega = (re) => { const m = t.match(re); return m ? m[1].replace(/[.,;]+$/, '') : ''; };
+          const num = '(?:n[ºo°.]*\\s*)?([A-Za-z0-9][A-Za-z0-9./-]*\\d[A-Za-z0-9./-]*)';
+          const i = pega(new RegExp('intima[cç][aã]o\\s*' + num, 'i')); if (i) r.intimacao_num = i;
+          const n = pega(new RegExp('notifica[cç][aã]o\\s*' + num, 'i')); if (n) r.notificacao_num = n;
+          const a = pega(new RegExp('auto\\s*(?:de\\s*infra[cç][aã]o)?\\s*' + num, 'i')); if (a) r.auto_num = a;
+          return r;
+        }
+        // ---- cabeçalho e colunas
+        function pontuar(linha, tipo) {
+          const chaves = new Set(); CAMPOS[tipo].forEach((c) => c.aliases.forEach((a) => chaves.add(a)));
+          return linha.reduce((n, c) => n + (chaves.has(chave(c)) ? 1 : 0), 0);
+        }
+        // a linha de cabeçalho é a que mais colunas reconhece nas primeiras 30 linhas (títulos e logos ficam acima)
+        function acharCabecalho(matriz, tipo) {
+          let melhor = -1, pontos = 0;
+          for (let i = 0; i < Math.min(matriz.length, 30); i++) {
+            const p = pontuar((matriz[i] || []).map(texto), tipo);
+            if (p > pontos) { pontos = p; melhor = i; }
+          }
+          return pontos >= 2 ? melhor : -1;
+        }
+        // campo → índice da coluna (ou -1). Cada coluna serve a um campo só; vale a primeira que bater, na ordem dos aliases
+        function mapear(cabecalhos, tipo) {
+          const chaves = cabecalhos.map(chave); const usadas = new Set(); const mapa = {};
+          CAMPOS[tipo].forEach((c) => {
+            let ach = -1;
+            for (const a of c.aliases) { const i = chaves.findIndex((k, j) => k === a && !usadas.has(j)); if (i >= 0) { ach = i; break; } }
+            mapa[c.k] = ach; if (ach >= 0) usadas.add(ach);
+          });
+          return mapa;
+        }
+        // ---- monta as linhas do lote. Devolve { linhas: [{...campos, _aba, _linha}], vazias }
+        function montar(tipo, matriz, cabIdx, mapa, aba, deslocamento) {
+          const linhas = []; let vazias = 0;
+          const cel = (r, k) => (mapa[k] >= 0 ? r[mapa[k]] : undefined);
+          for (let i = cabIdx + 1; i < matriz.length; i++) {
+            const r = matriz[i] || [];
+            if (!r.some((c) => texto(c) !== '')) { vazias++; continue; }
+            const o = { _aba: aba, _linha: i + 1 + (deslocamento || 0) };
+            if (tipo === 'empresas') {
+              ['razao', 'inscricao', 'endereco', 'bairro'].forEach((k) => { o[k] = texto(cel(r, k)); });
+              o.documento = documentoTexto(cel(r, 'documento'));
+            } else if (tipo === 'fichas') {
+              ['razao', 'fiscal_matricula', 'fiscal_nome', 'origem', 'referencia', 'numero_ficha', 'tipo_acao', 'inscricao', 'endereco', 'bairro', 'alvara', 'situacao', 'medida',
+                'observacoes', 'intimacao_num', 'notificacao_num', 'auto_num'].forEach((k) => { o[k] = texto(cel(r, k)); });
+              o.documento = documentoTexto(cel(r, 'documento'));
+              o.fiscal_matricula = typeof cel(r, 'fiscal_matricula') === 'number' ? String(cel(r, 'fiscal_matricula')) : o.fiscal_matricula;
+              o.data = dataIso(cel(r, 'data')); o.hora = horaHm(cel(r, 'hora'));
+              const m = o.referencia.match(/^ficha\s*(?:n[ºo°.]*\s*)?(\d{1,12})$/i);
+              if (!o.numero_ficha && m) o.numero_ficha = m[1];
+              const d = documentosDaMedida(o.medida);
+              ['intimacao_num', 'notificacao_num', 'auto_num'].forEach((k) => { if (!o[k] && d[k]) o[k] = d[k]; });
+              if (!o.data && texto(cel(r, 'data')) !== '') o._dataIlegivel = texto(cel(r, 'data'));
+            } else {
+              const base = { documento: documentoTexto(cel(r, 'documento')), data: dataIso(cel(r, 'data')), ficha: texto(cel(r, 'ficha')), _aba: aba, _linha: o._linha };
+              const tipos = [['intimacao_num', 'Intimação'], ['notificacao_num', 'Notificação'], ['auto_num', 'Auto de Infração']];
+              const largo = tipos.filter(([k]) => texto(cel(r, k)) !== '');
+              if (largo.length) largo.forEach(([k, nome]) => linhas.push(Object.assign({}, base, { tipo: nome, numero: texto(cel(r, k)) })));
+              else linhas.push(Object.assign({}, base, { tipo: texto(cel(r, 'tipo')), numero: texto(cel(r, 'numero')) }));
+              continue;
+            }
+            linhas.push(o);
+          }
+          return { linhas, vazias };
+        }
+        // chave de repetição ENTRE abas (a planilha traz a mesma vistoria na aba geral e na do fiscal)
+        function chaveRepeticao(tipo, l) {
+          const k = (s) => chave(s);
+          if (tipo === 'empresas') return [k(l.documento) || k(l.inscricao) || k(l.endereco), k(l.razao)].join('|');
+          if (tipo === 'fichas') return l.numero_ficha ? 'n' + k(l.numero_ficha) : [k(l.fiscal_matricula || l.fiscal_nome), l.data, l.hora, k(l.razao), k(l.endereco), k(l.documento), k(l.referencia)].join('|');
+          return [k(l.tipo), k(l.numero)].join('|');
+        }
+        function semRepetidas(tipo, lista) {
+          const vistas = new Set(); const saida = []; let repetidas = 0;
+          lista.forEach((l) => { const c = chaveRepeticao(tipo, l); if (vistas.has(c)) { repetidas++; return; } vistas.add(c); saida.push(l); });
+          return { linhas: saida, repetidas };
+        }
+        // o que vai ao servidor: sem as marcas internas (_aba/_linha); "linha" = posição no envio (o app traduz de volta para aba/linha)
+        function paraEnvio(linhas) {
+          return linhas.map((l, i) => { const o = { linha: i + 1 }; Object.keys(l).forEach((k) => { if (k[0] !== '_' && l[k] !== '') o[k] = l[k]; }); return o; });
+        }
+        function lotes(lista, n) { const r = []; for (let i = 0; i < lista.length; i += n) r.push(lista.slice(i, i + n)); return r; }
+        // planilha-modelo (linhas fictícias) de cada tipo
+        function modelo(tipo) {
+          const c = CAMPOS[tipo].filter((x) => tipo !== 'documentos' || !['tipo', 'numero'].includes(x.k));
+          const ex = {
+            empresas: { razao: 'Empresa Exemplo Ltda', documento: '11.222.333/0001-81', inscricao: '123456', endereco: 'Rua Exemplo, 100', bairro: 'Centro' },
+            fichas: { data: '25/09/2026', razao: 'Empresa Exemplo Ltda', fiscal_matricula: '1000000-3', fiscal_nome: 'Nome do Fiscal', hora: '14:10', origem: 'Ofício', referencia: 'PROC-000123/2026',
+              tipo_acao: '1ª Diligência', documento: '11.222.333/0001-81', inscricao: '123456', endereco: 'Rua Exemplo, 100', bairro: 'Centro', alvara: 'Sim', situacao: 'Intimado',
+              medida: 'Intimação nº 12345', observacoes: '', intimacao_num: '12345' },
+            documentos: { ficha: '910001', documento: '11.222.333/0001-81', data: '25/09/2026', intimacao_num: '12345', notificacao_num: '', auto_num: '' }
+          }[tipo];
+          const campos = tipo === 'documentos' ? c.filter((x) => !['tipo', 'numero'].includes(x.k)) : c;
+          return [campos.map((x) => x.rotulo), campos.map((x) => ex[x.k] || '')];
+        }
+        return { chave, texto, TIPOS, CAMPOS, decodificar, parseCsv, dataIso, horaHm, documentoTexto, documentosDaMedida, acharCabecalho, mapear, montar, semRepetidas, paraEnvio, lotes, modelo };
+      })();
+      /* NUCLEO-PLANILHA:FIM */
+
+      // ---------- tela do gestor: subir planilha → conferir (simulação no servidor) → importar
+      const ImportacaoPlanilha = (() => {
+        const N = PlanilhaNucleo;
+        const $ = (id) => document.getElementById(id);
+        const LOTE = 200, MAX_BYTES = 8 * 1024 * 1024, MAX_LINHAS = 20000;
+        let est = null;
+        const novo = () => ({ tipo: 'fichas', arquivo: '', abas: [], linhas: [], repetidas: 0, sem: { data: 0, documento: 0 }, relatorio: null, ocupado: false, fase: 'arquivo', msg: '', opc: { validacao: 'Pendente', semFiscal: false, dataPadrao: '', coord: '' } });
+        const rotuloCampo = (tipo, k) => { const c = N.CAMPOS[tipo].find((x) => x.k === k); return c ? c.rotulo : k; };
+        const usuario = () => { try { return getCurrentUser(); } catch (e) { return null; } };
+        const gestor = () => isChefia(usuario());
+
+        // ---- leitura do arquivo (no aparelho; nada sai daqui até o "Conferir")
+        async function matrizesDoArquivo(file) {
+          const nome = String(file.name || '');
+          const buf = new Uint8Array(await file.arrayBuffer());
+          if (/\.csv$/i.test(nome) || /\.txt$/i.test(nome)) return [{ nome: 'Planilha CSV', matriz: N.parseCsv(N.decodificar(buf)), desloc: 0 }];
+          await loadLib('xlsx');
+          const wb = window.XLSX.read(buf, { type: 'array' });
+          return wb.SheetNames.map((nomeAba) => {
+            const ws = wb.Sheets[nomeAba];
+            const ref = ws && ws['!ref'] ? window.XLSX.utils.decode_range(ws['!ref']) : null;
+            const matriz = ref ? window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true }) : [];
+            return { nome: nomeAba, matriz, desloc: ref ? ref.s.r : 0 };
+          });
+        }
+        function prepararAbas() {
+          est.abas.forEach((a) => {
+            a.cabIdx = N.acharCabecalho(a.matriz, est.tipo);
+            a.cabecalhos = a.cabIdx >= 0 ? (a.matriz[a.cabIdx] || []).map(N.texto) : [];
+            a.mapa = a.cabIdx >= 0 ? N.mapear(a.cabecalhos, est.tipo) : {};
+            a.faltam = N.CAMPOS[est.tipo].filter((c) => c.obrig && !(a.mapa[c.k] >= 0));
+            a.dados = a.cabIdx >= 0 ? Math.max(0, a.matriz.length - a.cabIdx - 1) : 0;
+            a.usar = a.cabIdx >= 0 && !a.faltam.length;
+          });
+          // padrão: só a aba com mais linhas (as abas por fiscal costumam repetir a geral); o gestor marca outras se quiser
+          const boas = est.abas.filter((a) => a.usar).sort((x, y) => y.dados - x.dados);
+          est.abas.forEach((a) => { a.sel = boas.length > 0 && a === boas[0]; });
+        }
+        function remontar() {
+          let todas = [];
+          est.abas.filter((a) => a.sel && a.usar).forEach((a) => { todas = todas.concat(N.montar(est.tipo, a.matriz, a.cabIdx, a.mapa, a.nome, a.desloc).linhas); });
+          const r = N.semRepetidas(est.tipo, todas);
+          est.linhas = r.linhas; est.repetidas = r.repetidas;
+          est.sem = { data: est.tipo === 'fichas' ? r.linhas.filter((l) => !l.data).length : 0, documento: est.tipo === 'empresas' || est.tipo === 'fichas' ? r.linhas.filter((l) => !l.documento).length : 0 };
+          est.relatorio = null; est.fase = 'colunas';
+        }
+
+        // ---- opções enviadas ao servidor
+        function opcoes() {
+          const o = { arquivo: est.arquivo };
+          if (est.tipo === 'fichas') {
+            o.validacao = est.opc.validacao === 'Validada' ? 'Validada' : 'Pendente';
+            if (est.opc.semFiscal) o.permitir_sem_fiscal = true;
+            if (est.opc.dataPadrao) o.data_padrao = est.opc.dataPadrao;
+            if (est.opc.coord) o.coordenacao = est.opc.coord;
+          }
+          return o;
+        }
+
+        // ---- tela
+        const e = escapeHtml;
+        function selectColuna(a, ai, c) {
+          const op = ['<option value="-1">— não importar —</option>'].concat(a.cabecalhos.map((h, i) => `<option value="${i}"${a.mapa[c.k] === i ? ' selected' : ''}>${e(h || `(coluna ${i + 1})`)}</option>`)).join('');
+          return `<label class="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700"><span>${e(c.rotulo)}${c.obrig ? ' <b class="text-rose-700">*</b>' : ''}</span>`
+            + `<select data-imp-col="${ai}:${c.k}" class="border border-slate-300 rounded-lg px-2 py-1 text-[11px] max-w-[55%] bg-white">${op}</select></label>`;
+        }
+        function htmlAbas() {
+          return est.abas.map((a, ai) => {
+            const estado = a.cabIdx < 0 ? '<span class="text-slate-500">cabeçalho não reconhecido — ignorada</span>'
+              : a.faltam.length ? `<span class="text-rose-700">falta a coluna: ${e(a.faltam.map((c) => c.rotulo).join(', '))}</span>` : `<span class="text-slate-500">${a.dados} linha(s) abaixo do cabeçalho (linha ${a.cabIdx + 1 + a.desloc})</span>`;
+            const ajuste = a.cabIdx >= 0 ? `<details class="mt-1"><summary class="cursor-pointer text-[11px] font-bold text-[#3d4146]">Conferir/ajustar as colunas desta aba</summary><div class="mt-2 space-y-1.5">${N.CAMPOS[est.tipo].map((c) => selectColuna(a, ai, c)).join('')}</div></details>` : '';
+            return `<div class="rounded-xl border border-slate-200 p-2.5"><label class="flex items-start gap-2 font-semibold"><input type="checkbox" data-imp-aba="${ai}" ${a.sel ? 'checked' : ''} ${a.usar ? '' : 'disabled'} class="mt-0.5" />`
+              + `<span><b>${e(a.nome)}</b><br>${estado}</span></label>${a.sel ? ajuste : ''}</div>`;
+          }).join('');
+        }
+        function htmlPrevia() {
+          if (!est.linhas.length) return '<p class="text-slate-600">Nenhuma linha reconhecida nas abas marcadas.</p>';
+          const cols = N.CAMPOS[est.tipo].filter((c) => est.linhas.some((l) => l[c.k] !== undefined && l[c.k] !== '')).slice(0, 6);
+          const cab = cols.map((c) => `<th class="text-left px-2 py-1 font-bold">${e(c.rotulo)}</th>`).join('');
+          const corpo = est.linhas.slice(0, 5).map((l) => `<tr class="border-t border-slate-100">${cols.map((c) => `<td class="px-2 py-1 align-top">${e(String(l[c.k] || '').slice(0, 60))}</td>`).join('')}</tr>`).join('');
+          return `<div class="overflow-x-auto rounded-lg border border-slate-200"><table class="min-w-full text-[11px]"><thead class="bg-slate-50"><tr>${cab}</tr></thead><tbody>${corpo}</tbody></table></div>`;
+        }
+        function htmlOpcoes() {
+          if (est.tipo !== 'fichas') return '';
+          const u = usuario(); const dir = u && (u.role === 'admin' || u.role === 'diretor');
+          const cs = Array.from(new Set([].concat((currentProfile && currentProfile.coordenacoes) || state.coordenacoes || [], (state.users || []).map((x) => x.coord)).filter(Boolean)));
+          return `<div class="rounded-xl border border-slate-200 p-3 space-y-2"><p class="font-extrabold text-[#3d4146]">Como as fichas entram</p>`
+            + `<p class="font-normal text-slate-600">Entram como <b>concluídas na data da vistoria</b> (histórico), com o nº de intimação/notificação/auto que a planilha trouxer. Não gastam a numeração oficial das fichas e não pedem assinatura do relatório. Subir a mesma planilha de novo <b>não duplica</b>.</p>`
+            + `<label class="block">Validação da chefia<select id="impValidacao" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white"><option value="Pendente"${est.opc.validacao !== 'Validada' ? ' selected' : ''}>Pendente (a chefia valida pelo fluxo normal)</option><option value="Validada"${est.opc.validacao === 'Validada' ? ' selected' : ''}>Já validadas (histórico conferido)</option></select></label>`
+            + `<label class="block">Data para linhas sem data (opcional)<input id="impDataPadrao" type="date" value="${e(est.opc.dataPadrao)}" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5" />${est.sem.data ? `<span class="font-normal text-amber-800">${est.sem.data} linha(s) estão sem data legível: sem esta data elas serão recusadas.</span>` : ''}</label>`
+            + (dir ? `<label class="block">Coordenação (opcional — o padrão é a do fiscal)<input id="impCoord" list="impCoordLista" value="${e(est.opc.coord)}" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5" /><datalist id="impCoordLista">${cs.map((c) => `<option value="${e(c)}">`).join('')}</datalist></label>` : '')
+            + `<label class="flex items-start gap-2"><input id="impSemFiscal" type="checkbox" ${est.opc.semFiscal ? 'checked' : ''} class="mt-0.5" /><span>Importar mesmo quando o fiscal não estiver cadastrado <span class="font-normal text-slate-600">(a ficha fica sem fiscal, com o nome da planilha anotado). Sem marcar, essas linhas são recusadas — o app nunca escolhe um fiscal por conta própria.</span></span></label></div>`;
+        }
+        function htmlRelatorio() {
+          const r = est.relatorio; if (!r) return '';
+          const onde = (n) => { const o = est.linhas[n - 1]; return o ? `aba “${o._aba}”, linha ${o._linha}` : `linha ${n}`; };
+          const lista = (itens, cor) => itens.length ? `<ul class="mt-1 space-y-0.5 max-h-40 overflow-y-auto text-[11px] ${cor}">${itens.slice(0, 80).map((x) => `<li>${e(onde(x.linha))}: ${e(x.mensagem)}</li>`).join('')}${itens.length > 80 ? `<li>… e mais ${itens.length - 80}</li>` : ''}</ul>` : '';
+          const cartao = (n, t, cor) => `<div class="rounded-xl border p-2 text-center ${cor}"><div class="text-lg font-extrabold">${n}</div><div class="text-[10px] font-bold">${t}</div></div>`;
+          const gravou = !r.simulacao;
+          return `<div id="impRelatorio" class="rounded-xl border ${gravou ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'} p-3 space-y-2" role="status"><p class="font-extrabold ${gravou ? 'text-emerald-900' : 'text-[#3d4146]'}">${gravou ? 'Importação concluída' : 'Conferência (nada foi gravado ainda)'}</p>`
+            + `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${cartao(r.criadas, gravou ? 'criadas' : 'serão criadas', 'border-emerald-200 bg-white text-emerald-800')}${cartao(r.atualizadas, gravou ? 'completadas' : 'serão completadas', 'border-sky-200 bg-white text-sky-800')}`
+            + `${cartao(r.ignoradas, 'já existiam / repetidas', 'border-slate-200 bg-white text-slate-700')}${cartao(r.erros_total, 'com erro (não entram)', r.erros_total ? 'border-rose-200 bg-white text-rose-800' : 'border-slate-200 bg-white text-slate-500')}</div>`
+            + (r.empresas_novas ? `<p class="font-normal text-slate-700">${r.empresas_novas} empresa(s)/contribuinte(s) nova(s) no banco de empresas.</p>` : '')
+            + (r.erros.length ? `<div><b class="text-rose-800">Erros — corrija a planilha e suba de novo (as linhas certas não duplicam):</b>${lista(r.erros, 'text-rose-800')}</div>` : '')
+            + (r.avisos.length ? `<details><summary class="cursor-pointer font-bold text-slate-700">${r.avisos.length} aviso(s)</summary>${lista(r.avisos, 'text-slate-700')}</details>` : '') + '</div>';
+        }
+        function render() {
+          const c = $('impCorpo'); const f = est.fase; const topo = c.scrollTop;
+          let h = `<div class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 font-normal text-amber-950 text-[11px]">A planilha é lida <b>neste aparelho</b>; só as linhas das abas e colunas escolhidas vão ao servidor do município, depois que você confirmar. Pode haver <b>CPF e outros dados pessoais</b> (feirantes, por exemplo): importe só o necessário (LGPD). A importação fica registrada na trilha de auditoria (quem, quando, arquivo e contagens).</div>`;
+          h += `<fieldset class="space-y-1.5" ${est.ocupado ? 'disabled' : ''}><legend class="font-extrabold text-[#3d4146] mb-1">1. O que a planilha traz</legend>`
+            + Object.keys(N.TIPOS).map((k) => `<label class="flex items-start gap-2"><input type="radio" name="impTipo" value="${k}" ${est.tipo === k ? 'checked' : ''} class="mt-0.5" /><span><b>${e(N.TIPOS[k])}</b><br><span class="font-normal text-slate-600">${{
+              empresas: 'Razão social, CNPJ/CPF, inscrição e endereço: abastece o banco de empresas (nunca sobrescreve o que já está cadastrado).',
+              fichas: 'Vistorias já feitas (data, fiscal, empresa, medida, nº de intimação/auto): viram fichas concluídas e alimentam o banco de empresas.',
+              documentos: 'Nº de intimação, notificação ou auto de infração em papel, ligados a fichas que já existem (pelo nº da ficha ou CNPJ/CPF + data).' }[k]}</span> `
+              + `<button type="button" data-imp-modelo="${k}" class="underline font-bold text-[#3d4146]">baixar modelo</button></span></label>`).join('') + '</fieldset>';
+          h += `<div class="space-y-1.5"><p class="font-extrabold text-[#3d4146]">2. Arquivo (.xlsx, .xls ou .csv, até 8 MB)</p><input id="impArquivo" type="file" accept=".xlsx,.xls,.csv" class="block w-full text-[11px]" ${est.ocupado ? 'disabled' : ''} />`
+            + `${est.arquivo ? `<p class="font-normal text-slate-600">Arquivo lido: <b>${e(est.arquivo)}</b></p>` : ''}${est.msg ? `<p class="text-rose-800" role="alert">${e(est.msg)}</p>` : ''}</div>`;
+          if (f !== 'arquivo' && est.abas.length) {
+            h += `<div class="space-y-2"><p class="font-extrabold text-[#3d4146]">3. Abas e colunas</p><p class="font-normal text-slate-600">Marque as abas a importar. Se a planilha traz a mesma vistoria na aba geral e na de cada fiscal, o app descarta as repetidas.</p>${htmlAbas()}`
+              + `<p class="font-semibold text-slate-700">${est.linhas.length} linha(s) para importar${est.repetidas ? ` (${est.repetidas} repetida(s) entre abas descartada(s))` : ''}.</p>${htmlPrevia()}</div>`;
+            if (est.linhas.length) h += htmlOpcoes() + `<div class="space-y-2"><p class="font-extrabold text-[#3d4146]">4. Conferir e importar</p><p class="font-normal text-slate-600">“Conferir” roda a importação inteira no servidor <b>sem gravar nada</b> e mostra o que entraria e o que está errado.</p>${htmlRelatorio()}</div>`;
+          }
+          c.innerHTML = h; c.scrollTop = topo;
+          const r = est.relatorio; const pode = !est.ocupado && est.linhas.length > 0;
+          $('impConferir').disabled = !pode; $('impConferir').classList.toggle('hidden', !!(r && !r.simulacao));
+          $('impImportar').disabled = !(pode && r && r.simulacao && r.total > 0 && (r.criadas + r.atualizadas) > 0);
+          $('impImportar').classList.toggle('hidden', !!(r && !r.simulacao));
+          $('impImportar').textContent = r && r.simulacao && r.erros_total ? `Importar as ${r.criadas + r.atualizadas} linha(s) sem erro` : 'Importar agora';
+          $('impFechar').textContent = r && !r.simulacao ? 'Concluir' : 'Cancelar';
+          try { lucide.createIcons(); } catch (x) {}
+        }
+
+        // ---- ações
+        async function lerArquivo(file) {
+          est.msg = ''; est.relatorio = null;
+          if (!file) return;
+          if (file.size > MAX_BYTES) { est.msg = 'Arquivo grande demais (máximo 8 MB). Envie só as abas e colunas necessárias.'; render(); return; }
+          if (!/\.(xlsx|xls|csv)$/i.test(file.name || '')) { est.msg = 'Formato não aceito. Use .xlsx, .xls ou .csv.'; render(); return; }
+          est.ocupado = true; est.arquivo = file.name; render();
+          try {
+            est.abas = await matrizesDoArquivo(file);
+            if (est.abas.reduce((n, a) => n + a.matriz.length, 0) > MAX_LINHAS * 2) throw new Error('A planilha tem linhas demais. Divida o arquivo.');
+            prepararAbas(); remontar();
+            if (!est.abas.some((a) => a.usar)) est.msg = 'Não achei o cabeçalho esperado em nenhuma aba. Confira o tipo escolhido ou use “baixar modelo”.';
+            if (est.linhas.length > MAX_LINHAS) { est.msg = `Linhas demais (${est.linhas.length}). Divida a planilha em arquivos de até ${MAX_LINHAS}.`; est.linhas = []; }
+          } catch (x) { est.msg = 'Não consegui ler o arquivo: ' + (x && x.message ? x.message : x); est.abas = []; est.linhas = []; est.fase = 'arquivo'; }
+          est.ocupado = false; render();
+        }
+        async function rodar(simular) {
+          if (est.ocupado || !est.linhas.length) return;
+          if (!cloudReady()) { est.msg = 'Sem conexão com o servidor do município: a importação precisa de internet.'; render(); return; }
+          est.ocupado = true; est.msg = ''; render();
+          const o = opcoes(); const envio = N.paraEnvio(est.linhas); const agg = { simulacao: simular, total: 0, criadas: 0, atualizadas: 0, ignoradas: 0, empresas_novas: 0, erros_total: 0, erros: [], avisos: [] };
+          try {
+            for (const lote of N.lotes(envio, LOTE)) {
+              const { data, error } = await sbClient.rpc('dfp_importar_lote', { p_tipo: est.tipo, p_linhas: lote, p_simular: simular, p_opcoes: o });
+              if (error) throw new Error(friendlyDbError(error));
+              ['total', 'criadas', 'atualizadas', 'ignoradas', 'empresas_novas', 'erros_total'].forEach((k) => { agg[k] += Number(data[k] || 0); });
+              agg.erros = agg.erros.concat(data.erros || []); agg.avisos = agg.avisos.concat(data.avisos || []);
+            }
+            est.relatorio = agg;
+            if (!simular) {
+              showToast(`Importação concluída: ${agg.criadas} criada(s), ${agg.atualizadas} completada(s), ${agg.erros_total} com erro.`, agg.erros_total ? 'warning' : 'success');
+              try { if (est.tipo !== 'empresas') await syncDemandasFromCloud(); } catch (x) {}
+              try { if (state.currentTab === 'contribuintes') renderContribuintes(); } catch (x) {}
+            }
+          } catch (x) {
+            est.msg = (est.relatorio || agg.total ? 'A importação parou no meio: ' : '') + friendlyDbError(x) + (simular ? '' : ' As linhas já enviadas ficaram gravadas; suba a planilha de novo (não duplica) depois de resolver.');
+            if (!simular) est.relatorio = agg.total ? agg : null;
+          }
+          est.ocupado = false; render();
+          const rel = $('impRelatorio'); if (rel && rel.scrollIntoView) rel.scrollIntoView({ block: 'nearest' });
+        }
+        async function baixarModelo(tipo) {
+          try { await loadLib('xlsx'); } catch (x) { showToast(x.message, 'error'); return; }
+          const ws = window.XLSX.utils.aoa_to_sheet(N.modelo(tipo)); const wb = window.XLSX.utils.book_new();
+          window.XLSX.utils.book_append_sheet(wb, ws, 'Modelo'); window.XLSX.writeFile(wb, `modelo-importacao-${tipo}.xlsx`);
+        }
+        function abrir() {
+          if (!gestor()) { showToast('A importação de planilhas é da chefia (coordenação, direção ou administração).', 'warning'); return; }
+          if (!cloudReady()) { showToast('A importação precisa de internet e do servidor do município.', 'warning'); return; }
+          est = novo(); render();
+          const d = $('dlgImportacao'); try { d.showModal(); } catch (x) { d.setAttribute('open', ''); }
+        }
+        function fechar() { const d = $('dlgImportacao'); try { d.close(); } catch (x) { d.removeAttribute('open'); } est = null; }
+        function iniciar() {
+          const d = $('dlgImportacao'); if (!d) return;
+          const btn = $('btnImportarPlanilha'); if (btn) btn.addEventListener('click', abrir);
+          $('impFechar').addEventListener('click', fechar);
+          d.addEventListener('cancel', (ev) => { if (est && est.ocupado) ev.preventDefault(); else est = null; });
+          $('impConferir').addEventListener('click', () => rodar(true));
+          $('impImportar').addEventListener('click', () => rodar(false));
+          d.addEventListener('change', (ev) => {
+            if (!est) return; const t = ev.target;
+            if (t.name === 'impTipo') { est.tipo = t.value; if (est.abas.length) { prepararAbas(); remontar(); } render(); }
+            else if (t.id === 'impArquivo') lerArquivo(t.files && t.files[0]);
+            else if (t.dataset.impAba !== undefined) { est.abas[+t.dataset.impAba].sel = t.checked; remontar(); render(); }
+            else if (t.dataset.impCol) { const [ai, k] = t.dataset.impCol.split(':'); est.abas[+ai].mapa[k] = +t.value; const a = est.abas[+ai]; a.faltam = N.CAMPOS[est.tipo].filter((c) => c.obrig && !(a.mapa[c.k] >= 0)); a.usar = !a.faltam.length; remontar(); render(); }
+            else {
+              if (t.id === 'impValidacao') est.opc.validacao = t.value;
+              else if (t.id === 'impSemFiscal') est.opc.semFiscal = t.checked;
+              else if (t.id === 'impDataPadrao') est.opc.dataPadrao = t.value;
+              else if (t.id === 'impCoord') est.opc.coord = t.value.trim();
+              else return;
+              if (est.relatorio && est.relatorio.simulacao) { est.relatorio = null; render(); }   // mudou uma opção: a conferência anterior não vale mais
+            }
+          });
+          d.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-imp-modelo]'); if (b) { ev.preventDefault(); baixarModelo(b.dataset.impModelo); } });
+        }
+        return { iniciar, abrir };
+      })();
+
       async function downloadModeloXlsx() {
         try { await loadLib('xlsx'); } catch (err) { showToast(err.message, 'error'); return; }
         const sample = [{
@@ -11807,6 +12262,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('inputImportXlsx').addEventListener('change', handleImportXlsxFile);
       document.getElementById('inputImportXlsxContrib').addEventListener('change', handleImportXlsxFile);
       document.getElementById('btnModeloXlsx').addEventListener('click', downloadModeloXlsx);
+      ImportacaoPlanilha.iniciar();
       document.getElementById('btnExportarXlsxContrib').addEventListener('click', exportContribuintesXlsx);
 
       ['repoSearch', 'repoFilterCoord', 'repoFilterStatus', 'repoFilterValidacao', 'repoFilterFiscal'].forEach(id => {

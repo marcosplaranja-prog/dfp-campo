@@ -287,6 +287,17 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.14.3 — Importar planilhas (empresas, fichas antigas e documentos em papel)
+
+Tela do gestor em **Empresas › Importar planilha…** (XLS, XLSX, CSV). **Banco primeiro:** aplique `supabase/migrations/20261217000100_importacao_planilhas.sql` **antes** de publicar o app (depende da `20261216000100`, da assinatura). A migração é reaplicável.
+
+1. **O que a migração cria:** colunas `endereco`, `bairro` e `origem` em `dfp_alvos`; a função `public.dfp_importar_lote` (só chefia; 500 linhas e 3 MB por chamada; uma trava por município); o gatilho `dfp_demandas_zy_importacao`, que só age dentro da importação e mantém a ficha antiga fora do regime da assinatura (`concluida_em` = data da vistoria, anterior à vigência).
+2. **A carga real não é feita pela migração.** Depois de publicar, a chefia de Niterói abre **Empresas › Importar planilha…**, sobe o relatório consolidado de vistorias, escolhe a aba "Todas as Vistorias" (as abas por fiscal repetem as mesmas linhas; o app descarta a repetição), usa **Conferir** e só então **Importar**. Fichas entram **Pendentes**, com número `IMP-…` (ou o da planilha), e a empresa de cada uma entra no banco de empresas.
+3. **Pontos de atenção:** (a) o resolvedor de empresas do banco, que já existia, regrava a razão social do alvo a cada ficha — a importação de **empresas** não sobrescreve, a de **fichas** sim, como qualquer ficha nova; (b) linhas sem data só entram com a opção "data padrão" (marcada como estimada); (c) fiscal não encontrado pela matrícula/nome, ambíguo, ou data futura/posterior à vigência da assinatura é recusado; (d) a trilha `IMPORTACAO_PLANILHA` guarda só contagens.
+4. **LGPD:** a planilha tem CPF de pessoas físicas, nomes e matrículas. Não a versione nem a anexe a e-mail; os testes do repositório usam apenas dados fictícios.
+5. **Sem a biblioteca de planilhas** (SheetJS carregada da CDN, como no importador atual), só CSV funciona; em servidor próprio sem internet, use CSV ou hospede a biblioteca.
+6. **Conferência depois de publicar:** importe um CSV de 2 linhas fictícias em **Conferir** (nada deve aparecer no banco) e depois em **Importar**; `select count(*) from dfp_alvos where origem is not null;`. **Reversão:** as fichas importadas têm id `imp_…` e número `IMP-…` e podem ser removidas por esse padrão (faça backup antes); a migração não derruba tabelas.
+
 ## v2.14.2 — Assinar e gerar relatório (Fase 0.6)
 
 Assinatura eletrônica **interna** do relatório da ficha, trava da ficha assinada e pedido de alteração (`docs/fases/FASE_0_6.md` e `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos, nesta ordem:**
