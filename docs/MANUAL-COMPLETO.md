@@ -10,6 +10,8 @@ Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de supo
 ### O que é o DFP Campo
 O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele o fiscal recebe as demandas distribuídas pela chefia, faz a vistoria com fotos, mapa e GPS, emite intimação e auto de infração com número oficial, código verificador e QR Code, entrega o documento ao contribuinte (pessoalmente, por AR, por edital pela chefia ou por e-mail/WhatsApp com confirmação identificada), registra a **ciência** com a prova exigida pelo Código de Posturas e gera o despacho para o processo no SEI. A chefia distribui, valida e acompanha os números; a administração cadastra a equipe, os parâmetros do município e a legislação. O app funciona no celular e no computador, inclusive sem internet.
 
+DFP quer dizer **Diligência e Fiscalização Pública**. O mesmo aplicativo tem dois nomes, conforme quem entra: o fiscal vê **DFP Campo**; coordenador, diretor e administrador veem **DFP Gestão**, a parte de distribuição, validação, produtividade, escalas e férias, contencioso e estatísticas. O slogan é *Fiscal e cidade do mesmo lado.*
+
 ### Perfis de acesso e o que cada um vê
 - **Fiscal:** abas **Demandas** (o que a chefia mandou para você) e **Vistoria** (a ficha). Vê só as próprias fichas e documentos.
 - **Coordenador e Diretor (chefia):** abas **Distribuição**, **Validar**, **Dados** (estatísticas), **Empresas** e **Leis**. Vê as fichas da sua coordenação (o diretor vê todas do município).
@@ -17,6 +19,8 @@ O DFP Campo é o aplicativo da fiscalização de posturas do município. Com ele
 - Ninguém vê dados de outro município. As permissões ficam no banco de dados, não só na tela.
 
 ### Elementos do topo da tela
+- **Nome do app:** *DFP Campo* para o fiscal e *DFP Gestão* para a chefia e a administração.
+- **Departamento** de quem entrou, ao lado do nome do município (no celular, dentro do menu do usuário). Ele não aparece na tela de login, porque depende do servidor: com mais de uma fiscalização, cada um vê o da sua.
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
