@@ -370,6 +370,9 @@ def fluxo_completo(b, s):
     tocar_assinar(page)
     esperar_dialogo(page)
     assert 'Notificação corrigida' in page.inner_text('#arResumo'), 'o resumo é o da ficha corrigida (gravada no servidor)'
+    # 2.14.4 (2ª revisão de segurança, item 4): antes de assinar de novo, o fiscal vê o que mudou desde a versão 1 assinada
+    mud = page.inner_text('#arResumo [data-mudancas-desde-assinada]')
+    assert 'versão 1 assinada' in mud and 'Notificação corrigida' in mud and 'Constatações' in mud, mud
     dl = assinar_no_dialogo(page, PIN['u_fiscal'])
     assert '_v2_' in dl.suggested_filename, dl.suggested_filename
     lista = assinatura_bd(did, None)
@@ -379,8 +382,8 @@ def fluxo_completo(b, s):
     page.click('#fichaAssinaturaPainel [data-historico-assinaturas] summary')
     assert page.locator('#fichaAssinaturaPainel [data-versao-assinatura]').count() == 2
     assert page.is_disabled('#fvIrregularidades')
-    ok('autorizado: a ficha destrava uma vez, o fiscal corrige e assina de novo (versão 2); histórico com v1 substituída e v2 válida, '
-       'e a ficha volta a travar')
+    ok('autorizado: a ficha destrava uma vez, o fiscal corrige e vê o que mudou desde a v1 assinada (2.14.4), assina de novo (versão 2); '
+       'histórico com v1 substituída e v2 válida, e a ficha volta a travar')
     ctx.close()
 
 
@@ -748,9 +751,13 @@ def liberacao_troca(b, s):
     C.entrar(p2, 'u_coord')
     C.ir_aba(p2, 'distribuicao')
     p2.wait_for_selector('#distAssinaturas [data-senha-aguardando-liberacao="u_fiscal2"]', timeout=20000)
+    # 2.14.4 (2ª revisão de segurança, item 2): hora da criação e aparelho, para a confirmação por telefone
+    cri = p2.inner_text('#distAssinaturas [data-senha-criacao="u_fiscal2"]')
+    assert cri.startswith('Criada em') and ' no ' in cri and 'aparelho' in cri, cri
     p2.click('#btnMenuUsuario')
     p2.click('#btnMenuAssinaturasEquipe')
     p2.wait_for_selector('#dlgAssinaturasEquipe[open] [data-senha-acao="liberar"][data-servidor="u_fiscal2"]', timeout=15000)
+    assert p2.inner_text('#aeqSenhas [data-senha-criacao="u_fiscal2"]').startswith('Criada em'), 'Assinaturas da equipe mostra a criação'
     p2.click('[data-senha-acao="liberar"][data-servidor="u_fiscal2"]')
     p2.fill('#maMotivo', 'curto')
     p2.click('#maConfirmar')
