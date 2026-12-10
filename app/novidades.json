@@ -1,5 +1,39 @@
 [
   {
+    "versao": "2.14.5",
+    "data": "2026-12-10",
+    "titulo": "Importar planilha: os botões voltam a responder e o modelo do app é reconhecido",
+    "destaques": [
+      {
+        "icone": "file-spreadsheet",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "contribuintes"
+        },
+        "texto": "Empresas › \"Importar planilha…\": fechar a janela de escolha do arquivo sem escolher não trava mais a tela; escolha o arquivo e as abas aparecem."
+      },
+      {
+        "icone": "badge-check",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "texto": "A planilha baixada em \"baixar modelo\" agora é reconhecida inteira (razão social, matrícula do fiscal e números dos documentos)."
+      },
+      {
+        "icone": "info",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Nada muda no seu dia a dia: esta versão corrige a importação de planilhas feita pela chefia (as suas vistorias antigas entram por ela)."
+      }
+    ]
+  },
+  {
     "versao": "2.14.4",
     "data": "2026-12-10",
     "titulo": "Novo nome DFP · Diligência e Fiscalização Pública, e mais conferências de segurança nas fotos, no relatório assinado e na liberação da senha",

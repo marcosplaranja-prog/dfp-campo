@@ -126,6 +126,12 @@ def empresas_csv(b, s):
     abrir_importacao(page)
     assert 'CPF' in page.inner_text('#impCorpo') and 'LGPD' in page.inner_text('#impCorpo'), 'aviso de dados pessoais'
     escolher_tipo(page, 'empresas')
+    # 2.14.5: sem arquivo, a tela diz por que os botões estão parados
+    assert page.is_disabled('#impConferir') and 'Escolha o arquivo' in page.inner_text('#impCorpo'), page.inner_text('#impCorpo')
+    # 2.14.5: fechar o seletor de arquivo sem escolher (o Chrome dispara "cancel" no campo, e o evento sobe até o diálogo) não pode
+    # desligar a importação: antes, depois disso a escolha do arquivo era ignorada e "Conferir"/"Importar" nunca respondiam
+    page.evaluate("() => document.getElementById('impArquivo').dispatchEvent(new Event('cancel', { bubbles: true }))")
+    assert page.is_visible('#dlgImportacao[open]')
     subir(page, 'empresas-ficticias.csv', csv_empresas())
     txt = page.inner_text('#impCorpo')
     assert '4 linha(s) para importar' in txt, txt                      # o título (linha 1) e o cabeçalho (linha 2) ficam de fora
@@ -146,7 +152,7 @@ def empresas_csv(b, s):
     assert sql("select razao from dfp_alvos where documento = '11222333000181'") == 'Empresa Alfa Fictícia Ltda'
     assert sql("select origem || '/' || bairro from dfp_alvos where documento = '52998224725'") == 'importacao/Icaraí'
     assert sql("select count(*) from dfp_auditoria where acao = 'IMPORTACAO_PLANILHA' and detalhes->>'tipo' = 'empresas' and detalhes->>'arquivo' = 'empresas-ficticias.csv'") == '1'
-    ok('empresas (CSV Windows-1252 com ";"): prévia, "Conferir" sem gravar (erro aponta a linha da planilha), "Importar" cria 3 e deixa trilha')
+    ok('empresas (CSV Windows-1252 com ";"): sem arquivo, aviso de que falta escolher; seletor fechado sem escolha não trava a tela (2.14.5); prévia, "Conferir" sem gravar (erro aponta a linha da planilha), "Importar" cria 3 e deixa trilha')
     fechar(page)
     abrir_importacao(page)
     escolher_tipo(page, 'empresas')

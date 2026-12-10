@@ -3234,7 +3234,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.4' };
+      const VERSAO_PADRAO = { versao: '2.14.5' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -10398,8 +10398,11 @@
           return r;
         }
         // ---- cabeçalho e colunas
+        // 2.14.5: o rótulo do campo (o cabeçalho do "baixar modelo") também é reconhecido — antes o próprio modelo do app não batia
+        // em "Razão social / nome", "Matrícula do fiscal", "Nº da intimação" etc. e a importação parava com "falta a coluna"
+        const nomesDe = (c) => c.aliases.concat([chave(c.rotulo)]);
         function pontuar(linha, tipo) {
-          const chaves = new Set(); CAMPOS[tipo].forEach((c) => c.aliases.forEach((a) => chaves.add(a)));
+          const chaves = new Set(); CAMPOS[tipo].forEach((c) => nomesDe(c).forEach((a) => chaves.add(a)));
           return linha.reduce((n, c) => n + (chaves.has(chave(c)) ? 1 : 0), 0);
         }
         // a linha de cabeçalho é a que mais colunas reconhece nas primeiras 30 linhas (títulos e logos ficam acima)
@@ -10416,7 +10419,7 @@
           const chaves = cabecalhos.map(chave); const usadas = new Set(); const mapa = {};
           CAMPOS[tipo].forEach((c) => {
             let ach = -1;
-            for (const a of c.aliases) { const i = chaves.findIndex((k, j) => k === a && !usadas.has(j)); if (i >= 0) { ach = i; break; } }
+            for (const a of nomesDe(c)) { const i = chaves.findIndex((k, j) => k === a && !usadas.has(j)); if (i >= 0) { ach = i; break; } }
             mapa[c.k] = ach; if (ach >= 0) usadas.add(ach);
           });
           return mapa;
@@ -10605,7 +10608,8 @@
               documentos: 'Nº de intimação, notificação ou auto de infração em papel, ligados a fichas que já existem (pelo nº da ficha ou CNPJ/CPF + data).' }[k]}</span> `
               + `<button type="button" data-imp-modelo="${k}" class="underline font-bold text-[#3d4146]">baixar modelo</button></span></label>`).join('') + '</fieldset>';
           h += `<div class="space-y-1.5"><p class="font-extrabold text-[#3d4146]">2. Arquivo (.xlsx, .xls ou .csv, até 8 MB)</p><input id="impArquivo" type="file" accept=".xlsx,.xls,.csv" class="block w-full text-[11px]" ${est.ocupado ? 'disabled' : ''} />`
-            + `${est.arquivo ? `<p class="font-normal text-slate-600">Arquivo lido: <b>${e(est.arquivo)}</b></p>` : ''}${est.msg ? `<p class="text-rose-800" role="alert">${e(est.msg)}</p>` : ''}</div>`;
+            + `${est.arquivo ? `<p class="font-normal text-slate-600">Arquivo lido: <b>${e(est.arquivo)}</b></p>` : ''}${est.msg ? `<p class="text-rose-800" role="alert">${e(est.msg)}</p>` : ''}`
+            + `${!est.arquivo && !est.msg && !est.ocupado ? '<p class="font-normal text-slate-600">Escolha o arquivo acima: depois da leitura aparecem as abas e as colunas, e os botões “Conferir” e “Importar” se liberam.</p>' : ''}</div>`;
           if (f !== 'arquivo' && est.abas.length) {
             h += `<div class="space-y-2"><p class="font-extrabold text-[#3d4146]">3. Abas e colunas</p><p class="font-normal text-slate-600">Marque as abas a importar. Se a planilha traz a mesma vistoria na aba geral e na de cada fiscal, o app descarta as repetidas.</p>${htmlAbas()}`
               + `<p class="font-semibold text-slate-700">${est.linhas.length} linha(s) para importar${est.repetidas ? ` (${est.repetidas} repetida(s) entre abas descartada(s))` : ''}.</p>${htmlPrevia()}</div>`;
@@ -10678,7 +10682,10 @@
           const d = $('dlgImportacao'); if (!d) return;
           const btn = $('btnImportarPlanilha'); if (btn) btn.addEventListener('click', abrir);
           $('impFechar').addEventListener('click', fechar);
-          d.addEventListener('cancel', (ev) => { if (est && est.ocupado) ev.preventDefault(); else est = null; });
+          // 2.14.5: só o "cancel" do PRÓPRIO diálogo (tecla Esc). O Chrome dispara "cancel" também no campo de arquivo quando o seletor
+          // é fechado sem escolha, e esse evento sobe até aqui: antes ele zerava a tela e, dali em diante, o arquivo escolhido era
+          // ignorado e "Conferir"/"Importar" nunca respondiam.
+          d.addEventListener('cancel', (ev) => { if (ev.target !== d) return; if (est && est.ocupado) ev.preventDefault(); else est = null; });
           $('impConferir').addEventListener('click', () => rodar(true));
           $('impImportar').addEventListener('click', () => rodar(false));
           d.addEventListener('change', (ev) => {
