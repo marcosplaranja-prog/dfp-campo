@@ -1,0 +1,77 @@
+# DFP Campo — publicação automática da DEMONSTRAÇÃO no Cloudflare Pages (projeto dfp-demo, o mesmo endereço dfp-demo.pages.dev).
+# Quando o CI termina VERDE num commit da master, este fluxo gera o pacote com scripts/preparar-publicacao.sh (o mesmo usado à mão)
+# e o envia com o Wrangler para o projeto que já existe (Direct Upload: o Cloudflare não liga esse tipo de projeto ao GitHub, por isso
+# o envio sai daqui). Também dá para rodar à mão em Actions › "Publicar demonstração" › Run workflow.
+#
+# Precisa de dois segredos do repositório (Settings › Secrets and variables › Actions › Secrets):
+#   CLOUDFLARE_API_TOKEN   token com a permissão "Account › Cloudflare Pages › Edit" (só isso)
+#   CLOUDFLARE_ACCOUNT_ID  o ID da conta (painel do Cloudflare, Workers & Pages, coluna da direita)
+# Sem os segredos, o fluxo para no primeiro passo com a explicação e não publica nada.
+# Variável opcional (Settings › Secrets and variables › Actions › Variables):
+#   DFP_DEMO_BRANCH_PRODUCAO  nome do "Production branch" do projeto dfp-demo no Cloudflare (padrão: main). O envio com esse nome
+#                             vira PRODUÇÃO; com outro nome sairia só como prévia.
+# O banco (migrações do Supabase) NÃO é aplicado aqui: continua manual e antes do app, como manda docs/IMPLANTACAO.md.
+name: Publicar demonstração
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-demo
+  cancel-in-progress: false
+
+env:
+  NO_COLOR: '1'
+  DENO_VERSION: '2.9.6'
+  NODE_VERSION: '22'
+  # valores públicos (vão dentro do app de qualquer jeito): projeto Supabase da demonstração e sua chave publicável
+  DFP_URL: https://uzvcibmiuaocljzdldti.supabase.co
+  DFP_CHAVE: sb_publishable_9a4BYNyWeh4erRCcwu9tsw_62XNTsFV
+
+jobs:
+  publicar:
+    name: Gerar o pacote e enviar ao Cloudflare Pages (dfp-demo)
+    # automático só quando o CI da master passou; à mão, sempre (da branch escolhida)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir os segredos do Cloudflare
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CONTA" ]; then
+            echo "::error::Faltam os segredos CLOUDFLARE_API_TOKEN e/ou CLOUDFLARE_ACCOUNT_ID (Settings › Secrets and variables › Actions). Nada foi publicado."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+      - name: Gerar o pacote (config.js e cabeçalhos da demonstração)
+        run: |
+          bash scripts/preparar-publicacao.sh --nome dfp-demo --url "$DFP_URL" --chave "$DFP_CHAVE" \
+            --ambiente demonstracao --municipio niteroi-rj --validacao https://dfp-demo.pages.dev/
+          test -f build/publicar/dfp-demo/index.html && test -f build/publicar/dfp-demo/sw.js
+          grep -m1 "const VERSAO" build/publicar/dfp-demo/sw.js
+      - name: Enviar ao Cloudflare Pages (produção)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH_PRODUCAO: ${{ vars.DFP_DEMO_BRANCH_PRODUCAO || 'main' }}
+        run: |
+          npx --yes wrangler@4 pages deploy build/publicar/dfp-demo --project-name=dfp-demo --branch="$BRANCH_PRODUCAO" \
+            --commit-hash="$(git rev-parse HEAD)" --commit-message="DFP $(sed -nE "s/^const VERSAO = 'dfp-campo-v([0-9.]+)';/\1/p" app/sw.js)"

@@ -38,3 +38,13 @@
 
 10. (Opcional) Resend → Webhooks → `https://uzvcibmiuaocljzdldti.supabase.co/functions/v1/email-eventos` e segredo `RESEND_WEBHOOK_SECRET` (aviso de entrega).
 11. Administração → Município → Endereço do chat de suporte = página do chatbot (MyChatBot).
+
+## Publicação automática (desde a 2.14.4)
+
+O fluxo `.github/workflows/publicar-demo.yml` publica a demonstração sozinho: quando o CI termina verde num commit da `master`, ele
+gera o pacote com `scripts/preparar-publicacao.sh` e envia com o Wrangler para o projeto `dfp-demo` que já existe (mesmo endereço).
+O projeto foi criado por envio direto (arrastar o zip), e o Cloudflare não liga esse tipo de projeto ao GitHub; por isso o envio sai
+do GitHub Actions. Precisa de dois segredos no repositório: `CLOUDFLARE_API_TOKEN` (permissão "Account › Cloudflare Pages › Edit")
+e `CLOUDFLARE_ACCOUNT_ID`. Se o "Production branch" do projeto no Cloudflare não for `main`, crie a variável
+`DFP_DEMO_BRANCH_PRODUCAO` com o nome certo. As migrações do banco continuam manuais e vêm antes do app.
+
