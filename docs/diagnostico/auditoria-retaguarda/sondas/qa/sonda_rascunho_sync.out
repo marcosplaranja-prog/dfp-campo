@@ -1,0 +1,49 @@
+{
+ "0_logo_apos_salvar": {
+  "no_aparelho": true,
+  "id": "d_1796272523626",
+  "versao": null,
+  "fila": 0,
+  "fila_ids": [],
+  "irreg": ""
+ },
+ "1_apos_sync_com_gravacao_no_ar": {
+  "no_aparelho": false,
+  "id": null,
+  "versao": null,
+  "fila": 0,
+  "fila_ids": [],
+  "irreg": null
+ },
+ "2_apos_queda_da_gravacao": {
+  "no_aparelho": false,
+  "id": null,
+  "versao": null,
+  "fila": 1,
+  "fila_ids": [
+   "d_1796272523626"
+  ],
+  "irreg": null
+ },
+ "3_apos_continuar_e_salvar": {
+  "no_aparelho": false,
+  "id": null,
+  "versao": null,
+  "fila": 1,
+  "fila_ids": [
+   "d_1796272523626"
+  ],
+  "irreg": null
+ },
+ "3_toasts": "Rascunho salvo!",
+ "4_rede_de_volta": {
+  "no_aparelho": false,
+  "id": null,
+  "versao": null,
+  "fila": 0,
+  "fila_ids": [],
+  "irreg": null
+ },
+ "4_no_banco": "0 ficha(s)",
+ "erros_js": []
+}

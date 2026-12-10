@@ -8,9 +8,10 @@ from playwright.sync_api import sync_playwright
 
 import os
 import re
-APP = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'app')
+APP = os.environ.get('DFP_E2E_APP') or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'app')
+PORTA = int(os.environ.get('DFP_E2E_PORTA_SW', '8767'))
 CHROME = os.environ.get('DFP_CHROME')
-web = subprocess.Popen([sys.executable, '-m', 'http.server', '8767', '--bind', '127.0.0.1', '--directory', APP],
+web = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA), '--bind', '127.0.0.1', '--directory', APP],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(0.8)
 try:
@@ -20,7 +21,7 @@ try:
         # CDNs externas indisponíveis neste ambiente: respondem vazio (o teste foca no app shell)
         ctx.route(lambda u: not u.startswith('http://localhost'), lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
         page = ctx.new_page()
-        page.goto('http://localhost:8767/index.html')
+        page.goto(f'http://localhost:{PORTA}/index.html')
         page.wait_for_function("() => navigator.serviceWorker && navigator.serviceWorker.controller !== undefined", timeout=5000)
         page.evaluate("navigator.serviceWorker.ready")
         page.wait_for_timeout(800)

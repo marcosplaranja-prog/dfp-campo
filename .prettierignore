@@ -1,0 +1,51 @@
+# Prettier no DFP Campo (Fase 0): só ARQUIVOS NOVOS são conferidos (npm run format:check). Tudo o que já existia antes da Fase 0
+# fica de fora: reformatar o index.html (~17 mil linhas) e os módulos geraria uma mudança enorme e arriscada, sem ganho de
+# comportamento. O .gitignore também vale (build/, node_modules/, segredos locais).
+
+# Terceiros, gerados e o kit do Supabase auto-hospedado
+app/vendor/
+build/
+node_modules/
+package-lock.json
+deploy/supabase/
+.wrangler/
+
+# Código Deno: o formatador é o `deno fmt` (supabase/functions, agente, ferramentas, testes em TypeScript)
+supabase/functions/
+agente/
+ferramentas/
+tests/**/*.ts
+
+# Documentação em Markdown: fora do Prettier (texto corrido e tabelas largas; formatar não muda comportamento)
+*.md
+
+# SQL (migrações, testes do banco, municípios): o Prettier não formata SQL; fica explícito que nunca é tocado
+*.sql
+
+# Contrato de integração v2 (versão publicada, congelada)
+contratos/integracao/v2/
+
+# Arquivos que já existiam antes da Fase 0 (commit ca777a6) e que o Prettier saberia formatar — NÃO reformatar
+app/config.exemplo.js
+app/config.js
+app/data/faq.json
+app/estilos/tailwind.config.cjs
+app/estilos/tailwind.entrada.css
+app/importador.js
+app/index.html
+app/integracoes.js
+app/manifest.webmanifest
+app/municipios/niteroi-rj/base-juridica.json
+app/novidades.json
+app/sw.js
+deno.json
+deploy/docker-compose.dfp.yml
+scripts/conferir-novidades.mjs
+scripts/gerar-icones.mjs
+scripts/gerar-sri.mjs
+supabase/templates/codigo-acesso.html
+tests/e2e/fake-supabase.js
+tests/importador/casos.json
+tests/importador/index.js
+tests/importador/test-importador.cjs
+tests/integracao/deno.json

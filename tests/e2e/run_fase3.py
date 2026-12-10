@@ -32,27 +32,27 @@ def main():
       ('u_f3', 'niteroi-rj', 'FISCAL TRÊS E2E', '1.444.444-4', 'Licenciamento', 'fiscal', '{EMAIL}');
       insert into auth.users (email) values ('{EMAIL}');
       update tenants set settings = settings || '{{"despacho_template": "DESPACHO — Em {{{{data}}}}, vistoria em {{{{razao}}}} ({{{{endereco}}}}). Constatado: {{{{irregularidades}}}}. Medidas: {{{{medidas}}}}. {{{{complemento}}}}"}}'::jsonb where slug = 'niteroi-rj';""")
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
-    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
+    urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
     erros = []
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
             ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
             page.on('dialog', lambda d: d.accept())
-            page.goto('http://127.0.0.1:8765/index.html')
+            page.goto(R.APP_URL + '/index.html')
             page.fill('#loginEmailInput', EMAIL)
             page.fill('#loginSenhaInput', SENHA)
             page.click('#formTelaLogin button[type=submit]')
             page.wait_for_selector('#view-minhas-demandas:not(.hidden)', timeout=8000)
-            page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_f3') || '{}'); return ['NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO'].every(k => (t[k] || []).length >= 2); }", timeout=10000)
+            page.wait_for_function("() => { const t = window.__DFP_ARMAZ__.talao(); return ['NOTIFICAÇÃO', 'INTIMAÇÃO', 'AUTO DE INFRAÇÃO'].every(k => (t[k] || []).length >= 2); }", timeout=10000)
 
             # ficha com os dados que devem ser herdados
             page.click('#btnNovaOficio')
@@ -105,7 +105,7 @@ def main():
             page.route('**/rpc/dfp_emitir_documento', regra_antiga)
             num, txt = emitir()
             page.unroute('**/rpc/dfp_emitir_documento')
-            emis = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('rpc') == 'dfp_emitir_documento']
+            emis = [c for c in json.loads(urllib.request.urlopen(R.PONTE_URL + '/__chamadas').read()) if c.get('rpc') == 'dfp_emitir_documento']
             assert trocas and trocas[0] and len(emis) == 2 and 'regra de ciência do município mudou' in (emis[0]['erro'] or {}).get('message', '') and not emis[1]['erro'], emis
             assert emis[0]['args']['p_doc']['numero_reservado'] == emis[1]['args']['p_doc']['numero_reservado'] == num
             r = R.sql(f"select tipo || '|' || coalesce(prazo_vencimento::text, '-') || '|' || (select count(*) from dfp_revistorias v where v.documento_id = d.id) from dfp_documentos d where numero_doc = '{num}'")

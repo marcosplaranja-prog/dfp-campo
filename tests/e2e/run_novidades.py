@@ -41,9 +41,9 @@ FISCAL_P, SENHA_P = 'fiscal.posturas@fazenda.niteroi.rj.gov.br', 'FiscalPost2026
 COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'
 ADMIN, SENHA_A = 'admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'
 CAPT = os.path.join(R.RAIZ, 'build', 'capturas-novidades')
-APP = 'http://127.0.0.1:8765/index.html'
-PONTE = 'http://127.0.0.1:8766'
-PORTA_SW = 8768
+APP = R.APP_URL + '/index.html'
+PONTE = R.PONTE_URL
+PORTA_SW = int(os.environ.get('DFP_E2E_PORTA_SW_NOVIDADES', '8768'))
 VERSAO = re.search(r"const VERSAO_PADRAO = \{ versao: '([0-9.]+)' \}", open(os.path.join(R.APP, 'index.html'), encoding='utf-8').read()).group(1)
 NOVIDADES = json.load(open(os.path.join(R.APP, 'novidades.json'), encoding='utf-8'))
 
@@ -74,6 +74,15 @@ def captura(page, nome):
     page.screenshot(path=os.path.join(CAPT, f'{nome}.png'), full_page=False)
 
 
+# versão mais recente (até a do app) com destaque restrito aos módulos de INTEGRAÇÃO (2.14.0 hoje) — o teste do filtro por módulo usa
+# ela, porque uma versão de correção (ex.: 2.14.1) pode não ter destaque de módulo nenhum (ou só de outro módulo, como a custódia)
+INTEGRACAO = {'integracao_ecidade', 'integracao_sei'}
+
+
+def versao_com_modulos():
+    return next(x['versao'] for x in NOVIDADES if any(set(d.get('modulos') or []) & INTEGRACAO for d in x['destaques']))
+
+
 def destaques(versao, papel, sem_modulos=()):
     """Destaques que o papel vê na versão; sem_modulos = módulos que o município NÃO contratou (2.14: campo opcional "modulos")."""
     v = next(x for x in NOVIDADES if x['versao'] == versao)
@@ -84,9 +93,9 @@ def destaques(versao, papel, sem_modulos=()):
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # cópia do app para o teste do service worker (config apontando para a ponte e cliente Supabase simulado)
     copia = tempfile.mkdtemp(prefix='dfp-sw-')
@@ -133,7 +142,7 @@ def main():
                 page.click('#formTelaLogin button[type=submit]')
                 page.wait_for_selector('.view-section:not(.hidden)', timeout=10000)
 
-            def aparelho_antigo(page, vista=None, base='http://127.0.0.1:8765'):
+            def aparelho_antigo(page, vista=None, base=R.APP_URL):
                 """Simula o aparelho que já usava o app: estado/sessão guardados (2.13.0) e, opcionalmente, a versão já vista."""
                 page.goto(f'{base}/data/faq.json')
                 page.evaluate("""(v) => { localStorage.clear();
@@ -189,6 +198,10 @@ def main():
                 if not page.evaluate("() => { const a = document.activeElement; return !a || a === document.body || !!a.closest('#modalNovidades'); }"):
                     fora.append(page.evaluate("() => document.activeElement.tagName + ' ' + (document.activeElement.textContent || '').trim().slice(0, 20)"))
             page.keyboard.press('Shift+Tab')
+            # (2.14.2: se o foco estava no PRIMEIRO botão do painel — depende de quantos destaques a versão tem —, o Shift+Tab sai da
+            # página; o seguinte tem de voltar ao painel, nunca ao app atrás dele)
+            if page.evaluate("() => { const a = document.activeElement; return !a || a === document.body; }"):
+                page.keyboard.press('Shift+Tab')
             assert not fora and page.evaluate("() => !!document.activeElement.closest('#modalNovidades')"), fora
             captura(page, '01-novidades-fiscal')
             page.click('#btnNovTodas')
@@ -374,8 +387,9 @@ def main():
                 aparelho_antigo(page, vista='2.13.1')
                 entrar(page, ADMIN, SENHA_A)
                 corpo = painel_aberto(page)
-                vistos = destaques(VERSAO, 'admin', SEM)
-                fora = set(destaques(VERSAO, 'admin')) - set(vistos)
+                vm = versao_com_modulos()   # aparelho vindo da 2.13.1: o painel mostra todas as versões desde então, inclusive esta
+                vistos = destaques(vm, 'admin', SEM)
+                fora = set(destaques(vm, 'admin')) - set(vistos)
                 assert vistos and len(fora) >= 4, (vistos, fora)
                 for t in vistos:
                     assert t in corpo, t
@@ -386,7 +400,7 @@ def main():
             finally:
                 R.sql("update tenant_feature_overrides o set enabled = true from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' "
                       "and o.feature_key in ('integracao_ecidade', 'integracao_sei')")
-            R.ok(f'município sem os módulos de integração: as novidades da {VERSAO} não falam do e-Cidade nem do SEI ({len(fora)} destaques ocultos); o resto aparece')
+            R.ok(f'município sem os módulos de integração: as novidades da {versao_com_modulos()} não falam do e-Cidade nem do SEI ({len(fora)} destaques ocultos); o resto aparece')
 
             # ================================================================== 4. service worker: "Atualizar agora" e o painel em seguida
             ctx = b.new_context(service_workers='allow', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
@@ -405,18 +419,18 @@ def main():
             # 2.14 (intermitência): em vez de uma espera fixa de 12 s, espera a CONFIRMAÇÃO do servidor que o próprio app registra —
             # a ficha ganha a versão do banco (_versao) e sai da fila de sincronização — e só então confere o banco
             CONFIRMADO = """() => {
-                const st = JSON.parse(localStorage.getItem('dfp_campo_estado_v2') || '{}');
+                const st = (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_estado_v3__')) || '') || '{}'));
                 const d = (st.demandas || []).find((x) => x.razaoSocial === 'Rascunho Antes da Atualização');
-                const fila = JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]');
+                const fila = (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_fila_v3__')) || '') || '[]'));
                 return !!d && typeof d._versao === 'number' && !fila.includes(d.id);
             }"""
             try:
                 page.wait_for_function(CONFIRMADO, timeout=20000)
             except Exception:  # noqa: BLE001 — a 1ª gravação não voltou: o app reenvia na reconexão (como no aparelho); registra o porquê
-                diag = page.evaluate("""() => { const st = JSON.parse(localStorage.getItem('dfp_campo_estado_v2') || '{}');
+                diag = page.evaluate("""() => { const st = (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_estado_v3__')) || '') || '{}'));
                     const d = (st.demandas || []).find((x) => x.razaoSocial === 'Rascunho Antes da Atualização') || {};
                     return { achou: !!d.id, versao: d._versao, erroSync: d._erroSync || null, conflito: !!d._conflito, online: navigator.onLine,
-                             fila: JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]').length,
+                             fila: (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_fila_v3__')) || '') || '[]')).length,
                              avisos: (document.getElementById('toastContainer') || {}).innerText || '' }; }""")
                 print('  (rascunho sem confirmação do servidor em 20 s; o app reenvia na reconexão)', json.dumps(diag, ensure_ascii=False), flush=True)
                 page.evaluate("() => window.dispatchEvent(new Event('online'))")
@@ -440,7 +454,7 @@ def main():
             page.wait_for_selector('.view-section:not(.hidden)', timeout=15000)
             corpo = painel_aberto(page, timeout=10000)
             assert 'Consulte seus documentos em campo' in corpo
-            rascunho = page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.filter((d) => /^Rascunho/.test(d.razaoSocial || '')).map((d) => [d.razaoSocial, d.irregularidades || ''])")
+            rascunho = page.evaluate("() => (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_estado_v3__')) || '') || '{}')).demandas.filter((d) => /^Rascunho/.test(d.razaoSocial || '')).map((d) => [d.razaoSocial, d.irregularidades || ''])")
             assert rascunho == [['Rascunho Final Antes de Atualizar', 'Calçada obstruída por entulho']], rascunho
             for _ in range(60):
                 if R.sql("select razao_social || '|' || coalesce(payload->>'irregularidades', '') from dfp_demandas where razao_social like 'Rascunho%'") == 'Rascunho Final Antes de Atualizar|Calçada obstruída por entulho':
@@ -448,7 +462,7 @@ def main():
                 page.wait_for_timeout(300)
             else:
                 raise AssertionError('o que foi digitado antes de atualizar não chegou ao banco: ' + R.sql("select razao_social from dfp_demandas where razao_social like 'Rascunho%'"))
-            assert page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_offline_queue_v1') || '[]').length") == 0
+            assert page.evaluate("() => (JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('dfp_campo_fila_v3__')) || '') || '[]')).length") == 0
             chaves = page.evaluate("caches.keys()")
             assert any(k == f'dfp-campo-v{VERSAO}-shell' for k in chaves), chaves
             n = page.evaluate(f"(async () => (await (await caches.open('dfp-campo-v{VERSAO}-shell')).keys()).map((r) => r.url.split('/').pop()))()")

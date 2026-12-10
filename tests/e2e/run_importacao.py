@@ -36,9 +36,10 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordImport2026'
 FISCAL, SENHA_F = 'fiscal.e2e@fazenda.niteroi.rj.gov.br', 'FiscalImport2026'
 CAPT = os.environ.get('DFP_CAPTURAS') or os.path.join(R.RAIZ, 'build', 'capturas-importacao')
-APP = 'http://127.0.0.1:8765/index.html'
-PONTE = 'http://127.0.0.1:8766'
-PORTA_SW = 8862
+APP = R.APP_URL + '/index.html'
+PONTE = R.PONTE_URL
+PORTA_SW = int(os.environ.get('DFP_E2E_PORTA_SW_IMPORTACAO', '8862'))
+PORTA_TERCEIRO = int(os.environ.get('DFP_E2E_PORTA_TERCEIRO', '8863'))
 CELULAR = {'width': 360, 'height': 740}
 CELULAR_G = {'width': 412, 'height': 915}
 VERSAO = re.search(r"const VERSAO_PADRAO = \{ versao: '([0-9.]+)' \}", open(os.path.join(R.APP, 'index.html'), encoding='utf-8').read()).group(1)
@@ -159,9 +160,9 @@ CAMPOS = "() => Object.fromEntries([...document.querySelectorAll('#ndImportCampo
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # cópia do app para o service worker de verdade (compartilhar do celular): config apontando para a ponte, cliente Supabase simulado
     copia = tempfile.mkdtemp(prefix='dfp-share-')
@@ -179,7 +180,7 @@ def main():
 <form id=f method=POST enctype="multipart/form-data" action="http://127.0.0.1:{PORTA_SW}/compartilhar">
 <input name=title value="Denúncia"><textarea name=text>Colab Gov\nSolicitação #7770001\nDescrição: Bar Fictício Alvo Ltda CNPJ 11.222.333/0001-81</textarea><input name=url value=""></form>
 <script>document.getElementById('f').submit()</script>""")
-    web_t = subprocess.Popen([sys.executable, '-m', 'http.server', '8863', '--bind', '127.0.0.1', '--directory', terceiro],
+    web_t = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA_TERCEIRO), '--bind', '127.0.0.1', '--directory', terceiro],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(COORD, SENHA_C), (FISCAL, SENHA_F)]:
@@ -198,10 +199,10 @@ def main():
                 page.on('dialog', lambda d: d.accept())
                 return page
 
-            def contexto(vp=CELULAR, sw=False, base='http://127.0.0.1:8765'):
+            def contexto(vp=CELULAR, sw=False, base=R.APP_URL):
                 ctx = b.new_context(service_workers='allow' if sw else 'block', viewport=vp, has_touch=True, is_mobile=True, device_scale_factor=2)
                 if sw:
-                    ctx.route(lambda u: not (u.startswith('http://127.0.0.1') or u.startswith('http://localhost:8863')), lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
+                    ctx.route(lambda u: not (u.startswith('http://127.0.0.1') or u.startswith(f'http://localhost:{PORTA_TERCEIRO}')), lambda r: r.fulfill(status=200, body='', content_type='application/javascript'))
                 else:
                     R.rotas(ctx, PONTE)
                 ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
@@ -337,8 +338,8 @@ def main():
             page.wait_for_selector('#ndImportExtras:not(.hidden)')
             page.wait_for_selector('[data-criar-retorno="dm_imp_existe"]', state='attached', timeout=10000)
             page.eval_on_selector('[data-criar-retorno="dm_imp_existe"]', 'b => b.click()')
-            page.wait_for_function("() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.some((x) => x.id.startsWith('d_ret_'))", timeout=10000)
-            ret = page.evaluate("""() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.filter((x) => x.id.startsWith('d_ret_'))
+            page.wait_for_function("() => window.__DFP_ARMAZ__.estado().demandas.some((x) => x.id.startsWith('d_ret_'))", timeout=10000)
+            ret = page.evaluate("""() => window.__DFP_ARMAZ__.estado().demandas.filter((x) => x.id.startsWith('d_ret_'))
                 .map((d) => ({ razao: d.razaoSocial, cnpj: d.cnpj, lat: d.lat, origem: d.origemImportacao || null, local: d.localInformado || null }))""")
             assert ret == [{'razao': 'Bar Antigo da Referência', 'cnpj': '98.765.432/0001-98', 'lat': -22.895, 'origem': None, 'local': None}], ret
             page.click('#btnCancelarNovaDemanda')
@@ -475,7 +476,7 @@ def main():
             page.wait_for_timeout(1500)
             assert page.is_hidden('#ndImportPrevia') and 'compartilhar' not in page.url and 'Solicita' not in page.url, page.url
             # POST em ./compartilhar vindo de OUTRO site: o service worker ignora (nada guardado, nenhuma prévia)
-            page.goto('http://localhost:8863/index.html')
+            page.goto(f'http://localhost:{PORTA_TERCEIRO}/index.html')
             page.wait_for_url(f'{base}/**', timeout=15000)
             page.wait_for_selector('.view-section:not(.hidden)', timeout=15000)
             page.wait_for_timeout(1500)

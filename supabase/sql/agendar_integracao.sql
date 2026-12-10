@@ -15,6 +15,10 @@
 --    A função se protege de execuções sobrepostas (devolve {"ocupado": true}).
 -- 2) dfp-sei-direto, a cada 5 min — só se algum município usar o SEI no modo DIRETO: chama a Edge Function sei-direto com o
 --    segredo do agendador guardado no Vault (o mesmo do despachar-webhooks: supabase/sql/agendar_webhooks.sql).
+-- 3) dfp-erros-cliente-expurgo, uma vez por dia (03:17 UTC) — SQL puro, public.dfp_srv_erros_cliente_expurgar() (2.14.1):
+--    apaga a telemetria de erros do app com mais de 90 dias (retenção LGPD), mesmo que nenhum erro novo chegue. É do
+--    agendamento BÁSICO de toda instalação (supabase/nuvem/agendar-eletronico-sem-confirmacao.sql, supabase/sql/agendar_webhooks.sql
+--    e a própria migração 20261215000100 quando há pg_cron); fica aqui também — o mesmo nome: reagendar substitui, nunca duplica.
 --
 -- Antes (uma vez): o segredo do agendador no Vault — select vault.create_secret('<mesmo valor de DFP_CRON_SECRET>', 'dfp_cron_secret');
 -- Depois troque <PROJECT_REF> e execute este arquivo inteiro. Pode ser executado de novo: reagendar substitui o job.
@@ -22,9 +26,12 @@ do $$
 begin
   if exists (select 1 from cron.job where jobname = 'dfp-integracao-rotina') then perform cron.unschedule('dfp-integracao-rotina'); end if;
   if exists (select 1 from cron.job where jobname = 'dfp-sei-direto') then perform cron.unschedule('dfp-sei-direto'); end if;
+  if exists (select 1 from cron.job where jobname = 'dfp-erros-cliente-expurgo') then perform cron.unschedule('dfp-erros-cliente-expurgo'); end if;
 end $$;
 
 select cron.schedule('dfp-integracao-rotina', '*/15 * * * *', $$select public.dfp_srv_integracao_rotina()$$);
+
+select cron.schedule('dfp-erros-cliente-expurgo', '17 3 * * *', $$select public.dfp_srv_erros_cliente_expurgar()$$);
 
 select cron.schedule(
   'dfp-sei-direto',
@@ -44,4 +51,5 @@ select cron.schedule(
 
 -- Conferência: select jobname, schedule, active from cron.job where jobname like 'dfp-%';
 --              select * from cron.job_run_details where jobid in (select jobid from cron.job where jobname like 'dfp-integracao%') order by start_time desc limit 5;
+--              select * from cron.job_run_details where jobid in (select jobid from cron.job where jobname = 'dfp-erros-cliente-expurgo') order by start_time desc limit 5;
 -- Para desligar o SEI DIRETO: select cron.unschedule('dfp-sei-direto');

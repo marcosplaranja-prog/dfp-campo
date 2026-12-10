@@ -71,7 +71,7 @@ def entrar(ctx, email, senha, erros, alvo):
     page = ctx.new_page()
     page.on('pageerror', lambda e: erros.append(str(e)))
     page.on('dialog', lambda d: d.accept())
-    page.goto('http://127.0.0.1:8765/index.html')
+    page.goto(R.APP_URL + '/index.html')
     page.fill('#loginEmailInput', email)
     page.fill('#loginSenhaInput', senha)
     page.click('#formTelaLogin button[type=submit]')
@@ -81,13 +81,13 @@ def entrar(ctx, email, senha, erros, alvo):
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(FISCAL, SENHA_F), (COORD, SENHA_C)]:
-        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
+        urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': e, 'password': s}).encode(), method='POST'))
     erros = []
     try:
         with sync_playwright() as p:
@@ -97,10 +97,10 @@ def main():
 
             # ---------------------------------------------------------------- portal público (sem login)
             ctx = b.new_context(**celular)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
-            page.goto(f'http://127.0.0.1:8765/index.html?portal={TOKEN}')
+            page.goto(f'{R.APP_URL}/index.html?portal={TOKEN}')
             page.wait_for_selector('#portalPublico:not(.hidden) #ppFormPrazo', timeout=10000)
             assert 'INT-2026-0902' in page.inner_text('#ppTitulo') and 'Apresentar alvará' in page.inner_text('#ppConteudo')
             assert page.is_hidden('#telaLogin') or not page.is_visible('#loginEmailInput')
@@ -121,7 +121,7 @@ def main():
 
             # ---------------------------------------------------------------- fiscal no celular
             ctx = b.new_context(**celular)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = entrar(ctx, FISCAL, SENHA_F, erros, '#view-minhas-demandas:not(.hidden)')
             # 2.13.1 (departamento do fiscal): o fiscal NÃO escolhe fiscalização — sem chips; o seletor é da chefia (testado abaixo)
             page.wait_for_selector('#minhasDemandasLista', timeout=8000)
@@ -203,7 +203,7 @@ def main():
 
             # ---------------------------------------------------------------- coordenador no computador
             ctx = b.new_context(service_workers='block', viewport={'width': 1366, 'height': 768})
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = entrar(ctx, COORD, SENHA_C, erros, '#view-distribuicao:not(.hidden)')
             page.wait_for_selector('#ctxFiscalBar:not(.hidden) [data-ctx="obras"]', timeout=8000)
             chips = page.inner_text('#ctxFiscalChips')
@@ -250,6 +250,19 @@ def main():
             page.wait_for_function("() => !document.getElementById('dlgCampanha').open", timeout=8000)
             assert R.sql("select count(*) from dfp_demandas where campanha_id is not null and payload->>'canal' = 'Campanha preventiva'") == '2'
             R.ok('campanha preventiva em lote pela chefia (sem denúncia), distribuída à equipe')
+            # 2.14.1 (reconferência 3, I2): nome com TAB/quebra colado (vira a referência "Campanha: <nome>" de cada ficha, que o banco
+            # quer numa linha só) — o app manda o nome numa linha; antes a campanha inteira era recusada ("referência … inválida")
+            page.click('#btnCampanha')
+            page.wait_for_selector('#dlgCampanha[open]')
+            page.evaluate("() => { document.getElementById('cpNome').value = 'Operação\\tnoturna \\u202Eda orla'; }")
+            assert '\t' in page.input_value('#cpNome')
+            page.fill('#cpAlvos', 'Quiosque Três; Orla, 3; Centro')
+            page.click('#cpCriar')
+            page.wait_for_function("() => !document.getElementById('dlgCampanha').open", timeout=8000)
+            assert R.sql("select count(*) from dfp_demandas where referencia_sei = 'Campanha: Operação noturna da orla' "
+                         "and payload->>'referencia' = 'Campanha: Operação noturna da orla'") == '1'
+            assert R.sql("select count(*) from dfp_campanhas where nome ~ '[\\x01-\\x1F\\u202A-\\u202E]'") == '0'
+            R.ok('campanha com TAB e caractere de direção colados no nome: criada, com o nome (e a referência das fichas) numa linha só')
 
             # módulo desligado = tela some
             R.sql("update tenant_feature_overrides o set enabled = false from tenants t where t.id = o.tenant_id and t.slug = 'niteroi-rj' and o.feature_key in ('portal_autorregularizacao', 'ciencia_revistoria', 'apreensao_deposito', 'contencioso')")

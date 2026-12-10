@@ -13,9 +13,11 @@
  */
 (function () {
   'use strict';
-  const VERSAO = '2.14.1';
+  const VERSAO = '2.14.4';
   let C = null;
   const esc = (s) => (C ? C.escapeHtml(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  // revisão de segurança 2 (N1): link que vem do servidor (SEI) vai para href só se for http(s) — nunca javascript:/data:
+  const urlSegura = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? esc(String(u).trim()) : '#');
   const chefia = () => ['admin', 'diretor', 'coordenador'].includes(C.papel());
   const admin = () => C.papel() === 'admin';
   const B = 'min-h-[44px] px-3 rounded-xl text-xs font-extrabold';
@@ -97,7 +99,8 @@
       return { data: r.data, error: r.error };
     } catch (e) { return { data: null, error: { message: String((e && e.message) || e) } }; }
   }
-  const dataBR = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—');
+  // reconferência 3 (varredura): a data vem do servidor e vai para o HTML — a saída nunca leva caracteres de marcação (como o formatDateBR do app)
+  const dataBR = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/').replace(/[<>"'&`]/g, '') : '—');
   const dataHora = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? esc(v) : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
   const brl = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const chip = (t, cor) => `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${cor || 'bg-slate-100 text-slate-800'}">${esc(t)}</span>`;
@@ -292,7 +295,7 @@
       ${p.mensagem ? `<p class="text-slate-800">${esc(p.mensagem)}</p>` : ''}
       ${p.orientacao ? `<p class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-950"><strong>O que fazer:</strong> ${esc(p.orientacao)}</p>` : ''}
       <div data-pend-msg aria-live="polite"></div>
-      <div class="flex flex-wrap gap-1.5">${acoes.map((a) => `<button type="button" data-int="pend-acao" data-acao="${a}" class="${a === 'DESCARTAR' ? BD : a === 'MARCAR_RESOLVIDA' ? BS : BP}">${esc(ACAO_PEND[a])}</button>`).join('')}</div>
+      <div class="flex flex-wrap gap-1.5">${acoes.map((a) => `<button type="button" data-int="pend-acao" data-acao="${esc(a)}" class="${a === 'DESCARTAR' ? BD : a === 'MARCAR_RESOLVIDA' ? BS : BP}">${esc(ACAO_PEND[a])}</button>`).join('')}</div>
       <div data-pend-form></div></div>`;
   }
   function cartaoProblema(e) {
@@ -643,7 +646,7 @@
     const conhecidas = new Set(CAMPOS[sistema].map((x) => x[0].split('.')[0]));
     const resto = {}; Object.keys(cfg).forEach((k) => { if (!conhecidas.has(k) && !SISTEMA_CHAVES.includes(k)) resto[k] = cfg[k]; });
     CAMPOS[sistema].forEach(([k]) => { const top = k.split('.')[0]; if (k.includes('.') && cfg[top] && typeof cfg[top] === 'object') { const sub = { ...cfg[top] }; delete sub[k.split('.')[1]]; CAMPOS[sistema].filter((x) => x[0].startsWith(top + '.')).forEach((x) => delete sub[x[0].split('.')[1]]); if (Object.keys(sub).length) resto[top] = sub; } });
-    return `<form data-int-form="conector" data-sistema="${sistema}" ${c ? `data-id="${esc(c.id)}"` : ''} class="grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#3d4146] bg-white p-3" novalidate>
+    return `<form data-int-form="conector" data-sistema="${esc(sistema)}" ${c ? `data-id="${esc(c.id)}"` : ''} class="grid grid-cols-2 gap-2 rounded-2xl border-2 border-[#3d4146] bg-white p-3" novalidate>
       <p class="col-span-2 text-sm font-extrabold text-[#3d4146]">${c ? 'Editar' : 'Novo'} conector — ${esc(SISTEMA[sistema])}</p>
       <label class="col-span-2 ${LBL}">Nome *<input name="nome" required maxlength="120" value="${esc(c ? c.nome : (sistema === 'SEI' ? 'SEI LESTE' : 'e-Cidade da Prefeitura'))}" class="${INP}" /></label>
       <label class="col-span-2 ${LBL}">Como o DFP fala com o ${sistema === 'SEI' ? 'SEI' : 'e-Cidade'}? *<select name="modo" data-int-change="modo" class="${INP}">${MODOS_DE[sistema].map((m) => `<option value="${m}" ${m === modo ? 'selected' : ''}>${esc(MODO[m])}${m === 'MANUAL' ? ' — recomendado para começar' : m === 'PUSH' && sistema === 'SEI' ? ' (legado)' : ''}</option>`).join('')}</select></label>
@@ -1080,7 +1083,7 @@
       ${cob.situacao && cob.situacao !== 'AGUARDANDO' ? `<p class="text-violet-900 font-semibold">Cobrança: ${esc(COBRANCA[cob.situacao] || cob.situacao)}${cob.numpre ? ` · numpre ${esc(cob.numpre)}` : ''}${cob.simulacao ? ` · simulação: ${esc(cob.simulacao)}` : ''}</p>` : ''}
       ${bloq.length && pr.situacao === 'DEFINITIVO' ? `<p class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-950">Não pode ser lançado ainda: ${esc(bloq.join('; '))}.</p>` : ''}
       ${procs.map((p) => `<div class="rounded-lg border border-slate-200 p-2 space-y-1" data-proc="${esc(p.id)}">
-        <p class="font-bold">${p.instancia}ª instância · ${esc(p.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} ${esc(p.protocolo)} de ${esc(dataBR(p.protocolado_em))} · ${esc(RESULTADO[p.status] || p.status)}</p>
+        <p class="font-bold">${Number(p.instancia) || 1}ª instância · ${esc(p.tipo === 'DEFESA' ? 'Defesa' : 'Recurso')} ${esc(p.protocolo)} de ${esc(dataBR(p.protocolado_em))} · ${esc(RESULTADO[p.status] || p.status)}</p>
         <p class="text-[11px] text-slate-600">${p.tempestiva === false ? '<strong class="text-amber-900">fora do prazo</strong> · ' : ''}${p.suspende ? 'suspende a cobrança · ' : ''}${p.valor_resultante != null ? `valor resultante ${esc(brl(p.valor_resultante))} · ` : ''}${p.ciencia_decisao_em ? `ciência da decisão em ${esc(dataBR(p.ciencia_decisao_em))} · ` : ''}${p.prazo_recurso_vencimento ? `recurso até ${esc(dataBR(p.prazo_recurso_vencimento))} · ` : ''}${p.reexame_pendente ? '<strong>reexame pendente</strong> · ' : ''}${p.prescricao ? `<strong class="${p.prescricao === 'PRESCRITO' ? 'text-rose-700' : 'text-amber-800'}">${p.prescricao === 'PRESCRITO' ? 'prescrição intercorrente' : 'processo parado'} (${Number(p.parado_dias)} dias)</strong>` : ''}</p></div>`).join('')}
       <div data-cont-msg aria-live="polite"></div>
       ${emAnalise && emAnalise.conhecimento_pendente ? `<form data-int-form="conhecimento" data-proc="${esc(emAnalise.id)}" class="grid grid-cols-2 gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2" novalidate>
@@ -1096,7 +1099,7 @@
           <button type="button" data-int="decidir" data-decidir-proc class="col-span-2 ${BP}">Registrar decisão</button>
           <button type="button" data-int="agravamento" class="col-span-2 ${BS}">Vai agravar a multa? Registre antes a intimação para alegações</button></div>` : ''}
       ${semCiencia.map((p) => `<form data-int-form="ciencia" data-proc="${esc(p.id)}" class="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-200 p-2" novalidate>
-          <p class="col-span-2 font-extrabold">Ciência da decisão (${p.instancia}ª instância) — abre o prazo de recurso</p>
+          <p class="col-span-2 font-extrabold">Ciência da decisão (${Number(p.instancia) || 1}ª instância) — abre o prazo de recurso</p>
           <input name="data" type="date" max="${esc(C.hoje())}" aria-label="Data da ciência" class="${INP} mt-0" />
           <select name="meio" aria-label="Meio da ciência" class="${INP} mt-0">${Object.entries(MEIO_DECISAO).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select>
           <button class="col-span-2 ${BP}">Registrar a ciência da decisão</button></form>`).join('')}
@@ -1374,10 +1377,10 @@
     const naoAssinado = !doc.assinatura_meio && !doc.cancelado;
     el.innerHTML = `${h4((s.instancia_nome || 'SEI') + (s.modo ? ' · ' + (MODO[s.modo] || s.modo) : ''))}
       <div class="rounded-xl border border-slate-200 p-3 space-y-2" data-sei-box>
-        ${proc ? `<p>Processo: <strong class="font-mono">${esc(proc.protocolo)}</strong>${proc.link_acesso ? ` · <a href="${esc(proc.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-[#3d4146]">abrir no SEI</a>` : ''}${proc.verificado_em ? ` ${chip('conferido no SEI', 'bg-emerald-100 text-emerald-900')}` : ''}${proc.existe === false ? ` ${chip('não encontrado no SEI', 'bg-rose-100 text-rose-900')}` : ''}</p>`
+        ${proc ? `<p>Processo: <strong class="font-mono">${esc(proc.protocolo)}</strong>${proc.link_acesso ? ` · <a href="${urlSegura(proc.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-[#3d4146]">abrir no SEI</a>` : ''}${proc.verificado_em ? ` ${chip('conferido no SEI', 'bg-emerald-100 text-emerald-900')}` : ''}${proc.existe === false ? ` ${chip('não encontrado no SEI', 'bg-rose-100 text-rose-900')}` : ''}</p>`
           : res ? `<p>Processo: ${esc(SEI_RESOL[res.estado] || res.estado)}${res.protocolo ? ` — <span class="font-mono">${esc(res.protocolo)}</span>` : ''}${res.motivo ? `<br><span class="text-slate-600">${esc(res.motivo)}</span>` : ''}</p>` : '<p class="text-slate-600">Ainda sem processo no SEI.</p>'}
         ${docs.map((x) => `<div class="rounded-lg border ${x.duplicados && x.duplicados.length ? 'border-rose-300' : 'border-slate-200'} p-2 space-y-1">
-          <p class="font-bold">${esc(SEI_PAPEL[x.papel] || x.papel)} · ${esc(SEI_SIT[x.situacao] || x.situacao)}${x.documento_formatado ? ` · nº SEI <span class="font-mono">${esc(x.documento_formatado)}</span>` : ''}${x.link_acesso ? ` · <a href="${esc(x.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline">abrir</a>` : ''}</p>
+          <p class="font-bold">${esc(SEI_PAPEL[x.papel] || x.papel)} · ${esc(SEI_SIT[x.situacao] || x.situacao)}${x.documento_formatado ? ` · nº SEI <span class="font-mono">${esc(x.documento_formatado)}</span>` : ''}${x.link_acesso ? ` · <a href="${urlSegura(x.link_acesso)}" target="_blank" rel="noopener noreferrer" class="underline">abrir</a>` : ''}</p>
           ${x.reconciliado ? `<p class="text-[11px] text-sky-900">Confirmado depois por conferência no SEI${typeof x.reconciliado === 'string' ? ` (${esc(x.reconciliado)})` : ''}.</p>` : ''}
           ${x.duplicados && x.duplicados.length ? `<p class="text-[11px] text-rose-900 font-bold">Há cópia(s) deste documento no processo: ${x.duplicados.map((d) => esc(typeof d === 'object' ? (d.documento_formatado || d.id_documento || JSON.stringify(d)) : d)).join(', ')}. O DFP ficou com a primeira; a chefia cancela as cópias no SEI.</p>` : ''}
           ${x.aviso_bloco ? `<p class="text-[11px] text-amber-900 font-bold">${esc(typeof x.aviso_bloco === 'string' ? x.aviso_bloco : 'Documento aguardando assinatura no bloco do SEI.')}</p>` : ''}

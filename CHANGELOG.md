@@ -1,14 +1,460 @@
 # Changelog
 
-## 2.14.1 — 2026-12-06 · Nova identidade: DFP · Diligência e Fiscalização Pública
+## 2.14.4 — 2026-12-10 · Nova identidade no app da 2.14.3 e 2ª revisão de segurança da assinatura do relatório
 
-- **Nome por extenso:** a sigla DFP passa a significar **Diligência e Fiscalização Pública**, válida para qualquer prefeitura. Slogan: *Fiscal e cidade do mesmo lado.*
-- **Dois nomes, um app:** o fiscal vê **DFP Campo**; coordenador, diretor e administrador veem **DFP Gestão** no topo e na aba do navegador. Município com nome próprio cadastrado (`identidade.nome_app` diferente de "DFP Campo") continua com o nome dele para todos.
-- **Tela de login:** DFP Campo, "Diligência e Fiscalização Pública" e o slogan. O **departamento saiu da tela de login**, porque depende de quem entra: com mais de uma fiscalização no município, cada servidor é de um departamento.
-- **Departamento depois do login:** no topo da tela, antes do subtítulo do município (ex.: "Departamento de Fiscalização de Posturas • SMF / FIPO • Niterói"), e no menu do usuário, que é onde ele aparece no celular. Com várias fiscalizações, vale a do servidor (ex.: "Fiscalização de Obras"); a chefia de várias fiscalizações não tem um departamento único e vê só o subtítulo do município.
-- **Novidades da versão** com os dois avisos (nome e departamento), para todos os papéis.
-- Título da página, manifest (nome completo e descrição do app instalado), rodapé, README e manual. O nome curto do app instalado continua **DFP Campo**.
-- **Não mudou:** textos dos documentos oficiais (PDFs, carimbo "Sistema DFP Campo") e os andamentos lançados no SEI, para não alterar atos já padronizados.
+> **Banco e app vão juntos:** aplique `20261218000100_evidencias_gravacao.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.4).
+> A 0.6 (`20261216000100`) continua opcional; se for aplicada, use a versão deste pacote.
+
+- **Nova identidade (vinda do master, publicada lá como "2.14.1"):** DFP passa a significar **Diligência e Fiscalização Pública**; o fiscal
+  vê **DFP Campo** e a chefia **DFP Gestão**; o departamento sai da tela de login e aparece depois de entrar, no topo e no menu do usuário;
+  título da página, manifest, rodapé, README e manual. A 2.14.3 publicada tinha saído de um código anterior a essa mudança e voltava ao
+  visual antigo. Textos dos documentos oficiais e andamentos do SEI não mudaram.
+- **ci-ajustes:** as duas correções já estavam cobertas (Deno sem `LD_LIBRARY_PATH` no `ci-local.sh`; a barra de baixo do celular da
+  2.14.1, que rola de lado com alvo de 44 px, substitui o `min-w-0`).
+- **2ª revisão de segurança da Fase 0.6:**
+  1. *(médio)* **Evidências conferidas e pasta da ficha fechada.** O app só usa a foto/documento baixado do servidor se o SHA-256 for o
+     registrado na ficha (o que não bate é descartado). No banco, `dfp_storage_insert` passa a exigir, em `dfp-evidencias`, que quem
+     envia possa gravar a ficha (`app.pode_gravar_evidencia`: mesma regra do UPDATE de `dfp_demandas`; ficha ainda não enviada é aceita;
+     id de ficha de outro município, não). Antes, qualquer servidor do município podia ocupar o caminho de uma foto ainda não enviada.
+  2. *(médio, processo)* **Liberar senha com dados para confirmar por telefone.** "Assinaturas da equipe" e "Precisa de você" mostram a
+     hora da criação, o aparelho (sistema e navegador; final do identificador do app) e se o aparelho já era usado pelo servidor, e desde
+     quando (`app.assinatura_criacao_aparelho`, a partir da trilha; nunca coordenada).
+  3. *(baixo)* **PDF assinado conferido antes de entregar:** o PDF baixado do storage só é entregue (também o "PDF da versão" do histórico)
+     se o SHA-256 for o `pdf_sha256` registrado na assinatura; senão, aviso e nada é entregue.
+  4. *(baixo)* **O que mudou desde a versão assinada:** depois de devolução ou alteração autorizada, a ficha e a tela de assinatura mostram
+     ao fiscal cada campo alterado (antes → agora) e as fotos/documentos incluídos e retirados (`mudancas_desde_assinada` em
+     `dfp_relatorio_situacao`, via `app.relatorio_mudancas`).
+  - Para a 2.15 (não mudou aqui): a importação deixa a chefia criar ficha antiga já "Validada" com ela mesma como fiscal, o que conta na
+    produtividade.
+- **Testes:** SQL `24_testes_evidencias_gravacao.sql` (pasta da ficha por papel, ficha nova, outro município, inativo, `dfp-documentos`
+  sem mudança, prova com a regra antiga; aparelho da criação; mudanças desde a versão assinada) e verificação nova no 22 (S5).
+
+## 2.14.3 — 2026-12-10 · Importação de planilhas pela chefia (empresas, fichas antigas, documentos fiscais em papel)
+
+> **Banco e app vão juntos:** aplique `20261217000100_importacao_planilhas.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.3).
+> A carga real do relatório de vistorias é feita pela chefia na própria tela; a migração não grava dados de ninguém.
+
+- **Tela** (Empresas › Importar planilha…, só chefia): XLS, XLSX ou CSV (CSV com decodificação UTF-8/Latin-1 e separador `;`/`,`), escolha da aba
+  (a maior vem marcada; aba sem cabeçalho fica desabilitada), mapeamento de colunas editável, **Conferir** (simulação completa no
+  servidor, sem gravar) e **Importar**, em lotes de 50 (limite de 8 s por comando no Supabase); modelo para baixar; relatório por linha com a linha da planilha.
+- **Banco** (`dfp_importar_lote`): tipos `empresas`, `fichas` e `documentos`; só chefia; 500 linhas/3 MB por chamada; trava por município;
+  cada linha em subtransação (linha ruim não derruba o lote; a simulação desfaz o trabalho real); idempotente (id da ficha por
+  hash do município e da chave); CPF/CNPJ com dígito verificador (inclui CNPJ alfanumérico); fiscal por matrícula ou nome sem acento —
+  ambiguidade é erro, sem cair no primeiro fiscal; coordenador só importa para a própria coordenação; data futura ou posterior à vigência
+  da assinatura é recusada. Ficha antiga nasce concluída **na data da vistoria**, fora do regime assinar → validar, **Pendente** (ou
+  Validada por opção), com número da planilha ou `IMP-…` (não gasta a série oficial). Documentos em papel (notificação/intimação/auto)
+  entram no corpo da ficha. Empresas: só preenche campo vazio. Auditoria `IMPORTACAO_PLANILHA` só com contagens.
+- **LGPD:** a planilha real tem CPF de feirantes e matrículas; **não vai para o repositório** (público). Todos os testes usam dados fictícios.
+- **Revisão antes da produção:** a migração **não depende** da assinatura do relatório (0.6): sem ela não há vigência a respeitar; aplicada
+  depois, as fichas já importadas continuam fora do regime (conferido aplicando a 0.6 por cima). "Validada" só com ficha concluída;
+  documento com nº de ficha repetido (séries PROV-/TESTE-, fora do índice único) é recusado em vez de cair numa ficha qualquer; o app
+  envia 50 linhas por chamada (o Supabase corta o comando em 8 s).
+- **Testes:** SQL `23_testes_importacao_planilhas.sql` (83 verificações e 9 mutantes mortos; a suíte inteira passa também num banco sem
+  as migrações 20261214/20261216, igual à produção), Node `tests/importador/test-planilha.cjs`
+  (11) e e2e `run_importacao_planilha.py` (10 verificações, incluindo celular 390×844 e ausência de dados da planilha no console).
+  A leitura de `.xlsx` binário com a biblioteca real não foi exercitada no ambiente de desenvolvimento (CDN bloqueada): o e2e usa a
+  biblioteca simulada; confira com um `.xlsx` fictício ao publicar.
+
+## 2.14.2 — 2026-12-04 · Assinar e gerar relatório (Fase 0.6): assinatura eletrônica interna, ficha travada e pedido de alteração
+
+> Recurso do roteiro (`docs/fases/FASE_0_6.md`, contrato `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos:** aplique a
+> migração `20261216000100_assinatura_relatorio.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.2). É a assinatura
+> **interna** do DFP (quem, quando, resumo do conteúdo e do PDF); a assinatura oficial do processo continua sendo a do SEI.
+
+### Banco (migração `20261216000100_assinatura_relatorio.sql`, equipe do banco)
+- Senha de assinatura de 6 dígitos por servidor (`app.assinatura_senhas`: resumo bcrypt com sal e pimenta em `app.segredos`; nunca a
+  senha), criada/trocada com a senha de login conferida no servidor; senhas triviais recusadas; limites por minuto/dia, bloqueio em 5
+  erros seguidos, desbloqueio pela chefia e "zerar" pela administração, sempre com motivo e auditoria.
+- Assinaturas do relatório (`dfp_relatorio_assinaturas`, com versão, código verificador, resumo canônico do conteúdo e do PDF), pedidos
+  de alteração (`dfp_relatorio_pedidos`) e as funções `dfp_assinatura_*` e `dfp_relatorio_*` do contrato.
+- **Trava no servidor:** ficha com assinatura válida recusa mudança de conteúdo por qualquer caminho (`42501` / `DFP_FICHA_ASSINADA`);
+  devolução da chefia destrava.
+- **Assinar → validar garantido no banco** (`app.relatorio_exige_assinatura`, trava também no INSERT): ficha concluída a partir da
+  vigência não fica "Validada" sem o relatório assinado — validação, ficha nova gravada já validada ou conclusão de ficha já validada
+  (`22023` / `DFP_AGUARDANDO_ASSINATURA`), também pelo app 2.14.1 ou por chamada direta. Fichas concluídas antes da vigência e
+  validação de ficha ainda não concluída continuam como antes; `eu.pode_validar` espelha a regra.
+- **Revisão de segurança 1 (correções no banco; delta para o app em `docs/fases/FASE_0_6_CONTRATO.md` §14):**
+  - **Senha de assinatura (A1):** trocar exige a senha de assinatura **atual** (não a de login), com os mesmos limites e bloqueio;
+    a senha **criada** (primeira vez ou depois de zerada) nasce **aguardando liberação** e só assina depois que a chefia imediata,
+    a direção ou a administração a libera (`dfp_assinatura_liberar_senha`, com motivo e trilha; nunca a própria); a criação avisa
+    o servidor e quem libera (`dfp_notificacoes`); recusa própria `SENHA_AGUARDANDO_LIBERACAO` antes do bcrypt, sem contar erro.
+  - **Ninguém devolve nem valida a própria ficha** no regime da assinatura (A2, `DFP_PROPRIA_FICHA`); a chefia que é a fiscal da
+    ficha devolvida a reenvia como "Pendente" (M4); devolver ficha assinada exige parecer de 15+ (B1, `DFP_PARECER_DEVOLUCAO`) e a
+    trilha leva quem devolveu (o servidor da sessão; "sistema" sem sessão — B5) e o papel.
+  - **Trava mais fechada:** imagem embutida e arquivo das fotos/documentos (M1), cópias de status/fiscal/número no payload (M2);
+    marcas `_…` nunca gravadas (B4); ficha concluída aguardando assinatura não muda de fiscal sem reabrir (I1,
+    `DFP_REDISTRIBUICAO_CONCLUIDA`).
+  - **PDF registrado** só com o arquivo enviado pelo próprio signatário ao Storage e só para a assinatura válida (B2,
+    `DFP_PDF_NAO_ENCONTRADO` / `DFP_ASSINATURA_SUBSTITUIDA`); repetir a chave de assinatura substituída não volta como "ok" (B3).
+  - **Leitura REST** das tabelas novas só nas colunas que o app usa (B6: conteúdo, declaração, resumo do registro e chave ficam no
+    servidor); tentativas de senha guardadas por 90 dias, com job diário `dfp-assinatura-tentativas-expurgo` onde há pg_cron (B7).
+
+### App
+- **"Gerar Despacho" virou "Assinar e gerar relatório"** (`app/index.html`, módulo `AssinaturaRelatorio`): a ficha é enviada antes; a
+  tela de assinatura mostra o resumo do conteúdo **do servidor**, a declaração exata e pede a senha; chave de idempotência por abertura e
+  botão travado durante o envio (toque duplo = uma assinatura); ficha mudada no servidor (`DFP_FICHA_ALTERADA` ou resumo local diferente)
+  é recarregada e mostrada de novo. O PDF leva o bloco `bloco_pdf` **exatamente** como veio, o código no rodapé de todas as páginas e nas
+  páginas de anexos; o SHA-256 do PDF é registrado (`dfp_relatorio_registrar_pdf`) e só então o `pdfPath` é gravado na ficha. O despacho
+  e o WhatsApp saem do relatório assinado (mensagem com o código).
+- **Menu do usuário › "Senha de assinatura"** (criar/trocar com a senha de login; situação; mensagens do contrato para senha fácil,
+  login errado, conta sem senha de login, bloqueio e espera). As senhas nunca vão para o armazenamento do aparelho, a telemetria, o
+  console ou a fila; campos `one-time-code`/`current-password`, limpos depois de cada envio. A senha de login também deixa de ficar no
+  campo escondido da tela de entrada depois de entrar.
+- **Sem internet:** nada é assinado e nada que permita assinar fica no aparelho; o PDF sai com faixa e marca-d'água **"NÃO ASSINADO —
+  rascunho"** em todas as páginas (e nas páginas de anexos); a ficha fica em **"Precisa de você" → assinatura do relatório** (aba
+  Demandas), com **Assinar agora** (um toque) quando o sinal voltar. Rascunhos não vão para o armazenamento.
+- **Ficha assinada travada:** só leitura no app para qualquer papel (a validação da chefia continua livre), com o código; painel na ficha
+  com **Baixar relatório assinado**, **Pedir para alterar** (justificativa ≥ 15; um pedido pendente; situação e cancelamento),
+  **Histórico de versões** (PDF de cada versão). Autorizado ou devolvido, a ficha destrava e é assinada de novo (v2…).
+- **Fila:** `DFP_FICHA_ASSINADA` e `DFP_AGUARDANDO_ASSINATURA` são recusas definitivas (sem reenvio automático, sem laço — nem pelo
+  autossalvamento da ficha aberta), com o motivo e as ações: **Pedir para alterar** / **Descartar minha alteração (usar a assinada)** /
+  **Desfazer a validação (usar a do servidor)**.
+- **Chefia:** "Validar" só depois da assinatura (`eu.pode_validar`; fichas concluídas antes da 2.14.2 como antes; o banco não deixa
+  ficha concluída na vigência ficar "Validada" sem o relatório assinado — também pelo app 2.14.1 ou por chamada direta; validar
+  ficha ainda não concluída continua como antes), com a situação da
+  assinatura na ficha e no detalhe; **"Precisa de você — assinaturas da equipe"** na Distribuição; **Menu › Assinaturas da equipe**:
+  autorizar/recusar pedidos com motivo, desbloquear senha (zerar: só administração), conferir relatório pelo código (e o PDF recebido).
+- "Não, só gerar o despacho" virou "Não, só assinar e gerar o relatório".
+- **Revisão de segurança 1 no app** (delta do contrato §14):
+  - **Senha de assinatura:** *criar* pede a senha de login e a senha nasce **aguardando a liberação** da chefia (a tela mostra a
+    situação e a lista de quem libera; assinar antes dela entrega só o rascunho "NÃO ASSINADO" com a explicação, sem gastar tentativa);
+    *trocar* pede a senha de assinatura **atual** (`senha_atual`), nunca a de login, e trata `DFP_SENHA_ATUAL`, `SENHA_INCORRETA`,
+    `SENHA_BLOQUEADA` e `AGUARDE`. Os campos certos só aparecem depois de a situação da senha ser consultada.
+  - **Chefia:** botão **Liberar senha** (com motivo de 10+ caracteres) em "Assinaturas da equipe" para quem `pode_liberar`, e
+    "Precisa de você" lista as senhas aguardando liberação (`senhas_aguardando_liberacao`).
+  - **Própria ficha (A2):** a chefia que é a fiscal da ficha, no regime da assinatura, não vê "Validar" nem "Não Validar" (ficha e
+    detalhe do repositório), com o aviso para usar "Pedir para alterar"; o banco recusa com `DFP_PROPRIA_FICHA`.
+  - **Devolução (B1):** devolver ficha assinada exige parecer de 15+ caracteres (`DFP_PARECER_DEVOLUCAO`); a ficha "Não Validada"
+    regravada como "Concluída" pelo próprio fiscal responsável volta a "Pendente" em qualquer papel (M4, `fichaComoGravada`).
+  - **Recusas definitivas na fila:** `DFP_PROPRIA_FICHA`, `DFP_PARECER_DEVOLUCAO` e `DFP_REDISTRIBUICAO_CONCLUIDA` não são
+    reenviadas sozinhas e explicam o que fazer (I1: para passar a ficha concluída a outro fiscal, reabrir na mesma gravação).
+  - **Assinatura substituída (B3) e PDF (B2):** `DFP_ASSINATURA_SUBSTITUIDA` ao assinar recarrega a ficha e abre a assinatura de novo
+    **com chave nova** (uma única nova tentativa, sem laço); ao registrar o PDF, `DFP_ASSINATURA_SUBSTITUIDA` e `DFP_PDF_NAO_ENCONTRADO`
+    avisam e não repetem. Evidências (M1) já subiam no caminho `<município>/<ficha>/<sha256>.<ext>` e sem imagem embutida: sem mudança.
+
+### Testes
+- `run_assinatura_relatorio`: novo cenário `liberacao_troca` (criar aguardando liberação, assinar antes dela, liberação pela chefia, trocar com a
+  senha atual) e parecer curto na devolução; as senhas criadas pela suíte agora são liberadas pela chefia.
+- Nova suíte `tests/e2e/run_assinatura_relatorio.py` (celular 390x844 e 360x740, banco real): fluxo completo, fila sem laço, sem rede,
+  bloqueio/desbloqueio/zerar, devolução, verificação por código, PDF assinado real, nada de senha guardada, layout. No `ci-local.sh` e no CI
+  (16 suítes). Mutações M9–M12 em `tests/e2e/mutacoes.py` (toque duplo, ficha travada, laço da fila, rascunho sem marca).
+- Suítes antigas que geravam o despacho agora assinam pela tela (`correcoes_comum.criar_senha_assinatura` / `assinar_relatorio`); a
+  semente "Validada" de `run_correcoes_campo` é uma ficha antiga (concluída antes da vigência), como manda a regra assinar → validar.
+- Teste SQL 22 (banco da assinatura, com mutações M1–M52 — M39–M52 das correções da revisão de segurança 1 —, concorrência real de
+  três toques simultâneos e migração reaplicada 2x, com o job do pg_cron simulado). As suítes 02–21 rodam no regime de antes da
+  assinatura (o `rodar_testes.sh` põe a vigência no futuro; o 22 a traz para agora). A suíte SQL tem 1.779 verificações.
+
+## 2.14.1 — 2026-12-03 · Correções urgentes (Fase 0.5): nada se perde no aparelho, nada vaza para outro usuário, nenhum documento errado
+
+> Versão de correção do roteiro (`docs/fases/FASE_0_5.md`), sem funcionalidade nova. As reproduções das auditorias da Fase 0 viraram
+> suítes automáticas que **falham na 2.14.0 e passam agora**. **Banco e app vão juntos:** a migração `20261215000100_correcoes_urgentes.sql`
+> (recusas novas em `dfp_salvar_demanda`, telemetria, índice do painel do gestor, trava da auditoria no commit) é da equipe do banco.
+
+### Dados no aparelho (perda e vazamento)
+- **Armazenamento separado por município + servidor (APP-CONF-1):** estado das fichas, fila de envio, talão digital e fotos ficam na
+  partição de quem entrou; cada ficha leva o dono carimbado; sincronização, reenvio e a tela da fila ignoram o que não é do usuário. Sair
+  com pendências pergunta **"Enviar agora"** ou **"Sair e manter para quando EU voltar"**.
+- **Migração do formato antigo** na primeira entrada: as fichas de cada dono vão para a partição dele; as pendentes de **outro** servidor
+  ficam isoladas até ele entrar (nunca aparecem a terceiros); cópias já sincronizadas de outra sessão não passam a ninguém; o talão antigo
+  muda de chave. Nada não enviado é apagado. (Dono = quem fez a pendência no aparelho, não o fiscal designado: ver "Correções da revisão de
+  segurança".)
+- **Ficha nova não some mais (QA-1):** registro prévio — a ficha entra na fila **antes** do envio e só sai com a resposta confirmada; a
+  mesclagem com o servidor nunca descarta ficha sem versão do servidor nem com envio em andamento; "Rascunho salvo!" só com a ficha
+  guardada (senão, erro visível); id órfão na fila gera aviso e registro.
+- **Fotos (APP-CONF-5):** aviso de sucesso só com a gravação confirmada; anexos seguidos em fila, sem corrida; foto removida gravada na hora.
+- **Ficha recusada pelo servidor** não é mais reenviada a cada ciclo: fica em "Precisa de você", com "Abrir e corrigir", "Tentar de novo" e
+  (se nunca foi aceita) "Descartar", registrado na auditoria.
+- **Importação por planilha:** coordenação/setor conferido antes de enviar (sem diferença de maiúsculas, acentos e espaços) contra o que o
+  servidor aceita (coordenações cadastradas no município e as dos servidores dele — nunca a lista padrão que o app mostra a município sem
+  coordenação cadastrada) e gravado com o nome cadastrado; linha com setor não cadastrado aparece na prévia, com o que fazer, e não entra (o
+  servidor agora recusa coordenação de fora do município).
+
+### App em campo
+- **Fila visível em qualquer largura (APP-CONF-3):** o selo da fila fica no topo também no celular; faixa fixa "Precisa de você" que abre a
+  fila; a tela lista também as fichas aguardando envio, com o motivo; "Sincronizar agora" envia fichas e documentos. A lista só é
+  redesenhada quando algo muda (antes, as atualizações seguidas da fila trocavam os botões debaixo do dedo e o toque se perdia).
+- **Service worker (APP-CONF-6):** resposta de erro (503, 404, página de proxy, redirecionamento) nunca é guardada como o app; com o servidor
+  em pane, abre o app guardado. Abrir o app com a rede "pendurada" espera no máximo 8 s e abre o app guardado (a resposta que chegar depois
+  ainda atualiza o guardado).
+- **Sinal sem internet (APP-CONF-7):** falha de rede, tempo esgotado ou servidor fora do ar não desloga — entra no modo campo com o último
+  acesso válido (também pelo formulário de entrada, com a senha conferida no aparelho); só a recusa do servidor (acesso negado, contrato,
+  token inválido) encerra a sessão. O perfil tem 8 s para chegar ao abrir o app. O tempo esgotado do cliente real do Supabase (que chega com
+  `code` "23") não é mais confundido com sessão inválida. O envio retoma sozinho quando o servidor volta.
+- **Tempo-limite (APP-CONF-8):** toda chamada ao servidor tem tempo-limite (15 s; envio de arquivos 60 s; funções 45 s), inclusive as feitas
+  fora do cliente do Supabase (validador público, confirmação de recebimento, funções com a sessão, base jurídica, brasão, FAQ e novidades) e
+  os serviços de terceiros (consulta de CNPJ e mapa do despacho, 8 s: o fiscal é avisado e o despacho sai sem o mapa); na emissão online a
+  tela é liberada em 8 s, mas o ato só abre com a decisão do servidor (ver "Correções da revisão de segurança"). **Downloads** (PDF, fotos,
+  base jurídica, brasão) não têm limite total: falham só depois de **30 s sem chegar nenhum dado** — um PDF grande em 3G que continua
+  chegando não é mais cortado (ver "Reconferência de segurança").
+- **Barra de abas do celular:** as abas encolhem com fonte mais larga ou texto maior (antes as últimas ficavam fora da tela, sem como tocar).
+
+### Documento certo
+- **Regras do servidor no aparelho (APP-ERR-1):** dígito de CPF/CNPJ, data do fato futura ou além de 5 anos, prazo da intimação (mínimo do
+  município a 365) e natureza do ato conferidos **antes** de numerar; o ato recusado pelo servidor nunca abre como PDF válido.
+- **Ficha validada só leitura (APP-ERR-2)**, com o motivo; o despacho pode ser baixado.
+- **"Gerar despacho" (APP-ERR-5):** trava durante a geração e reaproveita o PDF se nada mudou (toque duplo = um despacho).
+- **Campo inválido em seção recolhida (APP-ERR-6):** a seção abre, a tela rola até o campo e a mensagem aparece.
+- **Emoji e letras fora do Latin-1 (APP-ERR-10):** normalizados para o PDF (aspas e travessões simples, letra base, emoji fora); o fiscal vê o
+  ajuste antes de emitir e o texto original fica no registro (`textos_originais`).
+
+### Uso em campo (o que o cliente encontrou testando no celular)
+- **"Não aparece a opção de gerar Auto / Intimação / Notificação":** na seção **6. Medidas** a emissão virou a ação principal — quadro
+  "Emitir documento oficial pelo app (sai com número do talão)" com **quatro botões grandes** (Termo de Orientação, Notificação, Intimação,
+  Auto de Infração; alvo ≥ 44 px), cada um abrindo o **mesmo** modal de emissão já no tipo escolhido (o mesmo evento de troca de tipo do
+  modal). As caixas Notificado / Intimado / Autuado, que serviam para registrar o documento lavrado **em papel** e eram confundidas com
+  "gerar documento", ficaram abaixo, recolhidas no quadro **"Lavrei o documento em papel (só registrar o número)"**, junto com o anexo da foto
+  ou PDF do papel — marcar, numerar, ler o papel, o bloqueio da emissão com papel fotografado e o prazo de retorno seguem iguais. O que já
+  está registrado na ficha (emitido ou de papel) aparece fora do quadro recolhido. Regras, numeração, validação e o fluxo de emissão não
+  mudaram; os ids `btnEmitirDocFicha` (agora o botão da Intimação), `fvEmitirBox` e `btnAtalhoEmitir` continuam.
+- **Pílula da barra da ficha** passou a **"Emitir Auto / Intimação / Notificação"** e leva aos quatro botões (abre a seção 6 se estiver
+  recolhida e destaca o quadro), de qualquer ponto da ficha.
+- **"Gerar Despacho" numa ficha com irregularidade (seção 4) e sem documento** — nem emitido pelo app nem registrado em papel — pergunta
+  antes: **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **"Não, só gerar o despacho"**. Não bloqueia;
+  respondido "não", a ficha não pergunta de novo. Não pergunta em ficha só para leitura, com papel fotografado, com "Resultado sem documento"
+  escolhido nem quando a seção 4 diz que não houve irregularidade.
+- **"Ao clicar em qualquer parte da ficha da demanda ela deveria abrir":** o **cartão inteiro** abre a ficha em **Minhas Demandas** (só
+  abre: a situação passa a "Em atendimento" no primeiro trabalho de verdade na ficha ou com o botão **Iniciar Vistoria** — ver
+  "Reconferência de segurança") e na **Distribuição** da chefia (o mesmo que "Abrir Ficha"); botões, links e campos de dentro do
+  cartão (ex.: **Criar Retorno**) mantêm o próprio comportamento. O cartão é focável e abre com **Enter/Espaço** (`role="link"`,
+  `aria-label` "Abrir ficha: …", cursor de clique); arrasto/rolagem não abre. O painel "Demandas por fiscal" (linhas com caixa de seleção
+  para transferir), a fila do aparelho e as listas de documentos ficaram como estavam: lá o toque na linha seleciona ou age sobre o
+  documento, não sobre a ficha.
+- **Layout do celular nas telas principais** (entrada; 1ª tela do fiscal, do coordenador e do admin; Minhas Demandas; topo da ficha com as
+  pílulas; barra de baixo; Documentos fiscais e Pós-Campo), medido em 360x740 e 390x844: **todo botão/link com alvo ≥ 44 px** (cabeçalho,
+  filtros, pílulas da ficha, "Voltar", "Nova Fisc. de Ofício", "Nova Demanda", "Importar XLSX", mostrar senha, abas de baixo — antes de
+  21 a 42 px); a **barra de baixo** não espreme mais as abas (chegavam a 27 px, com o rótulo cortado "Docum…"): todas com o rótulo inteiro
+  e, com muitas abas (chefia/admin), a faixa rola de lado com esmaecido na borda e a aba atual sempre à vista ("Legislação" do fiscal virou
+  "Leis", como na chefia); as **pílulas da ficha ficam presas no alto ao rolar** (nada "grudava": o `overflow-x: hidden` do html/body/main
+  desligava o `sticky` — agora `clip`, com o `hidden` de antes para navegador antigo; no celular o cabeçalho rola junto, para sobrar tela);
+  respeito às **faixas do aparelho** (`viewport-fit=cover` + `env(safe-area-inset-*)` na entrada, no cabeçalho e na barra de baixo); o fim das
+  listas nunca fica embaixo da barra de baixo; a ficha aberta pela lista começa no topo. Sem rolagem lateral em nenhuma dessas telas.
+- **Testes:** `tests/e2e/run_correcoes_campo.py` ganhou `emissao_na_secao6`, `pergunta_no_despacho`, `cartao_abre_ficha` e `layout_celular`
+  (este com `tests/e2e/layout_comum.py`: falha com sobra horizontal, alvo < 44 px, botão coberto — `document.elementFromPoint` no centro de
+  cada botão — ou rótulo cortado, nas telas acima, nos dois tamanhos; `DFP_LAYOUT_SO_MEDIR=1` só mede, para comparar versões). Os quatro
+  falham na 2.14.1 anterior. `run_menu_usuario` passou a exigir, para cada aba de baixo, que ela fique inteira na tela, tocável e com o
+  rótulo inteiro; os dois cenários que geravam o despacho de ficha com irregularidade (ERR-5, CONF-8) usam ficha sem irregularidade.
+
+### Correções da revisão de segurança (regra 3 do roteiro, antes de encerrar a fase)
+> Revisão independente da Fase 0.5 (achados A1, M2, M4, B1, B5–B8 na parte do app; M1, M3, B2–B4 são da equipe do banco). Cada correção
+> tem cenário de tela que **falha antes e passa agora**. O cliente Supabase simulado dos testes (`tests/e2e/fake-supabase.js`) passou a
+> fazer o que a biblioteca real faz — lê a sessão guardada a cada chamada, o `signOut` sem rede devolve erro e **mantém** a sessão, os
+> eventos de sessão vão para as outras abas — e foi isso que escondia o A1.
+
+- **Sair sem sinal encerra a sessão de verdade (A1, alto).** A biblioteca do Supabase, quando o `/logout` do servidor falha (sem rede, sinal
+  fraco, tempo esgotado), devolve erro e mantém a sessão guardada — o app mostrava a tela de entrada e **quem abrisse depois, com internet,
+  entrava como o usuário anterior** (inclusive depois de "Sair e manter para quando EU voltar"). Agora a saída pelo servidor (escopo
+  `local`) é tentada por no máximo 3 s e, com qualquer resultado, as chaves da sessão (`dfp_campo_auth_v2`, `-code-verifier`, `-user`) são
+  apagadas do aparelho; a revogação no servidor é refeita quando a rede volta (`auth.admin.signOut(token, 'local')`; o token fica só na
+  memória da página). Vale também para a recusa do servidor ao abrir a sessão e para "Cancelar" na troca de senha.
+- **Emissão com servidor lento (M2, médio).** Um envio por ato: a fila segura (ao voltar ao app, reconectar, a cada 2 min, "Sincronizar
+  agora") não reenvia o ato cuja emissão ainda espera a resposta. "O número já foi utilizado" (23505) faz o app perguntar de novo ao
+  servidor, que é idempotente pelo id: se for o **mesmo** ato (mesmo id, número e código verificador → `ja_emitido`), é sucesso — nunca
+  "recusado", nunca fora da consulta; se for outro ato, a recusa vale. E o ato **não abre como emitido antes da decisão do servidor**: aos 8 s
+  a tela avisa "Aguardando o servidor" e fica livre (pode fechar e continuar); o PDF abre com a confirmação; recusa que chega depois nunca
+  abre como válido; sem resposta nenhuma o ato segue como emissão sem sinal ("Emitido (fila)", mesmo número) quando a chamada desiste —
+  **não "até 15 s"**, como dizia o texto anterior: cerca de **15 s** se só o registro do ato não responde, cerca de **60 s** se o envio do
+  PDF trava e, no pior caso (envio do PDF + registro + nova pergunta depois de "número já utilizado"), **mais de 90 s**. Enquanto o servidor
+  não confirmar, a tela avisa para **não entregar** e o PDF baixado ou compartilhado sai marcado (ver "Reconferência de segurança").
+- **Dono das pendências antigas (M4, médio, e B1).** Na migração do formato até a 2.14.0 o dono era o fiscal designado: a ficha que a
+  coordenadora criou para o fiscal X sumia do aparelho dela e, se X entrasse ali, era gravada **com a autoria de X**. Agora o dono é quem
+  fez a pendência no aparelho (autor local registrado, ou o último usuário do formato antigo quando ele pode ser o autor: é o fiscal da
+  ficha, ela não tem fiscal, ou ele é da chefia); sem como saber, a pendência fica isolada como **"pendência antiga sem dono
+  identificado"** e aparece só para a chefia/administração do município dela, na fila do aparelho, com **Entregar ao fiscal designado**,
+  **Assumir e enviar como minha** ou **Descartar** (cada decisão na auditoria). Ficha **nunca confirmada** pelo servidor que estava fora da
+  fila antiga não é mais apagada (B1); no logout, ficha não confirmada fora da fila volta para a fila em vez de sumir.
+- **Telemetria sem dono (B5).** Erro capturado sem ninguém conectado não vai mais com a sessão do próximo usuário (era carimbado com o
+  município e o servidor dele): o erro depois de um logout é de quem acabou de sair (só vai com a sessão dele); sem dono identificável, é
+  descartado.
+- **Dono da sessão em todo envio (B6).** A partição fica vinculada ao usuário do Auth da sessão; fichas, fotos, despacho, documentos da
+  fila segura, trilha pendente, telemetria e reserva do talão conferem **na hora de cada envio** que a sessão guardada ainda é a do dono —
+  logout no meio do envio das fotos ou outra aba entrando com outra conta param o resto (o que ficou vai com o dono quando ele voltar). A
+  aba em que a sessão do aparelho muda (outra aba entrou com outro usuário ou saiu) para tudo, guarda a ficha aberta na partição do dono e
+  é reaberta com a sessão atual. A lista lida do servidor só entra na partição de quem a pediu.
+- **Tempo-limite até o fim da resposta (B7).** O limite parava na chegada dos cabeçalhos: resposta que chegava pela metade e travava
+  prendia a gravação para sempre. Agora o corpo também está dentro do limite. E a gravação abortada que o servidor **gravou** não vira
+  falso "alterada em outro aparelho": a gravação sem resposta fica anotada e, na resposta de conflito seguinte, o app compara a versão do
+  servidor com o que enviou — se é a sua, adota a versão (ou reenvia sobre ela o que mudou depois). Duas sincronizações seguidas não
+  reenviam a mesma ficha em dobro.
+- **Coordenação renomeada com edição pendente (B8).** "Manter a minha" era recusado (o nome antigo não existe mais) e a edição só saía
+  descartando. Agora o conflito mostra a coordenação do servidor e uma lista das válidas (a atual sugerida): "Manter a minha" grava a edição
+  com a coordenação escolhida; a ficha recusada por coordenação não cadastrada ganha "Gravar com esta coordenação".
+- **Testes:** `run_correcoes_urgentes` ganhou `sair_sem_sinal`, `migracao_pendencia_da_chefia`, `sessao_outra_aba`,
+  `sessao_trocada_no_meio_do_envio` e `coordenacao_renomeada`, e `vazamento_outro_municipio`, `migracao_formato_antigo` e `telemetria_dono`
+  foram refeitos para as regras novas; `run_correcoes_campo` ganhou `emissao_lenta_um_envio`, `numero_ja_utilizado_mesmo_ato`,
+  `recusa_lenta_nao_abre`, `resposta_pela_metade` e `gravado_mas_abortado`, e `emissao_pendurada` foi refeito. A ponte de teste registra o
+  `/logout` do Auth; `correcoes_comum.contexto(tempo_limite=…)` encurta os tempos-limite de um cenário.
+
+### Reconferência de segurança (2ª revisão independente) — parte do app
+> Achados novos ou parciais da reconferência (N1–N7 e as condições de aprovação 3.1–3.3). Cada correção tem cenário de tela que **falha
+> no app anterior e passa agora**. O banco desta rodada (formato do id, coordenação só pela chefia) é da equipe do banco; o app se
+> protege também com **dado antigo** gravado antes dessas regras.
+
+- **Nada vindo do servidor vira código na tela (N1, alto).** Um fiscal conseguia gravar pela API uma ficha com id do tipo
+  `d_1"><img src=x onerror=…>` e o script rodava na Distribuição do administrador. Todo identificador e dado do servidor ou do aparelho que
+  vai para atributo ou HTML (`data-*`, `value`, `href`, `aria-label`, `id`, textos de listas e painéis) passa pelo escape — varredura
+  completa de `app/index.html`, `app/integracoes.js` e `app/importador.js`; links externos vindos do servidor só com `http(s)`; datas e
+  números do servidor convertidos antes de entrar na tela. A ficha antiga com id fora do padrão que o servidor recusa fica na fila com o
+  motivo e o que fazer ("avise a administração"). Número da ficha e referência vão sempre numa linha só, sem caracteres de controle nem de
+  direção do texto e no tamanho que o banco aceita (formulário, Nova Demanda e importação por planilha); os ids que o app gera já estão no
+  formato.
+- **A decisão da chefia não é mais regravada em silêncio (N2, médio).** A conferência da gravação sem resposta (B7) tratava como "minha" a
+  versão do servidor que só diferia em campos da chefia. Agora só é "minha" a versão **exatamente** igual à enviada (a ficha inteira:
+  coordenação, fiscal, situação, validação); qualquer diferença vira conflito visível. Vale também para a ficha **nova** cuja inclusão ficou
+  sem resposta: o envio seguinte vai com a versão da inclusão (antes ia sem versão e passava por cima de tudo).
+- **Coordenação: só a chefia escolhe (N3).** No conflito (e na recusa por coordenação não cadastrada), o fiscal vê só a coordenação atual do
+  servidor ("definida pela chefia"); a lista completa é da chefia; nem manipulando a tela o app grava outra. Se a recusa do banco ("só a
+  chefia muda a coordenação") chegar mesmo assim (cópia antiga da ficha), a edição é reenviada uma vez com a coordenação do servidor, com
+  aviso — nunca fica parada na fila sem explicação.
+- **Tocar no cartão só abre a ficha (N4).** A situação passa a "Em atendimento" no primeiro trabalho na ficha (digitar, salvar, anexar) ou
+  com **Iniciar Vistoria** — conferir uma demanda não muda mais o painel da chefia.
+- **Telemetria (N5):** o dono do erro é fixado na hora da captura; ao enviar, o erro de outro usuário (que não o conectado) é descartado —
+  nunca vai com a sessão de quem entrou depois. Erro da gravação que termina depois do logout é do dono da ficha.
+- **Pendência antiga sem dono (N6):** aparece só para a chefia da coordenação do fiscal designado (ou para direção/administração), não para
+  o coordenador de outra coordenação.
+- **Downloads por inatividade (N7):** PDF, fotos, base jurídica e brasão falham só com 30 s sem chegar dado; as chamadas da API (JSON)
+  mantêm o limite total.
+- **Sair de todos os aparelhos (aval 3.1).** Novo item no menu do usuário: encerra a sessão em todos os aparelhos (precisa de internet;
+  sem rede, explica e nada muda). O manual e a Ajuda trazem o procedimento para **celular perdido ou roubado**: sair de todos de outro
+  aparelho, a administração desativa o servidor (bloqueia o acesso ao servidor) e troca de senha — e dizem claramente que o **modo campo sem
+  internet** do aparelho perdido ainda abre por até 12 h depois do último acesso online, com o que estava guardado nele.
+- **Emissão sem resposta: não entregar (aval 3.2).** Tempos corrigidos acima (15 s / 60 s / mais de 90 s). Enquanto o servidor não confirma
+  o ato, a tela da emissão mostra **"Aguardando a confirmação do servidor — não entregue ainda"** e o PDF que sai do visualizador (baixar,
+  compartilhar, abrir no navegador) leva faixas e marca d'água **"AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR"** e o nome
+  `…-AGUARDANDO-CONFIRMACAO.pdf`; com a confirmação o aviso some e a via oficial (a registrada) sai sem marca.
+- **Vínculo pendente na custódia (aval 3.3).** No Pós-Campo › Apreensões e lacres, a chefia vê os registros cuja ficha/documento ainda não
+  existe no município ("Vínculo pendente: ficha …"), com a orientação: o vínculo é feito sozinho quando a ficha chega; se continuar,
+  conferir o número com o fiscal; nunca liga a ficha de outro município.
+- **Testes:** `run_correcoes_urgentes` ganhou `xss_id_ficha` (ficha e lacre com texto malicioso gravados como dado antigo; admin, fiscal e
+  coordenador, console sem erro), `pendencia_sem_dono_outra_coordenacao`, `telemetria_erro_tardio` e `sair_de_todos_os_aparelhos`, e
+  `telemetria_dono` foi refeito (descarte); `run_correcoes_campo` ganhou `chefia_muda_coordenacao`, `seletor_coordenacao_fiscal`,
+  `inclusao_sem_resposta_e_chefia`, `coordenacao_recusada_reenvia`, `emissao_sem_resposta_marcada` e `download_por_inatividade`, e
+  `cartao_abre_ficha` foi refeito (tocar só abre).
+
+### Reconferência de segurança (2ª revisão independente) — parte do banco e da instalação
+- **Formato dos identificadores (N1, segunda barreira).** Gatilhos `dfp_demandas_formato` e `dfp_documentos_formato` (`app.registros_formato`):
+  - **Formato:** toda gravação **nova**, inclusive a direta pela API, exige id de ficha e de documento em `^[A-Za-z0-9_.:-]{1,120}$`.
+  - **Número da ficha e referência:** até 60 e 200 caracteres, sem caracteres de controle nem de direção do texto.
+  - **Recusa:** mensagem do DFP (22023).
+  - **Por que gatilho e não `CHECK … NOT VALID`:** o registro antigo fora do padrão continua editável, porque o CHECK seria conferido em todo UPDATE da linha.
+  - **Conferência de dados antigos:** a migração avisa quantos há; a consulta está na seção 1a.
+  - **Lacre e apreensão:** referência pendente fora do formato também é recusada.
+- **Coordenação só pela chefia (N3).** No gatilho `dfp_demandas_municipio_ref`, que vale para a RPC e para a API direta:
+  - o fiscal que tenta outra coordenação numa ficha existente recebe a recusa 42501, com a coordenação a manter;
+  - coordenação vazia ou ausente mantém a do servidor;
+  - a ficha nova do fiscal recebe a coordenação dele;
+  - continuam valendo: redistribuição pela chefia, rotinas sem sessão, migração da v1 e departamento do fiscal (2.13.1).
+- **Expurgo diário da telemetria em toda instalação.** O job `dfp-erros-cliente-expurgo` roda às 03:17 e cada lugar que o agenda troca o de mesmo nome, então nunca duplica:
+  - **pela migração**, onde há `pg_cron`;
+  - **na nuvem**, também em `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`, `supabase/sql/agendar_webhooks.sql` e `agendar_integracao.sql`;
+  - **no servidor próprio**, por `deploy/instalar.sh` e `deploy/atualizar.sh`, com o novo `bash deploy/agendar-webhooks.sh basico`. Ele instala a linha no crontab, troca a anterior e não instala se o `pg_cron` já tem o job.
+  - **Guia:** `docs/IMPLANTACAO.md` (seção v2.14.1) e `docs/INSTALACAO-SERVIDOR-PROPRIO.md` §9.
+- **Testes:** o teste SQL 21 ganhou 42 verificações (formato, coordenação, expurgo com `pg_cron` simulado e migração aplicada 2 vezes, e o `basico` com crontab simulado), que falham no banco anterior. A suíte SQL tem 1.436 verificações, e 1.183 sem a migração da 2.15.
+
+### Reconferência de segurança (3ª revisão independente)
+> Achados da 3ª revisão (A1, M1, B1, B2, I1, I2, I4, I5, I6). Cada correção tem teste que **falha no código anterior e passa agora**; os
+> scripts do revisor (varredura, fuzz da ficha, roubo de sessão, retorno de ficha antiga, campanha, bordas do `basico`) rodaram em cópias.
+
+- **Coordenada nunca vira código na tela (A1, alto).** Uma ficha gravada pela API com `lat`/`lng` em texto (`"><img src=x onerror=…>`)
+  executava script na sessão do administrador e do coordenador (Validar / Ver, mapa, relatórios). Corrigido em duas barreiras:
+  - **App:** toda coordenada passa por `coordenadasDe()`: só número finito dentro da faixa (−90…90 / −180…180) entra na tela, no mapa, no
+    link do mapa, no PDF e nas cópias da ficha; texto vira "Não informado". A varredura do revisor (`varrer.mjs`) foi refeita no app todo:
+    os pontos que restam são constantes do próprio código ou números (justificados um a um).
+  - **Banco** (`app.registros_formato`, mesma migração): `payload.lat`/`lng` só como número JSON ou texto numérico com ponto (`"-22.9"`),
+    dentro da faixa; conferido só quando o valor muda (ficha antiga continua editável); recusa 22023 com mensagem do DFP. Todos os pontos do
+    app que gravam coordenada já gravam número.
+- **Teste 21 sem depender de pasta fora do repositório (M1).** O teste do `basico` (`supabase/tests/21_agendar_basico.sh`) monta a própria
+  instalação simulada numa pasta temporária; a suíte SQL passa numa cópia limpa (`git archive`), sem `deploy/supabase`.
+- **`agendar-webhooks.sh basico` não perde o crontab (B1):**
+  - para (código 3) sem mexer quando `crontab -l` falha por outro motivo que não "no crontab for";
+  - guarda antes uma cópia do crontab em `deploy/backups/crontab-<data>.txt` (permissão 600); sem a cópia, não altera;
+  - a linha do DFP leva o marcador `# dfp:expurgo-erros`; reconhece a linha da versão anterior pelo comando, nunca linha de terceiros que só
+    cite "expurgo-erros"; linha comentada não é tocada;
+  - caminho da instalação entre aspas (pasta com espaço funciona); caminho com `" $ \` \ %` é recusado (código 4) com a linha para colar à mão.
+- **Ficha antiga e texto colado não prendem mais a ficha na fila (B2, I2).** "Criar Retorno" de ficha antiga leva a referência numa linha
+  só e só coordenada válida (o número da ficha não é copiado: o retorno recebe número novo); o nome da campanha também vai numa linha só (antes a chefia via a recusa do banco e o retorno ficava parado na fila). O
+  aviso da migração conta também **número da ficha** e **referência** antigos fora do padrão (`select app.registros_fora_do_padrao();`).
+- **Mensagem da coordenação (I4).** A recusa diz exatamente a regra: "o fiscal não muda a coordenação de uma ficha … (levar a ficha para outra
+  coordenação é com a direção ou a administração)"; o coordenador continua redistribuindo entre os fiscais. O app reconhece a mensagem nova e a
+  antiga.
+- **Sair de todos os aparelhos (I5).** A trilha `SAIR_TODOS_APARELHOS` só é gravada depois da confirmação do servidor; recusa ou falta de
+  resposta grava `SAIR_TODOS_APARELHOS_NAO_CONFIRMADO` com o motivo. Se a confirmação chega **depois** dos 10 s, o app encerra a sessão
+  neste aparelho, avisa e grava a trilha com `confirmacao_tardia`; o aviso dos 10 s não diz mais "nada mudou".
+- **Vínculo pendente na custódia (I6).** O painel pede ao servidor só os registros com vínculo pendente (antes lia os 5.000 primeiros e
+  filtrava no aparelho — o pendente além deles não aparecia).
+- **Teste 08 em qualquer dia (I1).** O prazo esperado usa `dfp_calcular_vencimento(10, <1º dia útil seguinte> − 1)`; antes falhava na
+  sexta, no sábado e na véspera de feriado (conferido com relógio simulado: quinta, sexta, sábado e 24/12).
+- **Testes:** `run_correcoes_urgentes` — `xss_id_ficha` cobre coordenada maliciosa antiga (admin e coordenador abrindo Validar / Ver),
+  `retorno_ficha_antiga` (novo), `sair_de_todos_os_aparelhos` (recusa, confirmação tardia e envio da trilha) e `custodia_vinculo_pendente`
+  (pendente depois de 5.000 registros) refeitos; `run_fase5` — campanha com TAB e caractere de direção no nome; teste SQL 21 — coordenada
+  (número, texto numérico, faixa, texto malicioso, ficha antiga editável), aviso com número e referência, mensagem da coordenação e o
+  `basico` com 15 verificações (casos A–I do revisor, cópia 600, falha da cópia, caminho com espaço e com `%`). A suíte SQL tem
+  1.460 verificações, e 1.207 sem a migração da 2.15 (as duas numa cópia limpa do repositório).
+
+### Ajustes da 4ª conferência
+> Itens B3, I9, I10, I12, I14 e I16 da 4ª revisão independente. Cada ajuste tem teste que **falha no código anterior e passa agora**; os
+> casos M, N e O do revisor (`bordas_basico4.sh`) rodaram numa cópia.
+
+- **Duas instalações no mesmo crontab (B3).** O marcador da linha do expurgo leva a pasta da instalação (`# dfp:expurgo-erros /opt/dfp`), e
+  o `basico` só troca ou remove a linha **desta** instalação. A linha do formato anterior (marcador sem pasta, ou sem marcador) só conta
+  como desta se o comando aponta para esta pasta. A linha de **outra** instalação do DFP fica, com o aviso "há outra instalação do DFP neste
+  crontab: <pasta> — mantida". Cada instalação tem a sua trava (`/tmp/dfp-erros-expurgo-<número>.lock`): antes, com a mesma trava e
+  `flock -n`, uma das duas ficaria sem o expurgo.
+- **Aviso do agendamento (I10).** A linha "agende à mão" do código 4 e as linhas impressas pelo `agendar-webhooks.sh` sem argumento escapam
+  o `%` (`\%`, que o cron lê como `%`): coladas no crontab, funcionam. Se o `basico` falha dentro do `instalar.sh` ou do `atualizar.sh`, o
+  AVISO é repetido no fim da saída (a instalação continua).
+- **`.dockerignore` na raiz (I12).** O contexto do `docker compose build app` não leva mais `.env`, `deploy/supabase/`, `deploy/backups/`,
+  `*.CONFIDENCIAL.*`, `build/`, `node_modules/` nem `.git/`. Tudo o que o `deploy/app/Dockerfile` copia continua no contexto (conferido
+  sem Docker por `supabase/tests/21_dockerignore.py`, chamado pelo teste SQL 21, e com o Docker numa cópia).
+- **Coordenada antiga com vírgula (I9).** `"-22,9035"` (planilha de antes da 2.14.1) vale como o número −22,9035, como no importador: a
+  tela mostra a coordenada e salvar a ficha antiga a grava como **número** (antes ia null e a coordenada se perdia). Texto que não é número
+  continua "Não informado".
+- **Saída normal depois de "Sair de todos os aparelhos" sem resposta (I14).** Toda saída deste aparelho zera o pedido global pendente. Se
+  a confirmação tardia apaga a sessão de quem entrou depois, o app trata o `SIGNED_OUT` (volta à tela de entrada) em vez de ignorá-lo.
+- **Coordenador levando a ficha para outra coordenação (I16).** Em vez do erro cru da RLS ("new row violates row-level security policy"),
+  a fila diz que "levar a ficha para outra coordenação é com a direção ou a administração", mostra a coordenação atual da ficha primeiro e
+  grava com ela.
+- **Testes:** `21_agendar_basico.sh` com 22 verificações (casos M, N e O, com e sem `pg_cron`, link simbólico, formatos anteriores);
+  `21_dockerignore.py` (5); `run_correcoes_urgentes` — `coordenador_outra_coordenacao` e `coordenada_virgula_ficha_antiga` (novos) e a
+  fase I14 em `sair_de_todos_os_aparelhos`. A suíte SQL tem 1.461 verificações, e 1.208 sem a migração da 2.15 (numa cópia limpa do repositório).
+- **5ª conferência (última):** apta para homologação. Único ajuste: a pasta da instalação que termina em espaço ou TAB passa a ser recusada pelo agendamento básico (código 4, crontab intocado) — antes cada execução acrescentava uma linha igual; teste Q em `supabase/tests/21_agendar_basico.sh`. O guia do servidor próprio esclarece que duas pilhas completas no mesmo Docker exigem ajustes que o instalador não faz.
+
+### Rede de proteção
+- **Telemetria de erros do cliente** (`dfp_registrar_erro_cliente`): erros não tratados, promessas rejeitadas e pontos críticos (fila,
+  gravação local, sincronização, migração, emissão), com CPF/CNPJ, e-mail, telefone, números longos, parâmetros de URL e trechos de dado
+  entre aspas mascarados, nunca conteúdo de ficha nem argumentos de chamada; fila local de 30 itens e no máximo 20 envios por hora. O erro
+  de um usuário só é enviado com a sessão dele; erro sem dono identificável, ou de outro usuário que não o conectado no aparelho, é
+  descartado (ver "Correções da revisão de segurança" e "Reconferência de segurança").
+  Painel **Administração › Segurança › Saúde do app**.
+- **Suítes novas:** `tests/e2e/run_correcoes_urgentes.py` e `run_correcoes_campo.py` (QA-1, CONF-1 em 3 cenários + migração, CONF-3, -5, -6,
+  -7, -8, ERR-1, -2, -5, -6, -10, telemetria, planilha); `run_fase6` (Indeferir) e `run_entrega_ciencia` (data do AR) reforçadas;
+  `run_menu_usuario` confere as abas dentro da tela com outras fontes. **Mutações do QA-2:** `tests/e2e/mutacoes.py`, 8/8 mortas (com
+  controle: os mesmos cenários passam com o app sem mutação).
+- **Banco e portas das suítes de tela por variável** (`DFP_E2E_DB`, `DFP_E2E_PORTA_*`, `DFP_E2E_APP`; padrões de sempre);
+  `scripts/ci-local.sh` e o CI com as 15 suítes; etapa Deno sem `LD_LIBRARY_PATH` (o runner do GitHub exporta e o Deno recusava subprocesso);
+  suíte de tela que falha e passa na repetição deixa no log do CI onde a 1ª tentativa parou.
+
+## Roteiro de evolução — Fase 0 (diagnóstico e base de segurança) · 2026-12-03
+
+> Primeira fase do roteiro `docs/ROTEIRO_EVOLUCAO.md` (plano: `docs/fases/FASE_0.md`). **Nenhum comportamento do sistema mudou**: não houve
+> alteração no app, no banco, nas Edge Functions, no agente nem na publicação.
+
+- **Diagnóstico** (`docs/DIAGNOSTICO.md`) com o mapa do front-end (cerca de 60 módulos internos do `index.html` com faixa de linhas), o banco
+  (102 tabelas, todas com RLS, 223 políticas, 526 funções `SECURITY DEFINER` com `search_path` fixo; catálogo gerado em
+  `docs/diagnostico/BANCO-CATALOGO.md` por `scripts/diagnostico/catalogo-banco.sh`), as 15 Edge Functions, o agente, as dependências
+  externas, as dívidas técnicas e a **análise de lacunas** das Fases 1–6.
+- **Auditorias de qualidade** do app e da retaguarda/testes (`docs/diagnostico/auditoria-*`, com os roteiros de reprodução): 10 defeitos
+  críticos de dado e uso em campo (ex.: ficha de um usuário gravada no município de outro pelo mesmo aparelho; ficha nova que some se a
+  sincronização cruza a primeira gravação), 20 altos; isolamento do servidor sem nenhum vazamento em 191 RPCs sondadas.
+- **Linha de base** (`docs/fases/FASE_0_LINHA_DE_BASE.md`): SQL 1.242; Deno 176; importador 40; agente 45; 13 suítes de tela com
+  191 verificações; ponta a ponta 8/51. Corrigida a soma das suítes de tela, que vinha registrada como 200.
+- **Integração contínua:** `.github/workflows/ci.yml` (lint, banco em Postgres 16, Deno, Node, agente, novidades, telas no Chrome sem
+  interface, incluindo o PWA offline) e `scripts/ci-local.sh` com as mesmas etapas (`--com-integracao` roda também o ponta a ponta com o
+  e-Cidade). O CI passa a rodar quando o repositório no GitHub for criado.
+- **Qualidade de código:**
+  - ESLint (0 erros; 12 avisos listados em `docs/fases/FASE_0_LINT_PENDENCIAS.md`).
+  - Prettier só para arquivos novos (`package.json` com dependências de desenvolvimento, fora do pacote publicado).
+  - `deno.json` ganhou `"nodeModulesDir": "none"`, para os testes Deno não procurarem pacotes `npm:` em `node_modules`.
+- **ADRs:** `docs/adr/0000-modelo.md` e `docs/adr/ADR-001-pilha-atual.md`.
 
 ## 2.14.0 — 2026-12-02 · Integração com o e-Cidade (lançamento da multa) e com o SEI LESTE; cobrança só de auto definitivo; importação de demandas em 1 clique
 
@@ -90,7 +536,7 @@
 - **Edge Functions com banco real:** 46 (19 etapas). **SEI DIRETO ponta a ponta** (banco + `sei-direto` + simulador): 1 (12 etapas).
 - **Agente** (unidade + integração com o DFP local, cópia real do e-Cidade e simulador do SEI): 44 (31 etapas).
 - **Pacote do e-Cidade** em cópias descartáveis do dump oficial: variante 2022 **367** e variante 2024 **367** verificações (a bateria agora remove ao fim os papéis que criou).
-- **Telas (app 2.14.0):** **187 verificações em 13 suítes**, todas verdes e sem erro de JavaScript (run_e2e 55, run_entrega_ciencia 23, run_documentos 10, run_fase3 9, run_fase4 8, run_fase5 12, run_fase6 8, run_menu_usuario 6, run_sw 3, run_consulta_campo 13, run_novidades 14, **run_integracoes 18** e **run_importacao 8**, novas). `run_integracoes` roda em 360×740 e 412×915. `run_documentos` voltou ao cenário de dívida ativa com inscrição e confere o banco; `run_fase3` confere o domicílio ATO e o declarado (CEP inválido recusado no aparelho); `run_e2e`, o domicílio pela fila do talão sem internet; `run_novidades` espera a confirmação real do servidor (antes, 12 s fixos) e confere que o município sem os módulos de integração não vê os destaques do e-Cidade e do SEI.
+- **Telas (app 2.14.0):** **191 verificações em 13 suítes** (rodada final de 03/12), todas verdes e sem erro de JavaScript (run_e2e 55, run_entrega_ciencia 23, run_documentos 11, run_fase3 9, run_fase4 8, run_fase5 12, run_fase6 8, run_menu_usuario 6, run_sw 3, run_consulta_campo 13, run_novidades 14, **run_integracoes 20** e **run_importacao 9**, novas). `run_integracoes` roda em 360×740 e 412×915. `run_documentos` voltou ao cenário de dívida ativa com inscrição e confere o banco; `run_fase3` confere o domicílio ATO e o declarado (CEP inválido recusado no aparelho); `run_e2e`, o domicílio pela fila do talão sem internet; `run_novidades` espera a confirmação real do servidor (antes, 12 s fixos) e confere que o município sem os módulos de integração não vê os destaques do e-Cidade e do SEI.
 - **Importador:** `node --test tests/importador/` — **34 testes** (26 casos de texto, com dados fictícios: SEI, Colab, e-CIGA, MP, Defensoria, LGPD, bairro por apelido, número de outro órgão…; 8 de contrato: departamento nunca escolhido, origem, HTML, quando interceptar a colagem, favorito sem chamada ao SEI).
 - **Agente na preparação da publicação:** `(cd agente && deno task testar)`, o que a preparação agora exige — 42 aprovados, 2 ignorados.
 - **Ponta a ponta (`tests/integracao/`, `bash tests/integracao/rodar.sh`):** DFP (banco com as migrações da 2.14 e Edge Functions reais por HTTP) + agente do município + **cópia real do e-Cidade** (variante 2024, com o pacote) + simulador do SEI + middleware PHP do push, juntos, com dados fictícios. **8 testes, 48 etapas, exit 0** (duas rodadas). Cenários: fluxo jurídico completo até lançado, pago, dívida ativa, execução fiscal, parcelado e cancelado (com o SEI no mesmo processo); idempotência com retornos perdidos e agente reinstalado (mesmo numpre, operação do SEI nunca repetida); modo manual do e-Cidade e do SEI e passagem ao agente sem lançar de novo; agente desligado 25 h com 50 autos; queda antes e depois do COMMIT; troca do segredo no meio de um lote; replay, rota trocada e relógio fora da janela recusados; isolamento entre municípios; concorrência real entre sessões (dois agentes no mesmo conector: nenhum débito duplicado); assinatura no SEI (`gerado_bloco_sei`); HMAC do push conferido em PHP (17 verificações) e push real. Privacidade conferida em 69 envelopes, 83 retornos, 62 pedidos SOAP e 214 linhas de log.

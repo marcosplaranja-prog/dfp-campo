@@ -1,0 +1,3 @@
+# Pacotes Python do CI (mesmas versões da máquina da linha de base da Fase 0). Só testes: nada disto vai para o app.
+playwright==1.65.2    # suítes de tela tests/e2e (Chrome sem interface)
+cryptography==50.0.1  # tests/assinatura/gerar_fixtures.py (e-CPF vencido fictício)

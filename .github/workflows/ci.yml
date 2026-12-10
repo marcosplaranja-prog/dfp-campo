@@ -1,0 +1,215 @@
+# DFP Campo — integração contínua (Fase 0). Cada job prepara as ferramentas e chama scripts/ci-local.sh --so <etapa>:
+# o mesmo script roda tudo na máquina de desenvolvimento (bash scripts/ci-local.sh), com as mesmas contagens.
+# Não usa nenhum segredo. Fica FORA: tests/integracao (precisa da cópia do banco do e-Cidade, ~1 GB, que não vai para o
+# repositório) — roda antes de cada publicação com: bash scripts/ci-local.sh --com-integracao
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um push novo na mesma branch (ou no mesmo PR) cancela a execução anterior; na master cada commit roda até o fim.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main' }}
+
+env:
+  NO_COLOR: '1'
+  NODE_VERSION: '22'
+  DENO_VERSION: '2.9.6'
+  PYTHON_VERSION: '3.13'
+  PGTZ: America/Sao_Paulo
+  DFP_CI_LOGS: ${{ github.workspace }}/build/ci-logs
+
+jobs:
+  lint:
+    name: Lint (ESLint + Prettier; relatório deno lint/fmt)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+      - run: npm ci --no-audit --no-fund
+      - run: bash scripts/ci-local.sh --so lint
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-lint
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  banco:
+    name: Banco (suíte SQL no Postgres 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # banco descartável do job, só em localhost: sem senha (nenhum segredo no CI)
+          POSTGRES_INITDB_ARGS: --locale=C.UTF-8 --encoding=UTF8 # mesmo locale do Postgres da linha de base
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cliente do Postgres
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - run: bash scripts/ci-local.sh --so sql
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-banco
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  deno:
+    name: Deno (Edge Functions e bibliotecas)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+          cache-hash: ${{ hashFiles('deno.json', 'supabase/functions/**/*.ts', 'tests/**/*.ts') }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: .github/ci-requirements.txt
+      - name: Ferramentas (pdftotext, cryptography para as fixtures de assinatura)
+        run: |
+          command -v pdftotext || (sudo apt-get update -q && sudo apt-get install -y -q poppler-utils)
+          python -m pip install -r .github/ci-requirements.txt
+      - run: bash scripts/ci-local.sh --so deno
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-deno
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  node:
+    name: Node (importador de demandas)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bash scripts/ci-local.sh --so importador
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-node
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  agente:
+    name: Agente do município
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+          cache-hash: ${{ hashFiles('agente/deno.json', 'agente/deno.lock') }}
+      - run: bash scripts/ci-local.sh --so agente
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-agente
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  novidades:
+    name: Novidades da versão e ícones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bash scripts/ci-local.sh --so novidades
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-novidades
+          path: build/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    name: Ponta a ponta (16 suítes no Chrome sem interface, incluindo o PWA offline, as correções urgentes da 2.14.1 e a assinatura do relatório da 2.14.2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # banco descartável do job, só em localhost: sem senha (nenhum segredo no CI)
+          POSTGRES_INITDB_ARGS: --locale=C.UTF-8 --encoding=UTF8 # mesmo locale do Postgres da linha de base
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cliente do Postgres
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: .github/ci-requirements.txt
+      - run: python -m pip install -r .github/ci-requirements.txt
+      - name: Cache do Chromium do Playwright
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('.github/ci-requirements.txt') }}
+      - name: Chromium do Playwright (com as dependências do sistema)
+        run: |
+          python -m playwright install --with-deps chromium
+          # o mesmo tipo de binário da linha de base: Chromium completo em modo sem interface (DFP_CHROME), não o headless-shell
+          echo "DFP_CHROME=$(python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_ENV"
+      - run: bash scripts/ci-local.sh --so e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-e2e
+          path: |
+            build/ci-logs/
+            build/capturas-*/
+          if-no-files-found: ignore
+          retention-days: 14

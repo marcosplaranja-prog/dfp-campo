@@ -35,7 +35,13 @@ def run_sql(sql, sub=None, role='authenticated'):
     p = subprocess.run(PG, input=script, capture_output=True, text=True)
     if p.returncode != 0:
         m = re.search(r'ERROR:\s+([0-9A-Z]{5}):\s+(.*)', p.stderr)
-        return None, {'code': m.group(1) if m else 'XX000', 'message': (m.group(2) if m else p.stderr.strip())[:500]}
+        err = {'code': m.group(1) if m else 'XX000', 'message': (m.group(2) if m else p.stderr.strip())[:500]}
+        # como o PostgREST: o HINT (código estável DFP_…) e o DETAIL da exceção vão em "hint" e "details" (v2.14.2)
+        h = re.search(r'^HINT:\s+(.*)$', p.stderr, re.M)
+        dt = re.search(r'^DETAIL:\s+(.*)$', p.stderr, re.M)
+        err['hint'] = h.group(1).strip() if h else None
+        err['details'] = dt.group(1).strip() if dt else None
+        return None, err
     out = p.stdout.strip().splitlines()
     return (out[-1] if out else ''), None
 
@@ -101,9 +107,30 @@ def rpc(fn, args, sub, role=None):
     return (None if f['ret'] == 'void' else json.loads(out)), None
 
 
+def cond_or(expr, pre=''):
+    """or('a.not.is.null,b.eq.x') do postgrest-js: só is (null/true/false), eq e neq, com ou sem not"""
+    partes = []
+    for p in str(expr).split(','):
+        m = re.match(r'^([a-z_][a-z0-9_]*)\.(not\.)?(is|eq|neq)\.(.*)$', p.strip())
+        if not m:
+            raise ValueError('filtro or inválido')
+        col, neg, op, val = m.groups()
+        if op == 'is':
+            if val not in ('null', 'true', 'false'):
+                raise ValueError('filtro or inválido')
+            c = f'{pre}{col} is {val}'
+        else:
+            c = f"{pre}{col} {'=' if op == 'eq' else '<>'} {q(val)}"
+        partes.append(f'not ({c})' if neg else c)
+    return '(' + ' or '.join(partes) + ')'
+
+
 def where(filters, pre=''):
     conds = []
     for col, op, val in filters or []:
+        if op == 'or':
+            conds.append(cond_or(val, pre))
+            continue
         if not IDENT.match(col) or op not in ('=', '<>', '>=', '<=', 'ilike', 'in', 'is'):
             raise ValueError('filtro inválido')
         if op == 'in':
@@ -445,7 +472,14 @@ def edge_email_doc(body, tok):
     if err:
         return 422, {'ok': False, 'error': re.sub(r'^DFP:\s*', '', err.get('message', ''))}
     return 200, {'ok': True, 'data': {'sandbox': True, 'sent': False, 'nivel_exigido': r.get('nivel_exigido'),
-                                      'link_confirmacao_teste': f'http://127.0.0.1:8765/index.html?confirmar={token}'}}
+                                      'link_confirmacao_teste': f"http://127.0.0.1:{os.environ.get('DFP_E2E_PORTA_APP', '8765')}/index.html?confirmar={token}"}}
+
+
+def gravar_resumo_senha(email, senha):
+    """como o GoTrue: guarda o resumo bcrypt da senha de login em auth.users.encrypted_password (a Fase 0.6 confere a senha de login
+    no banco para criar/trocar a senha de assinatura — sem o resumo bcrypt a conta é "sem senha de login")"""
+    run_sql(f"update auth.users set encrypted_password = extensions.crypt({q(senha)}, extensions.gen_salt('bf', 4)) where lower(email) = lower({q(email)})",
+            role=None)
 
 
 def auth_user_id(email):
@@ -528,6 +562,11 @@ class H(BaseHTTPRequestHandler):
                     return self._json(200, {'error': {'message': 'Invalid login credentials'}})
                 meta, _ = run_sql(f"select coalesce(raw_user_meta_data, '{{}}'::jsonb)::text from auth.users where id = {q(uid)}::uuid", role=None)
                 return self._json(200, {'session': {'access_token': f'teste.{uid}', 'user': {'id': uid, 'email': body['email'], 'user_metadata': json.loads(meta or '{}')}}})
+            if p == '/auth/logout':
+                # revisão de segurança 2.14.1 (A1): o /logout do Auth (revoga a sessão do token no servidor) — registrado para o teste
+                tok = (self.headers.get('authorization') or '').replace('Bearer ', '') or str(body.get('token') or '')
+                CHAMADAS.append({'logout': tok, 'scope': body.get('scope') or 'global'})
+                return self._json(200, {})
             if p == '/auth/otp':
                 email = body['email'].lower()
                 if not auth_user_id(email):
@@ -545,11 +584,13 @@ class H(BaseHTTPRequestHandler):
                 out, _ = run_sql(f"select email from auth.users where id = {q(sub)}::uuid", role=None)
                 if body.get('password'):
                     SENHAS[out.lower()] = body['password']
+                    gravar_resumo_senha(out, body['password'])
                 if isinstance(body.get('data'), dict):
                     run_sql(f"update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{{}}'::jsonb) || {q(json.dumps(body['data']))}::jsonb where id = {q(sub)}::uuid", role=None)
                 return self._json(200, {})
             if p == '/__senha':
                 SENHAS[body['email'].lower()] = body['password']
+                gravar_resumo_senha(body['email'], body['password'])
                 return self._json(200, {})
             if p == '/functions/v1/confirmar-recebimento':
                 # página pública (sem login): como a Edge Function real, só fala com o banco pelas RPCs de serviço

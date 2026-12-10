@@ -117,9 +117,17 @@ end $$;
 select teste.deve_falhar($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "R", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2"}'))$q$, 'escolha a hipótese');
 select teste.deve_falhar(format($q$select public.dfp_emitir_documento(teste.doc('AUTO DE INFRAÇÃO', '{"relato": "Mesas continuam no passeio após o prazo", "infringencia": "Art. 1", "sancao": "Art. 2", "multa": "M2", "auto_hipotese": "A", "intimacao_vinculada_id": "%s"}'))$q$,
   (select valor from f3 where chave = 'int1')), 'não tem ciência registrada');
-do $$ declare c jsonb; v date; begin
+-- v2.11: o prazo corre do 1º dia ÚTIL seguinte à ciência (hoje), não de hoje — contado aqui à parte (como nos testes 10 e 18), como
+-- superusuário (app.dia_util não é exposta ao papel authenticated); antes o teste comparava com dfp_calcular_vencimento(10) a partir
+-- de hoje e falhava às sextas, aos sábados e em véspera de feriado
+reset role;
+insert into f3 select 'ini_prazo', min(g.d)::date::text
+  from generate_series(app.hoje('niteroi-rj') + 1, app.hoje('niteroi-rj') + 30, interval '1 day') g(d) where app.dia_util('niteroi-rj', g.d::date);
+set role authenticated;
+do $$ declare c jsonb; v date; ini date := (select valor from f3 where chave = 'ini_prazo')::date; begin
   c := teste.dar_ciencia((select valor from f3 where chave = 'int1'));
-  v := (public.dfp_calcular_vencimento(10)->>'vencimento')::date;   -- mesma regra do motor (app.vencimento), a partir de hoje
+  if (c->>'prazo_inicio')::date <> ini then raise exception 'FALHOU: prazo contado a partir de % (esperado o 1º dia útil seguinte, %)', c->>'prazo_inicio', ini; end if;
+  v := (public.dfp_calcular_vencimento(10, ini - 1)->>'vencimento')::date;   -- mesma regra do motor (app.vencimento), do 1º dia útil seguinte
   if (c->>'prazo_vencimento')::date <> v or (select prazo_vencimento from public.dfp_documentos where id = (select valor from f3 where chave = 'int1')) <> v then
     raise exception 'FALHOU: vencimento contado da ciência % <> %', c->>'prazo_vencimento', v; end if;
   if (select status || '|' || previsto_para from public.dfp_revistorias where documento_id = (select valor from f3 where chave = 'int1')) <> 'PENDENTE|' || v then raise exception 'FALHOU: revistoria agendada na ciência'; end if;

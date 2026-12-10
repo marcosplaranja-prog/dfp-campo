@@ -14,6 +14,7 @@ TODAS as migrações. Cobre:
 Todos os dados são fictícios. Capturas em build/capturas-consulta-campo/.
 Uso: PGHOST=/tmp PGPORT=5433 PGUSER=postgres python3 tests/e2e/run_consulta_campo.py"""
 import json
+import re
 import os
 import subprocess
 import sys
@@ -30,8 +31,8 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 FISCAL, SENHA_F = 'fiscal.campo@fazenda.niteroi.rj.gov.br', 'FiscalCampo2026'
 COORD, SENHA_C = 'coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'
 CAPT = os.path.join(R.RAIZ, 'build', 'capturas-consulta-campo')
-APP = 'http://127.0.0.1:8765/index.html'
-PONTE = 'http://127.0.0.1:8766'
+APP = R.APP_URL + '/index.html'
+PONTE = R.PONTE_URL
 HOJE = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
 SNAP = ("select string_agg(t || ':' || n, ',' order by t) from (select c.relname::text t, (xpath('/row/n/text()', query_to_xml("
         "format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text n from pg_class c join pg_namespace s "
@@ -85,9 +86,9 @@ ALVOS = """(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetPa
 
 def main():
     preparar()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for e, s in [(FISCAL, SENHA_F), (COORD, SENHA_C), ('mplaranja@sandbox.dfp-campo.test', 'cloud7')]:
@@ -146,7 +147,7 @@ def main():
                 page.click('#docConsLimpar')
                 return resultado(page)
 
-            def emitir(page, razao, cnpj, endereco):
+            def emitir(page, razao, cnpj, endereco, recusado=False):
                 page.locator('[data-tab="minhas-demandas"]:visible').first.click()
                 page.click('#btnNovaOficio')
                 page.wait_for_selector('#view-ficha:not(.hidden)')
@@ -164,6 +165,16 @@ def main():
                 page.fill('#edBaseLegal', 'Art. 121 da Lei 2.624/2008')
                 page.fill('#edPrazo', '5')
                 page.fill('#edSancaoPrevista', 'Art. 150 da Lei 2.624/2008 (multa)')
+                if recusado:
+                    # v2.14.1 (APP-ERR-1): o ato recusado pelo servidor NÃO abre na tela como se valesse — só o aviso com o motivo
+                    page.click('#btnEdGerarPdf')
+                    page.wait_for_function("() => /Recusado pelo servidor/.test(document.getElementById('edStatusBadge').textContent)", timeout=15000)
+                    page.wait_for_timeout(600)
+                    assert not page.is_visible('#modalVerPdf'), 'o PDF do ato recusado abriu na tela'
+                    assert 'NÃO foi emitido' in page.inner_text('#edValidationAlert'), page.inner_text('#edValidationAlert')
+                    num = re.search(r'([A-Z]+-\d{4}-\d+)', page.text_content('#edStatusBadge')).group(1)
+                    page.click('#btnFecharEmitirDoc')
+                    return num
                 R.emitir_na_tela(page)
                 page.wait_for_timeout(600)
                 num = page.input_value('#edNumero')
@@ -260,13 +271,12 @@ def main():
                 if (s.includes('/rpc/dfp_emitir_documento')) return new Response(JSON.stringify({ error: { code: '22023', message: 'DFP: documento recusado (teste)' } }),
                   { status: 200, headers: { 'Content-Type': 'application/json' } });
                 return window.__f0(u, o); }; }""")
-            num_rec = emitir(page, 'Empresa Recusada Teste Ltda', '22.333.444/0001-81', 'Rua Recusada, 5')
+            num_rec = emitir(page, 'Empresa Recusada Teste Ltda', '22.333.444/0001-81', 'Rua Recusada, 5', recusado=True)
             page.evaluate("() => { window.fetch = window.__f0; }")
             assert num_rec.startswith('INT-'), num_rec
             assert R.sql("select count(*) from dfp_documentos where razao_social = 'Empresa Recusada Teste Ltda'") == '0'
             no_indice = page.evaluate("""async (n) => (await DocsLocais.indice()).some((x) => x.numero === n)""", num_rec)
             assert not no_indice, 'documento recusado entrou no índice do aparelho'
-            assert 'Recusado pelo servidor' in page.text_content('#edStatusBadge'), page.text_content('#edStatusBadge')
             page.wait_for_timeout(2500)   # gravação automática da ficha
             assert R.sql("select coalesce(payload->>'intimadoNum', '') || '/' || coalesce(payload->>'intimado', 'false') from dfp_demandas where razao_social = 'Empresa Recusada Teste Ltda'") in ('/false', ''), \
                 R.sql("select payload->>'intimadoNum' from dfp_demandas where razao_social = 'Empresa Recusada Teste Ltda'")

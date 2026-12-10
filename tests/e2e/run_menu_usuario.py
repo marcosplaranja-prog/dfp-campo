@@ -21,7 +21,7 @@ NOVA2 = 'SenhaPorEmail2028'
 
 
 def entrar(page, senha):
-    page.goto('http://127.0.0.1:8765/index.html')
+    page.goto(R.APP_URL + '/index.html')
     page.fill('#loginEmailInput', EMAIL)
     page.fill('#loginSenhaInput', senha)
     page.click('#formTelaLogin button[type=submit]')
@@ -29,18 +29,18 @@ def entrar(page, senha):
 
 def main():
     R.preparar_banco()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(R.E2E, 'bridge.py'), R.DB, str(R.PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', R.APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(R.PORTA_APP), '--bind', '127.0.0.1', '--directory', R.APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
-    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
+    urllib.request.urlopen(urllib.request.Request(R.PONTE_URL + '/__senha', data=json.dumps({'email': EMAIL, 'password': SENHA}).encode(), method='POST'))
     erros = []
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(**({'executable_path': R.CHROME} if R.CHROME else {}), args=['--no-sandbox'])
             ctx = b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
             page.on('dialog', lambda d: d.accept())
@@ -69,6 +69,30 @@ def main():
             assert 'xlarge-text' in cls and 'alto-contraste' in cls and 'menos-animacao' in cls, cls
             page.mouse.click(5, 400)   # toque fora fecha
             assert not page.is_visible('#menuUsuario')
+            # toda aba da barra de baixo alcançável DENTRO da tela, também com a letra máxima (A++) e com a fonte do celular (que não é a
+            # Inter do computador de desenvolvimento): antes, com fonte mais larga, as últimas abas ficavam fora da tela, sem como tocar
+            # v2.14.1 (layout do celular): com muitas abas (chefia), a faixa de baixo rola de lado em vez de espremer as abas (antes
+            # chegavam a 27 px, com o rótulo cortado): a barra não passa da tela e TODA aba, levada à vista na faixa, fica inteira dentro
+            # da tela, tocável (nada por cima), com alvo ≥ 44 px e o rótulo inteiro
+            ABAS_JS = """(f) => { let s = null; if (f) { s = document.createElement('style'); s.id = '__fonteTeste';
+                s.textContent = `html, body, #mobileBottomNav * { font-family: "${f}" !important; }`; document.head.appendChild(s); }
+              const nav = document.getElementById('mobileBottomNav'); const ruins = [];
+              const n = nav.getBoundingClientRect(); if (n.left < -0.5 || n.right > innerWidth + 0.5) ruins.push('barra passa da tela');
+              for (const b of nav.querySelectorAll('[data-tab]')) {
+                b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                const rot = b.querySelector('span:last-child');
+                if (r.left < -0.5 || r.right > innerWidth + 0.5) ruins.push(b.dataset.tab + ': fora da tela');
+                else if (!e || !(e === b || b.contains(e))) ruins.push(b.dataset.tab + ': coberta');
+                if (r.width < 44 || r.height < 44) ruins.push(b.dataset.tab + `: ${Math.round(r.width)}x${Math.round(r.height)}`);
+                if (rot && rot.scrollWidth > rot.clientWidth + 1) ruins.push(b.dataset.tab + ': rótulo cortado');
+              }
+              if (s) s.remove(); return ruins; }"""
+            fora = page.evaluate(ABAS_JS, '')
+            assert not fora, ('abas da barra de baixo no celular', fora)
+            for fonte in ('DejaVu Sans', 'FreeSans'):
+                fora = page.evaluate(ABAS_JS, fonte)
+                assert not fora, (f'abas da barra de baixo com a fonte {fonte}', fora)
             for aba in page.eval_on_selector_all('[data-tab]', 'els => [...new Set(els.filter(e => e.offsetParent).map(e => e.dataset.tab))]'):
                 page.locator(f'[data-tab="{aba}"]:visible').first.click()
                 page.wait_for_timeout(300)
@@ -132,7 +156,7 @@ def main():
             ctx.close()
 
             ctx = b.new_context(service_workers='block', viewport={'width': 1440, 'height': 900})
-            R.rotas(ctx, 'http://127.0.0.1:8766')
+            R.rotas(ctx, R.PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(str(e)))
             entrar(page, NOVA2)

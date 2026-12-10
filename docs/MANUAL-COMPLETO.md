@@ -1,6 +1,6 @@
 # DFP Campo — Manual completo do usuário
 
-Versão 2.14 · para fiscais, coordenadores, diretores e administradores. Integrações com o e-Cidade e o SEI: capítulo 12.
+Versão 2.14.2 · para fiscais, coordenadores, diretores e administradores. Integrações com o e-Cidade e o SEI: capítulo 12.
 Cada seção de nível 3 (###) deste manual também alimenta o **chatbot de suporte** (`python3 scripts/gerar-base-chatbot.py`). Ao mudar o app, atualize este arquivo e gere a base de novo.
 
 ---
@@ -24,7 +24,7 @@ DFP quer dizer **Diligência e Fiscalização Pública**. O mesmo aplicativo tem
 - **Nome e coordenação** do usuário logado.
 - **Selo de conexão:** *Online* (tudo sincronizado), *Pendente (n)* (há n itens aguardando envio) ou *Entre online p/ sincronizar* (sessão expirou sem internet). Toque no selo para ver a fila.
 - **Selo LGPD:** a proteção de dados pessoais está sempre ligada.
-- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha** e **Encerrar sessão**.
+- **Menu do usuário** (círculo com as suas iniciais, no canto superior direito): **Aparência** (tamanho do texto A / A+ / A++, alto contraste para sol forte e reduzir animações — fica guardado no aparelho), **Alterar senha**, **Encerrar sessão** e **Sair de todos os aparelhos** (encerra a sua sessão em todos os aparelhos, inclusive num celular perdido; precisa de internet — veja *Boas práticas*, no capítulo 13).
 - **Ajuda:** perguntas frequentes com busca, filtradas pelo seu perfil, e o botão **Falar com o suporte**.
 - **Sair:** encerra a sessão e limpa os dados do aparelho (o que ainda não subiu fica guardado criptografado).
 - A faixa **AMBIENTE DE DEMONSTRAÇÃO** quando for o protótipo e a faixa amarela **AMBIENTE DE TESTES** quando o login for o usuário de testes.
@@ -59,6 +59,14 @@ Na tela de login, toque em **Primeiro acesso ou esqueci minha senha**, informe o
 4. Deixe marcado **Encerrar a sessão nos outros aparelhos** (recomendado) e toque em **Salvar nova senha**.
 A troca fica na auditoria com o meio de confirmação usado (senha atual ou código por e-mail). O acesso sem internet neste aparelho passa a usar a nova senha. O usuário do ambiente de testes não altera senha. Sem acesso ao app, use **Primeiro acesso ou esqueci minha senha** na tela de login.
 
+### Senha de assinatura (menu do usuário, 2.14.2)
+É a senha de **6 dígitos** com que você assina o relatório da ficha no app — a **assinatura eletrônica interna do DFP**. Ela não tem validade pública: a assinatura oficial continua sendo a do **SEI**. É diferente da senha de login.
+1. Toque no círculo com as suas iniciais → **Senha de assinatura** (precisa de internet). A tela mostra a situação: sem senha, ativa, bloqueada ou zerada pela administração.
+2. **Criar:** digite a sua **senha de login** (a de entrar no app) e a **nova senha de assinatura** duas vezes. **Trocar:** digite a sua **senha de assinatura atual** (não a de login) e a nova duas vezes; se a esqueceu, a administração a zera. O servidor recusa senhas fáceis: sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula.
+3. Toque em **Criar senha** (ou **Trocar senha**).
+4. **Senha criada aguarda a liberação:** ela só assina depois que outra pessoa — a chefia imediata, a direção ou a administração — a **libera**, confirmando com você que foi você quem a criou (a tela mostra quem libera). Até lá, assinar entrega só o rascunho "NÃO ASSINADO". A chefia libera em **Assinaturas da equipe** › **Liberar senha** (com motivo), e a pendência aparece em "Precisa de você".
+Ninguém vê a sua senha — nem a administração: o servidor guarda só um resumo. Ela **não fica guardada no aparelho**. Cinco erros seguidos ao assinar **bloqueiam** a assinatura; quem desbloqueia é a chefia imediata (com motivo). A administração pode **zerar** a senha (por exemplo, se alguém a viu): aí você cria outra com a senha de login. Cinco erros de senha de login nesta tela, em 15 minutos, pedem para aguardar 15 minutos. Conta que entra só por código de e-mail, sem senha de login, cria a senha de login antes (**Alterar senha**).
+
 ### Como instalar no celular
 - **Android (Chrome):** abra o endereço, toque no menu ⋮ e em **Instalar app** (ou *Adicionar à tela inicial*).
 - **iPhone (Safari):** abra o endereço, toque em Compartilhar e em **Adicionar à Tela de Início**.
@@ -72,7 +80,7 @@ Não precisa fazer nada: quando há versão nova, o app baixa sozinho e avisa *N
 ## 3. Fiscal: demandas
 
 ### Aba Demandas
-Mostra as demandas que a chefia distribuiu para você, filtradas por situação (Cadastrada, Em atendimento, Concluída). Cada cartão traz endereço, bairro, origem e prazo. O botão do cartão muda conforme a situação: **Iniciar Vistoria**, **Continuar Ficha** ou **Ver / Editar Ficha**.
+Mostra as demandas que a chefia distribuiu para você, filtradas por situação (Cadastrada, Em atendimento, Concluída). Cada cartão traz endereço, bairro, origem e prazo. Toque em **qualquer parte do cartão** para abrir a ficha; no teclado, o cartão abre com Enter ou Espaço. Tocar no cartão só **abre** — conferir uma demanda não muda a situação dela: a ficha passa a *Em atendimento* no primeiro trabalho de verdade (digitar, salvar, anexar) ou com o botão do cartão **Iniciar Vistoria** (que muda conforme a situação: **Iniciar Vistoria**, **Continuar Ficha** ou **Ver / Editar Ficha**). Botões de dentro do cartão (como **Criar Retorno**, na Distribuição da chefia) fazem só o que dizem. No celular, a barra de baixo mostra todas as abas com o nome inteiro; quando são muitas (chefia), ela rola de lado.
 
 ### Fiscalização de ofício (sem demanda)
 Para algo encontrado na rua, sem processo ou chamado, toque em **Nova Fisc. de Ofício**. A ficha abre em branco com a origem "Fisc. de Ofício".
@@ -103,23 +111,43 @@ Toque nas **frases prontas** para inserir as ocorrências mais comuns, use o bot
 Toque em **Tirar Foto** (câmera) ou **Fazer Upload (Galeria)**. As fotos são comprimidas automaticamente e entram no anexo fotográfico do PDF. **Legendar fotos** usa a IA quando há internet; sem ela, aplica legendas padrão com os números das medidas da ficha. Revise as legendas antes de gerar o PDF. Não fotografe documentos pessoais sem necessidade.
 
 ### Seção 6 — Medidas fiscais adotadas
-Para emitir o documento eletrônico, toque em **Emitir Intimação / Auto**. O que foi lavrado **em papel** (talão manual) fica no quadro recolhível **Documento lavrado em papel** — o título mostra o resumo (ex.: *Intimação nº 123 · 1 foto/PDF de papel*). Com foto ou PDF de papel anexado, a emissão pelo app **some desta ficha** (para não duplicar o ato); removendo as fotos, ela volta. Dentro do quadro, marque **Notificado**, **Intimado** ou **Autuado (A.I.)** e informe os números. Para documentos em papel, use **Anexar Notificação / Intimação / Auto (Ler Auto)**: o app lê a foto ou o PDF e preenche número, data, prazo e valor (confira sempre). Defina o **Prazo para Retorno**; a **Data Limite** é calculada sozinha. Para emitir o documento eletrônico agora, toque em **Emitir Intimação / Auto** no topo da seção: o número oficial volta sozinho para a ficha.
+No topo da seção fica **Emitir documento oficial pelo app (sai com número do talão)**, com um botão para cada tipo: **Termo de Orientação**, **Notificação**, **Intimação** e **Auto de Infração**. O formulário de emissão abre já no tipo escolhido, com os dados da ficha, e o número oficial volta sozinho para a ficha. De qualquer ponto da ficha, a pílula **Emitir Auto / Intimação / Notificação**, na barra do alto, leva a esses botões. O que já está registrado na ficha aparece logo abaixo (ex.: *Registrado nesta ficha: Intimação nº 123*).
+
+O que foi lavrado **em papel** (talão manual) fica abaixo, no quadro recolhível **Lavrei o documento em papel (só registrar o número)** — o título mostra o resumo (ex.: *1 foto/PDF de papel · Intimação nº 123*). Dentro do quadro, marque **Notificado**, **Intimado** ou **Autuado (A.I.)** e informe os números; para anexar a foto ou o PDF do papel, use **Anexar Notificação / Intimação / Auto (Ler Auto)**: o app lê e preenche número, data, prazo e valor (confira sempre). Com foto ou PDF de papel anexado, a emissão pelo app **some desta ficha** (para não duplicar o ato); removendo as fotos, ela volta. Defina o **Prazo para Retorno**; a **Data Limite** é calculada sozinha.
+
+Ao tocar em **Assinar e gerar relatório** numa ficha com irregularidade (seção 4) e sem nenhum documento — nem emitido nem de papel —, o app pergunta **"Foi constatada irregularidade. Emitir documento agora?"**, com os quatro tipos e **Não, só assinar e gerar o relatório**. A pergunta não impede o relatório e não aparece de novo naquela ficha depois do "não".
 
 ### Seção 7 — Relatório / despacho do fiscal
 Toque em **Gerar Despacho Automático** para montar o texto formal com os dados da ficha (com IA quando há internet; sem ela, um modelo padrão). Revise, complete e toque em **Copiar p/ SEI** para colar no processo. O botão **Falar** também funciona aqui.
 
 ### Finalizar a ficha
-1. O despacho sai **sem assinatura desenhada** (ela não tem validade jurídica): a assinatura válida é a eletrônica, no SEI ou com gov.br/ICP-Brasil.
-2. Toque em **Gerar Despacho (PDF Completo)**: a ficha recebe número sequencial, vai para o repositório e o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado.
-3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF.
-**Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois.
+1. Toque em **Assinar e gerar relatório** (a partir da 2.14.2; antes, "Gerar Despacho"). A ficha é concluída, recebe número sequencial e é enviada ao servidor; em seguida abre a **tela de assinatura** (veja abaixo).
+2. Assinado, o PDF único (ficha, mapa, relatório, fotos e anexos) é baixado com o bloco **Assinado eletronicamente por…** e o **código verificador**, e fica guardado no servidor.
+3. Use **Enviar pelo WhatsApp / compartilhar**, que aparece logo abaixo, para mandar o PDF. O despacho e o WhatsApp saem **do relatório assinado** (a mensagem leva o código verificador); sem assinatura, saem do rascunho marcado **NÃO ASSINADO**.
+**Salvar Rascunho** guarda a ficha como *Em atendimento* para continuar depois. A assinatura do relatório é **interna do DFP**: a assinatura oficial do processo continua sendo a do SEI (ou gov.br/ICP-Brasil nos documentos fiscais).
+
+### Assinar o relatório da ficha (2.14.2)
+A tela de assinatura mostra o **resumo do que será assinado**, tirado da ficha como está gravada no servidor: estabelecimento, CNPJ/CPF, endereço, data e hora, constatações, medidas, documentos, fotos e despacho. Confira, marque **"Confirmo que sou … e assino este relatório"**, digite a **senha de assinatura** e toque em **Assinar e gerar relatório**.
+- Precisa de internet: antes de assinar, o app envia o que falta da ficha. Se a ficha mudou no servidor depois que a tela abriu, o app avisa, recarrega a versão do servidor e pede para conferir de novo — nunca assina um conteúdo que você não viu.
+- Toque duplo ou sinal fraco não geram duas assinaturas: o botão trava durante o envio e o servidor reconhece a repetição.
+- Sem senha de assinatura, o app abre a criação da senha antes. Senha errada mostra quantas tentativas restam; na 5ª seguida, a assinatura é **bloqueada** até a chefia desbloquear.
+- Quem assina é o **fiscal da ficha**. A chefia que abre a ficha de um fiscal não assina por ele; a ficha sem fiscal designado não é assinada.
+- **Só o rascunho (NÃO assinado)**, na própria tela, baixa o PDF marcado, sem assinar.
+- Fichas antigas, concluídas antes da 2.14.2, continuam como estavam e também podem ser assinadas.
+
+### Ficha assinada: só leitura e "Pedir para alterar"
+Assinado o relatório, a ficha fica **travada**: no app ela abre só para leitura, com o aviso e o código, e o servidor recusa qualquer mudança de conteúdo (de qualquer aparelho, também da chefia). Na ficha aparecem **Baixar relatório assinado**, **Pedir para alterar** e o **Histórico de versões** (cada versão com o seu PDF).
+Para corrigir: toque em **Pedir para alterar**, explique o que precisa mudar (pelo menos 15 caracteres) e envie. O pedido vai para a chefia imediata e a situação aparece na ficha (*aguardando a chefia*, *autorizado*, *recusado* com o motivo). Só há um pedido pendente por vez; enquanto pendente, você pode **Cancelar o pedido**. Autorizado, a ficha destrava uma vez: corrija e toque em **Assinar e gerar relatório** de novo — sai a **versão 2** (a anterior fica no histórico como substituída).
+
+### Sem internet: rascunho NÃO ASSINADO
+Sem sinal, **nada é assinado** e nada que permita assinar fica no aparelho. O app gera o PDF com a faixa e a marca-d'água **NÃO ASSINADO — rascunho** em todas as páginas (não junte ao processo) e a ficha fica em **Precisa de você → assinatura do relatório**, na aba Demandas, como *Aguardando assinatura*. Quando o sinal voltar, toque em **Assinar agora** (um toque abre a tela de assinatura).
 
 ---
 
 ## 5. Emissão de intimação e auto de infração
 
 ### Como emitir um documento oficial
-Na seção **6. Medidas**, toque em **Emitir Intimação / Auto**. Escolha o tipo, confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. São três passos, nesta ordem: **1. Emitir** (o número sai do seu **talão digital**, mesmo sem internet, e o PDF oficial é gerado e registrado) → **2. Assinar** com gov.br, certificado ICP-Brasil ou no SEI → **3. Entregar** ao contribuinte e registrar a **ciência**. Sem assinatura válida o documento não produz efeitos e não pode ser entregue; sem ciência, nenhum prazo corre.
+Na seção **6. Medidas**, toque no tipo de documento (**Termo de Orientação**, **Notificação**, **Intimação** ou **Auto de Infração**) — o formulário abre já nele (dá para trocar no campo **Tipo de Documento**). Confira os dados que vieram da ficha (contribuinte, endereço, CNPJ, contatos, data do fato) e preencha a parte específica. São três passos, nesta ordem: **1. Emitir** (o número sai do seu **talão digital**, mesmo sem internet, e o PDF oficial é gerado e registrado) → **2. Assinar** com gov.br, certificado ICP-Brasil ou no SEI → **3. Entregar** ao contribuinte e registrar a **ciência**. Sem assinatura válida o documento não produz efeitos e não pode ser entregue; sem ciência, nenhum prazo corre.
 - **Natureza do sujeito:** o chip mostra **PJ (CNPJ)** ou **PF — sem CNPJ, vale a regra de pessoa física**. A natureza é definida pelo CNPJ informado (o fiscal não escolhe); se for empresa, informe o CNPJ.
 - **Formas de ciência no PDF:** o ato imprime o mínimo exigido para aquele tipo e natureza e a regra de cada meio, e traz o bloco **Recibo de entrega e ciência** (nome, CPF, qualidade, função, data e hora, declarações e assinatura) para a via assinada à mão. Essa regra fica **congelada** no ato: se a administração mudar as preferências depois, o ato já emitido não muda. Se a regra mudar entre gerar o PDF e registrar, o app pede para gerar o PDF de novo.
 - **Notificação meramente informativa:** marque a caixa só quando a notificação não comunicar decisão nem abrir prazo. O PDF sai com o aviso correspondente e a ciência pode ser a confirmação no celular (S1). Sem a marca, vale a regra mais rígida (N2).
@@ -204,7 +232,9 @@ Registrada a ciência, o documento mostra, por exemplo: *ciente em 14/03 (sábad
 O **Comprovante de Ciência e Entrega** (número do ato + **/CC**) é gerado no servidor uma única vez, com SHA-256. Traz: o ato e a assinatura do agente; o sujeito passivo; o meio, o **nível alcançado × mínimo exigido** (*atende*); a data e a regra da data (ex.: AR: vale a data mais tardia); o início e o vencimento do prazo; o recebedor (nome, **CPF mascarado**, qualidade, função) e as provas (QSA, procuração, ato constitutivo); as evidências técnicas (IP truncado, navegador, localização arredondada); a cronologia completa da entrega e a âncora do dia. Baixe pelo botão **Comprovante de ciência** (fiscal), na página de confirmação (recebedor) ou no validador público (qualquer pessoa com o número e o código). Chama-se *comprovante*, e não certidão, porque ainda não leva assinatura do órgão.
 
 ### Talão digital e numeração oficial
-Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta. Faixas antigas sem uso são inutilizadas pela administração, com registro.
+Ao entrar online, o app reserva para você uma faixa de números de intimação, auto e ficha. Por isso dá para emitir com número oficial sem internet, sem repetir número entre fiscais. O documento emitido offline sobe com o mesmo número quando a conexão volta.
+
+**Emissão com o servidor sem resposta (sinal fraco).** Com internet, o ato só abre com a decisão do servidor; aos 8 s a tela fica livre com *Aguardando o servidor* (pode fechar e continuar). Se não chegar resposta nenhuma, o ato segue como emissão sem sinal (**Emitido (fila)**, mesmo número) quando a chamada desiste: cerca de **15 s** se só o registro do ato não responde, cerca de **60 s** se o envio do PDF trava e, no pior caso (envio do PDF + registro + nova conferência do número), **mais de 90 s**. Enquanto o servidor não confirmar o registro, a tela da emissão avisa **"Aguardando a confirmação do servidor — não entregue ainda"** e o PDF que sai do visualizador (baixar, compartilhar, abrir no navegador) leva faixas e marca d'água **AGUARDANDO CONFIRMAÇÃO DO SERVIDOR — NÃO ENTREGAR** e o nome *…-AGUARDANDO-CONFIRMACAO.pdf*: **não entregue essa via**. O app registra o ato sozinho quando a internet voltar (ou em **Sincronizar agora**, na fila); confirmado, o aviso some e **Ver PDF** (ou Documentos fiscais → Consultar) traz a via oficial, sem marca. Assinatura e registro da entrega só ficam disponíveis depois da confirmação. Se o servidor recusar, o documento não vale e o app mostra o motivo. Faixas antigas sem uso são inutilizadas pela administração, com registro.
 
 ### Corrigir ou cancelar documento emitido
 Documento emitido nunca é apagado nem editado. Para corrigir, use **Emitir Ato Retificador**: o novo documento fica ligado ao original, que passa a constar como *Retificado*. Para anular, a chefia faz o **cancelamento** com motivo fundamentado (mínimo de 10 caracteres). As duas ações ficam na trilha de auditoria e aparecem no validador público.
@@ -246,7 +276,7 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 - **Pós-Campo** (nova aba):
   - **Vistoria remota:** o que o contribuinte enviou pelo QR do documento (fotos/comprovante ou pedido de prorrogação). **Deferir** um comprovante encerra a revistoria como cumprida; deferir a prorrogação move a revistoria.
   - **Entregas pendentes** (todos os planos): documentos que faltam assinar ou entregar, aguardando AR, confirmação ou edital, ciências a renovar e vias físicas a arquivar. Veja **Pós-Campo: entregas pendentes** (seção 7).
-  - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior.
+  - **Apreensões e lacres:** inventário por item, entrada no depósito, prazo de guarda, lacres numerados e, pela chefia, a destinação (devolução, doação, descarte). Cada termo tem SHA-256 encadeado ao anterior. **Vínculo pendente:** o registro feito com o número de uma ficha ou documento que ainda não existe no servidor do município (em geral, o fiscal registrou antes de a ficha sincronizar) aparece no alto do painel, com o número citado; o vínculo é feito sozinho quando a ficha chegar. Se continuar pendente depois de o fiscal sincronizar, confira com ele o número certo. O sistema nunca liga o registro a uma ficha de outro município.
   - **Contencioso (chefia):** protocolo de defesa (1ª instância) e recurso (2ª), que suspendem a cobrança; decisão fundamentada; alerta de prescrição intercorrente; **Lançar multa no sistema tributário** quando o auto fica definitivo.
 - **Portal do contribuinte:** a notificação, a intimação e o auto saem com um segundo QR (**Regularize pelo celular**). O contribuinte vê o ato, envia fotos ou pede prazo, sem login.
 - **Perto de mim / Rota do dia:** em Minhas Demandas, ordena pelo GPS e monta a rota otimizada (Google Maps com paradas e Waze).
@@ -266,6 +296,9 @@ A aba **Distribuição** abre em **Pendentes por fiscal** (módulo Painel do Ges
 ---
 
 ## 6. Assinatura digital e validação
+
+### Assinatura interna do relatório (DFP) e assinatura oficial
+Desde a 2.14.2 o **relatório da ficha de vistoria** é assinado no próprio app com a **senha de assinatura** (capítulo 2): é a assinatura eletrônica **interna** do DFP, que registra quem assinou, quando e o resumo (SHA-256) do conteúdo e do PDF. Ela não tem validade pública: os **documentos fiscais** (intimação, auto, notificação, termo) e o processo continuam assinados por gov.br/ICP-Brasil ou pelo **SEI**, como abaixo. A chefia confere um relatório pelo código em **Menu → Assinaturas da equipe → Conferir um relatório pelo código** (e, se quiser, escolhe o PDF recebido para saber se é o arquivo registrado).
 
 ### Assinatura eletrônica do fiscal
 A assinatura desenhada na tela foi **abolida**: não tem validade jurídica. Todo documento é assinado por meio juridicamente válido (Lei 14.063/2020): **gov.br** (assinatura avançada), **certificado ICP-Brasil** (qualificada) ou **SEI**, quando o município integra o sistema. O PDF traz nome e matrícula do agente, código verificador e SHA-256; o validador mostra quem assinou e por qual meio. Sem assinatura válida, o documento não pode ser entregue.
@@ -382,11 +415,17 @@ A aba **Pós-Campo → Entregas pendentes** lista o que falta: entregar, aguarda
 ### Como funciona o modo offline
 Ficha, fotos, talão digital, emissão e PDF funcionam sem internet. Tudo fica guardado com criptografia no aparelho e sobe sozinho, em segundo plano: ao abrir o app, ao voltar para ele, quando a internet retorna e a cada 2 minutos. Não existe botão de sincronizar. O selo *Pendente (n)* mostra quanto falta subir.
 
+### Ficha "alterada em outro aparelho" (conflito)
+Se a ficha mudou no servidor (por exemplo, a chefia redistribuiu ou mudou a coordenação) enquanto a sua edição esperava envio, ela aparece na fila como **alterada em outro aparelho**, com quem mudou e quando. Escolha **Manter a minha** (a sua edição é gravada sobre a versão do servidor) ou **Usar a do servidor**. A **coordenação** da ficha é decisão da chefia: para o fiscal, a fila mostra só a coordenação atual do servidor ("definida pela chefia") e a sua edição é gravada com ela. O app só deixa de mostrar o conflito quando tem certeza de que a versão do servidor é exatamente a que o próprio aparelho enviou (gravação cuja resposta se perdeu).
+
+### Ficha assinada recusada na fila
+Se um aparelho desatualizado tentar enviar uma mudança numa ficha cujo relatório já foi assinado, o servidor recusa e a fila mostra **Recusado pelo servidor — ficha assinada**, com **Recusa definitiva: não é reenviada sozinha**. A sua alteração continua guardada como rascunho. Escolha **Pedir para alterar** (autorizado, toque em **Enviar de novo**) ou **Descartar minha alteração (usar a assinada)**. Na chefia, uma validação feita antes da nova assinatura do fiscal aparece como **validação antes da nova assinatura**, com **Desfazer a validação (usar a do servidor)**: valide depois que o fiscal assinar.
+
 ### Mensagem "Entre online p/ sincronizar"
 A sessão expirou enquanto você estava sem internet. Conecte-se, saia e entre de novo com e-mail e senha; as pendências sobem em seguida. Nada se perde.
 
 ### O que precisa de internet
-Primeiro acesso, alterar senha, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
+Primeiro acesso, alterar senha, **criar ou trocar a senha de assinatura**, **assinar o relatório** (sem sinal sai o rascunho NÃO ASSINADO), **pedir alteração** de ficha assinada, **Sair de todos os aparelhos**, envio por e-mail, envio do PDF assinado digitalmente, **registro da entrega e da ciência** (confirmação no celular do recebedor, gov.br/ICP, via assinada, AR, edital), IA (despacho, legendas, leitura de documentos, enquadramento), validador público, monitoramento de leis e as telas da chefia com dados da equipe. A via assinada à mão pode ser registrada quando a internet voltar, até 72 h depois (acima de 24 h, com justificativa).
 
 ---
 
@@ -430,12 +469,31 @@ Só a **chefia** e a **administração** importam. Se um fiscal tentar (por exem
 
 ### Validar vistorias
 Aba **Validar** (Repositório & Validação): filtre por coordenação, situação, fiscal e validação. Toque em **Validar / Ver** para abrir a ficha, use **Pré-revisar com IA** (aponta lacunas e contradições) e decida: **Validar Ação Fiscal** ou **Não Validar (Solicitar Ajuste)**, com parecer. A autoria da validação é gravada pelo banco.
+**Assinar → validar (2.14.2):** a ficha concluída a partir da 2.14.2 é validada **depois** que o fiscal assina o relatório — antes disso, **Validar** não aparece e a ficha mostra *relatório ainda não assinado*. A ficha assinada fica travada também para a chefia, mas a validação continua livre. **Não Validar** devolve a ficha ao fiscal e destrava o relatório (a assinatura vira *substituída por devolução*): o fiscal corrige e assina de novo, e só então a chefia valida. Fichas concluídas antes da 2.14.2 são validadas como antes.
+
+### Pedidos de alteração e senhas de assinatura (chefia)
+Pedidos para alterar ficha assinada e senhas de assinatura bloqueadas aparecem em **Precisa de você — assinaturas da equipe**, no alto da **Distribuição**, e em **Menu → Assinaturas da equipe**:
+- **Autorizar alteração** ou **Recusar**, sempre com motivo (pelo menos 10 caracteres). Autorizado, a assinatura vigente vira *substituída* e o fiscal corrige e assina de novo; recusado, o fiscal vê o motivo.
+- **Desbloquear** a senha de assinatura de um servidor da equipe (depois de 5 erros seguidos), com motivo. Ninguém vê a senha de outro.
+- **Zerar** a senha (só a administração), com motivo: o servidor cria outra com a senha de login.
+- **Conferir um relatório pelo código** verificador e, opcionalmente, o PDF recebido.
+Cada decisão fica registrada com quem decidiu, quando e o motivo.
 
 ### Estatísticas e análise gerencial
 Aba **Dados**: concluídos x validados por fiscal, bairros mais atendidos, origem das demandas, medidas aplicadas, carga por agente e mapa das diligências. **Análise Gerencial (IA)** sugere ações de ofício por território e gargalos (sem metas por número de autos). Exporte em **CSV (BOM)** ou **XLSX Gestão**; dados pessoais saem mascarados.
 
 ### Histórico de empresas
 Aba **Empresas**: busque por nome, CNPJ ou inscrição e filtre por bairro, coordenação, alvará, medida e período. Aparecem todas as notificações, intimações e autos com número e data. Exporte em XLSX.
+
+### Importar planilhas (chefia, 2.14.3)
+Na aba **Empresas**, o botão **Importar planilha…** (coordenação, direção e administração) alimenta o banco a partir de arquivos **XLS, XLSX ou CSV**. Há três tipos:
+- **Empresas:** razão social, CNPJ/CPF, inscrição municipal, endereço, bairro e origem. Nunca sobrescreve dado já cadastrado: só preenche o que estiver vazio.
+- **Fichas de vistoria (histórico):** cada linha vira uma ficha **concluída na data da vistoria** (e não na data da importação), com o fiscal ligado pela **matrícula** (ou pelo nome, sem acento). Entra como **Pendente** para a chefia validar (ou **Validada**, se a chefia marcar a opção). Fichas importadas **não** exigem o relatório assinado, porque são anteriores à assinatura eletrônica, e **não consomem** a numeração oficial: recebem o número da planilha ou **IMP-xxxxxxxx**. A empresa da linha também entra no banco de empresas. "N/I", "S/N" e similares são lidos como vazio.
+- **Documentos fiscais:** notificação, intimação ou auto em papel já emitidos, ligados à ficha pelo número dela (ficha inexistente é recusada).
+
+**Fluxo:** escolher o tipo → escolher o arquivo (e a aba, se houver várias; a maior vem marcada) → conferir o mapeamento das colunas → **Conferir** (simulação completa no servidor, sem gravar) → **Importar**. Cada linha é tratada separadamente: uma linha com erro não impede as demais, e o relatório mostra a linha da planilha e o motivo. Reimportar o mesmo arquivo é seguro (nada duplica). Limites: 500 linhas por chamada (o app divide sozinho). A trilha de auditoria registra só as contagens, nunca o conteúdo.
+
+**LGPD:** a planilha costuma trazer CPF de pessoas físicas (feirantes), nomes e matrículas. Não anexe o arquivo ao repositório, e-mail ou chat; apague-o do aparelho depois de importar.
 
 ### Edital, comparecimento e decisões (chefia)
 Em **Pós-Campo → Entregas pendentes**, só a chefia (coordenação, direção, administração):
@@ -673,7 +731,14 @@ Você, a sua chefia e a administração do seu município. Fiscais não veem fic
 O CPF, o telefone, o e-mail, o IP e a localização do recebedor ficam **cifrados** no servidor; as telas, o comprovante e a trilha mostram só o CPF mascarado, o IP truncado e a localização arredondada, e o validador público mostra só as **iniciais** e a qualidade. Só a chefia lê o dado completo, com motivo registrado. Nenhuma foto do documento do titular é guardada (o fiscal só marca que conferiu). Os dados pessoais são apagados (anonimizados) depois do prazo de retenção do município (padrão 8 anos), salvo se houver processo em andamento. A página de confirmação e o recibo trazem o aviso de privacidade.
 
 ### Boas práticas
-Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. Perdeu o celular? Avise a administração para desativar o acesso e entre de novo em outro aparelho: os dados guardados no celular estão criptografados.
+Não compartilhe senha nem código de acesso (a prefeitura nunca pede por chat ou telefone). Em aparelho compartilhado, toque em **Sair** ao terminar. O bloqueio de tela do celular é a primeira proteção.
+
+**Celular perdido ou roubado — o que fazer:**
+1. De outro aparelho ou computador, entre no app e use o menu do usuário → **Sair de todos os aparelhos** (precisa de internet; sem internet o app explica e nada muda). As suas sessões são encerradas em todos os aparelhos, inclusive no perdido.
+2. Avise a chefia e peça à administração para **desativar** o seu acesso (Administração › Equipe › **Desativar**). Isso **bloqueia na hora o acesso ao servidor** com a sua conta, em qualquer aparelho, até a reativação. (O "Sair de todos" sozinho deixa o acesso que o celular já tinha valer por até 1 hora.)
+3. Reativado o acesso, troque a senha (**Alterar senha**).
+
+**O que continua possível no aparelho perdido:** nada disso apaga o que está guardado nele. Quem estiver com o celular, **sem internet**, ainda consegue abrir o **modo campo** por até **12 horas** depois do seu último acesso online — sem pedir a senha, se a sessão estava aberta — e ver as fichas e documentos guardados no aparelho. O que for feito ali não chega ao servidor (a conta está desativada e a sessão, encerrada); o que ainda não tinha subido do celular perdido também não chega.
 
 ---
 

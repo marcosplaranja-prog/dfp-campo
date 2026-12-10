@@ -287,6 +287,96 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.14.4 — Nova identidade e 2ª revisão de segurança da assinatura
+
+Junta a **nova identidade** (DFP · Diligência e Fiscalização Pública, do master) ao código da 2.14.3 e traz as correções da 2ª revisão de segurança da Fase 0.6. **Banco primeiro, depois o app:**
+
+1. **Banco (vale com ou sem a 0.6):** aplique `supabase/migrations/20261218000100_evidencias_gravacao.sql`. Fotos e documentos da ficha (bucket `dfp-evidencias`) passam a ser aceitos só de quem pode gravar a ficha; ficha nova (ainda não enviada) continua aceita. Reaplicável; reversão no cabeçalho do arquivo.
+2. **Se/quando aplicar a 0.6:** use a versão **atual** de `20261216000100_assinatura_relatorio.sql`, que já traz o aparelho e a hora da criação da senha na tela "Liberar" e a lista do que mudou desde a última versão assinada. Quem já aplicou a 0.6 antes desta versão reaplica o arquivo (é idempotente).
+3. **App:** publique o pacote 2.14.4. O zip para o Cloudflare Pages precisa ter o `index.html` **na raiz** (sem pasta por fora); confira em aba anônima que `/sw.js` mostra `dfp-campo-v2.14.4`.
+4. **Conferência:** abra uma ficha com fotos já enviadas e confira que elas aparecem; um fiscal de outra coordenação não consegue enviar arquivo para a pasta de ficha alheia (`new row violates row-level security policy`).
+
+## v2.14.3 — Importar planilhas (empresas, fichas antigas e documentos em papel)
+
+Tela do gestor em **Empresas › Importar planilha…** (XLS, XLSX, CSV). **Banco primeiro:** aplique `supabase/migrations/20261217000100_importacao_planilhas.sql` **antes** de publicar o app. A migração é reaplicável e **não depende** da assinatura do relatório (`20261216000100`): pode ir antes dela; quando a assinatura for aplicada, as fichas já importadas continuam fora do regime (concluídas antes da vigência).
+
+1. **O que a migração cria:** colunas `endereco`, `bairro` e `origem` em `dfp_alvos`; a função `public.dfp_importar_lote` (só chefia; 500 linhas e 3 MB por chamada; uma trava por município); o gatilho `dfp_demandas_zy_importacao`, que só age dentro da importação e mantém a ficha antiga fora do regime da assinatura (`concluida_em` = data da vistoria, anterior à vigência).
+2. **A carga real não é feita pela migração.** Depois de publicar, a chefia de Niterói abre **Empresas › Importar planilha…**, sobe o relatório consolidado de vistorias, escolhe a aba "Todas as Vistorias" (as abas por fiscal repetem as mesmas linhas; o app descarta a repetição), usa **Conferir** e só então **Importar**. Fichas entram **Pendentes**, com número `IMP-…` (ou o da planilha), e a empresa de cada uma entra no banco de empresas.
+3. **Pontos de atenção:** (a) o resolvedor de empresas do banco, que já existia, regrava a razão social do alvo a cada ficha — a importação de **empresas** não sobrescreve, a de **fichas** sim, como qualquer ficha nova; (b) linhas sem data só entram com a opção "data padrão" (marcada como estimada); (c) fiscal não encontrado pela matrícula/nome, ambíguo, ou data futura/posterior à vigência da assinatura é recusado; (d) a trilha `IMPORTACAO_PLANILHA` guarda só contagens.
+4. **LGPD:** a planilha tem CPF de pessoas físicas, nomes e matrículas. Não a versione nem a anexe a e-mail; os testes do repositório usam apenas dados fictícios.
+5. **Sem a biblioteca de planilhas** (SheetJS carregada da CDN, como no importador atual), só CSV funciona; em servidor próprio sem internet, use CSV ou hospede a biblioteca.
+6. **Conferência depois de publicar:** importe um CSV de 2 linhas fictícias em **Conferir** (nada deve aparecer no banco) e depois em **Importar**; `select count(*) from dfp_alvos where origem is not null;`. **Reversão:** as fichas importadas têm id `imp_…` e número `IMP-…` e podem ser removidas por esse padrão (faça backup antes); a migração não derruba tabelas.
+
+## v2.14.2 — Assinar e gerar relatório (Fase 0.6)
+
+Assinatura eletrônica **interna** do relatório da ficha, trava da ficha assinada e pedido de alteração (`docs/fases/FASE_0_6.md` e `docs/fases/FASE_0_6_CONTRATO.md`). **Banco e app vão juntos, nesta ordem:**
+
+1. **Banco primeiro:** aplique `supabase/migrations/20261216000100_assinatura_relatorio.sql` **antes** de publicar o app. O app 2.14.2 com o banco antigo continua gerando o PDF, mas só como rascunho NÃO ASSINADO; o app 2.14.1 com o banco novo esbarra na trava das fichas assinadas.
+   - A migração cria a **pimenta** das senhas de assinatura em `app.segredos` (`dfp_assinatura_pepper`). **Inclua `app.segredos` no backup** e trate o backup como sigiloso (cifrado, acesso restrito): com o banco inteiro, a pimenta e os resumos vão juntos. Restaurar um backup sem ela invalida todas as senhas de assinatura: cada servidor cria outra (com a senha de login, e a chefia libera) e as assinaturas já feitas continuam válidas.
+   - **Expurgo das tentativas de senha (LGPD, 90 dias):** onde há `pg_cron` (nuvem), a própria migração agenda o job diário `dfp-assinatura-tentativas-expurgo` (03:27 UTC; reaplicar não duplica). Sem `pg_cron` (servidor próprio), as tentativas antigas de cada servidor saem a cada conferência de senha dele; para o expurgo geral, rode de tempos em tempos, como dono do banco: `select public.dfp_srv_assinatura_tentativas_expurgar();`. Conferência na nuvem: `select jobname, schedule, active from cron.job where jobname = 'dfp-assinatura-tentativas-expurgo';`.
+   - A vigência começa na aplicação da migração (`app.assinatura_vigencia()`): fichas concluídas antes dela continuam validáveis sem assinatura; as concluídas depois seguem **assinar → validar**, garantido pelo banco para qualquer acesso (app 2.14.1 ainda instalado, chamada direta à API). A chefia que tentar validar uma ficha concluída na vigência e ainda não assinada recebe "o relatório desta ficha ainda não foi assinado pelo fiscal"; a devolução ("Não Validada") e a validação de ficha ainda não concluída continuam como antes.
+2. **Senha de assinatura — criar, liberar, trocar** (revisão de segurança 1, A1):
+   - **Criar** (primeira vez ou depois de zerada) pede a senha de login; a senha nasce **aguardando liberação** e só assina depois que a chefia imediata, a direção ou a administração a **libera** (Menu › Assinaturas da equipe), depois de confirmar com o servidor, pessoalmente ou por telefone, que foi ele quem a criou. A criação avisa o servidor e quem pode liberar (sino de avisos). **Na implantação, combine com a chefia a rodada de liberações** logo depois que os fiscais criarem as senhas.
+   - **Trocar** pede a senha de assinatura **atual** (não a de login). Esqueceu: a administração zera e o servidor cria outra, que volta a aguardar liberação.
+   - **Recomendado (não obrigatório, não vem ligado no kit):** exigir reautenticação para trocar a senha de login no Auth — no Supabase hospedado, **Authentication › Providers › Email › "Secure password change"**; no servidor próprio, `GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true` no serviço `auth`. Motivo: sem isso, quem tem a sessão de outra pessoa troca a senha de login dela sem saber a atual. Ainda não é o padrão porque o app não trata o fluxo do código (nonce) dessa reautenticação: ligar antes de o app tratar faz "Alterar senha" falhar.
+   - **Contas sem senha de login:** a senha de assinatura é criada com a senha de login conferida no servidor (resumo bcrypt do Auth). Conta que só entra por código de e-mail recebe "sua conta ainda não tem senha de login": peça para definir a senha em **Alterar senha** antes. Contas importadas com outro algoritmo de senha também falham fechado até a senha de login ser redefinida.
+3. **Só HTTPS, sem registrar corpo de requisição:** a senha de login (ao criar a senha de assinatura) e a senha de assinatura (ao assinar e ao trocar) trafegam no corpo da chamada RPC, que o PostgREST passa ao Postgres como **parâmetro** (`$1`). Não registre corpos de requisição no proxy, no balanceador ou no Kong do servidor próprio. No Postgres:
+   - não ligue `log_statement = 'all'` (nem `mod`);
+   - **`log_min_duration_statement`**: a conferência da senha (bcrypt) leva cerca de 0,25 s; se o limiar estiver ligado e abaixo disso, o comando vai para o log **com os parâmetros** (`parameters: $1 = '{... "senha": ...}'`);
+   - **`auto_explain`** com `auto_explain.log_parameter_max_length` diferente de 0 (o padrão do PG16 registra os parâmetros) também grava a chamada;
+   - onde puder, defina para o papel do PostgREST: `alter role authenticator set log_parameter_max_length = 0; alter role authenticator set log_parameter_max_length_on_error = 0;` (e `auto_explain.log_parameter_max_length = 0` se usar o `auto_explain`). No Supabase hospedado, confira na configuração do banco que o registro de comandos lentos não está ligado com parâmetros.
+4. **App:** publique o pacote 2.14.2 (`config.js`, `novidades.json` e o cache do `sw.js` já na versão). Nada a migrar no aparelho: a situação da assinatura vem sempre do servidor.
+5. **Edge Functions:** sem mudança.
+6. **Conferência depois de publicar:** com um usuário de teste, crie a senha de assinatura (menu do usuário), **libere-a com outro usuário da chefia** (Assinaturas da equipe), conclua uma ficha fictícia e toque em **Assinar e gerar relatório**; o PDF tem de trazer "Assinado eletronicamente por…" e o código; a ficha tem de abrir só para leitura; `select codigo, versao, situacao, pdf_sha256 is not null from dfp_relatorio_assinaturas order by assinado_em desc limit 1;` mostra a assinatura com o PDF registrado. Avise os fiscais de que cada um precisa criar a sua senha de assinatura antes de assinar, e a chefia de que precisa liberá-las.
+7. **Reversão:** o bloco comentado no fim da migração (faça backup antes; apaga assinaturas, pedidos, senhas e os avisos da senha; desagenda o expurgo).
+
+**Itens conhecidos, para fases seguintes** (da revisão de segurança 1; registrados, sem correção nesta versão):
+
+- **Vínculo da conta com o servidor (I5, anterior).** O administrador municipal pode trocar o e-mail de um servidor que ainda não entrou no sistema (o vínculo com a conta é feito no primeiro acesso). Quem controla esse e-mail passa a ser o servidor — e pode criar a senha de assinatura dele (que ainda precisa ser liberada pela chefia). Sugestão: avisar o servidor e auditar a troca de e-mail. **Fase 6** (avisos por e-mail) ou próxima revisão do cadastro.
+- **Erros da senha de login na criação da senha de assinatura (I6).** A criação confere a senha de login com limite próprio (5 erros em 15 min por servidor), fora dos limites do Auth; quem tem a sessão pode também bloquear a senha de assinatura da vítima errando a senha atual na troca. Sugestão: avisar o servidor **por e-mail** a cada bloqueio. **Fase 6** (avisos por e-mail).
+- **Pimenta no mesmo banco (I4).** `dfp_assinatura_pepper` fica em `app.segredos`, no mesmo banco e no mesmo backup dos resumos: com um backup completo, a senha de um servidor sai por força bruta offline. Aceitável (o backup completo já é comprometimento total), mas **backup cifrado** é obrigatório e está no checklist LGPD (seção F). Mover para o Vault/servidor de segredos: **Fase 6**.
+- **Verificador da senha de login no aparelho (B9, anterior).** O app guarda no `localStorage` um verificador PBKDF2 da senha de login (entrada sem rede). Quem copia o armazenamento do aparelho pode testar senhas de login offline. Com a correção A1, a senha de login não basta para assinar (criar exige liberação; trocar exige a senha atual de assinatura). Sugestão: verificador mais caro ou chave não exportável. **Fase do app** (próxima revisão do login offline).
+- **Suítes antigas sob a regra "assinar → validar" (I2).** Com a vigência em "agora", as suítes SQL 19 e 20 passam; a 09 (linha 65) e a 16 (linha 360) param onde a chefia valida ficha concluída na própria suíte sem assinatura — exatamente a regra 7. Nenhuma rotina do servidor valida fichas sozinha. A bateria continua rodando 02–21 no regime antigo.
+
+## v2.14.1 — Correções urgentes (Fase 0.5)
+
+Versão de correção, sem funcionalidade nova (`docs/fases/FASE_0_5.md`). **Banco e app vão juntos:** aplique a migração antes de publicar o app.
+
+1. **Banco:** aplique `supabase/migrations/20261215000100_correcoes_urgentes.sql`. Ela é idempotente e traz no fim o bloco de reversão, comentado. As recusas novas são:
+   - ficha com fiscal, autor ou coordenação de outro município, também por gravação direta na API;
+   - identificador de ficha ou de documento fora do formato `^[A-Za-z0-9_.:-]{1,120}$`, só em gravação nova;
+   - número da ficha (até 60 caracteres) e referência (até 200) com quebra de linha, caractere de controle ou de direção de texto;
+   - latitude e longitude da ficha que não sejam número (número JSON ou texto como `-22.9034`), ou fora da faixa (-90 a 90 e -180 a 180);
+   - fiscal mudando a coordenação de uma ficha existente (levar a ficha para outra coordenação é com a direção ou a administração).
+
+   Todas valem só para valor **novo**: registros antigos fora do formato continuam como estão e editáveis. **Aviso da migração:** se houver dados antigos fora do formato, ela emite um `WARNING` (não bloqueia) com cinco contagens:
+   - fichas e documentos com **identificador** fora do padrão;
+   - fichas com **número da ficha** e fichas com **referência** fora do padrão (quebra de linha, caractere de controle ou longo demais; confere a coluna e o payload);
+   - fichas com **latitude/longitude** que não é número.
+
+   Para ver as contagens de novo: `select app.registros_fora_do_padrao();` (como dono do banco). As consultas que listam cada registro estão na seção 1a da própria migração. O app 2.14.1 mostra esses dados antigos com segurança (coordenada que não é número aparece como "Não informado") e o "Criar Retorno" copia número e referência numa linha só.
+2. **Agendamento básico (toda instalação):** o expurgo diário da telemetria de erros do app (`dfp-erros-cliente-expurgo`, 03:17, retenção de 90 dias) é agendado:
+   - **Nuvem com `pg_cron`:** pela própria migração. Também está em `supabase/nuvem/agendar-eletronico-sem-confirmacao.sql`, `supabase/sql/agendar_webhooks.sql` e `agendar_integracao.sql`. Rodar qualquer um de novo não duplica o job.
+   - **Servidor próprio:** pelo `deploy/instalar.sh` e pelo `deploy/atualizar.sh`, via `bash deploy/agendar-webhooks.sh basico` (ver `docs/INSTALACAO-SERVIDOR-PROPRIO.md`, §9). Ele só mexe na linha desta instalação (marcada com `# dfp:expurgo-erros <pasta da instalação>`; a de outra instalação do DFP no mesmo crontab fica, com aviso), guarda antes uma cópia do crontab em `deploy/backups/` e, se não conseguir ler o crontab, não mexe nele e avisa (o aviso se repete no fim da saída do `instalar.sh`/`atualizar.sh`).
+   - **Conferência:** `select jobname, schedule, active from cron.job where jobname = 'dfp-erros-cliente-expurgo';` na nuvem, ou `crontab -l | grep 'dfp:expurgo-erros'` no servidor próprio.
+3. **App:** publique o pacote 2.14.1. Na primeira entrada de cada servidor, o aparelho migra sozinho os dados locais do formato antigo para a partição dele. Nada não enviado é apagado.
+4. **Edge Functions:** sem mudança.
+
+**Itens conhecidos, para fases seguintes** (da 4ª revisão independente; nenhum abre falha de segurança):
+
+- **Três regras de coordenada (I8).** O app (`coordenadasDe`, que desde a 4ª revisão aceita também vírgula decimal de dado antigo), a coluna gerada do painel (`app.num_seguro`) e o gatilho do banco (`app.coordenada_ok`) não aceitam exatamente o mesmo texto (espaço nas pontas, vírgula, mais de 12 casas). O app sempre grava **número**; para quem integra pela API, a regra é: **lat/lng só como número JSON**, na faixa.
+- **Cópias do crontab (I11).** Cada vez que o `basico` muda o crontab, fica uma cópia em `deploy/backups/crontab-<data>-<hora>.txt` (600). O `backup.sh` só apaga pastas antigas: essas cópias se acumulam; apague as antigas à mão. Elas contêm só o que já está no crontab (numa instalação anterior à 2.14, inclusive o `x-dfp-cron-secret` das linhas antigas — troque essas linhas, como diz o §9 da instalação).
+- **Nome de campanha pela API (I13).** O `dfp_campanha_criar` não normaliza o nome quando a API é chamada direto (o app normaliza): TAB faz a campanha ser recusada com mensagem de "referência inválida", e U+2028 é aceito. `app.linha_ok` e o app não pegam U+0085, U+2028, U+2029, U+061C nem U+200B.
+- **Saída do servidor (I5.1).** A biblioteca do Supabase trata 401/403/404 do `/logout` como saída feita (a sessão já não existia no servidor).
+- **Teto de linhas do PostgREST (I6).** `max_rows = 1000` (`supabase/config.toml`): consultas com `.limit()` maior voltam com até 1.000 linhas. Só importa acima de 1.000 registros pendentes num painel.
+- **Migração `20261215000100` reaplicada (I15).** Ela foi alterada no lugar durante a revisão. Quem aplicou uma versão anterior dela (por nome de arquivo, no `atualizar.sh`, ou por versão, no `supabase db push`) não recebe o gatilho de lat/lng, o `registros_fora_do_padrao` nem a mensagem da coordenação: **reaplique o arquivo à mão** (é idempotente). Conferência: `select to_regprocedure('app.coordenada_ok(jsonb,numeric)') is not null;` deve dar `t`.
+
+### Registro — projeto de demonstração (04/12/2026)
+- 2.14.1 publicada com a aprovação do cliente. Aplicada **só** a `20261215000100_correcoes_urgentes.sql` (versão final, commit `42ba538`); a `20261214000100` (produtividade, 2.15) **não** foi aplicada.
+- Antes: 42 fichas, nenhum id, número ou referência fora das regras novas; trilha de auditoria íntegra (demo 83, niteroi-rj 548, sao-paulo-sp 122 eventos, 0 quebras).
+- Depois: funções, gatilhos e índice novos presentes; `dfp-erros-cliente-expurgo` agendado (03:17) pela própria migração; telemetria com RLS e sem acesso anônimo; trilha íntegra com os mesmos números e 0 eventos pendentes; nenhuma função temporária de publicação restante; esquema `alvara` intacto.
+- App: `config.js`, `novidades.json` e o cache do `sw.js` na versão 2.14.1 em https://dfp-demo.pages.dev.
+
 ## v2.14.0 — Integração com o e-Cidade (cobrança do auto) e com o SEI LESTE
 
 Guias completos: `docs/INTEGRACAO-ECIDADE.md` (TI e DBA) e `docs/INTEGRACAO-SEI.md`. Roteiros de homologação em `docs/integracao/`. Decisões jurídicas pendentes: `docs/integracao/PARECER-PROCURADORIA-QUESITOS.md`.

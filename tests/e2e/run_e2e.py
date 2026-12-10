@@ -16,11 +16,17 @@ from playwright.sync_api import sync_playwright
 
 E2E = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(os.path.dirname(E2E))
-APP = os.path.join(RAIZ, 'app')
+APP = os.environ.get('DFP_E2E_APP') or os.path.join(RAIZ, 'app')   # outra cópia do app (ex.: mutações) sem tocar no repositório
 SUPA = os.path.join(RAIZ, 'supabase')
 NPM = os.environ.get('DFP_NODE_MODULES', os.path.expanduser('~/.npm-global/lib/node_modules'))  # precisa de pdfjs-dist e pdf-lib
 CHROME = os.environ.get('DFP_CHROME')  # opcional: caminho do Chrome; padrão = Chromium do Playwright
-DB = 'dfp_e2e'
+# v2.14.1 (QA-6): banco e portas por variável de ambiente — duas rodadas (CI + desenvolvedor, mutações) não colidem.
+# Padrões = os valores de sempre.
+DB = os.environ.get('DFP_E2E_DB', 'dfp_e2e')
+PORTA_APP = int(os.environ.get('DFP_E2E_PORTA_APP', '8765'))
+PORTA_PONTE = int(os.environ.get('DFP_E2E_PORTA_PONTE', '8766'))
+APP_URL = f'http://127.0.0.1:{PORTA_APP}'
+PONTE_URL = f'http://127.0.0.1:{PORTA_PONTE}'
 PSQL = ['psql', '-h', os.environ.get('PGHOST', '/tmp'), '-p', os.environ.get('PGPORT', '5433'), '-U', os.environ.get('PGUSER', 'postgres'), '-q', '-v', 'ON_ERROR_STOP=1']
 ok_count = 0
 
@@ -127,9 +133,10 @@ return function(){return doc;};}});return doc;}};""",
 }
 
 
-def rotas(ctx, bridge_url):
+def rotas(ctx, bridge_url, cfg_extra=''):
+    """cfg_extra: JavaScript acrescentado ao config.js (ex.: tempos-limite menores num cenário — revisão de segurança 2.14.1, B7)"""
     fake = open(os.path.join(E2E, 'fake-supabase.js'), encoding='utf-8').read()
-    cfg = f"window.DFP_CONFIG={{supabaseUrl:'{bridge_url}',supabaseAnonKey:'sb_publishable_teste',ambiente:'producao',tenantPadrao:'niteroi-rj',dominioEmail:'fazenda.niteroi.rj.gov.br',validacaoBaseUrl:'https://dfp.niteroi.rj.gov.br/',versao:'2.0.0-e2e',debug:true,libs:{{}},sri:{{}}}};"
+    cfg = f"window.DFP_CONFIG={{supabaseUrl:'{bridge_url}',supabaseAnonKey:'sb_publishable_teste',ambiente:'producao',tenantPadrao:'niteroi-rj',dominioEmail:'fazenda.niteroi.rj.gov.br',validacaoBaseUrl:'https://dfp.niteroi.rj.gov.br/',versao:'2.0.0-e2e',debug:true,libs:{{}},sri:{{}}}};" + cfg_extra
 
     def handler(route):
         url = route.request.url
@@ -160,26 +167,26 @@ def rotas(ctx, bridge_url):
 
 def main():
     preparar_banco()
-    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(E2E, 'bridge.py'), DB, '8766'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    bridge = subprocess.Popen([sys.executable, '-I', os.path.join(E2E, 'bridge.py'), DB, str(PORTA_PONTE)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     bridge.stdout.readline()
-    web = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', APP],
+    web = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA_APP), '--bind', '127.0.0.1', '--directory', APP],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     for email, senha in [('admin.e2e@fazenda.niteroi.rj.gov.br', 'AdminForte2026'), ('coord.e2e@fazenda.niteroi.rj.gov.br', 'CoordForte2026'),
                          ('mplaranja@sandbox.dfp-campo.test', 'cloud7')]:
-        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/__senha', data=json.dumps({'email': email, 'password': senha}).encode(), method='POST'))
+        urllib.request.urlopen(urllib.request.Request(PONTE_URL + '/__senha', data=json.dumps({'email': email, 'password': senha}).encode(), method='POST'))
     erros = []
     consoles = []
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox'])
             ctx = browser.new_context(service_workers='block', viewport={'width': 412, 'height': 900})
-            rotas(ctx, 'http://127.0.0.1:8766')
+            rotas(ctx, PONTE_URL)
             page = ctx.new_page()
             page.on('pageerror', lambda e: erros.append(f'pageerror: {e} | {getattr(e, "stack", "")}'))
             page.on('console', lambda m: consoles.append(f'{m.type}: {m.text}'))
             page.on('dialog', lambda d: d.accept())
-            page.goto('http://127.0.0.1:8765/index.html')
+            page.goto(APP_URL + '/index.html')
             page.wait_for_selector('#loginScreen:not(.hidden)', timeout=8000)
             html = page.content()
             assert 'MARCOS' not in html and '12448360' not in html and 'modalLogin' not in html
@@ -188,10 +195,10 @@ def main():
             from datetime import datetime
             from zoneinfo import ZoneInfo
             ctx_noite = browser.new_context(service_workers='block', timezone_id='UTC')
-            rotas(ctx_noite, 'http://127.0.0.1:8766')
+            rotas(ctx_noite, PONTE_URL)
             noite = ctx_noite.new_page()
             noite.clock.install(time=datetime(2026, 11, 30, 23, 30, tzinfo=ZoneInfo('America/Sao_Paulo')))
-            noite.goto('http://127.0.0.1:8765/index.html')
+            noite.goto(APP_URL + '/index.html')
             noite.wait_for_selector('#loginScreen:not(.hidden)', timeout=8000)
             assert noite.evaluate("() => new Date().toISOString().slice(0, 10)") == '2026-12-01'
             assert noite.input_value('#edDataFato') == '2026-11-30' and noite.input_value('#legisDataFato') == '2026-11-30', noite.input_value('#edDataFato')
@@ -229,8 +236,8 @@ def main():
             assert sql("select auth_user_id is not null from dfp_servidores where id='u_fiscal'") == 't'
             ok('fiscal fez o 1º acesso (código + senha forte) e o vínculo Auth→servidor foi criado no banco')
 
-            page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_fiscal') || '{}'); return (t['INTIMAÇÃO']||[]).length >= 3 && (t['AUTO DE INFRAÇÃO']||[]).length >= 3 && (t['FICHA']||[]).length >= 5; }", timeout=10000)
-            page.wait_for_function("() => { const t = JSON.parse(localStorage.getItem('dfp_talao_v2_u_fiscal') || '{}'); return (t['NOTIFICAÇÃO']||[]).length >= 2 && (t['TERMO DE ORIENTAÇÃO']||[]).length >= 2; }", timeout=10000)
+            page.wait_for_function("() => { const t = window.__DFP_ARMAZ__.talao(); return (t['INTIMAÇÃO']||[]).length >= 3 && (t['AUTO DE INFRAÇÃO']||[]).length >= 3 && (t['FICHA']||[]).length >= 5; }", timeout=10000)
+            page.wait_for_function("() => { const t = window.__DFP_ARMAZ__.talao(); return (t['NOTIFICAÇÃO']||[]).length >= 2 && (t['TERMO DE ORIENTAÇÃO']||[]).length >= 2; }", timeout=10000)
             assert int(sql("select count(*) from dfp_numeracao_reservas where servidor_id='u_fiscal'")) == 5
             ok('talão digital reservado automaticamente no login (orientação, notificação, intimação, auto e ficha)')
 
@@ -269,7 +276,7 @@ def main():
             # IA (despacho automático) chamada ONLINE: precisa ir com a sessão do usuário
             page.click('#btnGerarTextoDespacho')
             page.wait_for_timeout(1500)
-            chamadas_fn = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if 'funcao' in c]
+            chamadas_fn = [c for c in json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read()) if 'funcao' in c]
             assert chamadas_fn and all(not c['token_publico'] for c in chamadas_fn), chamadas_fn
             ok('chamadas à IA vão com a sessão do usuário (antes iam com a chave pública e eram recusadas)')
 
@@ -363,7 +370,7 @@ def main():
 
             # Envio do PDF assinado (gov.br/ICP): todo resultado aparece no Passo 2 e num aviso POR CIMA da janela
             def chamadas():
-                return json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())
+                return json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read())
 
             def enviar_pdf(nome, tipo, conteudo):
                 page.evaluate("() => { const c = document.getElementById('edAssinaturaResultado'); c.classList.add('hidden'); c.innerHTML = ''; }")
@@ -509,10 +516,10 @@ def main():
 
             # Validador público (sem login) — exige código e confere
             ctx2 = browser.new_context(service_workers='block')
-            rotas(ctx2, 'http://127.0.0.1:8766')
+            rotas(ctx2, PONTE_URL)
             pub = ctx2.new_page()
             pub.on('pageerror', lambda e: erros.append(f'pageerror(pub): {e}'))
-            pub.goto(f'http://127.0.0.1:8765/index.html?validar={numero}&cod=')
+            pub.goto(f'{APP_URL}/index.html?validar={numero}&cod=')
             pub.wait_for_selector('#valDocResult:not(.hidden)')
             assert 'Informe o código' in pub.inner_text('#valDocResult')
             pub.fill('#valDocCod', codigo[:4] + '-' + codigo[4:8] + '-' + codigo[8:])
@@ -529,8 +536,10 @@ def main():
             # Logout limpa o aparelho
             page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
-            est = json.loads(page.evaluate("localStorage.getItem('dfp_campo_estado_v2')"))
+            # v2.14.1: o estado do fiscal fica na partição DELE (município + servidor); depois de sair, nada dele fica na memória do app
+            est = json.loads(page.evaluate("localStorage.getItem('dfp_campo_estado_v3__niteroi-rj__u_fiscal')"))
             assert est['users'] == [] and est['currentUserId'] is None and not page.evaluate("localStorage.getItem('dfp_campo_perfil_offline_v2')")
+            assert page.evaluate("() => window.__DFP_ARMAZ__.dono() === '' && window.__DFP_ARMAZ__.estado() === null")
             ok('logout apaga diretório, fichas sincronizadas e perfil offline do aparelho (LGPD)')
 
             # Coordenador valida a ficha; autoria gravada pelo servidor
@@ -545,7 +554,7 @@ def main():
             page.wait_for_function(f"() => !!document.querySelector('[data-validar-id=\"{did}\"], [onclick*=\"{did}\"]') || true")
             page.evaluate("document.querySelector('[data-tab=\"repositorio\"]') && document.querySelector('[data-tab=\"repositorio\"]').click()")
             page.wait_for_timeout(600)
-            page.evaluate(f"""() => {{ const d = JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.find(x => x.id === '{did}'); return !!d; }}""")
+            page.evaluate(f"""() => {{ const d = (window.__DFP_ARMAZ__.estado() || {{demandas: []}}).demandas.find(x => x.id === '{did}'); return !!d; }}""")
             ok('coordenador entra com senha (senha errada é recusada) e recebe as fichas da sua coordenação')
             versao = sql(f"select versao from dfp_demandas where id='{did}'")
             page.evaluate(f"""async () => {{
@@ -631,7 +640,7 @@ def main():
                 page.wait_for_selector('#centralLeisFila [data-fila-aprovar]', timeout=10000)
             except Exception:
                 print('STATUS:', page.inner_text(f'{f0} [data-lei-status]'))
-                print([c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('erro')][-5:])
+                print([c for c in json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read()) if c.get('erro')][-5:])
                 raise
             r = sql("select status_validacao || '|' || origem || '|' || (select count(*) from tenant_lei_dispositivos d where d.lei_id = l.id and d.status_validacao = 'pendente_revisao') "
                     "|| '|' || (select count(*) from storage.objects o where o.bucket_id = 'dfp-leis' and o.name = l.arquivo_url) from tenant_leis l where numero_lei = '7777'")
@@ -649,7 +658,7 @@ def main():
                 page.wait_for_function("() => /Ocupação de calçadas/.test(document.getElementById('listaLeisAdmin').textContent)", timeout=8000)
             except Exception:
                 print('LISTA:', page.evaluate("() => document.getElementById('listaLeisAdmin').textContent.slice(0, 300)"))
-                print([c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()) if c.get('tabela') in ('tenant_leis', 'tenant_lei_dispositivos', 'dfp_legislacao')][-6:])
+                print([c for c in json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read()) if c.get('tabela') in ('tenant_leis', 'tenant_lei_dispositivos', 'dfp_legislacao')][-6:])
                 raise
             ok(f'aprovação em 1 toque: lei e artigos em vigor ({r}) e já na consulta da equipe ("Normas em uso")')
 
@@ -725,7 +734,7 @@ def main():
             page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             antes = sql(SNAP)
-            n_chamadas = len(json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()))
+            n_chamadas = len(json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read()))
             page.fill('#loginEmailInput', 'mplaranja')
             page.fill('#loginSenhaInput', 'cloud7')
             page.click('#formTelaLogin button[type=submit]')
@@ -777,14 +786,14 @@ def main():
             ok(f'ficha e intimação simuladas no aparelho ({num}, PDF com selo "SIMULAÇÃO — SEM VALOR LEGAL")')
             page.click('#btnResetarSimulacao')
             page.wait_for_timeout(500)
-            n_teste = page.evaluate("() => JSON.parse(localStorage.getItem('dfp_campo_estado_v2')).demandas.filter(d => d.isTest).length")
+            n_teste = page.evaluate("() => window.__DFP_ARMAZ__.estado().demandas.filter(d => d.isTest).length")
             assert n_teste == 5 and 'Comércio da Simulação' not in page.inner_text('#view-minhas-demandas'), n_teste
             ok('"Resetar Simulação" apaga o que foi feito e recomeça com as demandas de exemplo')
             page.click('#btnMenuUsuario'); page.click('#btnAbrirLogin')
             page.wait_for_selector('#loginScreen:not(.hidden)')
             depois = sql(SNAP)
             assert antes == depois, (antes, depois)
-            escritas = [c for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read())[n_chamadas:]
+            escritas = [c for c in json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read())[n_chamadas:]
                         if c.get('op') in ('insert', 'update', 'upsert', 'delete') or 'upload' in c or c.get('rpc') in ('dfp_salvar_demanda', 'dfp_emitir_documento', 'dfp_reservar_talao', 'dfp_registrar_auditoria')]
             assert not escritas, escritas
             ok('ZERO registros inseridos ou alterados no banco oficial durante todo o fluxo do sandbox (e nenhuma tentativa de gravação)')
@@ -810,7 +819,7 @@ def main():
 
             # Verifica que o app não tem acesso direto de escrita a documentos
             assert all(c.get('tabela') != 'dfp_documentos' or c.get('op') == 'select'
-                       for c in json.loads(urllib.request.urlopen('http://127.0.0.1:8766/__chamadas').read()))
+                       for c in json.loads(urllib.request.urlopen(PONTE_URL + '/__chamadas').read()))
             ok('o app nunca grava direto em dfp_documentos (somente via funções do banco)')
             browser.close()
     except Exception:
