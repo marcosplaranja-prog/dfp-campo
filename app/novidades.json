@@ -1,5 +1,57 @@
 [
   {
+    "versao": "2.14.4",
+    "data": "2026-12-10",
+    "titulo": "Novo nome DFP · Diligência e Fiscalização Pública, e mais conferências de segurança nas fotos, no relatório assinado e na liberação da senha",
+    "destaques": [
+      {
+        "icone": "sparkles",
+        "texto": "DFP agora quer dizer Diligência e Fiscalização Pública. O fiscal usa o DFP Campo; a chefia e a administração, o DFP Gestão.",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "building",
+        "texto": "Seu departamento aparece depois do login, no topo da tela e no menu do usuário. A tela de entrada é a mesma para todos.",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "shield-check",
+        "texto": "Fotos, documentos e o PDF assinado baixados do servidor são conferidos pelo resumo: o que não for o original não aparece nem é entregue.",
+        "papeis": [
+          "fiscal",
+          "chefia",
+          "admin"
+        ]
+      },
+      {
+        "icone": "key-round",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "menu"
+        },
+        "texto": "Liberar senha de assinatura: a tela mostra a hora da criação, o aparelho usado e se ele já era do servidor. Confirme esses dados por telefone."
+      },
+      {
+        "icone": "file-check",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Ficha devolvida ou com alteração autorizada: antes de assinar de novo, você vê o que mudou desde a versão assinada."
+      }
+    ]
+  },
+  {
     "versao": "2.14.3",
     "data": "2026-12-10",
     "titulo": "Importar planilhas: a chefia carrega empresas, fichas antigas e documentos fiscais em papel por XLS, XLSX ou CSV",

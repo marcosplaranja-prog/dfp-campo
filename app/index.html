@@ -3234,7 +3234,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.3' };
+      const VERSAO_PADRAO = { versao: '2.14.4' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -5905,8 +5905,17 @@
               try {
                 const { data } = await sbClient.storage.from('dfp-evidencias').download(it.path);
                 if (data) {
-                  v = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(data); });
-                  await put(chaveDono(it.sha256), v);
+                  // 2.14.4 (2ª revisão de segurança da 0.6, item 1): só vale o arquivo cujo SHA-256 é o da evidência registrada na
+                  // ficha. Outro conteúdo no mesmo caminho (gravado antes por outra pessoa, ou corrompido) é descartado: não aparece,
+                  // não vai para o aparelho nem para o PDF.
+                  const dig = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
+                  const sha = Array.from(new Uint8Array(dig), (b) => b.toString(16).padStart(2, '0')).join('');
+                  if (sha === String(it.sha256).toLowerCase()) {
+                    v = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(data); });
+                    await put(chaveDono(it.sha256), v);
+                  } else {
+                    console.warn('DFP: evidência do servidor não confere com o resumo da ficha; descartada');
+                  }
                 }
               } catch (e) {}
             }
@@ -8167,6 +8176,43 @@
           }
           return JSON.stringify(v);
         }
+        // 2.14.4 (2ª revisão de segurança, item 2): o que a chefia confere por telefone antes de liberar a senha de assinatura —
+        // hora exata da criação, aparelho (sistema e navegador, lidos do user_agent da trilha; final do identificador do app) e se o
+        // aparelho já tinha sido usado pelo servidor. Texto já escapado.
+        function criacaoSenhaTexto(c) {
+          if (!c) return '';
+          const ua = String(c.user_agent || '');
+          const so = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
+            : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+          const nav = /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /CriOS|Chrome\//.test(ua) ? 'Chrome'
+            : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+          const aparelho = [so, nav].filter(Boolean).join(' · ') || (ua ? 'aparelho não identificado' : 'sem dados do aparelho');
+          const id = c.dispositivo_id ? ` (aparelho …${String(c.dispositivo_id).slice(-6)})` : '';
+          const conhecido = c.aparelho_conhecido === true ? 'aparelho que ele já usava'
+            : c.aparelho_conhecido === false ? '<b>aparelho novo para este servidor</b>' : '';
+          return `Criada em ${escapeHtml(dataHora(c.criada_em))}, no ${escapeHtml(aparelho)}${escapeHtml(id)}${conhecido ? ' — ' + conhecido : ''}. Pergunte ao servidor a hora e o aparelho.`;
+        }
+        // 2.14.4 (2ª revisão de segurança, item 4): depois de uma devolução ou de uma alteração autorizada a chefia também pode editar
+        // a ficha; antes de assinar de novo, o fiscal vê o que mudou desde a última versão ASSINADA (o servidor compara o conteúdo
+        // assinado com o atual: dfp_relatorio_situacao → mudancas_desde_assinada). Texto já escapado.
+        const ROTULOS_CAMPO = { razaoSocial: 'Razão social', nomeFantasia: 'Nome fantasia', cnpj: 'CNPJ/CPF', endereco: 'Endereço', bairro: 'Bairro',
+          relatorio: 'Despacho', irregularidades: 'Constatações', desfecho: 'Resultado sem documento', fotos: 'Fotos', docsFiscais: 'Documentos',
+          dataVistoria: 'Data da vistoria', status: 'Situação', fiscalId: 'Fiscal', numeroFicha: 'Número da ficha', observacoes: 'Observações' };
+        function mudancasHtml(sit) {
+          const m = sit && !sit.assinada && sit.mudancas_desde_assinada;
+          if (!m) return '';
+          const campos = Array.isArray(m.campos) ? m.campos : [];
+          const curto = (v) => { const t = v == null || v === '' ? '(vazio)' : String(v); return escapeHtml(t.length > 160 ? t.slice(0, 160) + '…' : t); };
+          const itens = campos.map((c) => {
+            const nome = escapeHtml(ROTULOS_CAMPO[c.campo] || c.campo);
+            if (c.tipo === 'anexos') return `<li><b>${nome}</b>: ${Number(c.entraram) || 0} incluído(s), ${Number(c.sairam) || 0} retirado(s)</li>`;
+            return `<li><b>${nome}</b>: <span class="line-through text-slate-500">${curto(c.antes)}</span> → ${curto(c.depois)}</li>`;
+          }).join('');
+          return `<div class="rounded-lg bg-white border border-amber-300 p-2 text-slate-900" data-mudancas-desde-assinada>
+            <b>O que mudou desde a versão ${Number(m.versao) || 1} assinada${m.assinado_em ? ` (${escapeHtml(dataHora(m.assinado_em))})` : ''}:</b>
+            ${itens ? `<ul class="list-disc pl-4 mt-1 space-y-0.5">${itens}</ul>` : '<span class="block mt-1">nada no conteúdo do relatório.</span>'}
+            <span class="block mt-1 text-[11px] text-slate-600">Confira antes de assinar: a nova assinatura vale para a ficha como está agora.</span></div>`;
+        }
         async function sha256Hex(texto) {
           const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
           return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
@@ -8349,6 +8395,7 @@
               <b>Relatório NÃO assinado</b>${souFiscal ? ' — aguardando a sua assinatura.' : isChefia(me) ? ' — a validação fica para depois da assinatura do fiscal.' : '.'}
               ${motivo ? `<span class="block mt-1">${motivo}</span>` : ''}
               ${souFiscal ? '<span class="block mt-1">Toque em "Assinar e gerar relatório" (em Finalizar). Sem internet sai só o rascunho marcado "NÃO ASSINADO".</span>' : ''}</div></div>`;
+            html += mudancasHtml(sit);
             if (souFiscal && d.status === 'Concluída') html += `<div class="flex flex-wrap gap-2"><button type="button" data-assin-acao="assinar" class="${BTN} dfp-navy text-white">Assinar agora</button></div>`;
           }
           const hist = (sit && sit.historico) || [];
@@ -8357,7 +8404,7 @@
               + hist.map((a) => `<li class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5" data-versao-assinatura="${Number(a.versao) || 0}">
                 <span class="min-w-0">Versão ${Number(a.versao) || 0} — ${a.situacao === 'valida' ? '<b class="text-emerald-800">válida</b>' : `<b class="text-slate-600">substituída</b>${a.substituida_motivo === 'devolucao_chefia' ? ' (devolução da chefia)' : a.substituida_motivo === 'alteracao_autorizada' ? ' (alteração autorizada)' : ''}`}
                 · código <span class="font-mono">${escapeHtml(a.codigo || '')}</span> · ${escapeHtml(a.assinado_em_local || dataHora(a.assinado_em))} · ${escapeHtml(a.servidor_nome || '')}</span>
-                ${a.pdf_path ? `<button type="button" data-assin-acao="pdf-versao" data-pdf-path="${escapeHtml(a.pdf_path)}" data-versao="${Number(a.versao) || 0}" class="${BTN} bg-white border border-slate-300 text-slate-800">PDF da versão ${Number(a.versao) || 0}</button>` : '<span class="text-slate-500">sem PDF registrado</span>'}
+                ${a.pdf_path ? `<button type="button" data-assin-acao="pdf-versao" data-pdf-path="${escapeHtml(a.pdf_path)}" data-pdf-sha="${escapeHtml(a.pdf_sha256 || '')}" data-versao="${Number(a.versao) || 0}" class="${BTN} bg-white border border-slate-300 text-slate-800">PDF da versão ${Number(a.versao) || 0}</button>` : '<span class="text-slate-500">sem PDF registrado</span>'}
               </li>`).join('') + '</ul></details>';
           }
           el.innerHTML = html;
@@ -8375,7 +8422,7 @@
             openFichaForDemanda(id); return handleGerarDespacho(false);
           }
           if (acao === 'pdf-versao') {
-            const blob = await baixarDoStorage(b.getAttribute('data-pdf-path'));
+            const blob = await baixarDoStorage(b.getAttribute('data-pdf-path'), b.getAttribute('data-pdf-sha'));
             if (!blob) { showToast('Não foi possível baixar o PDF desta versão agora (sem internet ou sem acesso).', 'warning'); return; }
             downloadBlob(blob, `Relatorio_${String(d.numeroFicha || d.id).replace(/[^A-Za-z0-9_-]+/g, '_')}_v${b.getAttribute('data-versao')}.pdf`);
           }
@@ -8565,7 +8612,7 @@
           const cache = despachosRecentes.get(d.id);
           if (cache && a && cache.codigo === a.codigo) return entregar(d, cache.blob, cache.filename, opts, a);
           if (a && a.pdf_path && cloudReady()) {
-            const blob = await baixarDoStorage(a.pdf_path);
+            const blob = await baixarDoStorage(a.pdf_path, a.pdf_sha256);
             if (blob) {
               const nome = nomeAssinado(d, a);
               despachosRecentes.set(d.id, { codigo: a.codigo, blob, filename: nome, em: Date.now() });
@@ -8583,11 +8630,20 @@
           mostrarFinal('aviso', 'O relatório desta ficha está assinado e guardado no servidor. Sem internet agora: baixe o PDF assinado quando o sinal voltar.');
           showToast('Sem internet: o relatório assinado é baixado do servidor quando o sinal voltar.', 'warning');
         }
-        async function baixarDoStorage(path) {
+        // 2.14.4 (2ª revisão de segurança da 0.6, item 3): o PDF baixado só é entregue se o SHA-256 dele for o REGISTRADO na
+        // assinatura (pdf_sha256). Arquivo diferente (trocado, corrompido) não sai como "relatório assinado": avisa e não entrega.
+        async function baixarDoStorage(path, shaEsperado) {
           if (!cloudReady() || !path) return null;
           try {
             const { data, error } = await sbClient.storage.from('dfp-documentos').download(path);
-            return error || !data ? null : data;
+            if (error || !data) return null;
+            const esperado = String(shaEsperado || '').toLowerCase();
+            if (esperado && (await sha256Blob(data)) !== esperado) {
+              console.warn('DFP: PDF do relatório não confere com o resumo registrado na assinatura; não entregue');
+              showToast('O PDF guardado no servidor não confere com o registrado na assinatura e não foi entregue. Avise a chefia.', 'error');
+              return null;
+            }
+            return data;
           } catch (e) { return null; }
         }
         async function enviarERegistrar(d, a, blob, nome) {
@@ -8715,7 +8771,7 @@
               ctx = { d, sit, chave: novaChave(), resolve, assinando: false };
               const c = (sit.conteudo && sit.conteudo.conteudo) || {};
               $('arFicha').textContent = `Ficha ${sit.numero_ficha || c.numeroFicha || ''} — ${c.razaoSocial || d.razaoSocial || ''}`;
-              $('arResumo').innerHTML = resumo(sit);
+              $('arResumo').innerHTML = mudancasHtml(sit) + resumo(sit);
               $('arDeclaracao').textContent = (sit.eu && sit.eu.declaracao) || '';
               $('arConfirmo').checked = false;
               limpar(); erro(''); acoesErro(''); travar(false);
@@ -9023,6 +9079,7 @@
           }
           function renderSenhas(lista) {
             const el = $('aeqSenhas');
+            const criacao = (s) => (s.aguardando_liberacao && s.criacao ? `<div class="text-[11px] text-amber-900 mt-0.5" data-senha-criacao="${escapeHtml(s.servidor_id)}">${criacaoSenhaTexto(s.criacao)}</div>` : '');
             if (!lista.length) { el.innerHTML = '<p class="text-slate-500">Nenhum servidor na sua equipe.</p>'; return; }
             el.innerHTML = lista.map((s) => {
               const sit = !s.senha_criada ? (s.zerada_em ? `zerada em ${escapeHtml(dataHora(s.zerada_em))}` : 'sem senha criada')
@@ -9030,7 +9087,7 @@
                 : s.aguardando_liberacao ? `<b class="text-amber-800">AGUARDA LIBERAÇÃO</b> (criada em ${escapeHtml(dataHora(s.criada_em))})` : 'ativa';
               return `<div class="rounded-xl border ${s.bloqueada ? 'border-rose-300 bg-rose-50' : s.aguardando_liberacao ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'} p-2.5 flex flex-wrap items-center justify-between gap-2" data-senha-servidor="${escapeHtml(s.servidor_id)}">
                 <div class="min-w-0"><div class="font-extrabold text-slate-900 break-words">${escapeHtml(s.nome || '')}</div>
-                <div class="text-[11px] text-slate-600">${escapeHtml([s.matricula ? 'mat. ' + s.matricula : '', s.coord, s.papel].filter(Boolean).join(' · '))} · ${sit}</div></div>
+                <div class="text-[11px] text-slate-600">${escapeHtml([s.matricula ? 'mat. ' + s.matricula : '', s.coord, s.papel].filter(Boolean).join(' · '))} · ${sit}</div>${criacao(s)}</div>
                 <div class="flex flex-wrap gap-1.5">
                   ${s.senha_criada && s.aguardando_liberacao && s.pode_liberar ? `<button type="button" data-senha-acao="liberar" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-emerald-600 text-white">Liberar senha</button>` : ''}
                   ${s.bloqueada ? `<button type="button" data-senha-acao="desbloquear" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-amber-500 text-slate-950">Desbloquear</button>` : ''}
@@ -9168,7 +9225,7 @@
               <button type="button" id="btnAbrirAssinaturasEquipe" class="${BTN} dfp-navy text-white">Abrir e decidir</button></div>`
             + pedidos.map((p) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-pedido-decidir="${escapeHtml(p.id)}"><b>Pedido para alterar</b> a ficha ${rotuloFichaPedido(p)}, de ${escapeHtml(p.solicitante_nome || '')} (${escapeHtml(dataHora(p.criado_em))}).</p>`).join('')
             + senhas.map((s) => `<p class="rounded-lg bg-white border border-rose-200 p-2 break-words" data-senha-bloqueada="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura bloqueada:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''} desde ${escapeHtml(dataHora(s.bloqueada_em))}.</p>`).join('')
-            + liberar.map((s) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-senha-aguardando-liberacao="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura aguardando a sua liberação:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''}, criada em ${escapeHtml(dataHora(s.criada_em))}. Confirme com o servidor que foi ele quem a criou, e então libere.</p>`).join('');
+            + liberar.map((s) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-senha-aguardando-liberacao="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura aguardando a sua liberação:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''}, criada em ${escapeHtml(dataHora(s.criada_em))}. Confirme com o servidor que foi ele quem a criou, e então libere.${s.criacao ? `<br><span class="text-[11px]" data-senha-criacao="${escapeHtml(s.servidor_id)}">${criacaoSenhaTexto(s.criacao)}</span>` : ''}</p>`).join('');
           try { lucide.createIcons(); } catch (e) {}
           $('btnAbrirAssinaturasEquipe').addEventListener('click', () => PainelChefia.abrir());
         }
@@ -9189,9 +9246,9 @@
             const a = d._relatorio;
             const cache = despachosRecentes.get(d.id);
             if (cache && cache.codigo === a.codigo) { downloadBlob(cache.blob, cache.filename); return; }
-            let blob = a.pdf_path ? await baixarDoStorage(a.pdf_path) : null;
+            let blob = a.pdf_path ? await baixarDoStorage(a.pdf_path, a.pdf_sha256) : null;
             if (!blob && cloudReady()) {
-              try { const sit = await situacao(d.id); aplicarSituacao(d, sit); if (sit.assinatura && sit.assinatura.pdf_path) blob = await baixarDoStorage(sit.assinatura.pdf_path);
+              try { const sit = await situacao(d.id); aplicarSituacao(d, sit); if (sit.assinatura && sit.assinatura.pdf_path) blob = await baixarDoStorage(sit.assinatura.pdf_path, sit.assinatura.pdf_sha256);
                 if (!blob && sit.assinatura) blob = await gerarPdf(d, { assinatura: sit.assinatura }); } catch (e) {}
             }
             if (blob) { downloadBlob(blob, nomeAssinado(d, a)); showToast('Relatório assinado baixado.', 'success'); return; }

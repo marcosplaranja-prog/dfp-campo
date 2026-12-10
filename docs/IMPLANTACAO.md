@@ -287,6 +287,15 @@ Sem mudança de banco nem de Edge Function: só o app (barra de fiscalização a
   - Conferência real (`tests/nuvem/checklist_entrega.py`): INT-2026-0161 (fictícia) foi emitida, assinada (simulada), entregue pessoalmente e confirmada pelo QR Code com o CPF; o CPF errado foi recusado; ciência em 30/11/2026, prazo até 10/12/2026.
   - As faixas de talão reservadas pelos logins de teste automatizados foram inutilizadas pela coordenação, com motivo registrado.
 
+## v2.14.4 — Nova identidade e 2ª revisão de segurança da assinatura
+
+Junta a **nova identidade** (DFP · Diligência e Fiscalização Pública, do master) ao código da 2.14.3 e traz as correções da 2ª revisão de segurança da Fase 0.6. **Banco primeiro, depois o app:**
+
+1. **Banco (vale com ou sem a 0.6):** aplique `supabase/migrations/20261218000100_evidencias_gravacao.sql`. Fotos e documentos da ficha (bucket `dfp-evidencias`) passam a ser aceitos só de quem pode gravar a ficha; ficha nova (ainda não enviada) continua aceita. Reaplicável; reversão no cabeçalho do arquivo.
+2. **Se/quando aplicar a 0.6:** use a versão **atual** de `20261216000100_assinatura_relatorio.sql`, que já traz o aparelho e a hora da criação da senha na tela "Liberar" e a lista do que mudou desde a última versão assinada. Quem já aplicou a 0.6 antes desta versão reaplica o arquivo (é idempotente).
+3. **App:** publique o pacote 2.14.4. O zip para o Cloudflare Pages precisa ter o `index.html` **na raiz** (sem pasta por fora); confira em aba anônima que `/sw.js` mostra `dfp-campo-v2.14.4`.
+4. **Conferência:** abra uma ficha com fotos já enviadas e confira que elas aparecem; um fiscal de outra coordenação não consegue enviar arquivo para a pasta de ficha alheia (`new row violates row-level security policy`).
+
 ## v2.14.3 — Importar planilhas (empresas, fichas antigas e documentos em papel)
 
 Tela do gestor em **Empresas › Importar planilha…** (XLS, XLSX, CSV). **Banco primeiro:** aplique `supabase/migrations/20261217000100_importacao_planilhas.sql` **antes** de publicar o app. A migração é reaplicável e **não depende** da assinatura do relatório (`20261216000100`): pode ir antes dela; quando a assinatura for aplicada, as fichas já importadas continuam fora do regime (concluídas antes da vigência).

@@ -1052,6 +1052,31 @@ begin
   return jsonb_build_object('status', 'ok', 'zerada', true);
 end $$;
 
+-- 2.14.4 (2ª revisão de segurança, item 2): de onde veio a criação da senha que aguarda liberação. O aviso ASSINATURA_SENHA_CRIADA
+-- vai para a própria conta (quem criou com a sessão alheia também o lê); a chefia confirma por telefone com dados concretos: o
+-- aparelho (identificador do app e navegador, da trilha), a hora exata e desde quando esse aparelho é usado pelo servidor (se é).
+-- Só para a chefia (as duas RPCs que chamam esta já conferem o papel); nunca coordenada.
+create or replace function app.assinatura_criacao_aparelho(p_tenant text, p_servidor text, p_criada timestamptz) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select case when a.id is null then null else jsonb_strip_nulls(jsonb_build_object(
+      'criada_em', a.ocorrido_em, 'dispositivo_id', a.dispositivo_id, 'user_agent', a.user_agent,
+      'aparelho_conhecido', case when a.dispositivo_id is null then null else u.desde is not null end,
+      'aparelho_usado_desde', u.desde)) end
+    from (select null::bigint as id) z
+    left join lateral (
+      select x.id, x.ocorrido_em, x.dispositivo_id, x.user_agent from public.dfp_auditoria x
+       where x.tenant_id = p_tenant and x.entidade_tipo = 'assinatura_senha' and x.entidade_id = p_servidor
+         and x.acao = 'ASSINATURA_SENHA_CRIADA' and x.servidor_id = p_servidor
+         and (p_criada is null or x.ocorrido_em >= p_criada - interval '10 seconds')
+       order by x.ocorrido_em desc, x.id desc limit 1) a on true
+    -- primeiro uso ANTERIOR desse aparelho pelo servidor (o próprio registro da criação não conta)
+    left join lateral (
+      select min(o.ocorrido_em) as desde from public.dfp_auditoria o
+       where a.dispositivo_id is not null and o.tenant_id = p_tenant and o.servidor_id = p_servidor
+         and o.dispositivo_id = a.dispositivo_id and o.id <> a.id and o.ocorrido_em < a.ocorrido_em) u on true
+$$;
+
 -- para a chefia/administração: servidores cuja senha de assinatura ela pode desbloquear e liberar (e o admin, zerar).
 -- Bloqueadas primeiro, depois as que aguardam liberação.
 create or replace function public.dfp_assinatura_senhas_equipe() returns jsonb
@@ -1066,7 +1091,8 @@ begin
       'senha_criada', x.resumo is not null, 'bloqueada', x.bloqueada_em is not null, 'bloqueada_em', x.bloqueada_em,
       'erros_seguidos', coalesce(x.erros_seguidos, 0), 'zerada_em', x.zerada_em, 'pode_zerar', v_me.role = 'admin',
       'criada_em', x.criada_em, 'aguardando_liberacao', x.resumo is not null and x.liberada_em is null, 'liberada_em', x.liberada_em,
-      'pode_liberar', x.resumo is not null and x.liberada_em is null)
+      'pode_liberar', x.resumo is not null and x.liberada_em is null,
+      'criacao', case when x.resumo is not null and x.liberada_em is null then app.assinatura_criacao_aparelho(s.tenant_id, s.id, x.criada_em) end)
       order by (x.bloqueada_em is null), not (x.resumo is not null and x.liberada_em is null), s.nome)
     from public.dfp_servidores s left join app.assinatura_senhas x on x.servidor_id = s.id
    where s.tenant_id = v_me.tenant_id and s.ativo and not s.sandbox and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb);
@@ -1347,6 +1373,31 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------- 8. Consultas
+-- 2.14.4 (2ª revisão de segurança, item 4): o que mudou na ficha desde a última versão ASSINADA (substituída por devolução ou
+-- alteração autorizada). Depois de destravada, a chefia também pode editar; o fiscal vê, antes de assinar de novo, cada campo do
+-- conteúdo assinado que mudou (antes → agora), e nas fotos/documentos quantos entraram e saíram. No máximo 60 campos, textos de até
+-- 300 caracteres. Só para quem já vê a ficha (dfp_relatorio_situacao confere).
+create or replace function app.relatorio_mudancas(p_antes jsonb, p_depois jsonb) returns jsonb
+language sql immutable set search_path = ''
+as $$
+  with a as (select coalesce(p_antes->'conteudo', '{}'::jsonb) as c), b as (select coalesce(p_depois->'conteudo', '{}'::jsonb) as c),
+  chaves as (select k from (select jsonb_object_keys(a.c) as k from a union select jsonb_object_keys(b.c) from b) x),
+  dif as (
+    select k, a.c->k as va, b.c->k as vb from chaves, a, b where (a.c->k) is distinct from (b.c->k))
+  select coalesce(jsonb_agg(m order by m->>'campo'), '[]'::jsonb) from (
+    select case
+      when k in ('fotos', 'docsFiscais') then jsonb_build_object('campo', k, 'tipo', 'anexos',
+        'entraram', (select count(*) from jsonb_array_elements(case when jsonb_typeof(vb) = 'array' then vb else '[]'::jsonb end) e
+                      where not (case when jsonb_typeof(va) = 'array' then va else '[]'::jsonb end) @> jsonb_build_array(e)),
+        'sairam', (select count(*) from jsonb_array_elements(case when jsonb_typeof(va) = 'array' then va else '[]'::jsonb end) e
+                    where not (case when jsonb_typeof(vb) = 'array' then vb else '[]'::jsonb end) @> jsonb_build_array(e)))
+      else jsonb_build_object('campo', k,
+        'antes', case when va is null then null when jsonb_typeof(va) = 'string' then to_jsonb(left(va #>> '{}', 300)) else to_jsonb(left(va::text, 300)) end,
+        'depois', case when vb is null then null when jsonb_typeof(vb) = 'string' then to_jsonb(left(vb #>> '{}', 300)) else to_jsonb(left(vb::text, 300)) end)
+      end as m
+    from dif order by k limit 60) z
+$$;
+
 -- Situação da assinatura da ficha (para a tela da ficha): quem não vê a ficha recebe "ficha não encontrada"
 create or replace function public.dfp_relatorio_situacao(p_demanda_id text) returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -1370,6 +1421,10 @@ begin
     'conteudo_sha256', v_hash, 'conteudo', app.relatorio_conteudo(d),
     'assinada', a.id is not null, 'travada', a.id is not null,
     'aguardando_nova_assinatura', a.id is null and v_hist,
+    'mudancas_desde_assinada', case when a.id is null and v_hist then (
+        select jsonb_build_object('versao', u.versao, 'assinado_em', u.assinado_em, 'motivo', u.substituida_motivo,
+                                  'campos', app.relatorio_mudancas(u.conteudo, app.relatorio_conteudo(d)))
+          from public.dfp_relatorio_assinaturas u where u.demanda_id = d.id order by u.versao desc limit 1) end,
     'aguardando_assinatura', a.id is null and d.status = 'Concluída' and (v_hist or coalesce(d.concluida_em >= app.assinatura_vigencia(), false)),
     'assinatura', app.relatorio_assinatura_json(a) || case when a.id is not null then jsonb_build_object('conteudo_confere', a.conteudo_sha256 = v_hash) else '{}'::jsonb end,
     'historico', coalesce((select jsonb_agg(app.relatorio_assinatura_json(x) order by x.versao desc) from public.dfp_relatorio_assinaturas x where x.demanda_id = d.id), '[]'::jsonb),
@@ -1434,7 +1489,8 @@ begin
           from app.assinatura_senhas x join public.dfp_servidores s on s.id = x.servidor_id
          where x.tenant_id = v_me.tenant_id and x.bloqueada_em is not null and s.ativo and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb) else '[]'::jsonb end,
     'senhas_aguardando_liberacao', case when v_me.role in ('coordenador', 'diretor', 'admin') then coalesce((
-        select jsonb_agg(jsonb_build_object('servidor_id', s.id, 'nome', s.nome, 'matricula', s.matricula, 'criada_em', x.criada_em) order by x.criada_em)
+        select jsonb_agg(jsonb_build_object('servidor_id', s.id, 'nome', s.nome, 'matricula', s.matricula, 'criada_em', x.criada_em,
+                                  'criacao', app.assinatura_criacao_aparelho(s.tenant_id, s.id, x.criada_em)) order by x.criada_em)
           from app.assinatura_senhas x join public.dfp_servidores s on s.id = x.servidor_id
          where x.tenant_id = v_me.tenant_id and x.resumo is not null and x.liberada_em is null and s.ativo and not s.sandbox
            and app.assinatura_pode_gerir(v_me, s)), '[]'::jsonb) else '[]'::jsonb end);
@@ -1512,7 +1568,8 @@ begin
       'app.relatorio_pedido_json(public.dfp_relatorio_pedidos)', 'app.relatorio_trava()', 'app.relatorio_apos_devolucao()',
       'app.relatorio_exige_assinatura(text, timestamptz)', 'app.assinatura_conferir(public.dfp_servidores, text, text)',
       'app.assinatura_liberadores(public.dfp_servidores)', 'app.assinatura_notificar(public.dfp_servidores, text, text, text, text, text)',
-      'app.relatorio_anexos_guarda_ok(jsonb, jsonb, text, text)', 'app.relatorio_ajustes()'] loop
+      'app.relatorio_anexos_guarda_ok(jsonb, jsonb, text, text)', 'app.relatorio_ajustes()',
+      'app.assinatura_criacao_aparelho(text, text, timestamptz)', 'app.relatorio_mudancas(jsonb, jsonb)'] loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute format('revoke all on function %s from anon, authenticated, service_role', f);
@@ -1578,6 +1635,8 @@ select app.instalar_trava_sandbox();
 --   drop function if exists public.dfp_assinatura_desbloquear_senha(jsonb);
 --   drop function if exists public.dfp_assinatura_zerar_senha(jsonb);
 --   drop function if exists public.dfp_assinatura_senhas_equipe();
+--   drop function if exists app.assinatura_criacao_aparelho(text, text, timestamptz);
+--   drop function if exists app.relatorio_mudancas(jsonb, jsonb);
 --   drop function if exists public.dfp_relatorio_assinar(jsonb);
 --   drop function if exists public.dfp_relatorio_registrar_pdf(jsonb);
 --   drop function if exists public.dfp_relatorio_pedir_alteracao(jsonb);

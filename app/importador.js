@@ -20,7 +20,7 @@
   if (raiz) raiz.ImportadorDemanda = m;
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
   'use strict';
-  const VERSAO = '2.14.3';
+  const VERSAO = '2.14.4';
   const MAX_TEXTO = 20000;
 
   // ------------------------------------------------------------------ utilidades

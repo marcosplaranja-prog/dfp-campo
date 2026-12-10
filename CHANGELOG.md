@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.14.4 — 2026-12-10 · Nova identidade no app da 2.14.3 e 2ª revisão de segurança da assinatura do relatório
+
+> **Banco e app vão juntos:** aplique `20261218000100_evidencias_gravacao.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.4).
+> A 0.6 (`20261216000100`) continua opcional; se for aplicada, use a versão deste pacote.
+
+- **Nova identidade (vinda do master, publicada lá como "2.14.1"):** DFP passa a significar **Diligência e Fiscalização Pública**; o fiscal
+  vê **DFP Campo** e a chefia **DFP Gestão**; o departamento sai da tela de login e aparece depois de entrar, no topo e no menu do usuário;
+  título da página, manifest, rodapé, README e manual. A 2.14.3 publicada tinha saído de um código anterior a essa mudança e voltava ao
+  visual antigo. Textos dos documentos oficiais e andamentos do SEI não mudaram.
+- **ci-ajustes:** as duas correções já estavam cobertas (Deno sem `LD_LIBRARY_PATH` no `ci-local.sh`; a barra de baixo do celular da
+  2.14.1, que rola de lado com alvo de 44 px, substitui o `min-w-0`).
+- **2ª revisão de segurança da Fase 0.6:**
+  1. *(médio)* **Evidências conferidas e pasta da ficha fechada.** O app só usa a foto/documento baixado do servidor se o SHA-256 for o
+     registrado na ficha (o que não bate é descartado). No banco, `dfp_storage_insert` passa a exigir, em `dfp-evidencias`, que quem
+     envia possa gravar a ficha (`app.pode_gravar_evidencia`: mesma regra do UPDATE de `dfp_demandas`; ficha ainda não enviada é aceita;
+     id de ficha de outro município, não). Antes, qualquer servidor do município podia ocupar o caminho de uma foto ainda não enviada.
+  2. *(médio, processo)* **Liberar senha com dados para confirmar por telefone.** "Assinaturas da equipe" e "Precisa de você" mostram a
+     hora da criação, o aparelho (sistema e navegador; final do identificador do app) e se o aparelho já era usado pelo servidor, e desde
+     quando (`app.assinatura_criacao_aparelho`, a partir da trilha; nunca coordenada).
+  3. *(baixo)* **PDF assinado conferido antes de entregar:** o PDF baixado do storage só é entregue (também o "PDF da versão" do histórico)
+     se o SHA-256 for o `pdf_sha256` registrado na assinatura; senão, aviso e nada é entregue.
+  4. *(baixo)* **O que mudou desde a versão assinada:** depois de devolução ou alteração autorizada, a ficha e a tela de assinatura mostram
+     ao fiscal cada campo alterado (antes → agora) e as fotos/documentos incluídos e retirados (`mudancas_desde_assinada` em
+     `dfp_relatorio_situacao`, via `app.relatorio_mudancas`).
+  - Para a 2.15 (não mudou aqui): a importação deixa a chefia criar ficha antiga já "Validada" com ela mesma como fiscal, o que conta na
+    produtividade.
+- **Testes:** SQL `24_testes_evidencias_gravacao.sql` (pasta da ficha por papel, ficha nova, outro município, inativo, `dfp-documentos`
+  sem mudança, prova com a regra antiga; aparelho da criação; mudanças desde a versão assinada) e verificação nova no 22 (S5).
+
 ## 2.14.3 — 2026-12-10 · Importação de planilhas pela chefia (empresas, fichas antigas, documentos fiscais em papel)
 
 > **Banco e app vão juntos:** aplique `20261217000100_importacao_planilhas.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.3).

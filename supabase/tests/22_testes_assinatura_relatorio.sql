@@ -725,6 +725,13 @@ select teste.falha22(format($q$update public.dfp_relatorio_pedidos set motivo_de
 select teste.como22('u_fa');
 select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"relatorio":"Relatório corrigido (endereço).","endereco":"Rua Fictícia, 222"}'::jsonb) is not null;
 select teste.v22(teste.payload22('t22_a')->>'endereco' = 'Rua Fictícia, 222', 'S5: destravada, o fiscal corrige a ficha');
+-- 2.14.4 (2ª revisão de segurança, item 4): antes de assinar de novo, o fiscal vê o que mudou desde a versão assinada
+select teste.v22((select m->>'versao' = '1' and m->>'motivo' = 'alteracao_autorizada'
+                         and m->'campos' @> '[{"campo": "endereco", "depois": "Rua Fictícia, 222"}]'::jsonb
+                         and m->'campos' @> '[{"campo": "relatorio", "depois": "Relatório corrigido (endereço)."}]'::jsonb
+                         and not (m->'campos' @> '[{"campo": "razaoSocial"}]'::jsonb)
+                    from (select public.dfp_relatorio_situacao('t22_a')->'mudancas_desde_assinada' as m) x),
+  'S5 (2.14.4): a situação lista o que mudou desde a v1 assinada (endereço e relatório), e só isso');
 select teste.como22('u_coord');
 select teste.falha22($q$select public.dfp_salvar_demanda(teste.payload22('t22_a') || '{"validacaoStatus":"Validada"}'::jsonb)$q$,
   '22023', 'DFP_AGUARDANDO_ASSINATURA', 'S5: ficha destravada não é validada antes da nova assinatura do fiscal');
@@ -1050,7 +1057,7 @@ select teste.v22((select p.prosecdef and p.proconfig @> array['search_path=""'] 
   '[B7] S10: expurgo das tentativas só para o dono (pg_cron) e o papel de serviço');
 select teste.v22((select bool_and(p.proconfig @> array['search_path=""'] and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
                                   and not has_function_privilege('anon', p.oid, 'EXECUTE') and not has_function_privilege('service_role', p.oid, 'EXECUTE'))
-                         and count(*) >= 33
+                         and count(*) >= 35
                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                    where n.nspname = 'app' and (p.proname like 'relatorio\_%' or p.proname like 'assinatura\_%' or p.proname = 'json_canonico')),
   'S10: funções internas fora do alcance de authenticated/anon/papel de serviço, com search_path vazio');
