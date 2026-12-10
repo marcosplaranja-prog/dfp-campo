@@ -22,7 +22,7 @@
         "acao": {
           "tipo": "menu"
         },
-        "texto": "Menu do usuário › \"Senha de assinatura\": crie a sua com a senha de login. É a assinatura interna do DFP; a oficial continua sendo a do SEI."
+        "texto": "Menu › \"Senha de assinatura\": crie a sua com a senha de login e peça à chefia para liberá-la. Para trocar, use a senha de assinatura atual."
       },
       {
         "icone": "shield-check",

@@ -3065,7 +3065,9 @@
       <p class="font-normal text-slate-600">É a sua <b>assinatura eletrônica interna do DFP</b>: 6 dígitos, só seus, para assinar o relatório da ficha. O servidor guarda só um resumo — ninguém vê a sua senha, nem a administração. Ela não tem validade pública: a assinatura oficial continua sendo a do SEI.</p>
       <p id="saSituacao" class="rounded-lg bg-slate-50 border border-slate-200 p-2 font-semibold text-slate-700" role="status"></p>
       <input type="text" name="username" autocomplete="username" class="hidden" id="saUsuario" tabindex="-1" aria-hidden="true" />
-      <label class="block">Sua senha de login (a de entrar no app)<input id="saSenhaLogin" type="password" autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <label id="saLinhaLogin" class="block hidden">Sua senha de login (a de entrar no app) — só para criar a senha de assinatura<input id="saSenhaLogin" type="password" autocomplete="current-password" class="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-normal" /></label>
+      <label id="saLinhaAtual" class="block hidden">Sua senha de assinatura ATUAL (6 dígitos) — para trocá-la<input id="saSenhaAtual" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono font-normal" /></label>
+      <p id="saEsqueci" class="hidden font-normal text-slate-500">Esqueceu a senha atual? Peça à administração para zerá-la; depois você cria outra com a sua senha de login, e a chefia a libera.</p>
       <label class="block">Nova senha de assinatura (6 dígitos)<input id="saNova" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono font-normal" /></label>
       <label class="block">Repita a senha de assinatura<input id="saConfirma" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" class="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-lg tracking-[0.5em] font-mono font-normal" /></label>
       <p class="font-normal text-slate-500">Evite sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula: o servidor recusa senhas fáceis. Cinco erros seguidos ao assinar bloqueiam a assinatura; o desbloqueio é com a chefia.</p>
@@ -5168,25 +5170,26 @@
       // muda), a autoria/data da validação feita por este usuário e o departamento que o servidor completa quando o envio não o trazia
       // (ele segue o fiscal designado, que está na assinatura).
       const MARCAS_DO_APARELHO = ['_conflito', '_versao', '_pendente', '_erroSync', '_dono', '_envioIncerto', '_erroSyncCodigo', '_relatorio'];
-      function fichaComoGravada(p, papel) {
+      function fichaComoGravada(p, papel, proprio) {
         const c = {};
         Object.keys(p || {}).forEach((k) => { if (!MARCAS_DO_APARELHO.includes(k) && p[k] !== undefined) c[k] = p[k]; });
         // o servidor sempre guarda listas (sem a imagem em si) e, para o fiscal, a ficha devolvida para ajuste e concluída de novo volta a
         // "Pendente" (dfp_salvar_demanda) — o resto ele guarda como recebeu
         c.fotos = Array.isArray(c.fotos) ? c.fotos : [];
         c.docsFiscais = Array.isArray(c.docsFiscais) ? c.docsFiscais : [];
-        if (papel === 'fiscal' && c.validacaoStatus === 'Não Validada' && c.status === 'Concluída') c.validacaoStatus = 'Pendente';
+        // revisão de segurança 1 (M4): vale para o PRÓPRIO fiscal responsável da ficha, qualquer que seja o papel (inclusive a chefia que é a fiscal dela)
+        if ((papel === 'fiscal' || proprio) && c.validacaoStatus === 'Não Validada' && c.status === 'Concluída') c.validacaoStatus = 'Pendente';
         if (!c.coord) delete c.coord;
         delete c.numeroFicha; delete c.validacaoAutor; delete c.validacaoData; delete c.fiscalizacao;
         return c;
       }
-      function assinaturaFicha(p, papel) {
+      function assinaturaFicha(p, papel, proprio) {
         const estavel = (v) => {
           if (Array.isArray(v)) return '[' + v.map(estavel).join(',') + ']';
           if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => v[k] !== undefined && k !== 'dataUrl').sort().map((k) => JSON.stringify(k) + ':' + estavel(v[k])).join(',') + '}';
           return JSON.stringify(v === undefined ? null : v);
         };
-        const s = estavel(fichaComoGravada(p, papel));
+        const s = estavel(fichaComoGravada(p, papel, proprio));
         let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53: só para comparar (não é segurança)
         for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
         h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
@@ -5195,7 +5198,8 @@
       }
       // o envio sem resposta, como o aparelho o anota (até 5 por ficha): a assinatura da ficha inteira + o que é conferido à parte
       function registroDoEnvio(payload, eu) {
-        return { h: assinaturaFicha(payload, eu.role), ficha: String(payload.numeroFicha || ''), vAutor: String(payload.validacaoAutor || ''),
+        const proprio = !!(eu.id && payload.fiscalId && String(payload.fiscalId) === String(eu.id));   // quem salva é o fiscal responsável da ficha (M4)
+        return { h: assinaturaFicha(payload, eu.role, proprio), proprio, ficha: String(payload.numeroFicha || ''), vAutor: String(payload.validacaoAutor || ''),
           vData: String(payload.validacaoData || ''), vStatus: String(payload.validacaoStatus || ''), fisc: String(payload.fiscalizacao || ''),
           papel: eu.role || '', nome: eu.nome || '', semCoord: !payload.coord };
       }
@@ -5205,7 +5209,7 @@
       function envioReconhecido(s, e) {
         // o FISCAL que mandou a ficha sem coordenação recebe a que ela já tinha no servidor (o banco não deixa o fiscal mudá-la)
         if (s && e && e.papel === 'fiscal' && e.semCoord) s = { ...s, coord: undefined };
-        if (!s || !e || assinaturaFicha(s, e.papel) !== e.h) return false;
+        if (!s || !e || assinaturaFicha(s, e.papel, e.proprio) !== e.h) return false;
         const fichaS = String(s.numeroFicha || '');
         if (fichaS !== e.ficha && !((!e.ficha || /^PROV-/.test(e.ficha)) && fichaS)) return false;
         if (e.fisc && String(s.fiscalizacao || '') !== e.fisc) return false;
@@ -5400,6 +5404,12 @@
                 d._relatorio = Object.assign({}, d._relatorio || {}, { assinada: true });
               } else if (d._erroSyncCodigo === 'DFP_AGUARDANDO_ASSINATURA') {
                 d._erroSync = 'Recusado pelo servidor — validação antes da nova assinatura: ' + msg;
+              } else if (d._erroSyncCodigo === 'DFP_PROPRIA_FICHA') {
+                d._erroSync = 'Recusado pelo servidor — você é o fiscal responsável por esta ficha e não a valida nem a devolve; quem valida é a sua chefia: ' + msg;
+              } else if (d._erroSyncCodigo === 'DFP_PARECER_DEVOLUCAO') {
+                d._erroSync = 'Recusado pelo servidor — para devolver uma ficha com o relatório assinado, escreva o parecer (mínimo de 15 caracteres): ' + msg;
+              } else if (d._erroSyncCodigo === 'DFP_REDISTRIBUICAO_CONCLUIDA') {
+                d._erroSync = 'Recusado pelo servidor — ficha concluída aguardando a assinatura do fiscal: para passá-la a outro fiscal, reabra a ficha (status diferente de "Concluída") na mesma gravação: ' + msg;
               }
               delete d._envioIncerto;   // recusa: o servidor não gravou
               if (daParticaoAtiva()) showToast('Não sincronizado: ' + msg, 'error');
@@ -7133,6 +7143,16 @@
         return !!d && !d.isTest && ((me.role === 'fiscal' && d.validacaoStatus === 'Validada') || fichaTravada(d));
       }
       function fichaTravada(d) { return !!(d && !d.isTest && d._relatorio && d._relatorio.assinada); }
+      // revisão de segurança 1 (A2/B1) — ações da chefia sobre a ficha: nunca na PRÓPRIA ficha (no regime da assinatura) e,
+      // para devolver uma ficha ASSINADA, o parecer é obrigatório (≥ 15 caracteres, DFP_PARECER_DEVOLUCAO): a devolução destrava o relatório
+      function chefiaPodeAgirNaFicha(d, acao, parecer) {
+        if (AssinaturaRelatorio.propriaNoRegime(d, null)) { showToast(AssinaturaRelatorio.avisoPropriaFicha, 'warning'); return false; }
+        if (acao === 'devolver' && fichaTravada(d) && String(parecer || '').replace(/\s+/g, ' ').trim().length < 15) {
+          showToast('Para devolver uma ficha com o relatório assinado, escreva o parecer (mínimo de 15 caracteres): a devolução destrava o relatório e o fiscal assina de novo.', 'warning');
+          return false;
+        }
+        return true;
+      }
 
       function collectFichaIntoDemanda(markConcluida = false) {
         const d = state.demandas.find(x => x.id === currentEditingId);
@@ -8315,6 +8335,17 @@
         function validarEsperaAssinatura(sit) {
           return !!(sit && !sit.assinada && ((sit.eu && sit.eu.pode_validar === false) || sit.aguardando_assinatura || sit.aguardando_nova_assinatura));
         }
+        // revisão de segurança 1 (A2): quem é o fiscal_id da ficha (mesmo coordenador, diretor ou admin) não valida nem devolve a PRÓPRIA ficha
+        // no regime da assinatura (tem ou já teve assinatura, ou foi concluída a partir da vigência). O servidor recusa com 42501
+        // DFP_PROPRIA_FICHA; o app esconde os botões. Ficha fora do regime (antiga, ou ainda não concluída) continua como sempre.
+        function propriaNoRegime(d, sit) {
+          const me = getCurrentUser();
+          if (!d || d.isTest || !me || !me.id || d.fiscalId !== me.id) return false;
+          const rel = d._relatorio || {};
+          if (rel.assinada || rel.aguardando) return true;
+          return !!(sit && (sit.assinada || sit.aguardando_assinatura || sit.aguardando_nova_assinatura || (sit.historico || []).length));
+        }
+        const AVISO_PROPRIA_FICHA = 'Esta é a sua própria ficha: você não a valida nem a devolve. Para corrigir o relatório assinado, use "Pedir para alterar"; quem valida (ou devolve) é a sua chefia.';
         function atualizarCaixaChefia(d, sit, aguardandoResposta) {
           const box = $('fichaChefiaBox');
           if (!box) return;
@@ -8327,10 +8358,14 @@
             if (ref && ref.parentNode) ref.parentNode.insertBefore(nota, ref);
           }
           const btn = $('btnChefiaValidar');
-          const bloquear = !!aguardandoResposta || validarEsperaAssinatura(sit);
+          const propria = propriaNoRegime(d, sit);
+          const bloquear = !!aguardandoResposta || propria || validarEsperaAssinatura(sit);
           if (btn) { btn.disabled = bloquear; btn.classList.toggle('hidden', bloquear); }
+          const btnNao = $('btnChefiaNaoValidar');
+          if (btnNao) { btnNao.disabled = propria; btnNao.classList.toggle('hidden', propria); }
           let t = '';
-          if (sit && !sit.assinada && (sit.aguardando_assinatura || sit.aguardando_nova_assinatura)) t = 'Relatório não assinado: o fiscal ainda não assinou esta versão. "Validar" aparece depois da assinatura; "Não Validar" (devolver) continua disponível.';
+          if (propria) t = AVISO_PROPRIA_FICHA;
+          else if (sit && !sit.assinada && (sit.aguardando_assinatura || sit.aguardando_nova_assinatura)) t = 'Relatório não assinado: o fiscal ainda não assinou esta versão. "Validar" aparece depois da assinatura; "Não Validar" (devolver) continua disponível.';
           else if (sit && !sit.assinada && sit.status === 'Concluída') t = 'Relatório não assinado (ficha anterior à assinatura eletrônica): pode ser validada como antes.';
           else if (sit && sit.assinada && sit.assinatura) t = `Relatório assinado (código ${sit.assinatura.codigo}, versão ${sit.assinatura.versao}). Devolver ("Não Validar") destrava a ficha e exige nova assinatura do fiscal.`;
           nota.textContent = t;
@@ -8429,12 +8464,21 @@
           if (sit.eu && sit.eu.senha && sit.eu.senha.bloqueada) {
             return rascunho(d, opts, 'Sua senha de assinatura está BLOQUEADA (5 erros seguidos). Peça o desbloqueio à chefia imediata. Saiu o rascunho NÃO assinado.');
           }
+          if (sit.eu && sit.eu.senha && sit.eu.senha.aguardando_liberacao) {
+            // revisão de segurança 1 (A1): senha recém-criada (ou criada depois de zerada) só assina depois da liberação pela chefia
+            let quem = '';
+            try { const s = await chamar('dfp_assinatura_minha_senha', {}); quem = (s.liberadores || []).map((l) => `${l.nome || '—'}${l.papel ? ` (${l.papel})` : ''}`).join('; '); } catch (e) {}
+            return rascunho(d, opts, `Sua senha de assinatura ainda aguarda a liberação da chefia${quem ? ` — peça a: ${escapeHtml(quem)}` : ''}. Saiu o rascunho NÃO assinado.`);
+          }
           const r = await DialogoAssinar.abrir(d, sit);
           if (!r) return;
           if (r === 'rascunho') return rascunho(d, opts, 'Você escolheu o rascunho: o relatório NÃO foi assinado.');
           if (r === 'rede') return rascunhoSemRede(d, opts);
-          if (r === 'alterada' || r === 'ja_assinada') {
+          if (r === 'alterada' || r === 'ja_assinada' || r === 'substituida') {
             if (r === 'alterada') { await recarregarDoServidor(d.id); showToast('A ficha mudou no servidor: confira o resumo de novo e assine.', 'warning'); }
+            // B3: a chave de idempotência era de uma assinatura já substituída (devolução ou alteração autorizada depois dela).
+            // Recarrega a situação e abre a assinatura de novo: DialogoAssinar.abrir gera uma chave NOVA (nunca reaproveita a antiga).
+            if (r === 'substituida') { await recarregarDoServidor(d.id); showToast('Aquela assinatura já foi substituída (devolução ou alteração autorizada): confira a ficha e assine de novo.', 'warning'); }
             const dd = state.demandas.find((x) => x.id === d.id) || d;
             if (currentEditingId === d.id) openFichaForDemanda(d.id);
             if (tentativa < 1) return assinarEGerar(dd, opts, tentativa + 1);
@@ -8507,6 +8551,18 @@
               const r = await chamar('dfp_relatorio_registrar_pdf', { p: { assinatura_id: a.id, pdf_sha256, pdf_path: path } });
               if (r && r.assinatura && d._relatorio && d._relatorio.codigo === a.codigo) Object.assign(d._relatorio, { pdf_path: r.assinatura.pdf_path, pdf_sha256: r.assinatura.pdf_sha256 });
             } catch (e) {
+              if (e.hint === 'DFP_ASSINATURA_SUBSTITUIDA') {
+                // B2: a assinatura foi substituída (devolução ou alteração autorizada) antes do registro. Não repete em laço:
+                // o arquivo enviado fica órfão, a situação é recarregada e a nova assinatura gera o PDF dela.
+                showToast('Esta assinatura já foi substituída: o PDF dela não foi registrado. A ficha vai mostrar a situação atual.', 'warning');
+                try { await recarregarDoServidor(d.id); } catch (x) {}
+                return false;
+              }
+              if (e.hint === 'DFP_PDF_NAO_ENCONTRADO') {
+                // B2: o servidor não achou o arquivo no armazenamento (ou foi enviado por outro usuário). Um único novo envio, com caminho novo.
+                showToast('O servidor não encontrou o PDF enviado: envie e registre de novo quando o sinal estiver bom (toque em "Assinar e gerar relatório" de novo).', 'warning');
+                return false;
+              }
               if (e.hint !== 'DFP_PDF_JA_REGISTRADO') return false;
             }
             if (!sessaoDoDonoOk(dono)) return false;
@@ -8613,6 +8669,7 @@
               limpar(); erro(''); acoesErro(''); travar(false);
               const t = sit.eu && sit.eu.senha && sit.eu.senha.tentativas_restantes;
               if (t != null && t < 5) erro(`Atenção: ${Number(t)} tentativa(s) antes do bloqueio da senha de assinatura.`);
+              if (sit.eu && sit.eu.senha && sit.eu.senha.aguardando_liberacao) erro('Sua senha de assinatura ainda AGUARDA A LIBERAÇÃO da chefia: o servidor vai recusar a assinatura até lá. Você pode gerar o rascunho NÃO assinado.');
               try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
               try { lucide.createIcons(); } catch (e) {}
               $('arConfirmo').focus();
@@ -8643,6 +8700,7 @@
               if (err.rede) { erro('Sem conexão com o servidor: a assinatura não foi confirmada. Toque em "Assinar" de novo quando o sinal voltar (se ela já tiver sido registrada, a mesma é reaproveitada — nunca duas) ou gere o rascunho NÃO assinado.'); return; }
               if (err.hint === 'DFP_FICHA_ALTERADA') { fechar('alterada'); return; }
               if (err.hint === 'DFP_JA_ASSINADA') { fechar('ja_assinada'); return; }
+              if (err.hint === 'DFP_ASSINATURA_SUBSTITUIDA') { fechar('substituida'); return; }   // sem laço: uma nova tentativa, com chave nova
               erro(escapeHtml(mensagem(err)));
               return;
             }
@@ -8651,6 +8709,15 @@
             if (cod === 'SENHA_INCORRETA') { erro(`Senha de assinatura incorreta. ${Number(res.tentativas_restantes) || 0} tentativa(s) antes do bloqueio.`); pin.focus(); return; }
             if (cod === 'SENHA_BLOQUEADA') { erro('Senha de assinatura BLOQUEADA depois de 5 erros seguidos. Peça o desbloqueio à chefia imediata (fica registrado). Enquanto isso, gere o rascunho NÃO assinado.'); return; }
             if (cod === 'AGUARDE') { erro(`Muitas tentativas seguidas: aguarde ${minutos(res.aguarde_segundos)} e tente de novo.`); return; }
+            if (cod === 'SENHA_AGUARDANDO_LIBERACAO') {
+              // revisão de segurança 1 (A1): a senha criada só assina depois que a chefia (outra pessoa) a libera; não conta erro nem tentativa
+              erro('Sua senha de assinatura ainda AGUARDA A LIBERAÇÃO da chefia (a pessoa que a libera confirma com você que foi você quem a criou). Enquanto isso, gere o rascunho NÃO assinado.');
+              chamar('dfp_assinatura_minha_senha', {}).then((s) => {
+                const quem = Array.isArray(s && s.liberadores) ? s.liberadores.map((l) => escapeHtml(`${l.nome || '—'}${l.papel ? ` (${l.papel})` : ''}`)).join('; ') : '';
+                if (quem && ctx === c) erro(`Sua senha de assinatura ainda AGUARDA A LIBERAÇÃO da chefia. Peça a: ${quem}. Enquanto isso, gere o rascunho NÃO assinado.`);
+              }).catch(() => {});
+              return;
+            }
             if (cod === 'SENHA_NAO_CRIADA') {
               erro(res.zerada ? 'Sua senha de assinatura foi zerada pela administração: crie outra com a sua senha de login.' : 'Você ainda não tem senha de assinatura: crie a sua.');
               acoesErro(`<button type="button" id="arCriarSenha" class="${BTN} bg-amber-500 text-slate-950">Criar senha de assinatura</button>`);
@@ -8671,15 +8738,34 @@
           const dlg = $('dlgSenhaAssinatura');
           let resolver = null, enviando = false, situacaoSenha = null;
           const erro = (t) => { const e = $('saErro'); e.textContent = t || ''; e.classList.toggle('hidden', !t); };
-          function limpar() { ['saSenhaLogin', 'saNova', 'saConfirma'].forEach((id) => { $(id).value = ''; }); }
+          function limpar() { ['saSenhaLogin', 'saSenhaAtual', 'saNova', 'saConfirma'].forEach((id) => { $(id).value = ''; }); }
+          // revisão de segurança 1 (A1): CRIAR confere a senha de LOGIN; TROCAR confere a senha de ASSINATURA atual (a de login não basta)
+          const modoTroca = () => !!(situacaoSenha && situacaoSenha.criada);
+          const PAPEL_LIBERADOR = { coordenador: 'coordenação', diretor: 'direção', admin: 'administração' };
+          function textoLiberadores(lista) {
+            if (!Array.isArray(lista) || !lista.length) return '';
+            return lista.map((l) => `${l.nome || '—'}${l.papel ? ` (${PAPEL_LIBERADOR[l.papel] || l.papel})` : ''}`).join('; ');
+          }
+          function mostrarCampos() {
+            const conhecida = !!situacaoSenha;
+            $('saLinhaLogin').classList.toggle('hidden', !conhecida || modoTroca());
+            $('saLinhaAtual').classList.toggle('hidden', !conhecida || !modoTroca());
+            $('saEsqueci').classList.toggle('hidden', !conhecida || !modoTroca());
+            $('saSalvar').disabled = !conhecida;
+          }
           function renderSituacao(s) {
             const el = $('saSituacao');
-            if (!s) { el.textContent = 'Não foi possível consultar a situação da sua senha agora.'; return; }
-            situacaoSenha = s;
+            situacaoSenha = s || null;
+            mostrarCampos();
+            if (!s) { el.textContent = 'Não foi possível consultar a situação da sua senha agora. Feche e abra de novo com internet.'; return; }
             let t;
-            if (!s.criada) t = s.zerada_em ? `Sua senha de assinatura foi zerada pela administração em ${dataHora(s.zerada_em)}: crie outra.` : 'Você ainda não tem senha de assinatura: crie a sua.';
+            if (!s.criada) t = s.zerada_em ? `Sua senha de assinatura foi zerada pela administração em ${dataHora(s.zerada_em)}: crie outra. A nova senha só assina depois que a chefia a liberar.` : 'Você ainda não tem senha de assinatura: crie a sua. Ela só assina depois que a chefia a liberar.';
             else {
               t = `Senha criada em ${dataHora(s.criada_em)}${s.trocada_em ? `, trocada em ${dataHora(s.trocada_em)}` : ''}${s.ultimo_uso_em ? `; último uso em ${dataHora(s.ultimo_uso_em)}` : ''}.`;
+              if (s.aguardando_liberacao) {
+                const quem = textoLiberadores(s.liberadores);
+                t += ` AGUARDA A LIBERAÇÃO DA CHEFIA: ainda não assina.${quem ? ` Peça a: ${quem}.` : ''}`;
+              } else if (s.liberada_em) t += ` Liberada em ${dataHora(s.liberada_em)}${s.liberada_por_nome ? ` por ${s.liberada_por_nome}` : ''}.`;
               t += s.bloqueada ? ` BLOQUEADA desde ${dataHora(s.bloqueada_em)} (5 erros seguidos): trocar a senha NÃO desbloqueia — peça o desbloqueio à chefia.` : ` ${Number(s.tentativas_restantes)} tentativa(s) antes do bloqueio.`;
             }
             if (s.matricula_cadastrada === false) t += ' Seu cadastro está sem matrícula: peça à administração para completá-lo (sem ela não dá para assinar).';
@@ -8700,42 +8786,58 @@
             limpar(); erro('');
             $('saUsuario').value = (getCurrentUser() || {}).email || '';
             $('saSituacao').textContent = 'Consultando a situação da sua senha…';
+            situacaoSenha = null; mostrarCampos();   // os campos certos só aparecem depois de saber se é criar ou trocar
             const p = new Promise((res) => { resolver = res; });
             try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
             try { lucide.createIcons(); } catch (e) {}
-            $('saSenhaLogin').focus();
-            chamar('dfp_assinatura_minha_senha', {}).then(renderSituacao).catch(() => renderSituacao(null));
+            chamar('dfp_assinatura_minha_senha', {}).then((s) => { renderSituacao(s); $(modoTroca() ? 'saSenhaAtual' : 'saSenhaLogin').focus(); }).catch(() => renderSituacao(null));
             return p;
           }
           async function salvar() {
-            if (enviando) return;
-            const login = $('saSenhaLogin').value, nova = $('saNova').value, conf = $('saConfirma').value;
-            if (!login) { erro('Digite a sua senha de login (a de entrar no app).'); $('saSenhaLogin').focus(); return; }
+            if (enviando || !situacaoSenha) return;
+            const troca = modoTroca();
+            const login = $('saSenhaLogin').value, atual = $('saSenhaAtual').value, nova = $('saNova').value, conf = $('saConfirma').value;
+            if (!troca && !login) { erro('Digite a sua senha de login (a de entrar no app).'); $('saSenhaLogin').focus(); return; }
+            if (troca && !/^[0-9]{6}$/.test(atual)) { erro('Digite a sua senha de assinatura ATUAL (6 dígitos). Se a esqueceu, peça à administração para zerá-la.'); $('saSenhaAtual').focus(); return; }
             if (!/^[0-9]{6}$/.test(nova)) { erro('A senha de assinatura tem exatamente 6 dígitos (só números).'); $('saNova').focus(); return; }
             if (conf !== nova) { erro('As duas senhas de assinatura digitadas não conferem.'); $('saConfirma').value = ''; $('saConfirma').focus(); return; }
             enviando = true; erro('');
             const bt = $('saSalvar'); bt.disabled = true; bt.setAttribute('aria-busy', 'true');
-            const p = { senha_login: login, nova_senha: nova, confirmacao: conf, contexto: contexto() };
+            const p = troca ? { senha_atual: atual, nova_senha: nova, confirmacao: conf, contexto: contexto() } : { senha_login: login, nova_senha: nova, confirmacao: conf, contexto: contexto() };
             let r = null, err = null;
             try { r = await chamar('dfp_assinatura_definir_senha', { p }); } catch (e) { err = e; }
-            finally { p.senha_login = null; p.nova_senha = null; p.confirmacao = null; limpar(); enviando = false; bt.disabled = false; bt.removeAttribute('aria-busy'); }
+            finally { p.senha_login = null; p.senha_atual = null; p.nova_senha = null; p.confirmacao = null; limpar(); enviando = false; bt.disabled = false; bt.removeAttribute('aria-busy'); }
+            const foco = () => $(troca ? 'saSenhaAtual' : 'saSenhaLogin').focus();
             if (err) {
               if (err.rede) erro('Sem conexão com o servidor: a senha não foi gravada. Tente de novo com internet.');
               else if (err.hint === 'DFP_SENHA_FRACA') erro(`${mensagem(err)} Escolha 6 dígitos sem sequência, repetição, par repetido, palíndromo nem trecho da sua matrícula.`);
+              else if (err.hint === 'DFP_SENHA_ATUAL') erro('Para trocar a senha de assinatura, digite a senha de assinatura ATUAL (6 dígitos). Se a esqueceu, peça à administração para zerá-la e crie outra.');
               else erro(mensagem(err));
-              $('saSenhaLogin').focus();
+              foco();
               return;
             }
             if (r && r.status === 'recusado') {
-              if (r.codigo === 'SENHA_LOGIN_INCORRETA') erro(`Senha de login incorreta. ${Number(r.tentativas_restantes) || 0} tentativa(s) antes de ter de aguardar 15 minutos.`);
-              else if (r.codigo === 'SENHA_LOGIN_INDISPONIVEL') erro('Sua conta ainda não tem senha de login (por exemplo, entrou só com código por e-mail). Defina a senha de login em "Alterar senha" e volte aqui.');
-              else if (r.codigo === 'AGUARDE') erro(`Muitas tentativas com a senha de login: aguarde ${minutos(r.aguarde_segundos)} e tente de novo.`);
+              const cod = r.codigo;
+              if (cod === 'SENHA_LOGIN_INCORRETA') erro(`Senha de login incorreta. ${Number(r.tentativas_restantes) || 0} tentativa(s) antes de ter de aguardar 15 minutos.`);
+              else if (cod === 'SENHA_LOGIN_INDISPONIVEL') erro('Sua conta ainda não tem senha de login em condições de conferir (por exemplo, entrou só com código por e-mail). Defina ou redefina a senha de login em "Alterar senha" e volte aqui.');
+              else if (cod === 'SENHA_INCORRETA') erro(`Senha de assinatura atual incorreta. ${Number(r.tentativas_restantes) || 0} tentativa(s) antes do bloqueio. Se a esqueceu, peça à administração para zerá-la.`);
+              else if (cod === 'SENHA_BLOQUEADA') erro('Sua senha de assinatura está BLOQUEADA (5 erros seguidos): bloqueada não se troca. Peça o desbloqueio à chefia imediata; fica registrado.');
+              else if (cod === 'AGUARDE') erro(`Muitas tentativas${troca ? '' : ' com a senha de login'}: aguarde ${minutos(r.aguarde_segundos)} e tente de novo.`);
               else erro(r.mensagem || 'Recusado pelo servidor.');
-              $('saSenhaLogin').focus();
+              foco();
               return;
             }
             if (r && r.status === 'ok') {
-              showToast(r.acao === 'trocada' ? 'Senha de assinatura trocada.' : 'Senha de assinatura criada. Ela não fica guardada no aparelho.', 'success');
+              if (r.acao === 'trocada') showToast('Senha de assinatura trocada.', 'success');
+              else {
+                showToast('Senha de assinatura criada. Ela não fica guardada no aparelho.', 'success');
+                if (r.aguardando_liberacao !== false) {
+                  // a senha criada só assina depois que OUTRA pessoa (chefia imediata, direção ou administração) a libera
+                  let quem = '';
+                  try { quem = textoLiberadores((await chamar('dfp_assinatura_minha_senha', {})).liberadores); } catch (e) { /* o aviso segue sem os nomes */ }
+                  showToast(`Sua senha AGUARDA A LIBERAÇÃO da chefia: ainda não assina.${quem ? ` Peça a: ${quem}.` : ''}`, 'warning');
+                }
+              }
               if (r.bloqueada) showToast('Atenção: a sua assinatura continua BLOQUEADA — o desbloqueio é com a chefia imediata.', 'warning');
               atualizarMenu(true);
               fechar(true);
@@ -8872,11 +8974,13 @@
             if (!lista.length) { el.innerHTML = '<p class="text-slate-500">Nenhum servidor na sua equipe.</p>'; return; }
             el.innerHTML = lista.map((s) => {
               const sit = !s.senha_criada ? (s.zerada_em ? `zerada em ${escapeHtml(dataHora(s.zerada_em))}` : 'sem senha criada')
-                : s.bloqueada ? `<b class="text-rose-700">BLOQUEADA</b> desde ${escapeHtml(dataHora(s.bloqueada_em))}` : 'ativa';
-              return `<div class="rounded-xl border ${s.bloqueada ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white'} p-2.5 flex flex-wrap items-center justify-between gap-2" data-senha-servidor="${escapeHtml(s.servidor_id)}">
+                : s.bloqueada ? `<b class="text-rose-700">BLOQUEADA</b> desde ${escapeHtml(dataHora(s.bloqueada_em))}`
+                : s.aguardando_liberacao ? `<b class="text-amber-800">AGUARDA LIBERAÇÃO</b> (criada em ${escapeHtml(dataHora(s.criada_em))})` : 'ativa';
+              return `<div class="rounded-xl border ${s.bloqueada ? 'border-rose-300 bg-rose-50' : s.aguardando_liberacao ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'} p-2.5 flex flex-wrap items-center justify-between gap-2" data-senha-servidor="${escapeHtml(s.servidor_id)}">
                 <div class="min-w-0"><div class="font-extrabold text-slate-900 break-words">${escapeHtml(s.nome || '')}</div>
                 <div class="text-[11px] text-slate-600">${escapeHtml([s.matricula ? 'mat. ' + s.matricula : '', s.coord, s.papel].filter(Boolean).join(' · '))} · ${sit}</div></div>
                 <div class="flex flex-wrap gap-1.5">
+                  ${s.senha_criada && s.aguardando_liberacao && s.pode_liberar ? `<button type="button" data-senha-acao="liberar" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-emerald-600 text-white">Liberar senha</button>` : ''}
                   ${s.bloqueada ? `<button type="button" data-senha-acao="desbloquear" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-amber-500 text-slate-950">Desbloquear</button>` : ''}
                   ${s.pode_zerar && s.senha_criada ? `<button type="button" data-senha-acao="zerar" data-servidor="${escapeHtml(s.servidor_id)}" data-nome="${escapeHtml(s.nome || '')}" class="${BTN} bg-white border border-rose-300 text-rose-800">Zerar senha</button>` : ''}
                 </div></div>`;
@@ -8885,14 +8989,19 @@
           }
           async function acaoSenha(acao, servidor, nome) {
             if (ocupado) return;
-            const motivo = await pedirMotivo(acao === 'zerar' ? `Zerar a senha de assinatura de ${nome}` : `Desbloquear a assinatura de ${nome}`,
-              acao === 'zerar' ? 'A senha atual deixa de valer na hora; o próprio servidor cria outra com a senha de login. Zerar não desbloqueia.'
-                : 'Libera a senha de assinatura bloqueada por 5 erros seguidos. Confirme antes que foi o próprio servidor quem errou.', acao === 'zerar' ? 'Zerar' : 'Desbloquear');
+            const motivo = await pedirMotivo(
+              acao === 'zerar' ? `Zerar a senha de assinatura de ${nome}` : acao === 'liberar' ? `Liberar a senha de assinatura de ${nome}` : `Desbloquear a assinatura de ${nome}`,
+              acao === 'zerar' ? 'A senha atual deixa de valer na hora e a liberação é desfeita; o próprio servidor cria outra com a senha de login, e a chefia a libera. Zerar não desbloqueia.'
+                : acao === 'liberar' ? 'A senha foi criada pelo servidor e ainda não assina. Antes de liberar, CONFIRME com ele (pessoalmente ou por telefone) que foi ele quem a criou, e escreva aqui como confirmou. Liberar não desbloqueia.'
+                : 'Libera a senha de assinatura bloqueada por 5 erros seguidos. Confirme antes que foi o próprio servidor quem errou. Desbloquear não libera uma senha que aguarda liberação.',
+              acao === 'zerar' ? 'Zerar' : acao === 'liberar' ? 'Liberar' : 'Desbloquear');
             if (!motivo) return;
             ocupado = true;
             try {
-              const r = await chamar(acao === 'zerar' ? 'dfp_assinatura_zerar_senha' : 'dfp_assinatura_desbloquear_senha', { p: { servidor_id: servidor, motivo } });
+              const rpc = acao === 'zerar' ? 'dfp_assinatura_zerar_senha' : acao === 'liberar' ? 'dfp_assinatura_liberar_senha' : 'dfp_assinatura_desbloquear_senha';
+              const r = await chamar(rpc, { p: { servidor_id: servidor, motivo } });
               showToast(acao === 'zerar' ? (r && r.zerada ? 'Senha zerada: o servidor cria outra com a senha de login.' : (r && r.mensagem) || 'Nada a zerar.')
+                : acao === 'liberar' ? (r && r.liberada ? `Senha liberada: ${nome} já pode assinar.` : (r && r.mensagem) || 'A senha não estava aguardando liberação.')
                 : (r && r.desbloqueada ? 'Assinatura desbloqueada.' : (r && r.mensagem) || 'A senha não estava bloqueada.'), 'success');
             } catch (e) { showToast(mensagem(e), 'error'); }
             finally { ocupado = false; }
@@ -9000,12 +9109,14 @@
           const pp = pendencias && pendenciasDe === Particao.rotulo() ? pendencias : null;
           const pedidos = (pp && pp.pedidos_para_decidir) || [];
           const senhas = (pp && pp.senhas_bloqueadas) || [];
-          if (!disponivel() || !isChefia(me) || (!pedidos.length && !senhas.length)) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+          const liberar = (pp && pp.senhas_aguardando_liberacao) || [];   // revisão de segurança 1 (A1): só quem a pessoa pode liberar
+          if (!disponivel() || !isChefia(me) || (!pedidos.length && !senhas.length && !liberar.length)) { el.classList.add('hidden'); el.innerHTML = ''; return; }
           el.className = 'rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950';
           el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-extrabold flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4"></i> Precisa de você — assinaturas da equipe</h3>
               <button type="button" id="btnAbrirAssinaturasEquipe" class="${BTN} dfp-navy text-white">Abrir e decidir</button></div>`
             + pedidos.map((p) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-pedido-decidir="${escapeHtml(p.id)}"><b>Pedido para alterar</b> a ficha ${rotuloFichaPedido(p)}, de ${escapeHtml(p.solicitante_nome || '')} (${escapeHtml(dataHora(p.criado_em))}).</p>`).join('')
-            + senhas.map((s) => `<p class="rounded-lg bg-white border border-rose-200 p-2 break-words" data-senha-bloqueada="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura bloqueada:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''} desde ${escapeHtml(dataHora(s.bloqueada_em))}.</p>`).join('');
+            + senhas.map((s) => `<p class="rounded-lg bg-white border border-rose-200 p-2 break-words" data-senha-bloqueada="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura bloqueada:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''} desde ${escapeHtml(dataHora(s.bloqueada_em))}.</p>`).join('')
+            + liberar.map((s) => `<p class="rounded-lg bg-white border border-amber-200 p-2 break-words" data-senha-aguardando-liberacao="${escapeHtml(s.servidor_id)}"><b>Senha de assinatura aguardando a sua liberação:</b> ${escapeHtml(s.nome || '')}${s.matricula ? ` (mat. ${escapeHtml(s.matricula)})` : ''}, criada em ${escapeHtml(dataHora(s.criada_em))}. Confirme com o servidor que foi ele quem a criou, e então libere.</p>`).join('');
           try { lucide.createIcons(); } catch (e) {}
           $('btnAbrirAssinaturasEquipe').addEventListener('click', () => PainelChefia.abrir());
         }
@@ -9052,7 +9163,7 @@
         }
 
         return { validarEsperaAssinatura, invalidarPendencias, assinarEGerar, aoAbrirFicha, carregarValidas, situacaoDaLista, mesclar, atualizarPendencias, renderPaineis, atualizarMenu,
-          baixarPdfDaLista, usarVersaoDoServidor, abrirPedido: (d) => PedidoAlteracao.abrir(d), abrirSenha: () => SenhaAssinatura.abrir(),
+          propriaNoRegime, avisoPropriaFicha: AVISO_PROPRIA_FICHA, baixarPdfDaLista, usarVersaoDoServidor, abrirPedido: (d) => PedidoAlteracao.abrir(d), abrirSenha: () => SenhaAssinatura.abrir(),
           abrirPainelChefia: () => PainelChefia.abrir(), situacao: (id) => situacao(id), aplicarSituacao
         };
       })();
@@ -9231,8 +9342,17 @@
         document.getElementById('modalDetalhe').classList.remove('hidden');
         lucide.createIcons();
 
+        if (isChefia(me) && AssinaturaRelatorio.propriaNoRegime(d, null)) {
+          ['btnModalValidar', 'btnModalNaoValidar'].forEach((id) => { const b = document.getElementById(id); if (b) { b.classList.add('hidden'); b.disabled = true; } });
+          const aviso = document.createElement('p');
+          aviso.className = 'rounded-lg bg-white border border-amber-300 p-2 text-xs font-bold text-amber-950';
+          aviso.setAttribute('data-nota-assinatura', 'propria');
+          aviso.textContent = AssinaturaRelatorio.avisoPropriaFicha;
+          const bx = document.getElementById('btnModalValidar'); if (bx && bx.parentNode) bx.parentNode.parentNode.insertBefore(aviso, bx.parentNode);
+        }
         if (isChefia(me)) {
           document.getElementById('btnModalValidar').addEventListener('click', () => {
+            if (!chefiaPodeAgirNaFicha(d, 'validar')) return;
             d.validacaoStatus = 'Validada';
             d.validacaoParecer = document.getElementById('modalChefiaParecer').value.trim();
             d.validacaoData = nowDateTimeBR();
@@ -9244,6 +9364,7 @@
             showToast(`Ação fiscal ${d.numeroFicha || ''} validada!`, 'success');
           });
           document.getElementById('btnModalNaoValidar').addEventListener('click', () => {
+            if (!chefiaPodeAgirNaFicha(d, 'devolver', document.getElementById('modalChefiaParecer').value)) return;
             d.validacaoStatus = 'Não Validada';
             d.validacaoParecer = document.getElementById('modalChefiaParecer').value.trim();
             d.validacaoData = nowDateTimeBR();
@@ -9273,6 +9394,17 @@
           AssinaturaRelatorio.situacao(d.id).then((sit) => {
             const bv = document.getElementById('btnModalValidar');
             if (!bv || document.getElementById('modalDetalhe').classList.contains('hidden')) return;
+            if (AssinaturaRelatorio.propriaNoRegime(d, sit)) {   // A2: a própria ficha no regime da assinatura (sabido só agora, pela situação do servidor)
+              ['btnModalValidar', 'btnModalNaoValidar'].forEach((id) => { const b = document.getElementById(id); if (b) { b.classList.add('hidden'); b.disabled = true; } });
+              if (!document.querySelector('[data-nota-assinatura="propria"]')) {
+                const av = document.createElement('p');
+                av.className = 'rounded-lg bg-white border border-amber-300 p-2 text-xs font-bold text-amber-950';
+                av.setAttribute('data-nota-assinatura', 'propria');
+                av.textContent = AssinaturaRelatorio.avisoPropriaFicha;
+                bv.parentNode.parentNode.insertBefore(av, bv.parentNode);
+              }
+              return;
+            }
             if (!AssinaturaRelatorio.validarEsperaAssinatura(sit)) reexibir();
             AssinaturaRelatorio.aplicarSituacao(d, sit);
             const nota = document.createElement('p');
@@ -11637,6 +11769,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('btnChefiaValidar').addEventListener('click', () => {
         const d = collectFichaIntoDemanda(false);
         if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }   // QA-1: nunca em silêncio
+        if (!chefiaPodeAgirNaFicha(d, 'validar')) return;
         const me = getCurrentUser();
         d.validacaoStatus = 'Validada';
         d.validacaoParecer = document.getElementById('chefiaParecer').value.trim();
@@ -11651,6 +11784,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
       document.getElementById('btnChefiaNaoValidar').addEventListener('click', () => {
         const d = collectFichaIntoDemanda(false);
         if (!d) { avisoFichaNaoGuardada('nao_encontrada'); return; }   // QA-1: nunca em silêncio
+        if (!chefiaPodeAgirNaFicha(d, 'devolver', document.getElementById('chefiaParecer').value)) return;
         const me = getCurrentUser();
         d.validacaoStatus = 'Não Validada';
         d.validacaoParecer = document.getElementById('chefiaParecer').value.trim();

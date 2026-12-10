@@ -58,8 +58,9 @@ A troca fica na auditoria com o meio de confirmação usado (senha atual ou cód
 ### Senha de assinatura (menu do usuário, 2.14.2)
 É a senha de **6 dígitos** com que você assina o relatório da ficha no app — a **assinatura eletrônica interna do DFP**. Ela não tem validade pública: a assinatura oficial continua sendo a do **SEI**. É diferente da senha de login.
 1. Toque no círculo com as suas iniciais → **Senha de assinatura** (precisa de internet). A tela mostra a situação: sem senha, ativa, bloqueada ou zerada pela administração.
-2. Digite a sua **senha de login** (a de entrar no app) e a **nova senha de assinatura** duas vezes. O servidor recusa senhas fáceis: sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula.
+2. **Criar:** digite a sua **senha de login** (a de entrar no app) e a **nova senha de assinatura** duas vezes. **Trocar:** digite a sua **senha de assinatura atual** (não a de login) e a nova duas vezes; se a esqueceu, a administração a zera. O servidor recusa senhas fáceis: sequências (123456), repetições (111111), pares (121212) e trechos da sua matrícula.
 3. Toque em **Criar senha** (ou **Trocar senha**).
+4. **Senha criada aguarda a liberação:** ela só assina depois que outra pessoa — a chefia imediata, a direção ou a administração — a **libera**, confirmando com você que foi você quem a criou (a tela mostra quem libera). Até lá, assinar entrega só o rascunho "NÃO ASSINADO". A chefia libera em **Assinaturas da equipe** › **Liberar senha** (com motivo), e a pendência aparece em "Precisa de você".
 Ninguém vê a sua senha — nem a administração: o servidor guarda só um resumo. Ela **não fica guardada no aparelho**. Cinco erros seguidos ao assinar **bloqueiam** a assinatura; quem desbloqueia é a chefia imediata (com motivo). A administração pode **zerar** a senha (por exemplo, se alguém a viu): aí você cria outra com a senha de login. Cinco erros de senha de login nesta tela, em 15 minutos, pedem para aguardar 15 minutos. Conta que entra só por código de e-mail, sem senha de login, cria a senha de login antes (**Alterar senha**).
 
 ### Como instalar no celular

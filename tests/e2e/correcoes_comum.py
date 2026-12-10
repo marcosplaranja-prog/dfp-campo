@@ -89,6 +89,9 @@ def criar_senha_assinatura(uid):
     r = rpc_como(uid, 'dfp_assinatura_definir_senha', {'p': {'senha_login': SENHA[uid], 'nova_senha': PIN_ASSINATURA[uid],
                                                               'confirmacao': PIN_ASSINATURA[uid]}})
     assert r.get('data') and r['data'].get('status') == 'ok', r
+    # revisão de segurança 1 (A1): a senha criada nasce aguardando liberação — a administração a libera (como a chefia faria, com motivo)
+    r = rpc_como('u_admin', 'dfp_assinatura_liberar_senha', {'p': {'servidor_id': uid, 'motivo': 'Confirmado com o servidor (teste).'}})
+    assert r.get('data') and r['data'].get('status') == 'ok', r
 
 
 def assinar_relatorio(page, uid, timeout=25000):

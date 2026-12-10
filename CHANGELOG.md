@@ -60,8 +60,26 @@
   assinatura na ficha e no detalhe; **"Precisa de você — assinaturas da equipe"** na Distribuição; **Menu › Assinaturas da equipe**:
   autorizar/recusar pedidos com motivo, desbloquear senha (zerar: só administração), conferir relatório pelo código (e o PDF recebido).
 - "Não, só gerar o despacho" virou "Não, só assinar e gerar o relatório".
+- **Revisão de segurança 1 no app** (delta do contrato §14):
+  - **Senha de assinatura:** *criar* pede a senha de login e a senha nasce **aguardando a liberação** da chefia (a tela mostra a
+    situação e a lista de quem libera; assinar antes dela entrega só o rascunho "NÃO ASSINADO" com a explicação, sem gastar tentativa);
+    *trocar* pede a senha de assinatura **atual** (`senha_atual`), nunca a de login, e trata `DFP_SENHA_ATUAL`, `SENHA_INCORRETA`,
+    `SENHA_BLOQUEADA` e `AGUARDE`. Os campos certos só aparecem depois de a situação da senha ser consultada.
+  - **Chefia:** botão **Liberar senha** (com motivo de 10+ caracteres) em "Assinaturas da equipe" para quem `pode_liberar`, e
+    "Precisa de você" lista as senhas aguardando liberação (`senhas_aguardando_liberacao`).
+  - **Própria ficha (A2):** a chefia que é a fiscal da ficha, no regime da assinatura, não vê "Validar" nem "Não Validar" (ficha e
+    detalhe do repositório), com o aviso para usar "Pedir para alterar"; o banco recusa com `DFP_PROPRIA_FICHA`.
+  - **Devolução (B1):** devolver ficha assinada exige parecer de 15+ caracteres (`DFP_PARECER_DEVOLUCAO`); a ficha "Não Validada"
+    regravada como "Concluída" pelo próprio fiscal responsável volta a "Pendente" em qualquer papel (M4, `fichaComoGravada`).
+  - **Recusas definitivas na fila:** `DFP_PROPRIA_FICHA`, `DFP_PARECER_DEVOLUCAO` e `DFP_REDISTRIBUICAO_CONCLUIDA` não são
+    reenviadas sozinhas e explicam o que fazer (I1: para passar a ficha concluída a outro fiscal, reabrir na mesma gravação).
+  - **Assinatura substituída (B3) e PDF (B2):** `DFP_ASSINATURA_SUBSTITUIDA` ao assinar recarrega a ficha e abre a assinatura de novo
+    **com chave nova** (uma única nova tentativa, sem laço); ao registrar o PDF, `DFP_ASSINATURA_SUBSTITUIDA` e `DFP_PDF_NAO_ENCONTRADO`
+    avisam e não repetem. Evidências (M1) já subiam no caminho `<município>/<ficha>/<sha256>.<ext>` e sem imagem embutida: sem mudança.
 
 ### Testes
+- `run_assinatura_relatorio`: novo cenário `liberacao_troca` (criar aguardando liberação, assinar antes dela, liberação pela chefia, trocar com a
+  senha atual) e parecer curto na devolução; as senhas criadas pela suíte agora são liberadas pela chefia.
 - Nova suíte `tests/e2e/run_assinatura_relatorio.py` (celular 390x844 e 360x740, banco real): fluxo completo, fila sem laço, sem rede,
   bloqueio/desbloqueio/zerar, devolução, verificação por código, PDF assinado real, nada de senha guardada, layout. No `ci-local.sh` e no CI
   (16 suítes). Mutações M9–M12 em `tests/e2e/mutacoes.py` (toque duplo, ficha travada, laço da fila, rascunho sem marca).

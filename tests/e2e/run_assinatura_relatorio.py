@@ -119,10 +119,17 @@ def erro_senha(page):
     return page.inner_text('#saErro')
 
 
+def liberar_senha(uid, quem='u_coord'):
+    """revisão de segurança 1 (A1): a senha criada nasce AGUARDANDO LIBERAÇÃO; outra pessoa (a chefia) a libera, com motivo"""
+    r = rpc(quem, 'dfp_assinatura_liberar_senha', {'p': {'servidor_id': uid, 'motivo': 'Confirmado por telefone com o servidor (teste).'}})
+    assert r.get('data') and r['data'].get('status') == 'ok', r
+
+
 def criar_senha_tela(page, uid):
     abrir_menu_senha(page)
     preencher_senha(page, C.SENHA[uid], PIN[uid])
     page.wait_for_selector('#dlgSenhaAssinatura', state='hidden', timeout=10000)
+    liberar_senha(uid)
 
 
 def liberar_limite(uid):
@@ -134,6 +141,7 @@ def liberar_limite(uid):
 def criar_senha_rpc(uid):
     r = rpc(uid, 'dfp_assinatura_definir_senha', {'p': {'senha_login': C.SENHA[uid], 'nova_senha': PIN[uid], 'confirmacao': PIN[uid]}})
     assert r.get('data') and r['data'].get('status') == 'ok', r
+    liberar_senha(uid)
 
 
 def ficha_concluir(page, razao, irreg=SEM_IRREG):
@@ -234,6 +242,8 @@ def fluxo_completo(b, s):
     preencher_senha(page, C.SENHA['u_fiscal'], PIN['u_fiscal'])
     page.wait_for_selector('#dlgSenhaAssinatura', state='hidden', timeout=10000)
     assert sql("select count(*) from app.assinatura_senhas where servidor_id = 'u_fiscal' and resumo is not null") == '1'
+    assert sql("select liberada_em is null from app.assinatura_senhas where servidor_id = 'u_fiscal'") == 't', 'a senha criada nasce aguardando liberação'
+    liberar_senha('u_fiscal')
     ok('senha de assinatura: criada pelo menu com a senha de login; senha fácil (123456), senha de login errada e confirmação diferente '
        'recusadas com a mensagem certa; campos limpos a cada envio (one-time-code / current-password)')
 
@@ -591,6 +601,12 @@ def devolucao(b, s):
     p2.wait_for_selector('#chefiaAssinaturaNota:not(.hidden)', timeout=10000)
     assert 'Relatório assinado' in p2.inner_text('#chefiaAssinaturaNota') and p2.is_visible('#btnChefiaValidar')
     assert p2.is_disabled('#fvRazaoSocial') and not p2.is_disabled('#chefiaParecer'), 'travada para a chefia, mas a validação continua livre'
+    # revisão de segurança 1 (B1): devolver ficha ASSINADA exige o parecer (≥ 15 caracteres) — com parecer curto, nada é gravado
+    p2.fill('#chefiaParecer', 'curto')
+    p2.click('#btnChefiaNaoValidar')
+    p2.wait_for_timeout(700)
+    assert sql(f"select validacao_status from dfp_demandas where id = '{did}'") != 'Não Validada', 'parecer curto não devolve ficha assinada'
+    assert 'mínimo de 15' in p2.inner_text('#toastContainer'), p2.inner_text('#toastContainer')
     p2.fill('#chefiaParecer', 'Falta a foto da fachada do estabelecimento.')
     p2.click('#btnChefiaNaoValidar')
     assert C.esperar(lambda: sql(f"select validacao_status from dfp_demandas where id = '{did}'") == 'Não Validada', 15)
@@ -697,21 +713,106 @@ def pdf_assinado_real(b, s):
     ok('PDF assinado (gerador real): bloco com o travessão e os acentos certos, código no rodapé e o SHA-256 do arquivo baixado = o registrado')
 
 
+# ------------------------------------------------------------------------------------------------------------------- liberação e troca (revisão de segurança 1, A1)
+def liberacao_troca(b, s):
+    """a senha CRIADA nasce aguardando a liberação da chefia (criar = senha de login; a assinatura é recusada e o app explica);
+    a chefia a libera com motivo; TROCAR exige a senha de assinatura ATUAL (e não a de login)"""
+    sql("delete from app.assinatura_senhas where servidor_id = 'u_fiscal2'")
+    ctx = contexto(b)
+    page = pagina(ctx, s)
+    C.entrar(page, 'u_fiscal2')
+    # criar: pede a senha de LOGIN; depois, "aguarda a liberação" (com a lista de quem libera)
+    abrir_menu_senha(page)
+    assert page.is_visible('#saLinhaLogin') and not page.is_visible('#saLinhaAtual'), 'sem senha: criar pede a senha de login'
+    preencher_senha(page, C.SENHA['u_fiscal2'], PIN['u_fiscal2'])
+    page.wait_for_selector('#dlgSenhaAssinatura', state='hidden', timeout=10000)
+    assert sql("select liberada_em is null from app.assinatura_senhas where servidor_id = 'u_fiscal2'") == 't'
+    abrir_menu_senha(page)
+    t = page.inner_text('#saSituacao')
+    assert 'AGUARDA A LIBERAÇÃO' in t, t
+    page.click('#saCancelar')
+    ok('criar a senha pede a senha de login e ela nasce aguardando a liberação da chefia (a tela de senha mostra "AGUARDA A LIBERAÇÃO")')
+    # assinar antes da liberação: o app explica e entrega só o rascunho NÃO assinado
+    did = ficha_concluir(page, 'Floricultura Fictícia da Liberação Ltda')
+    n0 = len(chamadas('dfp_relatorio_assinar', did))
+    page.evaluate("() => { window.__pdfTextos = []; }")
+    tocar_assinar(page)
+    page.wait_for_selector('#fichaFinalResultado', state='visible', timeout=40000)
+    txt = page.inner_text('#fichaFinalResultado')
+    assert 'aguarda a liberação' in txt and 'NÃO assinado' in txt, txt
+    assert len(chamadas('dfp_relatorio_assinar', did)) == n0 and not assinatura_bd(did), 'nada é assinado antes da liberação'
+    ok('assinar antes da liberação: o app explica ("aguarda a liberação da chefia") e entrega só o rascunho NÃO assinado; nenhuma assinatura')
+    # a chefia vê em "Precisa de você" e libera, com motivo
+    ctx2 = contexto(b)
+    p2 = pagina(ctx2, s)
+    C.entrar(p2, 'u_coord')
+    C.ir_aba(p2, 'distribuicao')
+    p2.wait_for_selector('#distAssinaturas [data-senha-aguardando-liberacao="u_fiscal2"]', timeout=20000)
+    p2.click('#btnMenuUsuario')
+    p2.click('#btnMenuAssinaturasEquipe')
+    p2.wait_for_selector('#dlgAssinaturasEquipe[open] [data-senha-acao="liberar"][data-servidor="u_fiscal2"]', timeout=15000)
+    p2.click('[data-senha-acao="liberar"][data-servidor="u_fiscal2"]')
+    p2.fill('#maMotivo', 'curto')
+    p2.click('#maConfirmar')
+    assert sql("select liberada_em is null from app.assinatura_senhas where servidor_id = 'u_fiscal2'") == 't', 'motivo curto não libera'
+    p2.fill('#maMotivo', 'Liguei para o fiscal e ele confirmou que criou a senha.')
+    p2.click('#maConfirmar')
+    assert C.esperar(lambda: sql("select liberada_em is not null from app.assinatura_senhas where servidor_id = 'u_fiscal2'") == 't', 15)
+    ctx2.close()
+    ok('a chefia vê a senha aguardando liberação em "Precisa de você" e a libera com motivo (≥ 10 caracteres) em "Assinaturas da equipe"')
+    # trocar: pede a senha de assinatura ATUAL; atual errada é recusada; atual certa troca (e a de login não aparece)
+    page.wait_for_timeout(62000)   # limite por minuto do servidor
+    abrir_menu_senha(page)
+    assert page.is_visible('#saLinhaAtual') and not page.is_visible('#saLinhaLogin'), 'com senha criada, trocar pede a senha de assinatura atual'
+    nova = '927351'
+    page.fill('#saSenhaAtual', '111110')
+    page.fill('#saNova', nova)
+    page.fill('#saConfirma', nova)
+    page.click('#saSalvar')
+    t = erro_senha(page)
+    assert 'atual incorreta' in t and 'tentativa' in t, t
+    assert page.input_value('#saSenhaAtual') == '' and page.input_value('#saNova') == '', 'campos limpos depois de cada envio'
+    page.fill('#saSenhaAtual', PIN['u_fiscal2'])
+    page.fill('#saNova', nova)
+    page.fill('#saConfirma', nova)
+    page.click('#saSalvar')
+    page.wait_for_selector('#dlgSenhaAssinatura', state='hidden', timeout=10000)
+    ultima = chamadas('dfp_assinatura_definir_senha')[-1]['args']['p']
+    assert 'senha_atual' in ultima and 'senha_login' not in ultima, list(ultima)
+    PIN['u_fiscal2'] = nova
+    ok('trocar a senha: pede a senha de assinatura ATUAL (nunca a de login); atual errada é recusada com a contagem; a certa troca')
+    # liberada, a senha assina
+    tocar_assinar(page)
+    esperar_dialogo(page)
+    assinar_no_dialogo(page, PIN['u_fiscal2'])
+    assert len(assinatura_bd(did)) == 1
+    ok('liberada, a senha (já trocada) assina o relatório')
+    ctx.close()
+
+
 # ------------------------------------------------------------------------------------------------------------------- sem vazamento
 def sem_vazamento(b, s):
-    segredos = [PIN['u_fiscal'], PIN['u_fiscal2'], PIN['u_coord'], C.SENHA['u_fiscal'], C.SENHA['u_fiscal2'], C.SENHA['u_coord']]
+    nova_pin = '927351'   # fictícia e não trivial: a troca exige a senha de assinatura ATUAL (revisão de segurança 1, A1)
+    segredos = [PIN['u_fiscal'], PIN['u_fiscal2'], PIN['u_coord'], nova_pin, C.SENHA['u_fiscal'], C.SENHA['u_fiscal2'], C.SENHA['u_coord']]
     ctx = contexto(b)
     page = pagina(ctx, s)
     C.entrar(page, 'u_fiscal')
     liberar_limite('u_fiscal')
-    # troca a senha de assinatura (senha de login + nova) e assina uma ficha neste aparelho
+    # troca a senha de assinatura (senha de assinatura ATUAL + nova) e assina uma ficha neste aparelho
+    if sql("select count(*) from app.assinatura_senhas where servidor_id = 'u_fiscal' and resumo is not null") != '1':
+        criar_senha_rpc('u_fiscal')
     abrir_menu_senha(page)
-    preencher_senha(page, C.SENHA['u_fiscal'], PIN['u_fiscal'])
+    assert page.is_visible('#saLinhaAtual') and not page.is_visible('#saLinhaLogin'), 'com senha criada, a troca pede a senha de assinatura atual'
+    page.fill('#saSenhaAtual', PIN['u_fiscal'])
+    page.fill('#saNova', nova_pin)
+    page.fill('#saConfirma', nova_pin)
+    page.click('#saSalvar')
     page.wait_for_selector('#dlgSenhaAssinatura', state='hidden', timeout=10000)
+    PIN['u_fiscal'] = nova_pin   # a senha trocada é a que vale para os cenários seguintes (layout)
     ficha_concluir(page, 'Ótica Fictícia Sem Vazamento Ltda')
     tocar_assinar(page)
     esperar_dialogo(page)
-    assinar_no_dialogo(page, PIN['u_fiscal'])
+    assinar_no_dialogo(page, nova_pin)
     page.wait_for_timeout(1500)
     dump = page.evaluate("""async () => {
       const out = [];
@@ -808,7 +909,7 @@ def main():
     procs = C.subir()
     s = C.Suite('ASSINATURA DO RELATÓRIO v2.14.2 (celular 390x844 e 360x740)')
     so = [x for x in os.environ.get('DFP_CU_CENARIOS', '').split(',') if x]
-    cenarios = [fluxo_completo, fila_sem_laco, sem_rede, devolucao, verificacao, pdf_assinado_real, bloqueio, sem_vazamento, layout]
+    cenarios = [fluxo_completo, fila_sem_laco, sem_rede, devolucao, verificacao, pdf_assinado_real, bloqueio, liberacao_troca, sem_vazamento, layout]
     try:
         with sync_playwright() as p:
             b = C.navegador(p)
