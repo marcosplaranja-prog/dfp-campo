@@ -3231,7 +3231,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.3' };
+      const VERSAO_PADRAO = { versao: '2.14.4' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -10227,6 +10227,8 @@
             { k: 'auto_num', rotulo: 'Nº do auto de infração (formato em linhas)', aliases: ['numai', 'nai', 'numeroauto', 'autodeinfracao', 'auto', 'ai'] }
           ]
         };
+        // o rótulo de cada campo (o que o "baixar modelo" escreve no cabeçalho) sempre vale como nome da coluna: o app lê de volta o próprio modelo
+        Object.keys(CAMPOS).forEach((t) => CAMPOS[t].forEach((c) => { const a = chave(c.rotulo); if (!c.aliases.includes(a)) c.aliases.push(a); }));
         const VAZIO = /^(n\/?i|n\/?a|s\/?n|-+|sem informa[cç][aã]o|n[aã]o informad[oa]|\?+)$/i;
         function texto(v) {
           if (v == null) return '';

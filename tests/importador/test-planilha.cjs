@@ -135,5 +135,23 @@ test('modelo: cabeçalho que o próprio núcleo reconhece', () => {
     const obrig = N.CAMPOS[tipo].filter((c) => c.obrig).map((c) => c.k);
     for (const k of obrig) assert.ok(m[k] >= 0, `${tipo}: ${k}`);
     assert.ok(N.acharCabecalho([cab, ex], tipo) === 0, tipo);
+    // toda coluna do modelo vira um campo, cada uma no seu (nenhuma fica sem leitura, nenhum campo repete coluna)
+    const usados = Object.values(m).filter((i) => i >= 0);
+    assert.equal(usados.length, cab.length, `${tipo}: colunas do modelo não reconhecidas: ${cab.filter((_, i) => !usados.includes(i)).join(', ')}`);
+    assert.equal(new Set(usados).size, usados.length, `${tipo}: coluna usada por dois campos`);
   }
+});
+
+test('modelo preenchido (rótulos do modelo) vira linhas completas, de ponta a ponta', () => {
+  const [cab, ex] = N.modelo('fichas');
+  const mapa = N.mapear(cab, 'fichas');
+  const r = N.montar('fichas', [cab, ex], 0, mapa, 'Modelo', 0);
+  assert.equal(r.linhas.length, 1);
+  const l = r.linhas[0];
+  assert.equal(l.razao, 'Empresa Exemplo Ltda');
+  assert.equal(l.fiscal_matricula, '1000000-3');
+  assert.equal(l.origem, 'Ofício');
+  assert.equal(l.referencia, 'PROC-000123/2026');
+  assert.equal(l.intimacao_num, '12345');
+  assert.equal(l.data, '2026-09-25');
 });

@@ -13,7 +13,7 @@
 #               + relatório `deno lint` / `deno fmt --check` de supabase/functions, agente, tests e ferramentas (NÃO falha)
 #   sql         supabase/tests/rodar_testes.sh num banco DESCARTÁVEL ($DFP_TEST_DB, _novo e _v1; apagados no fim)
 #   deno        deno test tests/ (fixtures de assinatura fictícias geradas na hora por tests/assinatura/gerar_fixtures.py)
-#   importador  node --test tests/importador/
+#   importador  node --test tests/importador/ tests/importador/test-planilha.cjs (a pasta sozinha só roda o index.js: 40 testes)
 #   agente      cd agente && deno task testar
 #   novidades   node scripts/conferir-novidades.mjs + node scripts/gerar-icones.mjs --conferir (conferências do preparar-publicacao.sh)
 #   e2e         as 17 suítes tests/e2e/run_*.py no Chrome sem interface, incluindo run_sw (PWA offline), as 2 da Fase 0.5
@@ -246,11 +246,11 @@ etapa_deno() {
 
 # ------------------------------------------------------------------------------------------------------------------- importador
 etapa_importador() {
-  titulo "importador: node --test tests/importador/"
+  titulo "importador: node --test tests/importador/ (+ test-planilha.cjs)"
   local t0 rc p f
   t0=$(date +%s)
   falta importador "$t0" node && return
-  node --test tests/importador/ >"$LOGS/importador.log" 2>&1
+  node --test tests/importador/ tests/importador/test-planilha.cjs >"$LOGS/importador.log" 2>&1
   rc=$?
   p=$(grep -E '^# pass ' "$LOGS/importador.log" | grep -oE '[0-9]+' | tail -1)
   f=$(grep -E '^# fail ' "$LOGS/importador.log" | grep -oE '[0-9]+' | tail -1)

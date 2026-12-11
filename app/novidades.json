@@ -1,5 +1,31 @@
 [
   {
+    "versao": "2.14.4",
+    "data": "2026-12-11",
+    "titulo": "Importar planilha: o modelo para baixar agora é lido de volta sem erro",
+    "destaques": [
+      {
+        "icone": "file-spreadsheet",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "contribuintes"
+        },
+        "texto": "Importar planilha: o arquivo feito a partir do \"baixar modelo\" agora é reconhecido (antes dizia que faltava a coluna da razão social)."
+      },
+      {
+        "icone": "info",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Ajuste na importação de planilhas da chefia. Nada muda para você em campo."
+      }
+    ]
+  },
+  {
     "versao": "2.14.3",
     "data": "2026-12-10",
     "titulo": "Importar planilhas: a chefia carrega empresas, fichas antigas e documentos fiscais em papel por XLS, XLSX ou CSV",

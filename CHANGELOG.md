@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.14.4 — 2026-12-11 · Importação de planilhas: o modelo para baixar é lido de volta
+
+- **Correção:** o arquivo feito a partir do "baixar modelo" era recusado ("Não achei o cabeçalho esperado… falta a coluna: Razão social / nome"):
+  os rótulos escritos no modelo não estavam entre os nomes de coluna aceitos. Agora o rótulo de cada campo vale sempre como nome da coluna.
+- **Teste:** todas as colunas do modelo de cada tipo precisam ser reconhecidas, cada uma num campo, e o modelo preenchido vira a linha completa.
+  O teste que pegaria isso (`tests/importador/test-planilha.cjs`) **não rodava** no `ci-local.sh`: `node --test tests/importador/` só executa o
+  `index.js` (40 testes). O `ci-local.sh` agora roda a pasta **e** o `test-planilha.cjs` (52 testes). A frase "40 testes, incluindo os 11 novos" do
+  registro da 2.14.3 estava errada: os 11 não eram executados pela pasta, e um deles já falhava.
+- Conferido com a planilha real do gestor (leitura local, só contagens): 20 colunas reconhecidas, 93 linhas, 4 fiscais; linhas sem data
+  (4) continuam recusadas, a menos que o gestor informe uma data padrão.
+
 ## 2.14.3 — 2026-12-10 · Importação de planilhas pela chefia (empresas, fichas antigas, documentos fiscais em papel)
 
 > **Banco e app vão juntos:** aplique `20261217000100_importacao_planilhas.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.3).
