@@ -369,9 +369,9 @@
           <p id="distSubtitulo" class="text-sm text-slate-600">Sinalize demandas para cada fiscal e acompanhe o andamento em tempo real.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <label class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition">
+          <label class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition" title="Demandas NOVAS para distribuir aos fiscais. Vistorias já feitas, empresas e documentos em papel: Empresas › Importar planilha…">
             <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-700"></i>
-            <span>Importar XLSX</span>
+            <span>Importar demandas (planilha)</span>
             <input id="inputImportXlsx" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
           </label>
           <button id="btnModeloXlsx" type="button" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-2.5 rounded-xl text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition" title="Baixar planilha modelo para importação">
@@ -1617,11 +1617,6 @@
           <p class="text-sm text-slate-600">Visão consolidada por estabelecimento com histórico de vistorias, licenciamento e datas de notificações, intimações e autos de infração.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <label class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
-            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-700"></i>
-            <span>Importar XLSX</span>
-            <input id="inputImportXlsxContrib" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
-          </label>
           <button id="btnImportarPlanilha" type="button" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Subir planilha (.xlsx, .xls, .csv) para o banco de empresas, fichas já realizadas e documentos fiscais em papel">
             <i data-lucide="upload" class="w-4 h-4 text-emerald-700"></i>
             <span>Importar planilha…</span>
@@ -3231,7 +3226,7 @@
       const STORAGE_KEY = 'dfp_campo_estado_v2';
       // v2.13.1 — versão DESTE código (a mesma do service worker e de app/novidades.json; scripts/conferir-novidades.mjs confere).
       // Escrita como "versao: 'X.Y.Z'" para scripts/nova-versao.sh atualizar junto com o service worker e o config.
-      const VERSAO_PADRAO = { versao: '2.14.4' };
+      const VERSAO_PADRAO = { versao: '2.14.5' };
       const VERSAO_APP = VERSAO_PADRAO.versao;
       const NOVIDADES_KEY = 'dfp_novidades_vista_v1';
       // Decidido ANTES de qualquer gravação desta abertura: instalação nova (nada guardado) grava a versão e não vê o painel;
@@ -6128,6 +6123,13 @@
         const parts = String(iso).split('-');
         return (parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(iso)).replace(/[<>"'&`]/g, '');
       }
+      // 2.14.5 — data da ficha para exibir: a ficha importada de planilha sem data traz dataNaoInformada (e data vazia)
+      const DATA_NAO_INFORMADA = 'data não informada';
+      function dataFichaBR(d) {
+        if (!d) return '—';
+        if (d.data || d.dataCriacao) return formatDateBR(d.data || d.dataCriacao);
+        return d.dataNaoInformada ? DATA_NAO_INFORMADA : '—';
+      }
 
       function statusBadge(status) {
         if (status === 'Concluída') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Concluída</span>';
@@ -6789,7 +6791,7 @@
         const fiscal = getUserById(d.fiscalId);
 
         document.getElementById('fichaDemandaId').value = d.id;
-        document.getElementById('fvData').value = d.data || todayISO();
+        document.getElementById('fvData').value = d.data || (d.dataNaoInformada ? '' : todayISO());
         document.getElementById('fvHorario').value = d.horario || nowTimeHM();
         document.getElementById('fvStatus').value = d.status || 'Em atendimento';
 
@@ -7190,7 +7192,7 @@
           delete d._erroSyncCodigo;
         }
 
-        d.data = document.getElementById('fvData').value || todayISO();
+        d.data = document.getElementById('fvData').value || (d.dataNaoInformada ? '' : todayISO());
         d.horario = document.getElementById('fvHorario').value || nowTimeHM();
         d.canal = getRadioValue('fvCanal') || ConfigTela.canais()[0];
         d.tipoAcao = getRadioValue('fvTipoAcao') || '1ª Diligência';
@@ -7436,7 +7438,7 @@
         doc.text(`Ficha Nº: ${d.numeroFicha || 'RASCUNHO'}`, 146, 12);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(50, 55, 60);
-        doc.text(`Data: ${formatDateBR(d.data)}  ${d.horario || ''}`, 146, 17);
+        doc.text(`Data: ${dataFichaBR(d)}  ${d.horario || ''}`, 146, 17);
         doc.text(`Status: ${d.status}`, 146, 22);
 
         doc.setDrawColor(...gold);
@@ -8663,7 +8665,7 @@
             const fotos = (c.fotos || []).length;
             return [
               linha('Ficha', c.numeroFicha), linha('Estabelecimento', c.razaoSocial), linha('CNPJ/CPF', c.cnpj),
-              linha('Endereço', [c.endereco, c.bairro].filter(Boolean).join(' — ')), linha('Data e hora', [c.data ? formatDateBR(c.data) : '', c.horario].filter(Boolean).join(' ')),
+              linha('Endereço', [c.endereco, c.bairro].filter(Boolean).join(' — ')), linha('Data e hora', [c.data ? formatDateBR(c.data) : (c.dataNaoInformada ? DATA_NAO_INFORMADA : ''), c.horario].filter(Boolean).join(' ')),
               linha('Constatações', c.irregularidades || 'Sem irregularidades registradas'), linha('Medidas', medidas || 'Nenhuma medida registrada'),
               linha('Documentos', docs || 'nenhum anexado'), linha('Fotos', fotos ? `${fotos} foto(s)` : 'nenhuma'),
               linha('Resultado sem documento', c.desfecho), linha('Despacho', c.relatorio ? String(c.relatorio).slice(0, 600) + (String(c.relatorio).length > 600 ? '…' : '') : '')
@@ -9200,7 +9202,7 @@
         const linhaAssin = assinatura && assinatura !== 'rascunho' && assinatura.codigo
           ? `\nAssinado eletronicamente no DFP — código ${assinatura.codigo} (versão ${assinatura.versao || 1}); assinatura interna, a oficial é a do SEI`
           : assinatura === 'rascunho' ? '\n*RASCUNHO NÃO ASSINADO*' : '';
-        const text = `*RELATÓRIO DE VISTORIA - DFP*\nFicha Nº: *${d.numeroFicha}*\nProcesso/Ref.: ${d.referencia || '—'} (${d.canal})\nEstabelecimento: ${d.razaoSocial}\nEndereço: ${d.endereco} - ${d.bairro}\nData/Hora: ${formatDateBR(d.data)} ${d.horario}\nMedidas: ${medidas}\nFiscal: ${fiscal.nome} (Mat. ${fiscal.matricula})${linhaAssin}${geoLink}`;
+        const text = `*RELATÓRIO DE VISTORIA - DFP*\nFicha Nº: *${d.numeroFicha}*\nProcesso/Ref.: ${d.referencia || '—'} (${d.canal})\nEstabelecimento: ${d.razaoSocial}\nEndereço: ${d.endereco} - ${d.bairro}\nData/Hora: ${dataFichaBR(d)} ${d.horario}\nMedidas: ${medidas}\nFiscal: ${fiscal.nome} (Mat. ${fiscal.matricula})${linhaAssin}${geoLink}`;
 
         const file = new File([pdfBlob], filename, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -9300,7 +9302,7 @@
         document.getElementById('modalBody').innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs">
             <div><span class="font-bold text-slate-600">Status:</span> ${statusBadge(d.status)}</div>
-            <div><span class="font-bold text-slate-600">Data / Hora:</span> ${formatDateBR(d.data)} ${escapeHtml(d.horario || '')}</div>
+            <div><span class="font-bold text-slate-600">Data / Hora:</span> ${dataFichaBR(d)} ${escapeHtml(d.horario || '')}</div>
             <div class="sm:col-span-2"><span class="font-bold text-slate-600">Endereço:</span> ${escapeHtml(d.endereco)} — <strong>${escapeHtml(d.bairro)}</strong></div>
             <div><span class="font-bold text-slate-600">CNPJ:</span> ${escapeHtml(d.cnpj || '—')}</div>
             <div><span class="font-bold text-slate-600">Inscrição Municipal:</span> ${escapeHtml(d.inscricaoMunicipal || '—')}</div>
@@ -9810,7 +9812,7 @@
           if (!g.restricoes && d.restricoes) g.restricoes = d.restricoes;
           if (g.lat == null && coordenadasDe(d)) { g.lat = coordenadasDe(d).lat; g.lng = coordenadasDe(d).lng; }
 
-          const dataMedida = d.data || d.dataCriacao || '';
+          const dataMedida = d.data || d.dataCriacao || (d.dataNaoInformada ? DATA_NAO_INFORMADA : '');
           if (d.notificado) g.notificacoes.push({ num: d.notificadoNum || 's/n', data: dataMedida, ref: d.referencia });
           if (d.intimado) g.intimacoes.push({ num: d.intimadoNum || 's/n', data: dataMedida, ref: d.referencia });
           if (d.autuado) g.autos.push({ num: (d.autuadoNum || 's/n') + (d.autuadoValor ? ` — R$ ${d.autuadoValor}` : ''), data: dataMedida, ref: d.referencia });
@@ -9925,7 +9927,7 @@
                 <span class="font-bold text-[#3d4146]">${escapeHtml(v.referencia || 'Ofício')} (${escapeHtml(v.canal)} • ${escapeHtml(v.tipoAcao)})</span>
                 <div class="flex items-center gap-1.5">${statusBadge(v.status)} ${validacaoBadge(v.validacaoStatus)}</div>
               </div>
-              <div class="text-[11px] text-slate-600">Data: <strong>${formatDateBR(v.data || v.dataCriacao)}</strong> ${escapeHtml(v.horario || '')} • Fiscal: <strong>${escapeHtml(f.nome)}</strong> • Ficha: <span class="font-mono">${escapeHtml(v.numeroFicha || '—')}</span></div>
+              <div class="text-[11px] text-slate-600">Data: <strong>${dataFichaBR(v)}</strong> ${escapeHtml(v.horario || '')} • Fiscal: <strong>${escapeHtml(f.nome)}</strong> • Ficha: <span class="font-mono">${escapeHtml(v.numeroFicha || '—')}</span></div>
               ${v.irregularidades ? `<div class="bg-white border border-slate-200 rounded-lg p-2 text-slate-700"><strong>Irregularidades:</strong> ${escapeHtml(v.irregularidades)}</div>` : ''}
               ${v.relatorio ? `<div class="bg-white border border-slate-200 rounded-lg p-2 text-slate-700 whitespace-pre-line"><strong>Relatório:</strong> ${escapeHtml(v.relatorio)}</div>` : ''}
               <div class="flex justify-end gap-2 pt-1">
@@ -10036,17 +10038,17 @@
             m.className = 'hidden fixed inset-0 z-[90] bg-slate-900/75 flex items-center justify-center p-3';
             m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'previaPlanilhaTitulo');
             m.innerHTML = `<div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-3 text-sm max-h-[90vh] overflow-y-auto">
-                <h3 id="previaPlanilhaTitulo" class="text-base font-extrabold text-slate-900">Prévia da planilha: setor não cadastrado</h3>
+                <h3 id="previaPlanilhaTitulo" class="text-base font-extrabold text-slate-900">Prévia da planilha: linhas que não entram</h3>
                 <p id="previaPlanilhaResumo" class="text-slate-700"></p>
                 <ul id="previaPlanilhaInvalidas" class="list-disc pl-5 text-xs text-rose-800 space-y-0.5"></ul>
-                <p class="text-xs text-slate-600">Para importar essas linhas: cadastre a coordenação em <strong>Equipe › Coordenações</strong> ou troque, na planilha, pelo nome de uma coordenação existente — e importe de novo só essas linhas.</p>
+                <p class="text-xs text-slate-600">Para importar essas linhas: cadastre a coordenação em <strong>Equipe › Coordenações</strong> (ou o servidor em <strong>Equipe</strong>) ou troque, na planilha, pelo nome de uma coordenação/fiscal existente — e importe de novo só essas linhas.</p>
                 <button type="button" id="btnPreviaImportarValidas" class="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold"></button>
                 <button type="button" id="btnPreviaCancelar" class="w-full min-h-[44px] rounded-xl border border-slate-300 text-slate-700 font-bold">Cancelar (não importar nada)</button>
               </div>`;
             document.body.appendChild(m);
           }
-          m.querySelector('#previaPlanilhaResumo').textContent = `${invalidas.length} linha(s) com coordenação/setor que não está cadastrado no seu município — elas NÃO serão importadas. ${nValidas} linha(s) estão prontas.`;
-          m.querySelector('#previaPlanilhaInvalidas').innerHTML = invalidas.slice(0, 50).map((x) => `<li>Linha ${Number(x.linha)}: setor “${escapeHtml(x.setor)}”${x.razao ? ` — ${escapeHtml(x.razao)}` : ''}</li>`).join('')
+          m.querySelector('#previaPlanilhaResumo').textContent = `${invalidas.length} linha(s) com coordenação/setor não cadastrado no seu município ou fiscal que não está na equipe — elas NÃO serão importadas. ${nValidas} linha(s) estão prontas.`;
+          m.querySelector('#previaPlanilhaInvalidas').innerHTML = invalidas.slice(0, 50).map((x) => `<li>Linha ${Number(x.linha)}: ${escapeHtml(x.motivo)}${x.razao ? ` — ${escapeHtml(x.razao)}` : ''}</li>`).join('')
             + (invalidas.length > 50 ? `<li>… e mais ${invalidas.length - 50}</li>` : '');
           const bt = m.querySelector('#btnPreviaImportarValidas');
           bt.textContent = `Importar as ${nValidas} linha(s) válidas`;
@@ -10092,6 +10094,8 @@
             const bairroMatch = BAIRROS_MUNICIPIO.find(b => normKey(b) === normKey(bairroRaw)) || (bairroRaw || 'Centro');
             const fiscalRaw = pickCol(row, ['fiscal', 'emailfiscal', 'fiscalemail', 'agente', 'matricula']);
             let fiscalObj = fiscais.find(f => normKey(f.email) === normKey(fiscalRaw) || normKey(f.nome).includes(normKey(fiscalRaw)) && fiscalRaw.length > 3 || cleanMatriculaCode(f.matricula) === cleanMatriculaCode(fiscalRaw) && cleanMatriculaCode(fiscalRaw).length >= 5);
+            // 2.14.5: fiscal INFORMADO e não achado → a linha não entra (aparece na prévia); o app nunca escolhe um fiscal por conta própria
+            if (!fiscalObj && String(fiscalRaw || '').trim()) { setorInvalido.push({ linha: linhaPlanilha, motivo: `fiscal “${String(fiscalRaw).slice(0, 80)}” não encontrado na equipe`, razao: String(razao || ref || end || '').slice(0, 80) }); continue; }
             if (!fiscalObj) fiscalObj = fiscais[0] || getCurrentUser();
 
             const notNum = pickCol(row, ['notificacao', 'notificado', 'numnotificacao']);
@@ -10103,7 +10107,7 @@
 
             const setorRaw = pickCol(row, ['coordenacao', 'setor']);
             const setor = setorRaw ? coordenacaoDoMunicipio(setorRaw) : (fiscalObj.coord || '');
-            if (setorRaw && !setor) { setorInvalido.push({ linha: linhaPlanilha, setor: String(setorRaw).slice(0, 80), razao: String(razao || ref || end || '').slice(0, 80) }); continue; }
+            if (setorRaw && !setor) { setorInvalido.push({ linha: linhaPlanilha, motivo: `setor “${String(setorRaw).slice(0, 80)}” não cadastrado`, razao: String(razao || ref || end || '').slice(0, 80) }); continue; }
             const nova = {
               id: 'd_xlsx_' + Date.now() + '_' + (imported + novasPlanilha.length),
               spItemId: null,
@@ -10489,7 +10493,7 @@
           return `<div class="rounded-xl border border-slate-200 p-3 space-y-2"><p class="font-extrabold text-[#3d4146]">Como as fichas entram</p>`
             + `<p class="font-normal text-slate-600">Entram como <b>concluídas na data da vistoria</b> (histórico), com o nº de intimação/notificação/auto que a planilha trouxer. Não gastam a numeração oficial das fichas e não pedem assinatura do relatório. Subir a mesma planilha de novo <b>não duplica</b>.</p>`
             + `<label class="block">Validação da chefia<select id="impValidacao" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white"><option value="Pendente"${est.opc.validacao !== 'Validada' ? ' selected' : ''}>Pendente (a chefia valida pelo fluxo normal)</option><option value="Validada"${est.opc.validacao === 'Validada' ? ' selected' : ''}>Já validadas (histórico conferido)</option></select></label>`
-            + `<label class="block">Data para linhas sem data (opcional)<input id="impDataPadrao" type="date" value="${e(est.opc.dataPadrao)}" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5" />${est.sem.data ? `<span class="font-normal text-amber-800">${est.sem.data} linha(s) estão sem data legível: sem esta data elas serão recusadas.</span>` : ''}</label>`
+            + `<label class="block">Data para linhas sem data (opcional)<input id="impDataPadrao" type="date" value="${e(est.opc.dataPadrao)}" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5" /><span class="font-normal text-slate-600">Deixe em branco para que as linhas sem data entrem como <b>data não informada</b>. Preenchida, a data vale para essas linhas e fica marcada como estimada.</span>${est.sem.data ? ` <span class="font-normal text-amber-800">${est.sem.data} linha(s) estão sem data legível.</span>` : ''}</label>`
             + (dir ? `<label class="block">Coordenação (opcional — o padrão é a do fiscal)<input id="impCoord" list="impCoordLista" value="${e(est.opc.coord)}" class="mt-1 w-full border border-slate-300 rounded-lg px-2 py-1.5" /><datalist id="impCoordLista">${cs.map((c) => `<option value="${e(c)}">`).join('')}</datalist></label>` : '')
             + `<label class="flex items-start gap-2"><input id="impSemFiscal" type="checkbox" ${est.opc.semFiscal ? 'checked' : ''} class="mt-0.5" /><span>Importar mesmo quando o fiscal não estiver cadastrado <span class="font-normal text-slate-600">(a ficha fica sem fiscal, com o nome da planilha anotado). Sem marcar, essas linhas são recusadas — o app nunca escolhe um fiscal por conta própria.</span></span></label></div>`;
         }
@@ -10677,7 +10681,7 @@
         const rows = getOfficialDemandas().map(d => {
           const f = getUserById(d.fiscalId);
           return [
-            d.numeroFicha, d.status, d.validacaoStatus, d.validacaoAutor || '', d.data, d.horario, d.canal, d.tipoAcao,
+            d.numeroFicha, d.status, d.validacaoStatus, d.validacaoAutor || '', d.data || (d.dataNaoInformada ? DATA_NAO_INFORMADA : ''), d.horario, d.canal, d.tipoAcao,
             d.referencia, d.razaoSocial, d.endereco, d.bairro, d.cnpj, d.inscricaoMunicipal,
             coordenadasDe(d) ? coordenadasDe(d).lat : '', coordenadasDe(d) ? coordenadasDe(d).lng : '', d.alvara, d.letreiro, d.modulos, d.faixa, d.pta,
             d.notificado ? d.notificadoNum || 'Sim' : 'Não',
@@ -12262,7 +12266,6 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
         }
       });
       document.getElementById('inputImportXlsx').addEventListener('change', handleImportXlsxFile);
-      document.getElementById('inputImportXlsxContrib').addEventListener('change', handleImportXlsxFile);
       document.getElementById('btnModeloXlsx').addEventListener('click', downloadModeloXlsx);
       ImportacaoPlanilha.iniciar();
       document.getElementById('btnExportarXlsxContrib').addEventListener('click', exportContribuintesXlsx);
@@ -13354,7 +13357,7 @@ Fiscal de Posturas — Matrícula ${fiscal.matricula}`
 
         const medidasPrev = [];
         matches.forEach(m => {
-          const dt = formatDateBR(m.data || m.dataCriacao);
+          const dt = dataFichaBR(m);
           if (m.autuado) medidasPrev.push(`A.I. ${m.autuadoNum || 's/n'} (${dt})`);
           if (m.intimado) medidasPrev.push(`Intimação ${m.intimadoNum || 's/n'} (${dt})`);
           if (m.notificado) medidasPrev.push(`Notificação ${m.notificadoNum || 's/n'} (${dt})`);

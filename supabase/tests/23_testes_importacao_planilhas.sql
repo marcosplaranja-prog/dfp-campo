@@ -1,5 +1,6 @@
 -- =====================================================================
--- Testes 2.15 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (migração 20261217000100_importacao_planilhas.sql).
+-- Testes 2.14.3/2.14.5 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (migrações 20261217000100_importacao_planilhas.sql e
+-- 20261218000100_importacao_sem_data.sql).
 -- Roda depois do 22 (usa os usuários dos testes anteriores). DADOS 100% FICTÍCIOS (nenhum dado real de planilha entra aqui).
 --   I1 permissão: só chefia; fiscal e quem não tem sessão são recusados; tipo, formato e tamanho do lote
 --   I2 CPF/CNPJ: dígito verificador (CNPJ alfanumérico incluso), máscara, "N/I", RG/inscrição no lugar do documento
@@ -11,6 +12,8 @@
 --      validação Pendente (padrão) ou Validada pela chefia
 --   I5 documentos: intimação/notificação/auto em papel numa ficha existente (por nº da ficha ou CNPJ+data); conflitos recusados
 --   I6 isolamento entre municípios; privilégios; PROVA POR MUTAÇÃO
+--   I8 (2.14.5) ficha sem data entra como "data não informada": sem carimbos de distribuição/campo/conclusão, e eles
+--      continuam nulos nas edições seguintes (validação, sincronização); evento novo (redistribuição) carimba normalmente
 -- Tudo numa transação desfeita no fim (o banco volta como estava).
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -210,14 +213,15 @@ begin
     jsonb_build_object('linha', 13, 'fiscal_matricula', '1.000.000-3', 'data', teste.dia23(35), 'razao', 'Loja com CNPJ Ruim', 'endereco', 'Rua Histórica, 90', 'documento', '11.444.777/0001-60'),
     jsonb_build_object('linha', 14, 'fiscal_matricula', '1.000.000-3', 'data', teste.dia23(40), 'hora', '14:10', 'numero_ficha', '910001', 'razao', 'Padaria Importada Um Ltda (de novo)'));
   r := public.dfp_importar_lote('fichas', v_l, true, '{"arquivo":"fictício.xlsx"}');
-  perform teste.v23((r->>'criadas')::int = 3 and (r->>'ignoradas')::int = 1 and (r->>'erros_total')::int = 6 and teste.demandas23() = v_ant and teste.alvos23() = v_alv,
+  perform teste.v23((r->>'criadas')::int = 4 and (r->>'ignoradas')::int = 1 and (r->>'erros_total')::int = 5 and teste.demandas23() = v_ant and teste.alvos23() = v_alv,
     'I4: simulação — sem nada gravado (relatório: ' || (r - 'avisos')::text || ')');
   perform teste.v23(teste.erro_linha23(r, 7) like '%outra coordenação%', 'I4: o coordenador não importa ficha de fiscal de outra coordenação');
   perform teste.v23(teste.erro_linha23(r, 8) like '%fiscal não encontrado%' and teste.erro_linha23(r, 8) like '%9999999%', 'I4: fiscal desconhecido é erro com a matrícula (não cai em "fiscal padrão")');
   perform teste.v23(teste.erro_linha23(r, 9) like '%mais de um servidor ativo%', 'I4: matrícula repetida no cadastro é erro (não adivinha)');
   perform teste.v23(teste.erro_linha23(r, 10) like '%relatório assinado passou a valer%', 'I4: data dentro da vigência da assinatura é recusada');
   perform teste.v23(teste.erro_linha23(r, 11) like '%no futuro%', 'I4: data futura é recusada');
-  perform teste.v23(teste.erro_linha23(r, 12) like '%sem data da vistoria%', 'I4: sem data e sem data padrão é erro');
+  perform teste.v23(teste.erro_linha23(r, 12) is null and exists (select 1 from jsonb_array_elements(r->'avisos') a where (a->>'linha')::int = 12 and a->>'mensagem' like '%data não informada%'),
+    'I4: sem data e sem data padrão a linha entra como "data não informada" (2.14.5), com aviso');
   perform teste.v23(teste.erro_linha23(r, 13) is null and exists (select 1 from jsonb_array_elements(r->'avisos') a where (a->>'linha')::int = 13 and a->>'mensagem' like '%documento ignorado%'),
     'I4: CNPJ inválido na ficha: a ficha entra sem o documento, com aviso (o banco de empresas não recebe documento inválido)');
   perform teste.v23(exists (select 1 from jsonb_array_elements(r->'avisos') a where (a->>'linha')::int = 14 and a->>'mensagem' like '%repetida no arquivo%'), 'I4: a mesma ficha duas vezes no arquivo: a segunda é ignorada');
@@ -355,6 +359,50 @@ select teste.como23(null);
 select teste.v23(abs(extract(epoch from (now() - (select concluida_em from public.dfp_demandas where id = 't23_normal')))) < 60, 'I6: ficha criada pelo app continua concluída "agora" (o gatilho só age dentro da importação)');
 select teste.v23(coalesce(current_setting('dfp.importacao', true), '') = '', 'I6: a marca da importação não vaza para a sessão depois da RPC');
 
+-- I8 (2.14.5): ficha sem data entra como "data não informada"
+do $$
+declare r jsonb; v_f jsonb; v_id text; v_id2 text;
+begin
+  perform teste.como23('u_coord');
+  r := public.dfp_importar_lote('fichas', jsonb_build_array(
+         jsonb_build_object('linha', 1, 'fiscal_matricula', '1.000.000-3', 'data', 'N/I', 'numero_ficha', 'SD-1', 'razao', 'Loja Sem Data Um', 'endereco', 'Rua Sem Data, 1'),
+         jsonb_build_object('linha', 2, 'fiscal_matricula', '1.000.000-3', 'hora', '10:30', 'numero_ficha', 'SD-2', 'razao', 'Loja Sem Data Dois', 'endereco', 'Rua Sem Data, 2')),
+       false, '{"arquivo":"sem-data-ficticio.xlsx"}');
+  perform teste.v23((r->>'criadas')::int = 2 and (r->>'erros_total')::int = 0, 'I8: as duas linhas sem data entram (' || (r - 'avisos')::text || ')');
+  v_id := teste.idficha23('SD-1'); v_f := teste.ficha23(v_id);
+  perform teste.v23(v_f->'payload'->>'data' = '' and v_f->'payload'->>'dataCriacao' = '' and (v_f->'payload'->>'dataNaoInformada')::boolean
+                    and v_f->'payload'->>'horario' = '' and not (v_f->'payload' ? 'dataEstimada') and not (v_f->'payload' ? 'horaEstimada'),
+    'I8: corpo da ficha sem data e sem hora inventadas, com a marca dataNaoInformada');
+  perform teste.v23(v_f->>'status' = 'Concluída' and v_f->>'fiscal_id' = 'u_fa' and v_f->>'concluida_em' is null and v_f->>'campo_inicio_em' is null and v_f->>'distribuida_em' is null,
+    'I8: concluída e do fiscal certo, mas sem carimbo de distribuição, de campo e de conclusão (não conta em período nenhum)');
+  perform teste.v23(not teste.exige23(v_id), 'I8: fora do regime da assinatura do relatório');
+  v_id2 := teste.idficha23('SD-2');
+  perform teste.v23(teste.ficha23(v_id2)->'payload'->>'horario' = '10:30' and teste.ficha23(v_id2)->'payload'->>'data' = '', 'I8: a hora informada é guardada mesmo sem data');
+  -- a mesma planilha de novo não duplica (a chave da linha sem data é estável)
+  r := public.dfp_importar_lote('fichas', jsonb_build_array(
+         jsonb_build_object('linha', 1, 'fiscal_matricula', '1.000.000-3', 'razao', 'Loja Sem Data Três', 'endereco', 'Rua Sem Data, 3')), false);
+  r := public.dfp_importar_lote('fichas', jsonb_build_array(
+         jsonb_build_object('linha', 1, 'fiscal_matricula', '1.000.000-3', 'razao', 'Loja Sem Data Três', 'endereco', 'Rua Sem Data, 3')), false);
+  perform teste.v23((r->>'criadas')::int = 0 and (r->>'ignoradas')::int = 1, 'I8: sem número e sem data, subir de novo não duplica');
+  -- edições seguintes (validação pela chefia, sincronização do corpo) NÃO carimbam "agora"
+  perform teste.como23(null);
+  update public.dfp_demandas set validacao_status = 'Validada', validacao_autor_id = 'u_coord', validacao_em = now(),
+         payload = payload || '{"validacaoStatus":"Validada","relatorio":"revisto"}'::jsonb where id = v_id;
+  v_f := teste.ficha23(v_id);
+  perform teste.v23(v_f->>'validacao_status' = 'Validada' and v_f->>'concluida_em' is null and v_f->>'campo_inicio_em' is null and v_f->>'distribuida_em' is null,
+    'I8: validar/editar a ficha sem data não lhe dá a data de hoje (os carimbos continuam nulos)');
+  -- evento novo carimba: redistribuir para outro fiscal
+  update public.dfp_demandas set fiscal_id = 'u_fb' where id = v_id2;
+  v_f := teste.ficha23(v_id2);
+  perform teste.v23(v_f->>'distribuida_em' is not null and v_f->>'concluida_em' is null, 'I8: redistribuir para outro fiscal carimba a distribuição (evento novo); a conclusão segue nula');
+  -- ficha comum (sem a marca) segue a regra de sempre: conclusão vazia recebe "agora" no UPDATE
+  perform set_config('session_replication_role', 'replica', true);
+  update public.dfp_demandas set concluida_em = null where id = teste.idficha23('910001');
+  perform set_config('session_replication_role', 'origin', true);
+  update public.dfp_demandas set payload = payload || '{"relatorio":"x"}'::jsonb where id = teste.idficha23('910001');
+  perform teste.v23(teste.ficha23(teste.idficha23('910001'))->>'concluida_em' is not null, 'I8: a preservação do nulo vale só para a ficha "data não informada"');
+end $$;
+
 -- PROVA POR MUTAÇÃO — cada regra tem de ser a responsável pelo resultado
 -- I7 (revisão): "Validada" só com ficha concluída; nº de ficha repetido (as séries PROV-/TESTE- ficam fora do índice único) não
 -- liga o documento a uma ficha qualquer
@@ -405,6 +453,22 @@ select teste.mutante23('a data histórica depende do gatilho da importação',
        r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'data', teste.dia23(45), 'hora', '08:00', 'numero_ficha', 'MUT-1', 'razao', 'Loja Mutação', 'endereco', 'Rua M, 1')), false);
        v_id := teste.idficha23('MUT-1');
        perform teste.v23(to_char((teste.ficha23(v_id)->>'concluida_em')::timestamptz at time zone app.fuso('niteroi-rj'), 'YYYY-MM-DD') = teste.dia23(45), 'prova');
+     end $x$$p$);
+select teste.mutante23('ficha sem data entra sem carimbo de conclusão (marca da importação)',
+  $m$select teste.mutar23('app.demandas_importacao()'::regprocedure, 'new.distribuida_em := null; new.campo_inicio_em := null; new.concluida_em := null;', 'null;')$m$,
+  $p$do $x$ declare r jsonb; begin
+       perform teste.como23('u_coord');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'numero_ficha', 'MUT-SD1', 'razao', 'Loja Mutação SD', 'endereco', 'Rua M, 7')), false);
+       perform teste.v23((r->>'criadas')::int = 1 and teste.ficha23(teste.idficha23('MUT-SD1'))->>'concluida_em' is null, 'prova');
+     end $x$$p$);
+select teste.mutante23('a ficha sem data não ganha a data de hoje na edição seguinte',
+  $m$select teste.mutar23('app.demandas_importacao()'::regprocedure, 'and old.concluida_em is null then new.concluida_em := null; end if;', 'and false then null; end if;')$m$,
+  $p$do $x$ declare r jsonb; begin
+       perform teste.como23('u_coord');
+       r := public.dfp_importar_lote('fichas', jsonb_build_array(jsonb_build_object('fiscal_matricula', '1.000.000-3', 'numero_ficha', 'MUT-SD2', 'razao', 'Loja Mutação SD2', 'endereco', 'Rua M, 8')), false);
+       perform teste.como23(null);
+       update public.dfp_demandas set payload = payload || '{"relatorio":"y"}'::jsonb where id = teste.idficha23('MUT-SD2');
+       perform teste.v23(teste.ficha23(teste.idficha23('MUT-SD2'))->>'concluida_em' is null, 'prova');
      end $x$$p$);
 select teste.mutante23('o dígito verificador do CPF é conferido',
   $m$select teste.mutar23('app.imp_documento(text)'::regprocedure, 'if d1 = substr(d, 10, 1)::integer and d2 = substr(d, 11, 1)::integer then', 'if true then')$m$,

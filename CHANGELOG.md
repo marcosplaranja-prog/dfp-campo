@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.14.5 — 2026-12-11 · Importação: ficha sem data entra como "data não informada"; fim do botão duplicado
+
+> **Banco e app vão juntos:** aplique `20261218000100_importacao_sem_data.sql` **antes** de publicar o app (ver `docs/IMPLANTACAO.md`, v2.14.5).
+
+- **Ficha sem data:** a linha de "fichas" sem data legível (e sem "data padrão") deixa de ser recusada. A ficha entra com a data vazia e a
+  marca `dataNaoInformada`; o app mostra **data não informada** (detalhe, PDF, WhatsApp, Empresas e exportação). Ela entra **sem** carimbos de
+  distribuição, campo e conclusão: não conta em período nenhum e fica fora do regime da assinatura do relatório.
+- **Os carimbos continuam nulos nas edições seguintes:** o gatilho da fase 4 preenche carimbo vazio com "agora" a cada UPDATE. Isso daria à
+  ficha antiga a data do dia em que a chefia a validou. O gatilho da importação passa a rodar também no UPDATE e devolve o nulo, só nas
+  fichas com a marca. Um evento novo (redistribuir para outro fiscal) carimba normalmente. O formulário da ficha não preenche mais a data de
+  hoje numa ficha sem data.
+- **Botão duplicado:** "Importar XLSX" saiu da tela Empresas (vistorias, empresas e documentos entram por **Importar planilha…**). Na
+  Distribuição, ele virou **Importar demandas (planilha)** (demandas novas para distribuir). Lá, uma linha com fiscal informado e **não**
+  encontrado na equipe não entra mais e aparece na prévia. Antes, ela ia em silêncio para o primeiro fiscal da lista.
+- **Testes:** SQL 23 com o caso I8 (9 verificações) e 2 mutantes novos, todos mortos. Suíte SQL completa verde, e o caso sem data conferido
+  também num banco igual ao de produção (sem a 0.6). A planilha real do gestor foi simulada localmente contra o servidor (só contagens): **93
+  fichas entram, 0 erros**; 4 como "data não informada" e 8 com o CPF/CNPJ descartado por dígito verificador. Sem os 4 fiscais no município,
+  as 93 dão "fiscal não encontrado". Esse era o "acusa dados faltantes": a importação estava sendo feita na conta da plataforma
+  (município de demonstração), não na de Niterói.
+
 ## 2.14.4 — 2026-12-11 · Importação de planilhas: o modelo para baixar é lido de volta
 
 - **Correção:** o arquivo feito a partir do "baixar modelo" era recusado ("Não achei o cabeçalho esperado… falta a coluna: Razão social / nome"):

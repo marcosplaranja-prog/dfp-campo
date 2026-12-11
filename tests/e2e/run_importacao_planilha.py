@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v2.14.3 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (tela "Empresas e Contribuintes" › "Importar planilha…"), de ponta a ponta com o banco real
+"""v2.14.3/2.14.5 — IMPORTAÇÃO DE PLANILHAS PELO GESTOR (tela "Empresas e Contribuintes" › "Importar planilha…"), de ponta a ponta com o banco real
 (migrações reais pela ponte). TODOS os dados são FICTÍCIOS (nenhum dado de planilha real entra no repositório).
   1. permissão: o fiscal não vê o botão; o banco recusa a chamada dele; a chefia vê
   2. empresas por CSV (Windows-1252, ";"): prévia, "Conferir" (não grava), erro com a linha da planilha, "Importar", segunda subida não duplica
@@ -173,9 +173,11 @@ def fichas_csv(b, s):
     captura(page, '03_fichas_previa')
     page.click('#impConferir')
     t = relatorio(page)
-    assert contagem(t, 'serão criadas') == 2 and contagem(t, 'com erro') == 2, t
+    assert contagem(t, 'serão criadas') == 3 and contagem(t, 'com erro') == 1, t
     assert 'fiscal não encontrado' in t and '9.999.999-9' in t.replace('9999999', '9.999.999-9') or '9999999' in t, t
-    assert 'sem data da vistoria' in t, t
+    assert 'sem data da vistoria' not in t, 'linha sem data não é mais recusada (2.14.5): entra como "data não informada"'
+    page.click('#impRelatorio details summary')
+    assert 'data não informada' in page.inner_text('#impRelatorio'), 'o aviso diz que a linha entra como "data não informada"'
     assert sql("select count(*) from dfp_demandas where payload->'importacao'->>'arquivo' = 'vistorias-ficticias.csv'") == '0', 'a conferência não grava'
     captura(page, '04_fichas_conferencia')
     # a linha sem data entra se o gestor informar a data para linhas sem data (e a mudança de opção invalida a conferência)
@@ -183,6 +185,13 @@ def fichas_csv(b, s):
     page.dispatch_event('#impDataPadrao', 'change')
     page.wait_for_timeout(200)
     assert page.is_disabled('#impImportar'), 'mudou a opção: confere de novo'
+    page.click('#impConferir')
+    t = relatorio(page)
+    assert contagem(t, 'serão criadas') == 3 and contagem(t, 'com erro') == 1, t
+    # o gestor desiste da data padrão: a linha sem data entra como "data não informada"
+    page.fill('#impDataPadrao', '')
+    page.dispatch_event('#impDataPadrao', 'change')
+    page.wait_for_timeout(200)
     page.click('#impConferir')
     t = relatorio(page)
     assert contagem(t, 'serão criadas') == 3 and contagem(t, 'com erro') == 1, t
@@ -197,14 +206,24 @@ def fichas_csv(b, s):
     assert sql("select payload->>'intimadoNum' from dfp_demandas where numero_ficha = '920001'") == '71001'
     assert sql("select count(*) from dfp_demandas where payload->'importacao'->>'arquivo' = 'vistorias-ficticias.csv' and numero_ficha like 'IMP-%'") == '2'
     assert sql("select count(*) from dfp_alvos where documento in ('11444777000161', '52998224725')") == '2', 'as fichas alimentam o banco de empresas'
+    sd = sql("select concat_ws('|', payload->>'data', payload->>'dataNaoInformada', coalesce(concluida_em::text, 'nulo')) from dfp_demandas where razao_social = 'Loja Sem Data'")
+    assert sd == '|true|nulo', sd
     ok('fichas (CSV): concluídas NA DATA da vistoria (14:10), fiscal pela matrícula, fora do regime da assinatura, intimação em papel no corpo da ficha, '
-       'sem nº oficial gasto (IMP-…), banco de empresas alimentado; fiscal desconhecido recusado; data padrão aceita a linha sem data')
+       'sem nº oficial gasto (IMP-…), banco de empresas alimentado; fiscal desconhecido recusado; linha sem data entra como "data não informada" (sem conclusão carimbada)')
     # a ficha chega ao aparelho depois da importação (sincronização) e o fiscal a enxerga
     page.wait_for_timeout(800)
     dem = [x for x in C.estado(page)['demandas'] if x.get('numeroFicha') == '920001']
     assert dem and dem[0]['razaoSocial'] == 'Padaria Importada Ltda' and dem[0]['status'] == 'Concluída', dem
     ok('depois de importar, a ficha aparece no aparelho da chefia (sincronização automática)')
+    sem = [x for x in C.estado(page)['demandas'] if x.get('razaoSocial') == 'Loja Sem Data']
+    assert sem and sem[0].get('dataNaoInformada') is True and not sem[0].get('data'), sem
     fechar(page)
+    page.wait_for_timeout(300)
+    page.locator('#view-contribuintes tr', has_text='Loja Sem Data').locator('[data-contrib-idx]').first.click()
+    page.wait_for_selector('#modalTitulo:has-text("Loja Sem Data")', timeout=5000)
+    page.wait_for_timeout(200)
+    assert 'Data: data não informada' in page.inner_text('body'), 'a vistoria sem data aparece como "data não informada" em Empresas › Ver Completo'
+    ok('a ficha sem data chega ao aparelho e aparece como "data não informada" (não como a data de hoje)')
     ctx.close()
 
 

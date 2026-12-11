@@ -10,7 +10,8 @@
 # 2.15 (produtividade fiscal e escalas): a migração 20261214000100 e o teste 20 entram do mesmo jeito (se existirem).
 # 2.14.1 (correções urgentes da Fase 0.5): a migração 20261215000100 e o teste 21 entram do mesmo jeito (se existirem).
 # 2.14.2 (assinatura do relatório, Fase 0.6): a migração 20261216000100 e o teste 22 entram do mesmo jeito (se existirem).
-# 2.14.3 (importação de planilhas pelo gestor): a migração 20261217000100 e o teste 23 entram do mesmo jeito (se existirem).
+# 2.14.3 (importação de planilhas pelo gestor): a migração 20261217000100 e o teste 23 entram do mesmo jeito (se existirem);
+# 2.14.5: a migração 20261218000100 (ficha sem data = "data não informada") idem.
 set -euo pipefail
 cd "$(dirname "$0")"
 DB="${DFP_TEST_DB:-dfp_teste}"
@@ -36,7 +37,7 @@ DEP=../migrations/20261213000040_departamento_fiscal.sql
 DEF=../migrations/20261213000050_correcao_definitivo.sql
 # 2.14 — opcionais enquanto os lotes da integração não entregam (na ordem: base, cobrança, SEI)
 OPC_MIG=()
-for m in 20261213000100_integracao_base.sql 20261213000200_integracao_cobranca.sql 20261213000300_integracao_sei.sql 20261214000100_produtividade_escalas.sql 20261215000100_correcoes_urgentes.sql 20261216000100_assinatura_relatorio.sql 20261217000100_importacao_planilhas.sql; do
+for m in 20261213000100_integracao_base.sql 20261213000200_integracao_cobranca.sql 20261213000300_integracao_sei.sql 20261214000100_produtividade_escalas.sql 20261215000100_correcoes_urgentes.sql 20261216000100_assinatura_relatorio.sql 20261217000100_importacao_planilhas.sql 20261218000100_importacao_sem_data.sql; do
   if [[ -f "../migrations/$m" ]]; then OPC_MIG+=(-f "../migrations/$m"); else echo "  ! aviso: migração opcional (2.14/2.15/2.14.1/2.14.2) ausente (não aplicada): supabase/migrations/$m"; fi
 done
 OPC_TES=()

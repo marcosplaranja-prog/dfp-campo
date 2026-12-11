@@ -1,5 +1,39 @@
 [
   {
+    "versao": "2.14.5",
+    "data": "2026-12-11",
+    "titulo": "Importar planilha: ficha sem data entra como \"data não informada\"",
+    "destaques": [
+      {
+        "icone": "file-spreadsheet",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "acao": {
+          "tipo": "aba",
+          "alvo": "contribuintes"
+        },
+        "texto": "Importar planilha: linha sem data agora entra como \"data não informada\" (antes era recusada). A data padrão continua opcional."
+      },
+      {
+        "icone": "upload",
+        "papeis": [
+          "chefia",
+          "admin"
+        ],
+        "texto": "O botão antigo \"Importar XLSX\" saiu de Empresas. Na Distribuição ele virou \"Importar demandas (planilha)\", só para demandas novas."
+      },
+      {
+        "icone": "info",
+        "papeis": [
+          "fiscal"
+        ],
+        "texto": "Fichas antigas importadas sem data aparecem como \"data não informada\". Nada muda para você em campo."
+      }
+    ]
+  },
+  {
     "versao": "2.14.4",
     "data": "2026-12-11",
     "titulo": "Importar planilha: o modelo para baixar agora é lido de volta sem erro",
